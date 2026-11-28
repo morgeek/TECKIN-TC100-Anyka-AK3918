@@ -239,6 +239,16 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
     107 frames per 5 s (from 117) in that window, no failed picture, counters 0. A browser tab keeps one connection,
     so this is the worst case (many new handshakes); a 5-min web UI session over HTTPS with the CPU profile is still
     to read, as the entry says.
+  - **Safe recette bench on the same boot (16:29-16:41, bench of `upgrade-3.2`, no web password, no MQTT host):**
+    `PASS 19 FAIL 1 SKIP 56`, `GLOBAL config-unchanged` PASS, `dmesg-errors` PASS, `smash-illegal` 0,
+    `counters-stat` PASS, `onvif-no-auth` PASS (`NotAuthorized`), `web-431` PASS.
+    - `irq-sample` **PASS** with a viewer on both streams: irq +2952 for 2627 pictures (1.12). This settles the SD
+      trial's FAIL (1.31 with the main stream only) as the bench artefact suspected there.
+    - `ssh-netacl-maps` PASS (`1 of 1`: no ssh session open at that moment). The Dropbear re-exec note of the SD
+      trial stands: the bench should count the listener only.
+    - **The one FAIL, `B1-ONVIF pwd-file`: `user.pwd mode -rw-r-----`, a false failure of the bench.** 0640 root:1001
+      (`tc100svc`) is what `secret-modes.sh` gives it on purpose when the privilege drop is on (ONVIF reads it after
+      giving up root). **Bench to fix:** accept 0600, or 0640 with group 1001 when the drop is on.
 
 ### UP32-KERNEL Kernel 6.6.0 -> 6.6.163, the 25 patches rebased (`[up-kernel]`) — `to test` (one camera, SD, 24 h)
 - **What / notes:** [upgrade-3.2/kernel.md](upgrade-3.2/kernel.md) (patch by patch, config diff, `oipc.img` 1,814,552
