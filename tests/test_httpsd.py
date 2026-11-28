@@ -68,9 +68,9 @@ class HttpsdPackagingAndWiringTests(unittest.TestCase):
 
     def test_runtime_config_and_boot_wiring(self):
         boot_dist = read('config/boot.conf.dist')
-        self.assertRegex(boot_dist, r'(?m)^HTTPS=0$')          # off by default (owner 2026-11-28)
+        self.assertRegex(boot_dist, r'(?m)^HTTPS=1$')          # on by default (owner 2026-11-28)
         self.assertIn('HTTPS_PORT=443', boot_dist)
-        self.assertIn('https-server)', read('scripts/service-switch.sh'))
+        self.assertIn('https-server) SW_FILE=$_sw_d/boot.conf; SW_KEY=HTTPS; SW_DEF=1 ;;', read('scripts/service-switch.sh'))
         self.assertIn('https-key.pem', read('scripts/secret-modes.sh'))
         auto = read('v3/autorun-linux66.sh')
         self.assertIn('svc_on https-server', auto)
@@ -130,6 +130,21 @@ class HttpsdShellBehaviorTests(unittest.TestCase):
         self.assertEqual(r_dis.returncode, 0, r_dis.stderr)
         self.assertIn('disabled in boot.conf', r_dis.stdout)
         self.assertFalse(pidf.exists())
+
+        # Empty boot.conf (e.g. upgraded 3.0 config without HTTPS key) starts on default port 443
+        conf.write_text('')
+        try:
+            r_def = subprocess.run(SH + [cs, 'start'], capture_output=True, text=True, env=env)
+            self.assertEqual(r_def.returncode, 0, r_def.stderr)
+            self.assertTrue(pidf.exists())
+            deadline = time.time() + 2.0
+            while time.time() < deadline and (not args_file.exists() or args_file.stat().st_size == 0):
+                time.sleep(0.05)
+            self.assertIn('-p 443', args_file.read_text(encoding='utf-8'))
+        finally:
+            subprocess.run(SH + [cs, 'stop'], capture_output=True, env=env)
+            self.assertFalse(pidf.exists())
+            args_file.unlink(missing_ok=True)
 
         conf.write_text('HTTPS=1\nHTTPS_PORT=8443\nHTTPS_MAX_CONNS=3\nHTTPS_NICE=6\nWEB_LOCKOUT=1\n')
         try:
@@ -220,9 +235,20 @@ class WebUi32ImprovementsTests(unittest.TestCase):
         r1 = subprocess.run(SH + ['-c', st_cmd], capture_output=True, text=True, env=env)
         self.assertEqual(r1.returncode, 0, r1.stderr)
         d1 = json.loads(r1.stdout)
-        self.assertEqual((d1['privdrop'], d1['update_require_sig'], d1['sig_keys'], d1['https_port'], d1['https_cert'], d1['flashmode']),
-                         (1, 0, 1, 8443, 1, 1))
+        self.assertEqual((d1['privdrop'], d1['update_require_sig'], d1['sig_keys'], d1['https_enabled'], d1['https_port'], d1['https_cert'], d1['flashmode']),
+                         (1, 0, 1, 1, 8443, 1, 1))
         self.assertEqual(d1['sig_key_ids'], 'owner')
+
+        # Absent HTTPS key reports enabled (1), explicit HTTPS=0 reports disabled (0)
+        boot.write_text('PRIVDROP=1\nUPDATE_REQUIRE_SIG=0\n')
+        r_abs = subprocess.run(SH + ['-c', st_cmd], capture_output=True, text=True, env=env)
+        self.assertEqual(r_abs.returncode, 0, r_abs.stderr)
+        self.assertEqual(json.loads(r_abs.stdout)['https_enabled'], 1)
+
+        boot.write_text('PRIVDROP=1\nUPDATE_REQUIRE_SIG=0\nHTTPS=0\n')
+        r_off = subprocess.run(SH + ['-c', st_cmd], capture_output=True, text=True, env=env)
+        self.assertEqual(r_off.returncode, 0, r_off.stderr)
+        self.assertEqual(json.loads(r_off.stdout)['https_enabled'], 0)
 
         set_cmd = f'{helpers}F_require_sig=1\ncase "set_update_sig_policy" in\n{sec_block}\nesac\n'
         r2 = subprocess.run(SH + ['-c', set_cmd], capture_output=True, text=True, env=env)

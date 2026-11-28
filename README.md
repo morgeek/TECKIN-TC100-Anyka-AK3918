@@ -16,8 +16,8 @@ the camera.
 [Known issues](docs/known-issues.md) · [Changelog](CHANGELOG.md)
 
 **Current release:** [3.2.1](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases) (2026-11-28), a major
-upgrade over 3.0.1: Linux 6.6.163, an up-to-date base system, signed updates, fewer services running as root, optional
-HTTPS. A camera on 3.0.x updates from its web page and keeps all its settings. What changed:
+upgrade over 3.0.1: Linux 6.6.163, an up-to-date base system, signed updates, fewer services running as root, and
+HTTPS on by default. A camera on 3.0.x updates from its web page and keeps all its settings. What changed:
 [release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
 
 ---
@@ -42,7 +42,9 @@ HTTPS. A camera on 3.0.x updates from its web page and keeps all its settings. W
 - **Kept up to date and hardened**: Linux 6.6.163 LTS, current BusyBox, Dropbear (ssh) and Mbed TLS; updates that can be
   signed and are checked before anything is written; ONVIF, WebRTC, mDNS and log forwarding run without root; each
   release lists its components and their known CVEs.
-- **Optional HTTPS** (off by default, switch it on in Services) with a light proxy made for this small processor.
+- **HTTPS on by default** (`https://CAMERA-IP/`, port 443; `tc100-httpsd`, TLS 1.2+, ChaCha20-Poly1305, ~0.2 % CPU /
+  ~1 MB RAM) with a self-signed certificate downloadable from *Diagnostics*. Plain HTTP on port 80 stays available, and
+  HTTPS can be turned off in *Services* (or `HTTPS=0`).
 - **Easy to run**: setup wizard, English and French, light and dark theme, phone layout, **updates from the web page**
   (no SD card needed), backups, diagnostics, Wi-Fi rescue access point, safe mode after repeated crashes.
 
@@ -71,7 +73,7 @@ each step, in the **[installation guide](docs/install.md)** ([en français](docs
    then runs from the card only; take the card out and the camera is as before.
 4. **Card in the switched-off camera, power on, wait.** Blue LED blinking = working; red LED on = stopped, the reason is
    in `tc100-3/STATUS.txt` on the card.
-5. **Open http://tc100/** (or the address written to `tc100-3/ADRESSE.txt` / shown by your router) and follow the **setup wizard**. It asks you to choose a new
+5. **Open https://tc100/** (or `http://tc100/`, or the address written to `tc100-3/ADRESSE.txt` / shown by your router; accept the self-signed certificate once) and follow the **setup wizard**. It asks you to choose a new
    password: the default one is public.
 6. **Install into the camera** (without `ESSAI.txt` the card does it by itself; in trial mode use Settings → Update &
    backup → *Install to flash*). From then on the camera runs without the card and updates from the web page.
@@ -92,7 +94,7 @@ settings kept. On a trial card (`ESSAI.txt`) the web login is `root` / `pass`.
   [installation guide](docs/install.md#7-the-way-back-to-the-original-firmware).
 - **Safe mode:** after 3 short runs in a row (crash, watchdog), the camera starts only the Wi-Fi, the web page, ssh and
   the reset button so you can update or fix it without a serial console.
-- Tested on **two cameras of the same hardware variant** (3.2.1 on one so far, the second follows). Not covered yet: other hardware variants, and a power cut
+- Tested on **two cameras of the same hardware variant** (3.2.1 validated on the first camera; second camera alignment follows). Not covered yet: other hardware variants, and a power cut
   during the one small write to the boot settings at the very start (do not unplug the camera during the first two
   minutes). Details and limits: [full text](docs/linux-port/internals.md#is-it-safe-full-text).
 
@@ -116,9 +118,9 @@ and [docs/api.md](docs/api.md). Two-way audio: [docs/two-way-audio.md](docs/two-
 
 ## Limits, and what is not included
 
-- **HTTP by default**, HTTPS optional (off by default, self-signed certificate: the browser warns once). Either way,
-  use the camera on your own network and never forward its ports from the internet. A
-  [reverse proxy](docs/linux-port/internals.md#https-with-a-reverse-proxy) in front still works.
+- **HTTPS on by default** (self-signed certificate: the browser warns once, downloadable from *Diagnostics*); plain
+  HTTP on port 80 remains available. Either way, use the camera on your own network and never forward its ports from
+  the internet. A [reverse proxy](docs/linux-port/internals.md#https-with-a-reverse-proxy) in front still works.
 - No VPN on the camera, and only the 1080p or 720p main stream and the 640x360 sub-stream (no other sizes).
 - Only one hardware variant is officially validated so far (JX-F23 sensor, RTL8188FU Wi-Fi, 8 MiB flash):
   [hardware variants](docs/hardware-variants.md).

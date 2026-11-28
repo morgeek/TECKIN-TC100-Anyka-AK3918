@@ -217,11 +217,20 @@ Branch `upgrade-3.2` (docs/linux-port/upgrade-3.2/README.md), not `main`. Every 
 `tc100-linux66-cma16-kernel` of a run on `upgrade-3.2`); nothing is written to the flash, U-Boot and its environment are
 not touched, the way back is a power cycle (the flash firmware boots). Flash writes of this branch wait for the owner.
 
-### UP321-HTTPS Native low-CPU HTTPS reverse proxy (`tc100-httpsd`, branch `upgrade-3.2.1`, `[up321-https]`, off by default: `HTTPS=0`) — `to test` (SD / flash)
+### UP321-HTTPS Native low-CPU HTTPS reverse proxy (`tc100-httpsd`, branch `upgrade-3.2.1`, `[up321-https]`, on by default: `HTTPS=1`) — `passed 2026-11-28` (IPCAM1 5-min soak; default switched to `HTTPS=1`)
 - **What / notes:** [upgrade-3.2/https.md](upgrade-3.2/https.md): `tc100-httpsd` (`src/httpsd/tc100_httpsd.c`) on `:443 -> 127.0.0.1:80` using Mbed TLS 3.6.7 (ChaCha20-Poly1305 + X25519 preferred, TLS session tickets + 32-entry cache, HTTP/1.1 Keep-Alive + chunked CGI wrapping, `HTTPSD_MAX_HS=2`, `nice(+5)`, drops root to `tc100net` 1002:1002), persistent ECDSA P-256 cert (`/mnt/config/https-cert.pem`), `cgi-bin/httpscert.cgi` button in Diagnostics.
 - **Switch:** `HTTPS=0` in `/mnt/config/boot.conf` (and `sh /mnt/controlscripts/https-server stop`).
-- **Test:** Boot `3.2.1-rc1`, switch HTTPS on (Services, or `HTTPS=1`; off by default since the CI fix of 2026-11-28), verify `ps` shows `tc100-httpsd` under `tc100net` (`1002`), open `https://<ip>/` for 5 min while RTSP H.265 streams, check `scripts/cpu-profile.sh 60`, verify `/tmp/logs/tc100_rtsp.log` shows 0 drops / 0 NR3D overflow, and download `HTTPS Cert (.pem)` from Diagnostics.
+- **Test:** Boot `3.2.1-rc1`, verify `ps` shows `tc100-httpsd` under `tc100net` (`1002`), open `https://<ip>/` for 5 min while RTSP H.265 streams, check `scripts/cpu-profile.sh 60`, verify `/tmp/logs/tc100_rtsp.log` shows 0 drops / 0 NR3D overflow, and download `HTTPS Cert (.pem)` from Diagnostics.
 - **Pass:** Web UI loads and polls smoothly over HTTPS on one reused TLS connection, CPU headroom stays healthy, RTSP uninterrupted, `https-key.pem` stays mode `0600`.
+- **2026-11-28 17:20 UTC, IPCAM1 (`.24`, `3.2.1-rc1`, Linux `6.6.163+`) 5-minute live soak — PASS (`HTTPS=1` made default):**
+  - `tc100-httpsd` (`PID 8528`, `tc100net` `1002:1002`, `nice=5`, `max=4`, `lockout=1`) vs live RTSP H.265 stream (`2 clients`):
+    `301.2 s`, `150` requests (1 req / 2 s), `0` errors, `ka_reuses=149`, `reconnects=0`, TLS session resumption `4/4`
+    (`full_hs 175.3 ms` -> `resume 12.5–27.8 ms`), latency `min 7.8 / median 11.6 / p95 86.1 / max 97.6 ms`, TLS 1.1 rejected,
+    SAN verified for `192.168.77.24`, cipher `ECDHE-ECDSA-CHACHA20-POLY1305`.
+  - Mid-soak `scripts/cpu-profile.sh 60`: `busy 19 % of one core` (`tc100_rtsp` `11.6 %`, **`tc100-httpsd` `0.2 %`**,
+    `httpfront` `0.1 %`); PSS `855 -> 1099 kB`; `MemAvailable` `16.3–17.0 MB`; `nr3d_overflow=0`, `dropped=0`, `pic_fail=0`,
+    `cap_stall=0`, `dmesg` unchanged (`169` lines, 0 errors); `httpscert.cgi` returns PEM cert (`https-key.pem` `0600`).
+  - Enabled permanently on IPCAM1 (`.24`) via `svc_set https-server 1` and switched to `HTTPS=1` by default on `main`.
 - **2026-11-28 16:30, IPCAM1 on 3.2.1-rc1 from the flash** (owner's browser update from 3.2.0-rc4; update tar md5
   043e021b39980fe35b72d7754e64f1c0, build of fdaf6dc), uptime 23 min, counters 0:
   - **Settings carry-over: PASS.** Against the 89-file record taken before the rc4 update: 82 identical, 6 runtime files

@@ -80,10 +80,9 @@ health()
 start()
 {
   _en="$(bc HTTPS)"
-  # off unless switched on (owner 2026-11-28: HTTPS off by default; an absent key, a 3.0 boot.conf, is off too)
+  # on unless switched off (owner 2026-11-28, validated 5-min soak: 0.2% CPU / ~1 MB PSS; absent key is on too)
   case "$_en" in
-    1|yes|on|true) ;;
-    *) echo "$SERVICE_NAME: disabled in boot.conf (HTTPS=${_en:-unset})"; return 0 ;;
+    0|no|off|false) echo "$SERVICE_NAME: disabled in boot.conf (HTTPS=$_en)"; return 0 ;;
   esac
 
   [ -x "$BIN" ] || { echo "$SERVICE_NAME: binary missing ($BIN)" >&2; return 1; }

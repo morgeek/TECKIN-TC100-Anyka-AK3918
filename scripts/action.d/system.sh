@@ -606,7 +606,7 @@
       _sec_ckeys="${TC100_USER_KEYS:-/mnt/config/update-keys}"
       _sec_cert="${HTTPS_CERT_FILE:-/mnt/config/https-cert.pem}"
       _sec_flash="${TC100_FLASHMODE_FILE:-/tmp/flashmode}"
-      _sec_pd=1; _sec_req=0; _sec_https=0; _sec_hport=443
+      _sec_pd=1; _sec_req=0; _sec_https=1; _sec_hport=443
       if [ -r "$_sec_cfg" ]; then
         # the privilege-drop switch has one reader, privdrop_enabled of scripts/secret-modes.sh (tests/test_privdrop.py)
         _sec_sm="${TC100_SECRET_MODES:-/mnt/scripts/secret-modes.sh}"
@@ -614,7 +614,7 @@
         _sv=$(sed -n "s/^[[:space:]]*UPDATE_REQUIRE_SIG=[\"']\{0,1\}\([^\"' 	#]*\).*\$/\1/p" "$_sec_cfg" 2>/dev/null | tail -n 1)
         case "$_sv" in ''|0|no|off|false) _sec_req=0 ;; *) _sec_req=1 ;; esac
         _sv=$(sed -n "s/^[[:space:]]*HTTPS=[\"']\{0,1\}\([^\"' 	#]*\).*\$/\1/p" "$_sec_cfg" 2>/dev/null | tail -n 1)
-        case "$_sv" in 1|yes|on|true) _sec_https=1 ;; esac
+        case "$_sv" in 0|no|off|false) _sec_https=0 ;; esac
         _sv=$(sed -n "s/^[[:space:]]*HTTPS_PORT=[\"']\{0,1\}\([^\"' 	#]*\).*\$/\1/p" "$_sec_cfg" 2>/dev/null | tail -n 1)
         case "$_sv" in ''|*[!0-9]*) ;; *) [ "$_sv" -ge 1 ] && [ "$_sv" -le 65535 ] && _sec_hport="$_sv" ;; esac
       fi

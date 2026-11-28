@@ -562,7 +562,7 @@ class Regressions(unittest.TestCase):
 
     def test_camera_https_only_through_httpsd(self):
         # The web server itself serves plain HTTP on port 80 only. Since 3.2.1 (owner, 2026-11-28) the camera may serve
-        # HTTPS, but only through tc100-httpsd (controlscripts/https-server, off by default: HTTPS=0) and the read-only
+        # HTTPS, but only through tc100-httpsd (controlscripts/https-server, on by default: HTTPS=1) and the read-only
         # security_status of the web UI: those two are the only places allowed to name port 443. No script builds an
         # https:// URL to the camera itself, and the 2.x HTTPS keys stay gone.
         # Outgoing https:// to third parties (ntfy, GitHub, Telegram, webhooks) is client TLS and allowed.
