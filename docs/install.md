@@ -17,6 +17,9 @@ Contents: [1. What you need](#1-what-you-need) · [2. Download and prepare the c
 
 ## 1. What you need
 
+- **Step 0 (recommended if unsure of your camera variant):** run `tc100-<version>-inventory.zip` first (about 2 minutes,
+  100 % read-only: writes `tc100-inventory.txt` to the card without modifying the camera) and open a *Hardware inventory*
+  issue if it is not yet supported.
 - A **TECKIN TC100** (TECKIN Click) camera. Only one hardware variant is known so far
   ([hardware variants](hardware-variants.md)). The card checks the camera first and writes nothing to a camera it does not
   recognise.
@@ -72,16 +75,17 @@ Not sure the camera is supported? Use `tc100-<version>-inventory.zip` instead (s
 
 ## 4. Setup wizard and password
 
-1. Open **http://tc100/** in a browser on the same network. If that does not work, use the camera's address from your
-   router's device list; it is also written in `tc100-3/ADRESSE.txt` on the card.
+1. Open **https://tc100/** (HTTPS is enabled by default since 3.2.1: accept the browser's self-signed certificate warning
+   once, or use plain `http://tc100/`). If that does not work, use the camera's address from your router's device list;
+   it is also written in `tc100-3/ADRESSE.txt` on the card.
 2. Sign in as user `root`. The **default password is public and is given in the first file of the zip**
    (`00-LISEZ-MOI-READ-ME.txt`) and in the release notes (in SD trial mode on a camera already running 3.0.x, the
    card uses this default password until changed, not the flash password).
 3. The **setup wizard** starts. Its steps:
    - **Language and Wi-Fi**: keep the current Wi-Fi or give another network.
    - **Integration profile**: *Standalone*, or *Frigate + Home Assistant* (recommended if you use them).
-   - **Camera password**: **choose your own password** (one password for the web page, RTSP, FTP and telnet; at least 4
-     characters, no spaces or quotes). Leaving it empty keeps the public default: do not.
+   - **Camera password**: **choose your own password** (one password for the web page, RTSP, FTP and ssh; at least 4
+     characters, no spaces or quotes). Leaving it empty or keeping `pass` is refused by the wizard guard.
    - **Frigate and Home Assistant** (only with that profile): MQTT broker address, port, optional user and password,
      optional Frigate address.
    - **Recording on the SD card**: when Frigate stops receiving the video (recommended), always, or off.
@@ -109,6 +113,8 @@ wizard later (*Restart setup wizard* in Settings).
   set the `FRIGATE_RTSP_PASSWORD` variable in Frigate's environment. Give every camera its own name (Settings → Network →
   Hostname).
 - **Home Assistant:** with the MQTT profile, the camera appears by itself through MQTT discovery.
+- **ONVIF (UniFi Protect, Synology, Blue Iris, go2rtc...):** turn ONVIF on in *Settings → Services*, then add the
+  camera using `CAMERA-IP`, ONVIF port `8081`, user `root` and your password (verified with UniFi Protect).
 
 **If not:** no picture in VLC: check the address, the password, and that the camera and the computer are on the same
 network. A slow page for a few seconds is normal on this single-core camera. More in [troubleshooting](#8-troubleshooting).
@@ -119,8 +125,8 @@ network. A slow page for a few seconds is normal on this single-core camera. Mor
 not possible**. Installing writes it into the camera's own memory: the camera then runs without the card (the card is
 only for recordings) and updates from the web page.
 
-**What is written, and what never is.** Written: the kernel, the free system, a copy of the camera's own libraries
-(taken from your camera, never published), and the settings area. **Never written:** the bootloader (U-Boot), the radio
+**What is written, and what never is.** Written: the kernel, the free system, this camera's small sensor tuning file
+(`isp.conf`, ~12 KB, taken from your camera; no proprietary vendor libraries are copied or needed), and the settings area. **Never written:** the bootloader (U-Boot), the radio
 data (`mac`). Each part is saved to the card first and read back after writing.
 
 **How to install:**
@@ -170,7 +176,7 @@ match your camera, and the bootloader is never touched.
 
 | Problem | What to do |
 |---|---|
-| **Camera not found on the network** | Wait 15 minutes the first time. Try `http://tc100/`, then the address from your router's device list or `tc100-3/ADRESSE.txt` on the card. Browsers or networks that do not resolve names: use the IP address. |
+| **Camera not found on the network** | Wait 15 minutes the first time. Try `https://tc100/` (accept the self-signed certificate warning once) or `http://tc100/`, then the address from your router's device list or `tc100-3/ADRESSE.txt` on the card. Browsers or networks that do not resolve names: use the IP address. |
 | **Wi-Fi does not connect** | Check `wifi.txt` (two lines, exact spelling; an invalid file is renamed `wifi-invalid.txt` with the reason). After 10 minutes without Wi-Fi, or with the reset button held 3 to 7 seconds, the camera opens its own **rescue Wi-Fi** `TC100-<MAC>` (its default password is in `00-LISEZ-MOI-READ-ME.txt`). Join it and open `http://10.42.0.1/` to enter your network. Settings → Network also has a country setting for Wi-Fi rules. |
 | **Nothing happens at the first start, no blue LED** | Files not at the root of the card, or card not FAT32. |
 | **Red LED on** | Read `tc100-3/STATUS.txt` on the card. Details in steps 3 and 6. |
