@@ -84,6 +84,38 @@ static void test_resp_rewriting(void)
 	assert(rl > 0 && bm == HTTPSD_BODY_CLOSE);
 	out[rl] = 0;
 	assert(strstr(out, "Connection: close\r\n") != NULL);
+
+	/* BusyBox CGI bare-LF headers after CRLF status line (currentpic.cgi / state.cgi) */
+	const char *r_bb = "HTTP/1.1 200 OK\r\nContent-type: image/jpeg\nCache-Control: no-store\n\n\xff\xd8\xff\xe0";
+	hl = httpsd_parse_resp(r_bb, strlen(r_bb), &rp);
+	assert(hl == 67 && rp.status == 200 && !rp.has_cl);
+	rl = httpsd_rewrite_resp(r_bb, (size_t)hl, 0, 1, &rp, out, sizeof out, &bm);
+	assert(rl > 0 && bm == HTTPSD_BODY_CHUNKED_OUT);
+	out[rl] = 0;
+	assert(strstr(out, "Content-type: image/jpeg\r\n") != NULL);
+	assert(strstr(out, "Cache-Control: no-store\r\n") != NULL);
+	assert(strstr(out, "Transfer-Encoding: chunked\r\n") != NULL);
+	for (int k = 0; k < rl; k++) {
+		if (out[k] == '\n') assert(k > 0 && out[k - 1] == '\r');
+	}
+
+	/* All-LF 503 response and incomplete LF header */
+	const char *r_503 = "HTTP/1.0 503 Service Unavailable\nContent-type: text/plain\n\nno picture yet";
+	hl = httpsd_parse_resp(r_503, strlen(r_503), &rp);
+	assert(hl == 59 && rp.status == 503);
+	rl = httpsd_rewrite_resp(r_503, (size_t)hl, 0, 1, &rp, out, sizeof out, &bm);
+	assert(rl > 0 && strncmp(out, "HTTP/1.1 503 Service Unavailable\r\nContent-type: text/plain\r\n", 60) == 0);
+
+	const char *r_lf_cl = "HTTP/1.0 200 OK\nContent-Length: 5\nConnection: close\n\nhello";
+	hl = httpsd_parse_resp(r_lf_cl, strlen(r_lf_cl), &rp);
+	assert(hl == 53 && rp.status == 200 && rp.has_cl && rp.content_length == 5);
+	rl = httpsd_rewrite_resp(r_lf_cl, (size_t)hl, 0, 1, &rp, out, sizeof out, &bm);
+	assert(rl > 0 && bm == HTTPSD_BODY_CL);
+	out[rl] = 0;
+	assert(strstr(out, "Connection: keep-alive\r\n") != NULL);
+	assert(strstr(out, "Connection: close") == NULL);
+
+	assert(httpsd_parse_resp("HTTP/1.1 200 OK\r\nContent-type: image/jpeg\n", 42, &rp) == 0);
 }
 
 static void test_acl_and_lockout_and_san(void)

@@ -46,6 +46,11 @@ class BackendHandler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(b'HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n{"ok":true}')
             self.wfile.flush()
             self.close_connection = True
+        elif self.path == '/cgi-bin/currentpic.cgi':
+            # BusyBox httpd CGI emits bare LF headers after the status line
+            self.wfile.write(b'HTTP/1.1 200 OK\r\nContent-type: image/jpeg\nCache-Control: no-store\n\n\xff\xd8\xff\xe0FAKEJPEG')
+            self.wfile.flush()
+            self.close_connection = True
         else:
             self.send_response(404)
             self.send_header('Content-Length', '0')
@@ -174,6 +179,13 @@ class HttpsdInteropTests(unittest.TestCase):
                 self.assertEqual(hdrs2.get('transfer-encoding'), 'chunked')
                 self.assertEqual(hdrs2.get('connection'), 'keep-alive')
                 self.assertEqual(body2, b'{"ok":true}')
+
+                s.sendall(b'GET /cgi-bin/currentpic.cgi HTTP/1.1\r\nHost: camtest.local\r\n\r\n')
+                st2b, hdrs2b, body2b = read_http_response(s)
+                self.assertEqual(st2b, 200)
+                self.assertEqual(hdrs2b.get('content-type'), 'image/jpeg')
+                self.assertEqual(hdrs2b.get('transfer-encoding'), 'chunked')
+                self.assertEqual(body2b, b'\xff\xd8\xff\xe0FAKEJPEG')
 
                 payload = b'key=value&action=save'
                 s.sendall(

@@ -108,6 +108,23 @@ static inline int httpsd_find_hdr_end(const char *buf, size_t len)
 	return 0;
 }
 
+/* BusyBox httpd CGI scripts emit bare LF headers (\n and \n\n) after the status line. */
+static inline int httpsd_find_resp_hdr_end(const char *buf, size_t len)
+{
+	size_t i = 0;
+	size_t scan = len < HTTPSD_MAX_HDR ? len : HTTPSD_MAX_HDR;
+
+	while (i < scan) {
+		size_t ls = i;
+
+		while (i < scan && buf[i] != '\n') i++;
+		if (i >= scan) return 0;
+		if (i == ls || (i == ls + 1 && buf[ls] == '\r')) return (int)(i + 1);
+		i++;
+	}
+	return 0;
+}
+
 static inline int httpsd_parse_u32_ipv4(const char *s, size_t len, uint32_t *out)
 {
 	uint32_t v = 0;
@@ -290,16 +307,19 @@ static inline int httpsd_rewrite_req(const char *buf, size_t hdr_len, const char
 static inline int httpsd_parse_resp(const char *buf, size_t len, struct httpsd_resp *resp)
 {
 	int hdr_end;
-	size_t pos = 0, lend, i;
+	size_t pos = 0, lend, next, i;
 
 	memset(resp, 0, sizeof *resp);
 	if (!buf) return -1;
-	hdr_end = httpsd_find_hdr_end(buf, len);
+	hdr_end = httpsd_find_resp_hdr_end(buf, len);
 	if (!hdr_end) return (len >= HTTPSD_MAX_HDR) ? -1 : 0;
 
-	for (lend = 0; lend + 1 < (size_t)hdr_end; lend++) {
-		if (buf[lend] == '\r' && buf[lend + 1] == '\n') break;
+	for (lend = 0; lend < (size_t)hdr_end; lend++) {
+		if (buf[lend] == '\n') break;
 	}
+	if (lend >= (size_t)hdr_end) return -1;
+	next = lend + 1;
+	if (lend > 0 && buf[lend - 1] == '\r') lend--;
 	if (lend < 12 || memcmp(buf, "HTTP/1.", 7) != 0 || (buf[7] != '0' && buf[7] != '1') || buf[8] != ' ')
 		return -1;
 	if (buf[9] < '1' || buf[9] > '5' || buf[10] < '0' || buf[10] > '9' || buf[11] < '0' || buf[11] > '9')
@@ -307,13 +327,16 @@ static inline int httpsd_parse_resp(const char *buf, size_t len, struct httpsd_r
 	if (lend > 12 && buf[12] != ' ') return -1;
 	resp->status = (buf[9] - '0') * 100 + (buf[10] - '0') * 10 + (buf[11] - '0');
 
-	pos = lend + 2;
-	while (pos + 2 < (size_t)hdr_end) {
+	pos = next;
+	while (pos < (size_t)hdr_end) {
 		size_t colon = 0, vstart, vend;
 
-		for (lend = pos; lend + 1 < (size_t)hdr_end; lend++) {
-			if (buf[lend] == '\r' && buf[lend + 1] == '\n') break;
+		for (lend = pos; lend < (size_t)hdr_end; lend++) {
+			if (buf[lend] == '\n') break;
 		}
+		if (lend >= (size_t)hdr_end) break;
+		next = lend + 1;
+		if (lend > pos && buf[lend - 1] == '\r') lend--;
 		if (lend == pos) break;
 		for (i = pos; i < lend; i++) if (buf[i] == ':') { colon = i; break; }
 		if (colon > pos) {
@@ -338,7 +361,7 @@ static inline int httpsd_parse_resp(const char *buf, size_t len, struct httpsd_r
 				resp->conn_close = 1;
 			}
 		}
-		pos = lend + 2;
+		pos = next;
 	}
 	return hdr_end;
 }
@@ -346,12 +369,12 @@ static inline int httpsd_parse_resp(const char *buf, size_t len, struct httpsd_r
 static inline int httpsd_rewrite_resp(const char *buf, size_t hdr_len, int req_is_head, int client_keepalive,
 				      const struct httpsd_resp *resp, char *out, size_t out_cap, int *body_mode)
 {
-	size_t pos = 0, op = 0, lend;
+	size_t pos = 0, op = 0, lend, next;
 	int no_body;
 	char tail[160];
 	int tlen, bm;
 
-	if (!buf || hdr_len < 16 || !resp || !out || !body_mode) return -1;
+	if (!buf || hdr_len < 14 || !resp || !out || !body_mode) return -1;
 	no_body = req_is_head || (resp->status >= 100 && resp->status < 200) || resp->status == 204 || resp->status == 304;
 	if (no_body) bm = HTTPSD_BODY_NONE;
 	else if (resp->has_cl) bm = HTTPSD_BODY_CL;
@@ -359,33 +382,43 @@ static inline int httpsd_rewrite_resp(const char *buf, size_t hdr_len, int req_i
 	else bm = HTTPSD_BODY_CLOSE;
 	*body_mode = bm;
 
-	for (lend = 0; lend + 1 < hdr_len; lend++) {
-		if (buf[lend] == '\r' && buf[lend + 1] == '\n') break;
+	for (lend = 0; lend < hdr_len; lend++) {
+		if (buf[lend] == '\n') break;
 	}
+	if (lend >= hdr_len) return -1;
+	next = lend + 1;
+	if (lend > 0 && buf[lend - 1] == '\r') lend--;
 	if (lend < 12 || lend + 2 > out_cap) return -1;
-	memcpy(out, buf, lend + 2);
+	memcpy(out, buf, lend);
 	out[7] = '1'; /* upgrade status line to HTTP/1.1 for persistent connections + chunked */
+	out[lend] = '\r';
+	out[lend + 1] = '\n';
 	op = lend + 2;
-	pos = lend + 2;
+	pos = next;
 
-	while (pos + 2 < hdr_len) {
+	while (pos < hdr_len) {
 		size_t colon = 0, i;
 
-		for (lend = pos; lend + 1 < hdr_len; lend++) {
-			if (buf[lend] == '\r' && buf[lend + 1] == '\n') break;
+		for (lend = pos; lend < hdr_len; lend++) {
+			if (buf[lend] == '\n') break;
 		}
-		if (lend == pos || lend + 2 > hdr_len) break;
+		if (lend >= hdr_len) break;
+		next = lend + 1;
+		if (lend > pos && buf[lend - 1] == '\r') lend--;
+		if (lend == pos) break;
 		for (i = pos; i < lend; i++) if (buf[i] == ':') { colon = i; break; }
 		if (colon > pos &&
 		    !httpsd_ieq_n(buf + pos, colon - pos, "Connection") &&
 		    !httpsd_ieq_n(buf + pos, colon - pos, "Keep-Alive") &&
 		    !httpsd_ieq_n(buf + pos, colon - pos, "Proxy-Connection")) {
-			size_t line_n = lend - pos + 2;
-			if (op + line_n >= out_cap) return -1;
+			size_t line_n = lend - pos;
+			if (op + line_n + 2 >= out_cap) return -1;
 			memcpy(out + op, buf + pos, line_n);
-			op += line_n;
+			out[op + line_n] = '\r';
+			out[op + line_n + 1] = '\n';
+			op += line_n + 2;
 		}
-		pos = lend + 2;
+		pos = next;
 	}
 
 	if (bm == HTTPSD_BODY_CHUNKED_OUT) {
