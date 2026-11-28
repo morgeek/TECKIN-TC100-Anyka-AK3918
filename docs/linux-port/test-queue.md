@@ -258,6 +258,13 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
     - **The one FAIL, `B1-ONVIF pwd-file`: `user.pwd mode -rw-r-----`, a false failure of the bench.** 0640 root:1001
       (`tc100svc`) is what `secret-modes.sh` gives it on purpose when the privilege drop is on (ONVIF reads it after
       giving up root). **Bench to fix:** accept 0600, or 0640 with group 1001 when the drop is on.
+  - **2026-11-28 18:03-18:09, owner's web session over HTTPS (HTTPS switched on by the owner in Services at 17:48),
+    CPU sampled every 10 s on the camera for 5 min:** 8 windows with TLS clients (1-2 connections), `tc100-httpsd` at
+    0-3 % CPU (peak 3 %), RSS 1.8-1.9 MB, system idle 65 % on average, `tc100_rtsp` 10-15 %, capture steady at the
+    frame rate (50 per 5 s at 10 fps by day). **Light, as designed.** Chrome sent the owner back to `http://` from its
+    address history (the camera's redirect is relative `/index.html`): type the full `https://` address once.
+    During the session the owner saved `RTSP_SUBSTREAM=0` and `IDLE_FPS=0` on purpose (confirmed): the video server
+    restarted with `-s 0` (every RTSP path serves the main stream), counters `starts=2`, `exit3=0`.
 
 ### UP32-KERNEL Kernel 6.6.0 -> 6.6.163, the 25 patches rebased (`[up-kernel]`) — `to test` (one camera, SD, 24 h)
 - **What / notes:** [upgrade-3.2/kernel.md](upgrade-3.2/kernel.md) (patch by patch, config diff, `oipc.img` 1,814,552
