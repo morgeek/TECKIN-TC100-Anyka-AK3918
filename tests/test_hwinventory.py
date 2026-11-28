@@ -35,9 +35,9 @@ mtd8: 00009000 00001000 "cfgb"
 ENV = b'\x12\x34\x56\x78' + b'bootcmd=run boot_normal\0ethaddr=00:11:22:33:44:55\0serverip=192.168.1.1\0bootdelay=1\0\0'
 
 
-def tree(d, kernel, mtd, modules, usb=('0bda', 'f179'), jedec=None, partname=None, dmesg=None):
+def tree(d, kernel, mtd, modules, usb=('0bda', 'f179'), jedec=None, partname=None, dmesg=None, env_bytes=ENV, uboot_bytes=None):
     d = Path(d)
-    for p in ('proc/sys/kernel', 'sys/bus/usb/devices/usb1', 'sys/bus/usb/devices/1-1', 'dev', 'bin'):
+    for p in ('proc/sys/kernel', 'sys/bus/usb/devices/usb1', 'dev', 'bin'):
         (d / p).mkdir(parents=True, exist_ok=True)
     (d / 'proc/sys/kernel/osrelease').write_text(kernel + '\n')
     (d / 'proc/mtd').write_text(mtd)
@@ -47,8 +47,10 @@ def tree(d, kernel, mtd, modules, usb=('0bda', 'f179'), jedec=None, partname=Non
     (d / 'proc/modules').write_text(''.join(m + ' 1 0 - Live 0x0\n' for m in modules))
     (d / 'sys/bus/usb/devices/usb1/idVendor').write_text('1d6b\n')
     (d / 'sys/bus/usb/devices/usb1/bDeviceClass').write_text('09\n')
-    (d / 'sys/bus/usb/devices/1-1/idVendor').write_text(usb[0] + '\n')
-    (d / 'sys/bus/usb/devices/1-1/idProduct').write_text(usb[1] + '\n')
+    if usb is not None:
+        (d / 'sys/bus/usb/devices/1-1').mkdir(parents=True, exist_ok=True)
+        (d / 'sys/bus/usb/devices/1-1/idVendor').write_text(usb[0] + '\n')
+        (d / 'sys/bus/usb/devices/1-1/idProduct').write_text(usb[1] + '\n')
     if jedec or partname:
         n = d / 'sys/bus/spi/devices/spi0.0/spi-nor'
         n.mkdir(parents=True)
@@ -56,10 +58,11 @@ def tree(d, kernel, mtd, modules, usb=('0bda', 'f179'), jedec=None, partname=Non
             (n / 'jedec_id').write_text(jedec + '\n')
         if partname:
             (n / 'partname').write_text(partname + '\n')
+    ub_default = b'U-Boot 2013.10.0-AK_V3.0.05 (Aug 10 2020)\0'
     for i, line in enumerate(l for l in mtd.splitlines() if l.startswith('mtd')):
         size = int(line.split()[1], 16)
         name = line.split('"')[1].lower()
-        data = ENV if name == 'env' else (b'U-Boot 2013.10.0-AK_V3.0.05 (Aug 10 2020)\0' if name in ('spi0.0', 'boot') else b'')
+        data = env_bytes if name == 'env' else ((uboot_bytes if uboot_bytes is not None else ub_default) if name in ('spi0.0', 'boot') else b'')
         (d / 'dev' / f'mtd{i}').write_bytes(data + b'\xff' * (min(size, 0x40000) - len(data)))
     # dmesg: a stand-in on the PATH (the 3.0 kernel logs the sensor id)
     (d / 'bin/dmesg').write_text('#!/bin/sh\n' + ''.join(f"echo '{l}'\n" for l in (dmesg or [])))
@@ -101,6 +104,7 @@ class Inventory(unittest.TestCase):
             self.assertEqual(k['wifi_driver'], '8188fu')
             self.assertEqual(k['sensor_module'], 'sensor_f22+f23+f28+f35+f37_mipi')
             self.assertEqual(k['ram_kb'], '33384')
+            self.assertEqual(k['env_format'], 'std4')
             self.assertEqual(k['env_bootcmd'], 'run boot_normal')
             self.assertTrue(k['uboot_version'].startswith('U-Boot 2013.10.0'))
             self.assertRegex(k['uboot_md5'], r'^[0-9a-f]{32}$')
@@ -137,6 +141,48 @@ class Inventory(unittest.TestCase):
             self.assertEqual(rc, 1, change)
             self.assertTrue(msg.startswith('unknown:'), msg)
         self.assertEqual(hwcheck('wifi_usb=0bda:f179\nflash_size=8388608\n')[0], 1)	# sensor not identified
+
+    def test_anyka8_env_and_binary_uboot_version(self):
+        anyka_env = b'\xff\xff\xff\xff\xaa\xbb\xcc\xdd' + b'bootcmd=run boot_normal\0ethaddr=00:11:22:33:44:55\0bootdelay=1\0\0'
+        ub_bin = b'\x00\xff\x01U-Boot 2013.10.0-AK_V3.0.05 (Jul 02 2020 - 13:38:53)\x00\xff'
+        with tempfile.TemporaryDirectory() as t:
+            d = tree(t, '3.4.35', STOCK_MTD, ['8188fu', 'akcamera', 'sensor_f22+f23+f28+f35+f37_mipi'],
+                     env_bytes=anyka_env, uboot_bytes=ub_bin)
+            out = run_inventory(d)
+            k = kv(out)
+            self.assertEqual(k['env_format'], 'anyka8')
+            self.assertEqual(k['env_bootcmd'], 'run boot_normal')
+            self.assertEqual(k['uboot_version'], 'U-Boot 2013.10.0-AK_V3.0.05 (Jul 02 2020 - 13:38:53)')
+            self.assertIn('ethaddr=<hidden>', out)
+            self.assertIn('bootdelay=1', out)
+            self.assertNotIn('00:11:22:33:44:55', out)
+
+    def test_empty_env_detected(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = tree(t, '3.4.35', STOCK_MTD, ['8188fu', 'akcamera', 'sensor_f22+f23+f28+f35+f37_mipi'], env_bytes=b'')
+            k = kv(run_inventory(d))
+            self.assertEqual(k['env_format'], 'empty')
+            self.assertEqual(k['env_bootcmd'], 'unknown')
+
+    def test_stock_wifi_driver_fallback_guarded(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = tree(t, '3.4.35', STOCK_MTD, ['8188fu', 'akcamera', 'sensor_f22+f23+f28+f35+f37_mipi'], usb=None)
+            out = run_inventory(d)
+            k = kv(out)
+            self.assertEqual(k['wifi_usb'], 'unknown')
+            self.assertEqual(k['wifi_driver'], '8188fu')
+            self.assertEqual(hwcheck(out), (0, 'board=tc100-f23-rtl8188fu'))
+            self.assertEqual(hwcheck(out, strict=True)[0], 1)
+
+        # wrong stock module refused
+        base = 'firmware=stock\nkernel=3.4.35\nsensor_module=sensor_f22+f23+f28+f35+f37_mipi\nwifi_usb=unknown\nflash_size=8388608\n'
+        self.assertEqual(hwcheck(base + 'wifi_driver=8188eu\n')[0], 1)
+        # TS100 (w25q64) still refused even with 8188fu fallback
+        self.assertEqual(hwcheck(base + 'wifi_driver=8188fu\nflash_name=w25q64\n')[0], 1)
+        # Linux 6.6 never falls back to wifi_driver
+        self.assertEqual(hwcheck('firmware=3.0 3.2.1\nkernel=6.6.163\nsensor_id=0xf23\nwifi_usb=unknown\nwifi_driver=8188fu\nflash_size=8388608\nflash_jedec=207017\nflash_name=xm25qh64a\n')[0], 1)
+        # Wrong USB ID still refused even if wifi_driver=8188fu
+        self.assertEqual(hwcheck('firmware=stock\nkernel=3.4.35\nsensor_module=sensor_f22+f23+f28+f35+f37_mipi\nwifi_usb=0bda:8179\nwifi_driver=8188fu\nflash_size=8388608\n')[0], 1)
 
     def test_hooks_check_before_writing(self):
         hook = (ROOT / 'v3/install/stock-hook.sh').read_text()
