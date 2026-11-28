@@ -17,7 +17,15 @@ in `v3/install/RELEASE-NOTES.md`.
   `security_status`; `HTTPS=0` (or toggling *Services → HTTPS*) turns it off. The camera serves HTTPS only through
   `tc100-httpsd` (`test_camera_https_only_through_httpsd`).
 - **Repository cleanup & README update (2026-11-28):** removed obsolete unreferenced Bulma fixture
-  (`tests/fixtures/bulma-classes-used.txt`), updated `README.md` and guides to reflect 3.2.1 with HTTPS enabled by default.
+  (`tests/fixtures/bulma-classes-used.txt`), refreshed `docs/known-issues.md`, updated `README.md` and guides to
+  reflect 3.2.1 with HTTPS enabled by default.
+- **ETSI EN 303 645 hardening & release signing (`[up321-sec]`):**
+  - Added owner Ed25519 public key `v3/install/update-keys/b0b2065e.pub` (verified on both IPCAM1 `.24` and IPCAM2 `.11`).
+  - `wizard.cgi` (`SEC-8`): exposes `default_password`, blocks literal `pass`, and requires a new password while the
+    default `pass` is still active.
+  - `factory_reset` (`ETSI 5.11`, POST + CSRF in `action.cgi` / `system.sh` + *Settings → Update & backup* card): wipes
+    settings, passwords, logs, presets and TLS certs with `confirm=RESET` and optional `keep_wifi=1`, while preserving
+    `update-keys/` and `UPDATE_REQUIRE_SIG`.
 - `https-server` on the Services fast path (`FAST_PIDFILE_SERVICES`, plain `PIDFILE=` line, pidfile-only status).
 - `security_status` reads the privilege-drop switch through `privdrop_enabled` (one reader of the switch).
 - `main` now carries 3.2 (`AGENTS.md`); the 3.0.x line is kept on the branch `3.0`.

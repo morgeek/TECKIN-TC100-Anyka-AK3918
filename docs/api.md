@@ -206,7 +206,7 @@ Since 2026-11-11 a GET (or HEAD) is answered only for the read commands `events_
 `wifi_rescue_info` and `wifi_scan`; any other command by GET gets `405 Method Not Allowed` (use POST with the token).
 
 **Rate limits:**
-- `reboot`, `shutdown`: 3 calls per 300 seconds
+- `reboot`, `shutdown`, `factory_reset`: 3 calls per 300 seconds
 - All other commands: 20 calls per 60 seconds
 
 **Exempt from CSRF** (read-only or safe): `showlog`, `get_ptt_vol`, `get_ptt_status`, `wifi_scan`, `wifi_get_ssid`
@@ -489,6 +489,17 @@ curl -X POST "http://root:pass@192.168.1.50/cgi-bin/action.cgi" \
   --data-urlencode "reboot_min=30" \
   --data-urlencode "reboot_dow=*"
 ```
+
+---
+
+### cmd=factory_reset
+
+POST-only (CSRF required, rate limit 3 calls / 300 s). Erases user settings, credentials, presets, restore points, logs, and TLS certificates on flash and schedules a reboot into the setup wizard (`ETSI EN 303 645` 5.11). Preserves `/mnt/config/update-keys/` and `UPDATE_REQUIRE_SIG`.
+
+| Parameter | Values | Description |
+|---|---|---|
+| `confirm` | `RESET` | Required confirmation string |
+| `keep_wifi` | `1` (default) / `0` | Keep `wpa_supplicant.conf` so the camera reconnects to Wi-Fi |
 
 ---
 

@@ -2,14 +2,11 @@
 
 Moved out of the README in 2.0.0. History of every fix: [CHANGELOG.md](../CHANGELOG.md).
 
-## 3.0 (Linux 6.6)
+## 3.2 (Linux 6.6.163 LTS)
 
-State as of 2026-11-27 (last release `3.0.1` of 2026-11-15; development head `3.0.2-rc8` on `main`, both test cameras on
-`3.0.2-rc7`, see [CHANGELOG.md](../CHANGELOG.md)): two cameras of the same variant;
+State as of 2026-11-28 (release `3.2.1` on `main`, both test cameras IPCAM1 and IPCAM2 on `3.2.1-rc1` flash with HTTPS active): two cameras of the same variant;
 details and results are in [linux-port/test-queue.md](linux-port/test-queue.md):
-- **Qualification status:** many core areas have passed real-camera checks on both devices, including flash boot,
-  V3 services, the free encoder, and short RTSP decoding checks. After the latest installs, the report records
-  12–15 hours without reboot, oops, or OOM. The planned seven-day soak was cancelled by the owner on 2026-11-09,
+- **Qualification status:** core areas are validated on both devices (Linux `6.6.163` LTS until Dec 2027, Buildroot `2025.02` + Mbed TLS `3.6.7` LTS until Mar 2027, native HTTPS `tc100-httpsd` on by default at ~0.2 % CPU / ~1 MB PSS, `PRIVDROP=1`, Ed25519 signing key `b0b2065e` installed, 22 PASS / 0 FAIL safe `recette.sh`, zero oops/drops/3D-NR overflows). The planned seven-day soak was cancelled by the owner on 2026-11-09,
   so it has no pass result.
 - **Free Video Encoder:** 100% free hardware encoder (`src/h265enc/freeenc.h`) built against `musl` with `libakuio`.
   No proprietary vendor `.so` libraries are loaded or stored in SPI flash. Supports H.265/H.264 at 1080p and 720p,
