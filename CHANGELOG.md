@@ -11,9 +11,13 @@ Final of the 3.2 work: 3.2.1-rc1 below, on top of the 3.2.0 summary and the 3.0.
 in `v3/install/RELEASE-NOTES.md`.
 
 ### Changed
-- **HTTPS off by default** (owner, 2026-11-28): `HTTPS=0` in `config/boot.conf.dist`, `SW_DEF=0` in
-  `scripts/service-switch.sh`, and an absent key (a 3.0 `boot.conf`) is off in `controlscripts/https-server` and in
-  `security_status`. The camera serves HTTPS only through `tc100-httpsd` (`test_camera_https_only_through_httpsd`).
+- **HTTPS enabled by default** (owner, 2026-11-28, following the 5-min soak on IPCAM1): `HTTPS=1` in
+  `config/boot.conf.dist`, `SW_DEF=1` in `scripts/service-switch.sh`, and an absent `HTTPS` key (such as an upgraded
+  3.0 `boot.conf`) starts `tc100-httpsd` in `controlscripts/https-server` and reports `https_enabled=1` in
+  `security_status`; `HTTPS=0` (or toggling *Services → HTTPS*) turns it off. The camera serves HTTPS only through
+  `tc100-httpsd` (`test_camera_https_only_through_httpsd`).
+- **Repository cleanup & README update (2026-11-28):** removed obsolete unreferenced Bulma fixture
+  (`tests/fixtures/bulma-classes-used.txt`), updated `README.md` and guides to reflect 3.2.1 with HTTPS enabled by default.
 - `https-server` on the Services fast path (`FAST_PIDFILE_SERVICES`, plain `PIDFILE=` line, pidfile-only status).
 - `security_status` reads the privilege-drop switch through `privdrop_enabled` (one reader of the switch).
 - `main` now carries 3.2 (`AGENTS.md`); the 3.0.x line is kept on the branch `3.0`.

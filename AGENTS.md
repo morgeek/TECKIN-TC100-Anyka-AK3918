@@ -64,7 +64,7 @@ hardware facts, test loop), then `docs/known-issues.md`.
 
 ## Where things are
 - `main` is 3.2 since 2026-11-28 (the owner merged `upgrade-3.2` and `upgrade-3.2.1`: kernel 6.6.163, Buildroot base,
-  PRIVDROP, signed updates, `tc100-httpsd` off by default). The 3.0.x line (3.0.2-rc8, kernel 6.6.0) is kept on the branch
+  PRIVDROP, signed updates, `tc100-httpsd` on by default). The 3.0.x line (3.0.2-rc8, kernel 6.6.0) is kept on the branch
   `3.0` for fixes only. The 2.x firmware (vendor kernel 3.4, lighttpd, `libtc100fix`, `src/flash`, `autorun.sh`) is on the
   branch `2.x`; do not bring its files back. Shared scripts still carry `[ -f /tmp/linux66 ]` branches from the time both
   lived here: the 3.0 side is the one that matters.

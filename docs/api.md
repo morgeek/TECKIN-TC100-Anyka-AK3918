@@ -1,6 +1,6 @@
 # TECKIN TC100 CGI API Reference
 
-**Base URL:** `http://192.168.1.50/cgi-bin/` (plain HTTP only: 3.0 has no TLS; put a reverse proxy in front if you need HTTPS)
+**Base URL:** `https://192.168.1.50/cgi-bin/` (HTTPS via `tc100-httpsd` on port 443, enabled by default since 3.2.1 with a self-signed certificate; plain HTTP on port 80 stays available, and `HTTPS=0` disables the proxy)
 
 **Authentication:** HTTP Basic Auth (busybox httpd, user `root`, the camera password) — default `root:pass`. With no camera password set yet (before the setup wizard) the pages are open.
 
