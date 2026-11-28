@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [3.2.1] - 2026-11-28 (main: `upgrade-3.2` and `upgrade-3.2.1` merged)
+
+Final of the 3.2 work: 3.2.1-rc1 below, on top of the 3.2.0 summary and the 3.0.2 test builds. User-facing summary
+in `v3/install/RELEASE-NOTES.md`.
+
+### Changed
+- **HTTPS off by default** (owner, 2026-11-28): `HTTPS=0` in `config/boot.conf.dist`, `SW_DEF=0` in
+  `scripts/service-switch.sh`, and an absent key (a 3.0 `boot.conf`) is off in `controlscripts/https-server` and in
+  `security_status`. The camera serves HTTPS only through `tc100-httpsd` (`test_camera_https_only_through_httpsd`).
+- `https-server` on the Services fast path (`FAST_PIDFILE_SERVICES`, plain `PIDFILE=` line, pidfile-only status).
+- `security_status` reads the privilege-drop switch through `privdrop_enabled` (one reader of the switch).
+- `main` now carries 3.2 (`AGENTS.md`); the 3.0.x line is kept on the branch `3.0`.
+
+### Fixed
+- `tc100-httpsd` build: `<host>.local` copied by length in `httpsd_http.h` (`-Werror=format-truncation`).
+- Tests: the audio test reads the `conf_audioin` arm itself (the joined span passed 128 KiB to `bash -c`);
+  `security_status` added to the read-only command list.
+
+### Tested (IPCAM1, `docs/linux-port/test-queue.md` UP32-FLASH / UP321-HTTPS)
+- Browser updates 3.0.2-rc8 -> 3.2.0-rc4 -> 3.2.1-rc1 from the flash: every settings file carried over (md5), streams,
+  Frigate, Home Assistant, ONVIF, MQTT, PRIVDROP users, HTTPS switched on and off, safe recette bench clean.
+
 ## [3.2.1-rc1] - 2026-11-28 (branch `upgrade-3.2.1`; low-CPU native HTTPS)
 
 ### Added

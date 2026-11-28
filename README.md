@@ -15,10 +15,10 @@ the camera.
 **Guides:** [Installation guide](docs/install.md) · [Guide d'installation (français)](docs/install.fr.md) ·
 [Known issues](docs/known-issues.md) · [Changelog](CHANGELOG.md)
 
-**Current release:** [3.0.1](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases) (2026-11-15). `3.0.2` is in
-test builds on `main`, and **`3.2`** (`upgrade-3.2`, currently `3.2.0-rc5`) prepares the major upgrade from `3.0.2`:
-Linux 6.6.163 LTS, Buildroot 2025.02 + Mbed TLS 3.6 LTS, Ed25519 signed updates, non-root network daemons (`PRIVDROP`),
-SBOM/CVE reports and plug-and-play SD onboarding — details in the [changelog](CHANGELOG.md).
+**Current release:** [3.2.1](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases) (2026-11-28), a major
+upgrade over 3.0.1: Linux 6.6.163, an up-to-date base system, signed updates, fewer services running as root, optional
+HTTPS. A camera on 3.0.x updates from its web page and keeps all its settings. What changed:
+[release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
 
 ---
 
@@ -39,9 +39,10 @@ SBOM/CVE reports and plug-and-play SD onboarding — details in the [changelog](
 - **Recording on the microSD card** (off until you switch it on): MP4 files with sound, by default only while Frigate is
   not receiving the video (a backup for network cuts), or all the time, or on motion.
 - **Day and night** with IR LEDs, privacy masks, motion zones, live image tuning.
-- **Hardened 3.2 security & maintenance**: Linux 6.6.163 LTS kernel, Buildroot 2025.02.20 (`BusyBox 1.37`, `Dropbear 2026.93`,
-  `Mbed TLS 3.6.7 LTS`, `musl 1.2.6`), Ed25519-signed updates (`tc100-sigcheck`), non-root network daemons (`PRIVDROP=1`),
-  libFuzzer CI harnesses, CycloneDX SBOM and CVE reports.
+- **Kept up to date and hardened**: Linux 6.6.163 LTS, current BusyBox, Dropbear (ssh) and Mbed TLS; updates that can be
+  signed and are checked before anything is written; ONVIF, WebRTC, mDNS and log forwarding run without root; each
+  release lists its components and their known CVEs.
+- **Optional HTTPS** (off by default, switch it on in Services) with a light proxy made for this small processor.
 - **Easy to run**: setup wizard, English and French, light and dark theme, phone layout, **updates from the web page**
   (no SD card needed), backups, diagnostics, Wi-Fi rescue access point, safe mode after repeated crashes.
 
@@ -75,6 +76,9 @@ each step, in the **[installation guide](docs/install.md)** ([en français](docs
 6. **Install into the camera** (without `ESSAI.txt` the card does it by itself; in trial mode use Settings → Update &
    backup → *Install to flash*). From then on the camera runs without the card and updates from the web page.
 
+**Already on 3.0.x?** Settings → Update & backup → Firmware update with `tc100-3.2.1-update.tar`: about 2 minutes, all
+settings kept. On a trial card (`ESSAI.txt`) the web login is `root` / `pass`.
+
 ---
 
 ## Is it safe? The way back
@@ -88,7 +92,7 @@ each step, in the **[installation guide](docs/install.md)** ([en français](docs
   [installation guide](docs/install.md#7-the-way-back-to-the-original-firmware).
 - **Safe mode:** after 3 short runs in a row (crash, watchdog), the camera starts only the Wi-Fi, the web page, ssh and
   the reset button so you can update or fix it without a serial console.
-- Tested on **two cameras of the same hardware variant**. Not covered yet: other hardware variants, and a power cut
+- Tested on **two cameras of the same hardware variant** (3.2.1 on one so far, the second follows). Not covered yet: other hardware variants, and a power cut
   during the one small write to the boot settings at the very start (do not unplug the camera during the first two
   minutes). Details and limits: [full text](docs/linux-port/internals.md#is-it-safe-full-text).
 
@@ -112,8 +116,9 @@ and [docs/api.md](docs/api.md). Two-way audio: [docs/two-way-audio.md](docs/two-
 
 ## Limits, and what is not included
 
-- Plain **HTTP only** on the camera (a login, but no HTTPS): use it on your own network, never forward its ports from
-  the internet. For HTTPS put a [reverse proxy](docs/linux-port/internals.md#https-with-a-reverse-proxy) in front.
+- **HTTP by default**, HTTPS optional (off by default, self-signed certificate: the browser warns once). Either way,
+  use the camera on your own network and never forward its ports from the internet. A
+  [reverse proxy](docs/linux-port/internals.md#https-with-a-reverse-proxy) in front still works.
 - No VPN on the camera, and only the 1080p or 720p main stream and the 640x360 sub-stream (no other sizes).
 - Only one hardware variant is officially validated so far (JX-F23 sensor, RTL8188FU Wi-Fi, 8 MiB flash):
   [hardware variants](docs/hardware-variants.md).
@@ -129,12 +134,11 @@ The up-to-date list is [docs/known-issues.md](docs/known-issues.md).
 
 ## Other brands and compatible hardware
 
-The **Anyka AK3918EV300** SoC (and its close relatives AK3918EV200 / AK3918AV100) is widely used across mass-produced budget smart Wi-Fi cameras sold under many brand names and white-label ecosystems (e.g. **Tuya**, **V380 / V380 Pro**, **Digoo**, **ESCAM**, **Guudgo**, **Wanscam**, or generic bulb/mini indoor cameras from AliExpress and Amazon).
-
-Because our Linux 6.6 kernel port, memory tuning, and open-source hardware encoder (`src/tc100rtsp`, `src/libakuio`) target the Anyka AK3918 platform directly:
-- **This firmware could potentially run on other AK3918-based cameras** with minor adjustments.
-- Differences usually lie in the **image sensor** (e.g. SC2235, GC1054, GC2053, or other Silicon Optronics sensors vs. our validated JX-F23), the **Wi-Fi chipset** (e.g. SV6030P, ATBM6032, or RTL8188FU), the **SPI flash size/pinout**, or GPIOs (IRCUT filter, status LEDs).
-- **Safety check:** Our installer checks the hardware profile (`v3/board/*.conf`) and will **never write to the flash** of an unrecognised board. If you have an AK3918 camera from another brand, you can test it risk-free using the trial mode on SD card or generate an inventory (`v3/install/inventory.sh`) to help add a new board profile! See [docs/hardware-variants.md](docs/hardware-variants.md).
+The Anyka AK3918EV300 is used in many budget Wi-Fi cameras sold under other names (Tuya, V380, ESCAM, generic mini
+cameras...). This firmware may run on some of them with small changes; they usually differ by image sensor, Wi-Fi chip,
+flash size or GPIOs. The installer checks the board profile (`v3/board/*.conf`) and **never writes the flash of a board
+it does not know**: try such a camera in trial mode from the card, or send its hardware inventory
+(`v3/install/inventory.sh`) to help add a profile. See [docs/hardware-variants.md](docs/hardware-variants.md).
 
 ---
 

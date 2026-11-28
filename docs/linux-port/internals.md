@@ -270,10 +270,12 @@ Settings → **Recording**:
   Settings → Network or `boot.conf` `WIFI_RESCUE_PSK`). Join it and open http://10.42.0.1/ to set up your Wi-Fi.
 - **Password**: `root` / `pass` on a new installation. The wizard asks for a new
   one; a banner says so until it is changed (Settings → System → Password).
-- **Plain HTTP**: the web interface has a login but no HTTPS on 3.0: the password crosses the network in clear at
-  each login (as for RTSP and FTP), readable by anyone who can capture your Wi-Fi traffic. Use it on your own network
-  only and never forward ports 80, 554, 22 or 21 from the internet (use a VPN to reach the camera from outside).
-  For HTTPS, put a reverse proxy in front of it: [HTTPS with a reverse proxy](#https-with-a-reverse-proxy).
+- **HTTP by default**: the web interface has a login; without HTTPS the password crosses the network in clear at
+  each login (as for RTSP and FTP), readable by anyone who can capture your Wi-Fi traffic. Since 3.2.1 the camera can
+  serve HTTPS itself (`tc100-httpsd`, off by default: Services, or `HTTPS=1`; see
+  [upgrade-3.2/https.md](upgrade-3.2/https.md)), or a reverse proxy can stand in front of it:
+  [HTTPS with a reverse proxy](#https-with-a-reverse-proxy). Use it on your own network only and never forward ports
+  80, 443, 554, 22 or 21 from the internet (use a VPN to reach the camera from outside).
 - **Off by default**: every service that opens something to the network or sends data out is off on a new
   installation (ONVIF, telnet, FTP, MQTT, Ntfy/webhook/Telegram notifications, the
   update check). An updated camera keeps what was switched on before. Exception: the rescue access point and mDNS
