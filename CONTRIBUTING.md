@@ -2,8 +2,7 @@
 
 Thank you for helping improve and extend this firmware!
 
-- **`main`** tracks the released, field-validated firmware (`v3.2.1`, TECKIN TC100 `tc100-f23-rtl8188fu`).
-- **`hw-variants`** is the active development branch for onboarding new U-Boot revisions and closely related Anyka `AK3918EV300` camera variants ([docs/hardware-variants.md](docs/hardware-variants.md)).
+- **`main`** is the single active branch (released `v3.2.1` for TECKIN TC100 `tc100-f23-rtl8188fu`, plus read-only/guarded onboarding improvements for upcoming Anyka `AK3918EV300` camera variants listed in [docs/hardware-variants.md](docs/hardware-variants.md)).
 
 ---
 
@@ -43,7 +42,7 @@ For developers bringing up a new U-Boot revision or camera variant, **serial UAR
 ## 3. Rules for Pull Requests
 
 - **No brick risk:** never write `boot` (U-Boot) or `mac`. Any flash-writing helper must validate target partitions, image headers/checksums, and read back what it wrote.
-- **Target `hw-variants`** for new board profiles (`v3/board/*.conf`), `envtool`/`stock-hook.sh` U-Boot compatibility changes, or new driver patches.
+- **Target `main`** for Pull Requests (new board profiles `v3/board/*.conf`, `envtool`/`stock-hook.sh` U-Boot compatibility changes, or driver patches — keeping untested variants safely gated behind board-profile checks until hardware-verified).
 - **Verify locally before pushing:**
   ```sh
   sh tests/docker/local-ci.sh tests
