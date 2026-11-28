@@ -1,4 +1,4 @@
-TECKIN TC100 - firmware 3.0
+TECKIN TC100 - firmware 3.2
 ===========================
 
 FRANCAIS
@@ -24,7 +24,7 @@ FRANCAIS
    - LED rouge fixe : arret, la raison est dans tc100-3\STATUS.txt sur la carte. La memoire de la camera
      n'a pas ete modifiee (au pire elle fonctionne depuis la carte).
    Pour seulement ESSAYER sans installer : renommer ESSAI.txt.example en ESSAI.txt a la racine avant.
-5. Ouvrir http://tc100/ (ou l'adresse IP ecrite dans tc100-3\ADRESSE.txt, ou donnee par votre box),
+5. Ouvrir https://tc100/ (accepter une fois l'alerte de certificat auto-signe, ou http://tc100/, ou l'adresse IP ecrite dans tc100-3\ADRESSE.txt, ou donnee par votre box),
    utilisateur root, mot de passe "pass" (ou celui de votre camera 2.x ; en mode essai ESSAI.txt sur une camera
    deja en 3.0.x, la carte garde le mot de passe par defaut "pass", pas celui de la flash). L'assistant demande un nouveau mot
    de passe.
@@ -56,7 +56,7 @@ ENGLISH
    - Red LED on: stopped, the reason is in tc100-3\STATUS.txt on the card. The camera's memory was not
      changed (at worst it runs from the card).
    To only TRY it without installing: rename ESSAI.txt.example to ESSAI.txt (or TRIAL.txt) at the root first.
-5. Open http://tc100/ (or the IP written in tc100-3\ADRESSE.txt, or shown by your router), user root,
+5. Open https://tc100/ (accept the self-signed certificate warning once, or http://tc100/, or the IP written in tc100-3\ADRESSE.txt, or shown by your router), user root,
    password "pass" (or the one of your 2.x camera; in SD trial ESSAI.txt on an existing 3.0.x camera, the card
    uses its default password "pass", not the flash password). The wizard asks for a new password.
    No page after 15 minutes? The camera opens its rescue Wi-Fi (name: TC100-<MAC>,
