@@ -18,6 +18,9 @@ Sommaire : [1. Ce qu'il faut](#1-ce-quil-faut) · [2. Télécharger et préparer
 
 ## 1. Ce qu'il faut
 
+- **Étape 0 (conseillée en cas de doute sur votre variante) :** lancez d'abord `tc100-<version>-inventory.zip` (environ
+  2 minutes, 100 % en lecture seule : écrit `tc100-inventory.txt` sur la carte sans modifier la caméra) et ouvrez un
+  ticket *Hardware inventory* si votre modèle n'est pas encore pris en charge.
 - Une caméra **TECKIN TC100** (TECKIN Click). Une seule variante matérielle est connue pour l'instant
   ([variantes matérielles](hardware-variants.md), en anglais). La carte contrôle d'abord la caméra et n'écrit rien dans
   une caméra qu'elle ne reconnaît pas.
@@ -75,16 +78,17 @@ il n'écrit que `tc100-inventory.txt` sur la carte) et envoyez ce fichier dans u
 
 ## 4. Assistant de configuration et mot de passe
 
-1. Ouvrez **http://tc100/** dans un navigateur du même réseau. Si ça ne marche pas, prenez l'adresse de la caméra dans la
-   liste des appareils de votre box ; elle est aussi écrite dans `tc100-3/ADRESSE.txt` sur la carte.
+1. Ouvrez **https://tc100/** (le HTTPS est actif par défaut depuis la 3.2.1 : acceptez une fois l'avertissement de
+   certificat auto-signé dans votre navigateur, ou utilisez `http://tc100/`). Si ça ne marche pas, prenez l'adresse de la
+   caméra dans la liste des appareils de votre box ; elle est aussi écrite dans `tc100-3/ADRESSE.txt` sur la carte.
 2. Connectez-vous avec l'utilisateur `root`. Le **mot de passe par défaut est public ; il figure dans le premier fichier du
    zip** (`00-LISEZ-MOI-READ-ME.txt`) et dans les notes de version (en mode essai SD sur une caméra déjà en 3.0.x, la
    carte garde ce mot de passe par défaut tant qu'il n'est pas changé, et non celui de la mémoire flash).
 3. L'**assistant de configuration** démarre. Ses étapes :
    - **Langue et Wi-Fi** : garder le Wi-Fi actuel ou en indiquer un autre.
    - **Profil d'intégration** : *Autonome*, ou *Frigate + Home Assistant* (recommandé si vous les utilisez).
-   - **Mot de passe de la caméra** : **choisissez le vôtre** (un seul mot de passe pour la page web, RTSP, FTP et telnet ;
-     4 caractères au moins, sans espace ni guillemet). Le laisser vide garde le mot de passe public par défaut : ne le faites pas.
+   - **Mot de passe de la caméra** : **choisissez le vôtre** (un seul mot de passe pour la page web, RTSP, FTP et ssh ;
+     4 caractères au moins, sans espace ni guillemet). Le laisser vide ou saisir `pass` est refusé par l'assistant.
    - **Frigate et Home Assistant** (seulement avec ce profil) : adresse du broker MQTT, port, utilisateur et mot de passe
      facultatifs, adresse de Frigate facultative.
    - **Enregistrement sur la carte SD** : quand Frigate ne reçoit plus la vidéo (recommandé), toujours, ou désactivé.
@@ -115,6 +119,9 @@ l'assistant plus tard (*Relancer l'assistant* dans les Réglages).
   passe de la caméra : définissez la variable `FRIGATE_RTSP_PASSWORD` dans l'environnement de Frigate. Donnez un nom à
   chaque caméra (Réglages → Réseau → Nom d'hôte).
 - **Home Assistant :** avec le profil MQTT, la caméra apparaît d'elle-même grâce à la découverte MQTT.
+- **ONVIF (UniFi Protect, Synology, Blue Iris, go2rtc...) :** activez ONVIF dans *Réglages → Services*, puis ajoutez la
+  caméra avec son adresse `ADRESSE-CAMERA`, le port ONVIF `8081`, l'utilisateur `root` et votre mot de passe (validé
+  avec UniFi Protect).
 
 **Sinon :** pas d'image dans VLC : vérifiez l'adresse, le mot de passe, et que la caméra et l'ordinateur sont sur le même
 réseau. Une page lente quelques secondes est normale sur cette caméra à un seul coeur. Plus de détails dans le
@@ -126,8 +133,9 @@ réseau. Une page lente quelques secondes est normale sur cette caméra à un se
 jour par la page web sont impossibles**. L'installation l'écrit dans la mémoire de la caméra : elle fonctionne alors sans
 la carte (qui ne sert plus qu'aux enregistrements) et se met à jour depuis la page web.
 
-**Ce qui est écrit, et ce qui ne l'est jamais.** Écrits : le noyau, le système libre, une copie des bibliothèques propres à
-la caméra (prises sur votre caméra, jamais publiées) et la zone des réglages. **Jamais écrits :** le chargeur de démarrage
+**Ce qui est écrit, et ce qui ne l'est jamais.** Écrits : le noyau, le système libre, le petit fichier de réglage du
+capteur (`isp.conf`, ~12 Ko, pris sur votre caméra ; aucune bibliothèque propriétaire du fabricant n'est copiée ni
+nécessaire) et la zone des réglages. **Jamais écrits :** le chargeur de démarrage
 (U-Boot) et les données radio (`mac`). Chaque partie est d'abord sauvegardée sur la carte puis relue après écriture.
 
 **Comment installer :**
@@ -181,7 +189,7 @@ qui ne correspond pas à votre caméra, et le chargeur de démarrage n'est jamai
 
 | Problème | Que faire |
 |---|---|
-| **Caméra introuvable sur le réseau** | Attendez 15 minutes la première fois. Essayez `http://tc100/`, puis l'adresse de la liste d'appareils de votre box ou `tc100-3/ADRESSE.txt` sur la carte. Si votre navigateur ou réseau ne résout pas les noms : utilisez l'adresse IP. |
+| **Caméra introuvable sur le réseau** | Attendez 15 minutes la première fois. Essayez `https://tc100/` (acceptez une fois l'avertissement de certificat auto-signé) ou `http://tc100/`, puis l'adresse de la liste d'appareils de votre box ou `tc100-3/ADRESSE.txt` sur la carte. Si votre navigateur ou réseau ne résout pas les noms : utilisez l'adresse IP. |
 | **Le Wi-Fi ne se connecte pas** | Vérifiez `wifi.txt` (deux lignes, orthographe exacte ; un fichier invalide est renommé `wifi-invalid.txt` avec la raison). Après 10 minutes sans Wi-Fi, ou en maintenant le bouton reset de 3 à 7 secondes, la caméra ouvre son propre **Wi-Fi de secours** `TC100-<MAC>` (son mot de passe par défaut est dans `00-LISEZ-MOI-READ-ME.txt`). Connectez-vous-y et ouvrez `http://10.42.0.1/` pour saisir votre réseau. Réglages → Réseau propose aussi un pays pour les règles Wi-Fi. |
 | **Rien au premier démarrage, pas de LED bleue** | Fichiers pas à la racine de la carte, ou carte pas en FAT32. |
 | **LED rouge allumée** | Lisez `tc100-3/STATUS.txt` sur la carte. Détails aux étapes 3 et 6. |

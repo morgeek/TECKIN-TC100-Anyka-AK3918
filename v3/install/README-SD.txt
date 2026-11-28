@@ -40,7 +40,7 @@ What it does, step by step
    With an empty file ESSAI.txt (or TRIAL.txt; rename ESSAI.txt.example at the root) at the root of the card, it
    stays in trial mode instead (nothing of 3.0 in the flash); Settings -> Update & backup -> Install to flash
    installs it later. Always eject the card cleanly before removing it from your computer.
-4. Open http://tc100/ (or the IP address written to tc100-3/ADRESSE.txt, or shown by your router) and sign in
+4. Open https://tc100/ (accept the self-signed certificate warning once, or http://tc100/, or the IP address written to tc100-3/ADRESSE.txt, or shown by your router) and sign in
    as root with the password of your 2.x camera, or "pass" on a camera that had the stock firmware (in SD trial
    mode ESSAI.txt on a camera already running 3.0.x, the card also uses its default "pass", not the flash
    password). The setup wizard asks for a new password. The card is now only used for recordings and can be removed.

@@ -1,0 +1,38 @@
+name: Bug report
+description: Report a problem on a camera running firmware 3.x
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please read [docs/known-issues.md](../../blob/main/docs/known-issues.md) and [docs/install.md](../../blob/main/docs/install.md#8-troubleshooting) first.
+        **Never post** your camera password, Wi-Fi password, MQTT/RTSP credentials, or `tc100-3/backup/flash-stock.bin`.
+  - type: input
+    id: version
+    attributes:
+      label: Firmware version
+      description: Shown on the Information page (or VERSION on the SD card).
+      placeholder: "3.2.1 (flash) or 3.2.1 (SD trial)"
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Camera model / hardware variant
+      placeholder: "TECKIN TC100 (tc100-f23-rtl8188fu)"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened vs. what you expected
+      description: Describe the steps you took, what LED state or browser message you saw, and whether it happens after reboot.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostics / STATUS.txt / Logs (redacted)
+      description: Paste the end of `tc100-3/STATUS.txt`, or attach the anonymised Support Bundle from Diagnostics (check there are no passwords or keys before posting).
+      render: text
