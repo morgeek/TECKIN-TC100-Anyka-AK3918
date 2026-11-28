@@ -5,6 +5,93 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [3.2.0] — Major upgrade summary (jump from 3.0.2, in testing on `upgrade-3.2`)
+
+### Kernel & Base System
+- **Linux 6.6.0 → 6.6.163 LTS (`[up-kernel]`):** all 25 board/driver patches rebased onto the latest upstream 6.6.y LTS release (`oipc.img` ~1.81 MiB, keeping margin inside the 2 MiB flash partition).
+- **Buildroot 2024.02.9 → 2025.02.20 (`[up-base]`):** upgraded BusyBox (`1.37`), Dropbear (`2026.93`), `wpa_supplicant` / `hostapd` (`2.12`), and `curl` (`8.23`); custom free C daemons upgraded from `musl 1.2.4` to `1.2.6`, with build-time shared-library verification (`check-needed.sh`).
+- **Mbed TLS 2.28.9 → 3.6.7 LTS:** replaced the unmaintained 2.28 TLS branch and ported the WebRTC gateway (`src/whep/tc100_whep.c`) DTLS-SRTP glue to the 3.6 API.
+
+### Security & Supply Chain
+- **Ed25519 signed updates (`[up-sign]`):** `tc100-sigcheck` (Monocypher 4.0.2) + `scripts/sign_update.py` + `SHA256SUMS.txt` CI summary (`$GITHUB_STEP_SUMMARY`). `update66.sh` verifies `SHA256SUMS.sig` and `SHA256SUMS` before stopping services or touching flash; policy controlled by `UPDATE_REQUIRE_SIG` in `boot.conf` (`0` during RC testing, never weakened/bypassed by settings restore).
+- **Privilege drop (`[up-privdrop]`, `PRIVDROP=1` by default):** `tc100-onvifd` and `tc100-whep` run as `tc100svc` (`1001`, reading shared `user.pwd` and `rtspserver.conf` with mode `0640` group `1001`), while `tc100-mdnsd` and `tc100-logfwd` run as `tc100net` (`1002`, no secret access). `/tmp` and `/dev/shm` are hardened to `0755` root-only with kernel symlink/hardlink/fifo/regular protections enabled; `onvifd` and `whep` fail closed on credential read errors. `httpfront`, `tc100-mqttd`, and `tc100_rtsp` stay root by design.
+- **Continuous fuzzing (`[up-fuzz]`):** 13 `libFuzzer` harnesses across the RTSP, HTTP, ONVIF, MQTT, WHEP/STUN/SDP, and mDNS C parsers run in CI (caught and fixed an integer overflow on long ONVIF ISO 8601 durations such as `PT999999H`).
+- **SBOM & CVE tracking (`[up-sbom]`):** CycloneDX 1.5 SBOM (`sbom.cdx.json` / `sbom.md`) and non-blocking Buildroot/kernel CVE report (`cve-report.md/.json`) attached to every release build.
+
+### Onboarding, Reliability & Packaging
+- **Plug-and-play SD experience (`UP32-ONBOARD`, `[up32-sd-vendor]`):** shipped `wifi.txt` template (`v3/install/wifi.txt.dist`, silently ignored while empty) and `ESSAI.txt.example`; read-only flash `vendor` (`isp.conf`) mount (`SD_FLASH_VENDOR=1`) and read-only flash `cfga`/`cfgb` Wi-Fi fallback (`SD_FLASH_WIFI=1`) for SD trials on existing 3.0.x cameras; persistent SD `dropbear_ed25519_host_key`; updated FR/EN quick-start guides (`tc100-3/ADRESSE.txt`, SD default login in trial mode, safe card eject).
+- **Wi-Fi & tooling fixes:** `[wifi-rescue-gw]` fixes `_wr_gw()` on Linux 6.6 so `wlan0` default routes are excluded during AP/STA sharing; `supportbundle.cgi` uses `tar cf - . | gzip -9` for BusyBox 1.37; `tests/camera/recette.sh` handles Dropbear `2026.93` `-2` re-exec sessions and `PRIVDROP` modes; host/CI scripts, dev sources, CSS sources, and 1 kHz bench tones are excluded from `stack.sqfs` and the SD zip (`[up32-clean]`).
+
+### Upgrading from 3.0.2
+- Direct browser upgrade from `3.0.2-rc8` (`Settings -> Update & backup -> Firmware update` with `tc100-3.2.0-rcX-update.tar`) updates `stack`, `kernel`, and `initrd` while preserving all `cfga`/`cfgb` settings, logs, SSH keys, WebRTC certs, and `/vendor/isp.conf`. `PRIVDROP=1` activates automatically (adjusting `user.pwd` and `rtspserver.conf` to `0640` group `1001`). Clean rollback via `tc100-3.0.2-rc8-update.tar` (`UPDATE_REQUIRE_SIG=0`) or booting a `3.0.2` SD card remains available.
+
+---
+
+## [3.2.0-rc5] - 2026-11-28 (branch `upgrade-3.2`; ready to flash from 3.0.2)
+
+### Fixed
+- **Acceptance bench for 3.2 (`tests/camera/recette.sh`):**
+  - `c_ssh_maps`: skip per-session Dropbear 2026.93 re-exec children (`-2 <fd>`, which drop `LD_PRELOAD`) and verify the listening `dropbear` process(es) map `libnetacl-musl.so`.
+  - `c_pwd_file`: expect `-rw-r-----` group `1001` (`tc100svc`) when `PRIVDROP` is enabled (and `-rw-------` when `PRIVDROP=0`), and skip cleanly on SD trial boots (`vfat` has no Unix modes; flash enforces `0600`/`0640` on tmpfs).
+- **Update wording (`www/cgi-bin/update.cgi`, `v3/install/update66.sh`):** replaced stale `"3.0"` strings in updater error/status messages with generic `"firmware"` wording.
+- **Package cleanup (`v3/build-stack.sh`, `v3/build-release.sh`):** excluded host/CI Python & shell tools (`scripts/sbom.py`, `scripts/cve-report.py`, `scripts/cve-report.sh`, `scripts/sign_update.py`) and `v3/install/update-keys/README.txt` from `stack.sqfs`, and stripped host scripts, CSS sources, 1 kHz bench tones, `envtool.c`, and duplicate `v3/install/` files from the SD release zip.
+
+## [3.2.0-rc4] - 2026-11-28 (branch `upgrade-3.2`; rc3 plus SD trial fixes, wifi-rescue-gw, UP32-ONBOARD and supportbundle fix)
+
+### Fixed
+- **SD trial video on existing 3.0.x cameras (`[up32-sd-vendor]`):** `SD_FLASH_VENDOR=1` in `config/boot.conf.dist` mounts the flash `vendor` partition read-only and copies `/vendor/isp.conf` (`0644`) to `/lib/firmware/anyka/isp.conf` before `tc100_rtsp` starts, so SD trial boots on an already-flashed camera load their sensor tuning instead of stalling with black video.
+- **Rescue AP false trigger on Linux 6.6 (`[wifi-rescue-gw]`):** `scripts/wifi-rescue.sh` `_wr_gw()` excludes `wlan0`'s default route so gateway reachability works when STA and rescue AP share `wlan0`, preventing periodic 15-minute rescue AP interruptions.
+- **Support bundle on BusyBox 1.37 (`www/cgi-bin/supportbundle.cgi`):** replaced `tar -czf` with `tar cf - . | gzip -9` (BusyBox 1.37 removed the `-z` applet flag).
+
+### Changed
+- **Plug-and-play SD onboarding (`UP32-ONBOARD`):**
+  - Ship `wifi.txt` template (`v3/install/wifi.txt.dist`, excluded from `stack.sqfs`) and `ESSAI.txt.example` in the SD release zip; `scripts/wifi-txt.sh` silently skips an untouched template when both `SSID` and `PASSWORD` are empty.
+  - `SD_FLASH_WIFI=1` in `config/boot.conf.dist` (`v3/S39tc100-linux66`): in SD trial mode on an existing 3.0.x camera without card Wi-Fi config, read flash settings slots (`cfga`/`cfgb`) read-only at boot for `wpa_supplicant.conf` (`wifi.txt` / card config always wins).
+  - Persist `dropbear_ed25519_host_key` to `config/` (`0600`) in SD mode (`v3/S50dropbear-linux66`, `v3/S39tc100-linux66`, `scripts/web-guard.sh`) so the SSH host fingerprint stays constant across SD reboots.
+  - Updated `v3/install/README-SD.txt` and `v3/install/LISEZ-MOI.txt` (`tc100-3/ADRESSE.txt`, SD default `pass` vs flash password in trial mode, `ESSAI.txt.example`, safe card eject).
+
+## [3.2.0-rc3] - 2026-11-27 (branch `upgrade-3.2`; rc2 plus the fixes of the second audit)
+
+### Security
+- **Second audit** (`[audit 3.2]`): with `PRIVDROP` on, `/tmp` and `/dev/shm` become root-only (a daemon without root
+  could pre-create `/tmp/upd66` and swap what the web update runs or writes, which the link protection of rc2 did not
+  cover); the protection is also applied when a daemon starts after `PRIVDROP` was set to 1 without a reboot; a settings
+  archive whose `boot.conf` holds only the signature policy line no longer empties the camera's; the build reports the
+  unpacked size of the initramfs (warning above 7 MiB).
+
+## [3.2.0-rc2] - 2026-11-27 (branch `upgrade-3.2`; rc1 plus the fixes of the audit of the branch)
+
+### Security
+- **Audit of the branch** (`[audit 3.2]`, 2026-11-27): with `PRIVDROP` on, the kernel's protection of `/tmp` links and
+  files is turned on at boot (a daemon without root cannot redirect a write of root through `/tmp`); a settings archive
+  holding an empty `boot.conf` no longer empties the camera's (it dropped every boot setting and the signature policy);
+  the CI fails a kernel larger than the 0x1ce000 bytes the first hand-installed cameras load (it was a warning).
+
+## [3.2.0-rc1] - 2026-11-27 (branch `upgrade-3.2`, the major upgrade; SD-card tests only)
+
+### Security
+- **Kernel 6.6.0 -> 6.6.163** (`[up-kernel]`): the 25 patches rebased on the latest 6.6.y (163 stable releases of
+  fixes); `oipc.img` 1,814,552 bytes, 278,528 free in the 2 MiB slot. Test-queue UP32-KERNEL.
+- **Signed update packages** (`[up-sign]`): `SHA256SUMS` + detached Ed25519 `SHA256SUMS.sig`, verified on the camera by
+  `tc100-sigcheck` (Monocypher 4.0.2) before any flash write; `UPDATE_REQUIRE_SIG` (0 on this branch); the owner signs
+  with `scripts/sign_update.py`. Test-queue UP32-SIGN.
+
+- **Base system** (`[up-base]`): Buildroot 2024.02.9 -> 2025.02.20 (BusyBox 1.37, Dropbear 2026.93, wpa_supplicant /
+  hostapd 2.12, curl 8.23), Mbed TLS 2.28.9 (out of maintenance) -> 3.6.7 LTS with the WebRTC gateway ported, musl
+  1.2.4 -> 1.2.6 for the free programs; a build-time check that every program finds its libraries. Test-queue UP32-BASE.
+- **Network daemons without root** (`[up-privdrop]`, `PRIVDROP=1`): onvifd and whep as `tc100svc`, mdnsd and logfwd as
+  `tc100net`; the web front, MQTT and the video server keep root. Test-queue UP32-PRIVDROP.
+
+### Fixed
+- **tc100-onvifd:** an ISO 8601 duration such as `PT999999H` overflowed and gave a negative subscription time (found by
+  the new fuzzing). Test-queue UP32-FUZZ.
+
+### Build
+- **Fuzzing** (`[up-fuzz]`): 13 libFuzzer targets on the RTSP, HTTP, ONVIF, MQTT, WHEP/STUN/SDP and mDNS parsers, a CI job
+  and `sh tests/docker/local-ci.sh fuzz`.
+- **SBOM and CVE report** (`[up-sbom]`): CycloneDX 1.5 SBOM and a non-blocking CVE report (Buildroot `pkg-stats`, kernel
+  stable lag) in every release artifact.
+
 ## [Unreleased]
 
 ### Docs

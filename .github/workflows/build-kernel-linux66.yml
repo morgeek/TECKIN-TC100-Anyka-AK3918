@@ -2,7 +2,7 @@ name: Build Linux 6.6 LTS Kernel with CMA 16MB for TECKIN TC100
 
 on:
   push:
-    branches: [ main, v3-linux66, v3-on-main ]
+    branches: [ main, v3-linux66, v3-on-main, upgrade-3.2 ]
     # a tag v3... also publishes the GitHub release (path filters do not apply to tags)
     tags: [ 'v3*' ]
     paths:
@@ -23,6 +23,7 @@ on:
       - 'src/mdnsd/**'
       - 'src/ispflip/**'
       - 'src/rwconf/**'
+      - 'src/sigcheck/**'
       - 'src/logfwd/**'
       - 'src/netacl/**'
       - 'src/musl.mk'
@@ -33,7 +34,8 @@ on:
       - 'src/jpegenc/**'
       - 'VERSION'
       - '.github/ci-pins.sh'
-      - 'src/webui/package-lock.json'
+      - 'src/webui/**'
+      - '.github/workflows/build-base-rootfs.yml'
       - 'tests/ci-vendor-budget.sh'
       - '.github/workflows/build-kernel-linux66.yml'
   workflow_dispatch:
@@ -59,6 +61,8 @@ jobs:
     uses: ./.github/workflows/build-base-rootfs.yml
 
   build-kernel:
+    # [audit 3.2] bounded (GitHub default 360 min): kernel ~15 min, CVE step at most 25, release and uploads
+    timeout-minutes: 120
     name: Compile Linux 6.6 + Anyka AK3918 + CMA 16MB
     needs: base
     runs-on: ubuntu-latest
@@ -85,10 +89,10 @@ jobs:
 
       - name: Install Build Dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential bc libncurses5-dev libssl-dev libelf-dev u-boot-tools gcc-arm-linux-gnueabi flex bison device-tree-compiler squashfs-tools zip
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y -o Acquire::Retries=3 build-essential bc libncurses5-dev libssl-dev libelf-dev u-boot-tools gcc-arm-linux-gnueabi flex bison device-tree-compiler squashfs-tools zip
 
-      - name: Clone Linux 6.6 Stable Tree (Tag v6.6)
+      - name: Clone Linux 6.6 Stable Tree (tag pinned in .github/ci-pins.sh)
         run: |
           # pinned: the tag must be this commit (.github/ci-pins.sh)
           . .github/ci-pins.sh
@@ -174,7 +178,8 @@ jobs:
         run: |
           python3 scripts/flash_budget.py --kernel output/oipc.img
           # cameras installed by hand on 2026-10-24 load 0x1ce000 bytes of the kernel partition (U-Boot flashload)
-          n=$(wc -c < output/oipc.img); [ "$n" -le 1892352 ] || echo "::warning::kernel is $n bytes: more than the 0x1ce000 that the first hand-made flashload reads" 
+          # [audit 3.2] an error, not a warning: such a kernel written to those cameras would not boot (camera-side guard: imgcheck.sh)
+          n=$(wc -c < output/oipc.img); [ "$n" -le 1892352 ] || { echo "::error::kernel is $n bytes: more than the 0x1ce000 that the first hand-made flashload reads"; exit 1; }
 
       - name: Get our base root filesystem
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
@@ -195,7 +200,7 @@ jobs:
           case "$HARDEN" in 0) FSSP=-fno-stack-protector ;; *) FSSP=-fstack-protector-strong ;; esac
           arm-linux-gnueabi-gcc -Os -Wall $FSSP -marm -march=armv5te -nostdlib -static -fno-builtin -fno-pic -no-pie -Wl,--build-id=none -s src/httpfront/httpfront.c -o $P/httpfront
           arm-linux-gnueabi-gcc -Os -Wall $FSSP -marm -march=armv5te -nostdlib -static -fno-builtin -fno-pic -no-pie -Wl,--build-id=none -s src/mdnsd/mdnsd.c -o $P/tc100-mdnsd
-          # 2026-11-07: every program is built against musl 1.2.4, the camera's own libc (src/musl.mk): tc100-mqttd,
+          # 2026-11-07: every program is built against musl 1.2.6, the camera's own libc (src/musl.mk): tc100-mqttd,
           # -supervisord, -onvifd, rwconf, tc100-logfwd, libnetacl-musl.so and, since 3.0.1-rc34, tc100_rtsp itself
           # (libakuio linked in, the free encoder src/h265enc/freeenc.h): no vendor library and no uClibc runtime
           sh v3/musl/build-musl.sh
@@ -233,6 +238,9 @@ jobs:
           sh v3/musl/build-musl.sh
           make -C src/rwconf CROSS=arm-linux-gnueabi- >/dev/null
           cp src/rwconf/rwconf bin/rwconf
+          # tc100-sigcheck: Ed25519 verifier of the update packages (Monocypher; docs/linux-port/upgrade-3.2/sign.md)
+          make -C src/sigcheck CROSS=arm-linux-gnueabi- >/dev/null
+          cp src/sigcheck/tc100-sigcheck bin/tc100-sigcheck
           make -C src/logfwd CROSS=arm-linux-gnueabi- >/dev/null
           cp src/logfwd/tc100-logfwd bin/tc100-logfwd
           # libnetacl-musl: the accept/bind filter for the base system's musl busybox telnetd/ftpd
@@ -241,7 +249,7 @@ jobs:
           gcc -O2 -Wall -o /tmp/envtool-host v3/install/envtool.c
           # audit 2026-11-06 S5: the web JavaScript and inline scripts/styles of the image are minified (esbuild, pinned)
           # src/webui/package-lock.json pins esbuild 0.25.12 and the integrity hash of every package (npm ci checks it)
-          npm ci --prefix src/webui --no-audit --no-fund >/dev/null
+          npm ci --prefix src/webui --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=5000 --fetch-timeout=120000 >/dev/null
           MINIFY_WWW=1 READELF=arm-linux-gnueabi-readelf sh v3/build-stack.sh output/tc100test base-rootfs/rootfs.cpio.gz output/stack
           sh v3/build-release.sh output/stack output/oipc.img output/tc100test/oipcrd66.gz output/envtool output/release
 
@@ -251,6 +259,50 @@ jobs:
           # the vendor image is made on each camera: a worst-case stand-in must fit its partition (tests/ci-vendor-budget.sh)
           sh tests/ci-vendor-budget.sh
 
+      # [up-sbom] software bill of materials (CycloneDX 1.5 + table) of this build; docs/linux-port/upgrade-3.2/sbom.md
+      - name: SBOM (sbom.cdx.json, sbom.md)
+        # [audit 3.2] never blocks the release (as the CVE step): a failure is a warning in the annotations
+        run: |
+          python3 scripts/sbom.py --show-info base-rootfs/show-info.json --out output/release/sbom ||
+            echo "::warning title=sbom::scripts/sbom.py failed: no SBOM in this build"
+
+      # the NVD data pkg-stats downloads (about 20 minutes from scratch) is kept for the ISO week: the first build of a
+      # week refreshes it, the others reuse it
+      - name: NVD data week
+        id: nvdweek
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: NVD data cache
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: cve-work/nvd
+          key: nvd-${{ steps.nvdweek.outputs.week }}
+          restore-keys: nvd-
+
+      # non-blocking: a network problem or a finding never fails the build; the report says what it could not fetch
+      - name: CVE report (non-blocking)
+        continue-on-error: true
+        run: |
+          # Buildroot's pkg-stats needs aiohttp (and ijson for the NVD feed): from the runner's distribution, failure ignored
+          sudo apt-get install -y -qq python3-aiohttp python3-ijson >/dev/null 2>&1 || echo "::warning::cve-report: python3-aiohttp / python3-ijson not installed"
+          sh scripts/cve-report.sh output/release/sbom.cdx.json output/release/cve-report || true
+
+      - name: Release checksums (SHA-256 summary)
+        run: |
+          cd output/release
+          sha256sum *.zip *.tar > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            V=$(head -n 1 "$GITHUB_WORKSPACE/VERSION" | tr -d '\r')
+            S=$(echo "$GITHUB_SHA" | cut -c1-8)
+            {
+              echo "### Release package SHA-256 (\`$V\` / \`$S\`)"
+              echo '```'
+              cat SHA256SUMS.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Upload the 3.0 release
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -258,6 +310,11 @@ jobs:
           path: |
             output/release/*.zip
             output/release/*.tar
+            output/release/SHA256SUMS.txt
+            output/release/sbom.cdx.json
+            output/release/sbom.md
+            output/release/cve-report.md
+            output/release/cve-report.json
 
       - name: Publish the GitHub release (tags v3*)
         if: startsWith(github.ref, 'refs/tags/v3')
@@ -273,7 +330,7 @@ jobs:
           # to 30 minutes
           r=
           for i in $(seq 1 60); do
-            r=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&per_page=1" \
+            r=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=1" \
                 --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"' 2>/dev/null || true)
             case "$r" in "completed success") break ;; completed*) echo "CI of $GITHUB_SHA: $r"; exit 1 ;; esac
             sleep 30
@@ -281,8 +338,11 @@ jobs:
           [ "$r" = "completed success" ] || { echo "no passed CI run for $GITHUB_SHA (last seen: $r)"; exit 1; }
           cd output/release
           md5sum *.zip *.tar > MD5SUMS.txt
+          [ -s SHA256SUMS.txt ] || sha256sum *.zip *.tar > SHA256SUMS.txt
+          # [up-sbom] the SBOM and the CVE report go with the release (the CVE ones may be missing: the step is non-blocking)
+          EXTRA=; for f in sbom.cdx.json sbom.md cve-report.md cve-report.json; do [ -f "$f" ] && EXTRA="$EXTRA $f"; done
           PRE=; case "$GITHUB_REF_NAME" in *-rc*|*-beta*|*-alpha*) PRE=--prerelease ;; esac
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" $PRE             --title "TC100 firmware $GITHUB_REF_NAME" --notes-file "$GITHUB_WORKSPACE/v3/install/RELEASE-NOTES.md"             *.zip *.tar MD5SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" $PRE             --title "TC100 firmware $GITHUB_REF_NAME" --notes-file "$GITHUB_WORKSPACE/v3/install/RELEASE-NOTES.md"             *.zip *.tar MD5SUMS.txt SHA256SUMS.txt $EXTRA
 
       - name: Upload Kernel Artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

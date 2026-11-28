@@ -42,8 +42,8 @@ rm -f "$T/config/autostart/ftp-server"
 # free programs of the repo that the 6.6 system uses: rwconf and tc100-logfwd are musl programs since 2026-11-07 (the
 # camera's own libc, src/musl.mk); busybox (bin/) is the stock firmware's uClibc helper of the SD hook
 mkdir -p "$T/bin" "$T/lib" "$T/tc100test"
-for b in busybox isp_flip rwconf setconf tc100-logfwd telegram; do
-	[ -f "bin/$b" ] || { echo "build-stack: bin/$b missing (rwconf and isp_flip are built from src/ by the release build: make -C src/rwconf, see build-kernel-linux66.yml)"; exit 1; }
+for b in busybox isp_flip rwconf setconf tc100-logfwd tc100-sigcheck telegram; do
+	[ -f "bin/$b" ] || { echo "build-stack: bin/$b missing (rwconf, tc100-sigcheck and isp_flip are built from src/ by the release build: make -C src/rwconf, see build-kernel-linux66.yml)"; exit 1; }
 	cp "bin/$b" "$T/bin/"
 done
 cp lib/libnetacl-musl.so "$T/lib/"	# the filter for the musl programs (busybox telnetd/ftpd; netacl_exec preloads it)
@@ -51,7 +51,8 @@ cp lib/libnetacl-musl.so "$T/lib/"	# the filter for the musl programs (busybox t
 cp "$PACK/tc100_rtsp" "$PACK/httpfront" "$PACK/tc100-mdnsd" "$PACK/tc100-mqttd" "$PACK/tc100-onvifd" "$T/tc100test/"
 [ -f "$PACK/tc100-supervisord" ] && cp "$PACK/tc100-supervisord" "$T/tc100test/"
 cp v3/linux66-sd/rtsp-launch.sh "$T/tc100test/"
-find "$T" \( -name '*.bak*' -o -name '*.orig' -o -name '._*' \) -exec rm -f {} +
+find "$T" \( -name '*.bak*' -o -name '*.orig' -o -name '._*' -o -name '*.pyc' \) -exec rm -f {} +
+find "$T" -type d -name '__pycache__' -exec rm -rf {} +
 # JavaScript and the inline <script>/<style> of the pages minified in this tree only (audit 2026-11-06 S5, owner: not
 # the shell, which stays readable over ssh; git keeps the readable files). src/webui/minify.mjs needs esbuild
 # (npm install --prefix src/webui): MINIFY_WWW=1 (the CI) makes it mandatory; otherwise a build without it ships the
@@ -138,6 +139,17 @@ for f in ext/bin/aplay ext/bin/arecord ext/bin/amixer ext/bin/dropbear ext/lib/l
 done
 # the LAN-only filter of ssh is an LD_PRELOAD (netacl_exec): a static dropbear would silently ignore it
 grep -q 'ld-musl-arm' "$T/ext/bin/dropbear" || { echo "build-stack: ext/bin/dropbear is not a dynamic musl program: NET_LAN_ONLY cannot filter ssh" >&2; exit 1; }
+# every dynamically linked program of the user space must find its libraries: in ext/lib or lib of this tree, or in
+# /lib and /usr/lib of the initramfs (the base without what v3/initramfs-prune.txt removes); bin/busybox is the stock
+# uClibc helper of the SD hook, left out of the flash image
+mkdir -p "$W/rdlib"
+for d in lib usr/lib; do
+	for f in "$W/base/$d"/*; do
+		[ -f "$f" ] || continue
+		pruned "$d/${f##*/}" || pruned "$(readlink -f "$f" | sed "s|^$W/base/||")" || cp -L "$f" "$W/rdlib/"
+	done
+done
+CHECK_SKIP="bin/busybox" READELF="$READELF" sh "$REPO/v3/check-needed.sh" "$T" "$T/ext/lib:$T/lib:$W/rdlib"
 cd "$REPO"
 # scripts call /mnt/bin/curl: a wrapper (a FAT card cannot hold links). No jq any more (audit 2026-11-06 S1: the two
 # scripts that used it read JSON with scripts/jsonflat.awk; jq, libjq and oniguruma were ~110-240 KB of the image)
@@ -169,9 +181,11 @@ sdt=; [ -z "${SOURCE_DATE_EPOCH:-}" ] || sdt="-mkfs-time $SOURCE_DATE_EPOCH -all
 env -u SOURCE_DATE_EPOCH mksquashfs "$T" "$OUT/stack.sqfs" -comp xz $bcj $sdt -b 128K -noappend -all-root -quiet \
 	-p "bin/busybox s 777 0 0 /bin/busybox" \
 	-e ext/bin/mksquashfs bin/busybox scripts/build-kernel-docker.sh scripts/flash_budget.py scripts/generate_sounds.py scripts/pcm2alaw.py \
+	scripts/sbom.py scripts/cve-report.py scripts/cve-report.sh scripts/sign_update.py \
 	v3/install/envtool.c v3/install/RELEASE-NOTES.md v3/install/README-SD.txt \
 	v3/install/LISEZ-MOI.txt v3/install/LISEZ-MOI-INVENTAIRE.txt v3/install/stock-hook.sh \
-	v3/install/anyka-wifi.awk v3/install/known-stock.txt \
+	v3/install/wifi.txt.dist v3/install/anyka-wifi.awk v3/install/known-stock.txt \
+	v3/install/update-keys/README.txt \
 	sounds/test-1k-m6.pcm sounds/test-1k-m12.pcm sounds/test-1k-m20.pcm \
 	www/css/ui.css www/css/pico-2.0.6.min.css www/css/pico-shim.css
 n=$(wc -c < "$OUT/stack.sqfs")
