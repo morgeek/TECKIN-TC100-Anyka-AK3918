@@ -12,7 +12,7 @@ profiles** in `v3/board/*.conf` before anything is written.
 
 Your camera is not in the table, or you do not know? Send its inventory (below): it changes nothing in the camera.
 
-### Community-reported variants (work in progress on branch `hw-variants`)
+### Community-reported variants (work in progress on `main`)
 
 | Source | Hardware summary | U-Boot MD5 | Status |
 |---|---|---|---|
