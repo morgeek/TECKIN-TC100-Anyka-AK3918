@@ -63,12 +63,12 @@ hardware facts, test loop), then `docs/known-issues.md`.
   the tester can find the build of an entry.
 
 ## Where things are
-- `main` is 3.2 since 2026-11-28 (the owner merged `upgrade-3.2` and `upgrade-3.2.1`: kernel 6.6.163, Buildroot base,
-  PRIVDROP, signed updates, `tc100-httpsd` on by default). The 3.0.x line (3.0.2-rc8, kernel 6.6.0) is kept on the branch
-  `3.0` for fixes only. The 2.x firmware (vendor kernel 3.4, lighttpd, `libtc100fix`, `src/flash`, `autorun.sh`) is on the
-  branch `2.x`; do not bring its files back. Shared scripts still carry `[ -f /tmp/linux66 ]` branches from the time both
-  lived here: the 3.0 side is the one that matters.
-- `patches/kernel-6.6/series/00NN-*.patch` are the source of truth for the kernel (applied on the 6.6.y tag pinned in `.github/ci-pins.sh`: `v6.6.163` on `main`, `v6.6` on branch `3.0`). `patches/kernel-6.6/audio/`
+- `main` is the only active branch (3.2.1+, kernel 6.6.163, Buildroot base, PRIVDROP, signed updates, `tc100-httpsd` on
+  by default). The former `3.0`, `upgrade-3.2`, `upgrade-3.2.1`, and `2.x` branches have been retired; historical releases
+  remain accessible via tags. Do not bring removed 2.x files (vendor kernel 3.4, lighttpd, `libtc100fix`, `src/flash`,
+  `autorun.sh`) back. Shared scripts still carry `[ -f /tmp/linux66 ]` branches from the time both lived here: the 3.0 side
+  is the one that matters.
+- `patches/kernel-6.6/series/00NN-*.patch` are the source of truth for the kernel (applied on the 6.6.y tag pinned in `.github/ci-pins.sh`: `v6.6.163` on `main`). `patches/kernel-6.6/audio/`
   and `defconfig_cma` are reference copies. Editing a patch that adds a whole file: recompute the `@@ -0,0 +1,N @@` count
   (`git apply --stat` must pass).
 - CI `.github/workflows/build-kernel-linux66.yml` (~12-19 min per push) builds the kernel: artifact `tc100-linux66-cma16-kernel`
