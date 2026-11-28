@@ -222,6 +222,23 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
 - **Switch:** `HTTPS=0` in `/mnt/config/boot.conf` (and `sh /mnt/controlscripts/https-server stop`).
 - **Test:** Boot `3.2.1-rc1`, switch HTTPS on (Services, or `HTTPS=1`; off by default since the CI fix of 2026-11-28), verify `ps` shows `tc100-httpsd` under `tc100net` (`1002`), open `https://<ip>/` for 5 min while RTSP H.265 streams, check `scripts/cpu-profile.sh 60`, verify `/tmp/logs/tc100_rtsp.log` shows 0 drops / 0 NR3D overflow, and download `HTTPS Cert (.pem)` from Diagnostics.
 - **Pass:** Web UI loads and polls smoothly over HTTPS on one reused TLS connection, CPU headroom stays healthy, RTSP uninterrupted, `https-key.pem` stays mode `0600`.
+- **2026-11-28 16:30, IPCAM1 on 3.2.1-rc1 from the flash** (owner's browser update from 3.2.0-rc4; update tar md5
+  043e021b39980fe35b72d7754e64f1c0, build of fdaf6dc), uptime 23 min, counters 0:
+  - **Settings carry-over: PASS.** Against the 89-file record taken before the rc4 update: 82 identical, 6 runtime files
+    changed (`.boot-guard`, `awb.state`, the new `boot.conf.dist`, three `log/` files), none missing; `/vendor/isp.conf`
+    identical; modes as `secret-modes.sh` says. No `HTTPS` key in the 3.0-born `boot.conf`: HTTPS off, port 443 closed.
+  - **Running:** main and sub stream encoded (107-118 per 5 s), NVR connected (`clients 2`), no `ISP tuning not loaded`,
+    ONVIF answers (uid 1001), MQTT connected to the broker, `tc100-mdnsd`/`tc100-logfwd` uid 1002, `dmesg` clean,
+    Wi-Fi -64 dBm, day mode; `cpuprofile.cgi` gone as planned.
+  - **HTTPS switched on for the test only** (`HTTPS=1` appended, `https-server start`, then stopped and `boot.conf`
+    put back: md5 identical, the flash slots seq 235/236 without an `HTTPS` line): `tc100-httpsd -p 443 -b 80` as uid
+    1002 (`tc100net`); certificate made on first start (`https-cert.pem` 644, `https-key.pem` **600**); from the LAN:
+    `302` then Basic auth `401` through the proxy; TLS 1.2 `ECDHE-ECDSA-CHACHA20-POLY1305`, P-256 key; TLS 1.1 refused;
+    two requests on one connection (Keep-Alive); a fresh handshake ~0.27 s (5 new connections in 1.34 s).
+  - **CPU note:** 15 fresh TLS connections in a row took `tc100-httpsd` to 53 % CPU in `top`, and the capture dipped to
+    107 frames per 5 s (from 117) in that window, no failed picture, counters 0. A browser tab keeps one connection,
+    so this is the worst case (many new handshakes); a 5-min web UI session over HTTPS with the CPU profile is still
+    to read, as the entry says.
 
 ### UP32-KERNEL Kernel 6.6.0 -> 6.6.163, the 25 patches rebased (`[up-kernel]`) — `to test` (one camera, SD, 24 h)
 - **What / notes:** [upgrade-3.2/kernel.md](upgrade-3.2/kernel.md) (patch by patch, config diff, `oipc.img` 1,814,552
