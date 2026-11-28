@@ -1,0 +1,32 @@
+name: Question / NVR setup
+description: Ask for help with installation, Frigate, Home Assistant, ONVIF, or hardware testing
+title: "[Question] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [installation guide](../../blob/main/docs/install.md) ([français](../../blob/main/docs/install.fr.md)),
+        [known issues](../../blob/main/docs/known-issues.md), and [hardware variants](../../blob/main/docs/hardware-variants.md) first.
+        For an unrecognised camera, please use the **Hardware inventory** template instead.
+        **Never post** passwords, tokens, or `flash-stock.bin`.
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Topic
+      options:
+        - First-time SD installation / trial mode
+        - Frigate / Home Assistant / MQTT
+        - ONVIF (UniFi Protect, Synology, Blue Iris, go2rtc)
+        - HTTPS / security / updates
+        - UART / RAM-only boot / contributing
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Question & details
+      description: Include your firmware version and what you have already tried.
+    validations:
+      required: true
