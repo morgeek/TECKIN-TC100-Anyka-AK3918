@@ -2,8 +2,9 @@
 # Local CI in Docker, run BEFORE pushing (the GitHub runs take 15-20 minutes each).
 #   sh tests/docker/local-ci.sh tests    # Python regressions + frontend tests (as the CI job)
 #   sh tests/docker/local-ci.sh cross    # ARM build of tc100_rtsp, libakuio, httpfront, tc100-mqttd, tc100-onvifd, tc100-logfwd, libnetacl.so (as the kernel job)
-#   sh tests/docker/local-ci.sh kernel   # Linux 6.6 + patches/kernel-6.6/series + zImage + dtbs (slow the first time)
+#   sh tests/docker/local-ci.sh kernel   # Linux 6.6.y (LINUX_TAG) + patches/kernel-6.6/series + zImage + dtbs (slow the first time)
 #   sh tests/docker/local-ci.sh whep     # item 35: the WHEP daemon against aiortc (builds mbedTLS, needs network; not part of all)
+#   sh tests/docker/local-ci.sh fuzz      # [up-fuzz] libFuzzer on the network parsers (clang, 60 s per target; FUZZ_SECONDS=300 for longer; not part of all)
 #   sh tests/docker/local-ci.sh all      # tests, cross, kernel
 # Works from Git Bash on Windows (Docker Desktop) and from Linux. The tree is copied into the container (read-only
 # mount): nothing in the working copy is changed. The kernel source and the build objects are kept in the Docker
@@ -22,10 +23,13 @@ run_tests() {
 		cp -r /src /w && cd /w && rm -rf /w/.claude && git config --global --add safe.directory /w
 		# host test programs left in the working tree (ignored by git) look newer than their sources after the copy:
 		# make would run them instead of building the current code
-		rm -f src/tc100rtsp/test_rec src/tc100rtsp/test_rtsp src/tc100rtsp/test_util src/tc100rtsp/test_livemp4 src/tc100rtsp/test_adsp src/tc100rtsp/test_aec src/tc100rtsp/test_aacenc src/tc100rtsp/test_sndq src/mqttd/tc100-mqttd-host src/rwconf/rwconf-host src/supervisord/tc100-supervisord-host
+		rm -f src/tc100rtsp/test_rec src/tc100rtsp/test_rtsp src/tc100rtsp/test_util src/tc100rtsp/test_livemp4 src/tc100rtsp/test_adsp src/tc100rtsp/test_aec src/tc100rtsp/test_aacenc src/tc100rtsp/test_sndq src/mqttd/tc100-mqttd-host src/rwconf/rwconf-host src/sigcheck/tc100-sigcheck-host src/supervisord/tc100-supervisord-host
 		# a git worktree has a .git file pointing outside the copy: give the tests a repository of their own
 		if [ -f .git ]; then rm -f .git; git init -q && git add -A >/dev/null 2>&1; fi
 		node --test tests/frontend.test.js tests/settings-save.test.js tests/records-timeline.test.js $(ls tests/live-video.test.js tests/whep-live.test.js 2>/dev/null) >/tmp/node.log 2>&1 && echo "node: ok" || { echo "node: FAILED"; tail -30 /tmp/node.log; exit 1; }
+		# [up-privdrop] the drop itself needs root: this module runs once as root here (the run below, as an ordinary user,
+		# skips those tests and keeps the failing-setuid ones)
+		python3 -m unittest tests.test_privdrop >/tmp/privdrop-root.log 2>&1 && echo "privdrop (as root): ok" || { echo "privdrop (as root): FAILED"; tail -30 /tmp/privdrop-root.log; exit 1; }
 		# as an ordinary user, like the GitHub runner: root reads through missing permission bits (a restore test
 		# passed here and failed there for a week)
 		chown -R node /w
@@ -44,7 +48,7 @@ run_cross() {
 		apt-get update -qq >/dev/null && apt-get install -y -qq gcc-arm-linux-gnueabi make gcc libc6-dev qemu-user python3 busybox-static curl ca-certificates >/dev/null 2>&1
 		cp -r /src /w && cd /w && rm -rf /w/.claude && set -e
 		# versioned binaries that nothing ships (audit D2): a failed make must not pass on them
-		rm -f src/libakuio/libakuio.so src/tc100rtsp/tc100_rtsp src/mqttd/tc100-mqttd src/supervisord/tc100-supervisord src/onvifd/tc100-onvifd src/rwconf/rwconf src/logfwd/tc100-logfwd src/netacl/libnetacl.so
+		rm -f src/libakuio/libakuio.so src/tc100rtsp/tc100_rtsp src/mqttd/tc100-mqttd src/supervisord/tc100-supervisord src/onvifd/tc100-onvifd src/rwconf/rwconf src/sigcheck/tc100-sigcheck src/logfwd/tc100-logfwd src/netacl/libnetacl.so
 		case "$HARDEN" in 0) FSSP=-fno-stack-protector ;; *) FSSP=-fstack-protector-strong ;; esac
 		arm-linux-gnueabi-gcc -Os -Wall $FSSP -marm -march=armv5te -nostdlib -static -fno-builtin -fno-pic -no-pie -Wl,--build-id=none -s src/httpfront/httpfront.c -o /tmp/httpfront
 		arm-linux-gnueabi-gcc -Os -Wall $FSSP -marm -march=armv5te -nostdlib -static -fno-builtin -fno-pic -no-pie -Wl,--build-id=none -s src/mdnsd/mdnsd.c -o /tmp/tc100-mdnsd
@@ -71,6 +75,7 @@ run_cross() {
 		make -C src/supervisord CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/onvifd CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/rwconf CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
+		make -C src/sigcheck CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/logfwd CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/netacl CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/netacl CROSS=arm-linux-gnueabi- musl >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }
@@ -78,7 +83,7 @@ run_cross() {
 		python3 -m unittest tests.test_musl_programs_qemu	# the musl programs under qemu with the real musl loader
 		# [harden] the canary and full RELRO in the ARM builds (and a smashed stack caught under qemu); HARDEN=0: absent
 		python3 -m unittest tests.test_harden
-		for b in src/mqttd/tc100-mqttd src/supervisord/tc100-supervisord src/onvifd/tc100-onvifd src/rwconf/rwconf src/logfwd/tc100-logfwd src/netacl/libnetacl-musl.so; do
+		for b in src/mqttd/tc100-mqttd src/supervisord/tc100-supervisord src/onvifd/tc100-onvifd src/rwconf/rwconf src/sigcheck/tc100-sigcheck src/logfwd/tc100-logfwd src/netacl/libnetacl-musl.so; do
 			n=$(arm-linux-gnueabi-readelf --dyn-syms -W $b | grep -c " __stack_chk_fail$" || true)
 			if [ "$HARDEN" != 0 ] && [ "$n" = 0 ]; then echo "$b: no stack protector"; exit 1; fi
 			if [ "$HARDEN" = 0 ] && [ "$n" != 0 ]; then echo "$b: stack protector with HARDEN=0"; exit 1; fi
@@ -87,8 +92,9 @@ run_cross() {
 			if [ "$HARDEN" != 0 ]; then grep -q "stack smashing detected" $b || { echo "$b: no stack protector"; exit 1; }; fi
 		done
 		echo "harden (HARDEN=$HARDEN): ok"
-		test -s src/tc100rtsp/tc100_rtsp && test -s src/libakuio/libakuio.so && test -s src/mqttd/tc100-mqttd && test -s src/supervisord/tc100-supervisord && test -s src/onvifd/tc100-onvifd && test -s src/rwconf/rwconf && test -s src/logfwd/tc100-logfwd && test -s src/netacl/libnetacl.so
+		test -s src/tc100rtsp/tc100_rtsp && test -s src/libakuio/libakuio.so && test -s src/mqttd/tc100-mqttd && test -s src/supervisord/tc100-supervisord && test -s src/onvifd/tc100-onvifd && test -s src/rwconf/rwconf && test -s src/sigcheck/tc100-sigcheck && test -s src/logfwd/tc100-logfwd && test -s src/netacl/libnetacl.so
 		echo "rwconf (stripped, bytes): $(wc -c < src/rwconf/rwconf)"
+		echo "tc100-sigcheck (stripped, bytes): $(wc -c < src/sigcheck/tc100-sigcheck)"
 		echo "httpfront (stripped, bytes): $(wc -c < /tmp/httpfront)"
 		echo "tc100-mqttd (stripped, bytes): $(wc -c < src/mqttd/tc100-mqttd)"
 		echo "tc100-supervisord (stripped, bytes): $(wc -c < src/supervisord/tc100-supervisord)"
@@ -104,24 +110,44 @@ run_cross() {
 }
 
 run_whep() {
-	echo "== item 35: tc100-whep against aiortc (mbedTLS 2.28.9 with DTLS-SRTP built in the container; needs network)"
+	echo "== item 35: tc100-whep against aiortc (Mbed TLS 3.6.7 with DTLS-SRTP built in the container; needs network)"
 	docker volume create tc100-whep >/dev/null
 	docker run --rm -v "$SRC:/src:ro" -v tc100-whep:/tmp/whep-work python:3.12-bookworm sh -c 'cp -r /src /w && cd /w && rm -rf /w/.claude && sh tests/docker/whep-interop.sh' || rc=1
 	docker run --rm -v "$SRC:/src:ro" alpine:3.20 sh /src/tests/docker/whep-musl.sh | tail -n 1 || rc=1
 }
 
+run_fuzz() {
+	echo "== fuzz (libFuzzer + AddressSanitizer + UBSan, ${FUZZ_SECONDS:-60} s per target; crash inputs and logs in tests/fuzz/out/)"
+	# the same script as the CI job (tests/fuzz/run.sh), on the runner's distribution; the tree is read-only, only
+	# tests/fuzz/out (ignored by git) is written, by the container user
+	rm -rf tests/fuzz/out; mkdir -p tests/fuzz/out
+	docker run --rm -v "$SRC:/src:ro" -v "$SRC/tests/fuzz/out:/out" ubuntu:24.04 sh -c '
+		apt-get update -qq >/dev/null && apt-get install -y -qq clang >/dev/null 2>&1
+		cp -r /src /w && cd /w && rm -rf /w/.claude /w/tests/fuzz/out
+		# the work directory is in the container (a bind mount of a Windows folder is slow for the thousands of corpus files);
+		# only what a finding needs is copied back: the logs and the crash, timeout, oom and leak inputs
+		sh tests/fuzz/run.sh -t '"${FUZZ_SECONDS:-60}"' -j "$(nproc)" -o /tmp/fuzz-out; r=$?
+		for d in /tmp/fuzz-out/*/; do
+			t=$(basename "$d"); [ "$t" = bin ] && continue
+			mkdir -p "/out/$t"; cp "$d"log "$d"crash-* "$d"timeout-* "$d"oom-* "$d"leak-* "/out/$t/" 2>/dev/null
+		done
+		exit $r' || rc=1
+}
+
 run_kernel() {
-	echo "== kernel (v6.6 + series, zImage + dtbs)"
+	echo "== kernel (stable tag from ci-pins.sh + series, zImage + dtbs)"
 	docker volume create tc100-linux66 >/dev/null
 	docker run --rm -v "$SRC:/src:ro" -v tc100-linux66:/k debian:bookworm sh -c '
 		apt-get update -qq >/dev/null && apt-get install -y -qq build-essential bc libssl-dev libelf-dev flex bison \
 			gcc-arm-linux-gnueabi git curl ca-certificates device-tree-compiler u-boot-tools >/dev/null 2>&1
 		set -e
 		. /src/.github/ci-pins.sh
-		[ -d /k/v6.6 ] || git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT" /k/v6.6 $LINUX_URLS
-		cd /k/v6.6 && git config user.email ci@example.invalid && git config user.name ci
+		# one directory per pinned tag, so that an old volume content never mixes with a new base
+		KD=/k/linux-$LINUX_TAG
+		[ -d "$KD" ] || git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT" "$KD" $LINUX_URLS
+		cd "$KD" && git config user.email ci@example.invalid && git config user.name ci
 		git am --abort >/dev/null 2>&1 || true
-		git reset -q --hard v6.6 2>/dev/null || git reset -q --hard "$(git rev-list --max-parents=0 HEAD | head -1)"
+		git reset -q --hard "$LINUX_COMMIT"
 		git am -q --whitespace=nowarn /src/patches/kernel-6.6/series/*.patch
 		mkdir -p firmware/rtlwifi
 		echo "$RTL8188FU_FW_SHA256  firmware/rtlwifi/rtl8188fufw.bin" | sha256sum -c - >/dev/null 2>&1 || fetch_sha256 "$RTL8188FU_FW_SHA256" firmware/rtlwifi/rtl8188fufw.bin $RTL8188FU_FW_URLS
@@ -140,8 +166,9 @@ case "$what" in
 	cross) run_cross ;;
 	kernel) run_kernel ;;
 	whep) run_whep ;;
+	fuzz) run_fuzz ;;
 	all) run_tests; run_cross; run_kernel ;;
-	*) echo "usage: $0 tests|cross|kernel|whep|all"; exit 2 ;;
+	*) echo "usage: $0 tests|cross|kernel|whep|fuzz|all"; exit 2 ;;
 esac
 [ "$rc" = 0 ] && echo "== local CI: ok" || echo "== local CI: FAILED"
 exit $rc

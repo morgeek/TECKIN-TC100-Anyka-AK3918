@@ -10,23 +10,25 @@
 # Python packages (tests/docker/requirements-whep-interop.txt, `pip --require-hashes`), apt packages (signed by the
 # distribution) and the Docker base images (tags).
 
-LINUX_TAG=v6.6
-LINUX_COMMIT=ffc253263a1375a65fa6c9f62a893e9767fbebfa
-BUILDROOT_TAG=2024.02.9
-BUILDROOT_COMMIT=d37527ba498c34508b9f3fede34135686c94581e
-MBEDTLS_VERSION=2.28.9
-MBEDTLS_SHA256=e85ea97aaf78dd6c0a5ba2e54dd5932ffa15f39abfc189c26beef7684630c02b
+LINUX_TAG=v6.6.163
+LINUX_COMMIT=e2bb30811e063ce0db964484357973b855b06572
+BUILDROOT_TAG=2025.02.20
+BUILDROOT_COMMIT=2f9129e7909bff6d78ae8cfda3d0e73503dfcac6
+MBEDTLS_VERSION=3.6.7
+MBEDTLS_SHA256=a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6
 # RTL8188FU firmware (embedded in the kernel), linux-firmware tag and the file's checksum (patches/kernel-6.6/series/README.md)
 LINUX_FIRMWARE_TAG=20241017
 RTL8188FU_FW_SHA256=e6189d6d7032b83f0ed4284629c43db66262449a866f33fd329e611239f62e1f
 RTL8188FU_FW_URLS="https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/rtlwifi/rtl8188fufw.bin?h=$LINUX_FIRMWARE_TAG https://gitlab.com/kernel-firmware/linux-firmware/-/raw/$LINUX_FIRMWARE_TAG/rtlwifi/rtl8188fufw.bin"
-LINUX_URLS="https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git https://github.com/torvalds/linux.git"
+# the torvalds mirror has no 6.6.y stable tags: gregkh/linux is the stable mirror
+LINUX_URLS="https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git https://github.com/gregkh/linux.git"
 MBEDTLS_URL="https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$MBEDTLS_VERSION/mbedtls-$MBEDTLS_VERSION.tar.bz2"
 
 fetch_sha256() {
 	_sha=$1; _out=$2; shift 2
 	for _u in "$@"; do
-		curl -sfL --retry 3 "$_u" -o "$_out" || continue
+		# [audit 3.2] bounded and retried: a stalled or refused connection must not hang or fail the build at once
+		curl -sfL --connect-timeout 30 --max-time 900 --retry 5 --retry-delay 15 --retry-all-errors "$_u" -o "$_out" || continue
 		if echo "$_sha  $_out" | sha256sum -c - >/dev/null 2>&1; then return 0; fi
 		echo "fetch_sha256: SHA-256 mismatch for $_u" >&2
 		rm -f "$_out"
@@ -38,8 +40,15 @@ fetch_sha256() {
 git_clone_pinned() {
 	_tag=$1; _commit=$2; _dir=$3; shift 3
 	for _u in "$@"; do
-		rm -rf "$_dir"
-		git clone -q --depth 1 -b "$_tag" "$_u" "$_dir" || continue
+		# [audit 3.2] three tries per source, each bounded (a transient failure of the host must not turn the build red)
+		_ok=0
+		for _try in 1 2 3; do
+			rm -rf "$_dir"
+			if timeout 900 git clone -q --depth 1 -b "$_tag" "$_u" "$_dir"; then _ok=1; break; fi
+			echo "git_clone_pinned: $_u try $_try failed" >&2
+			sleep 20
+		done
+		[ "$_ok" = 1 ] || continue
 		_head=$(git -C "$_dir" rev-parse HEAD)
 		if [ "$_head" = "$_commit" ]; then return 0; fi
 		echo "git_clone_pinned: $_u $_tag is $_head, expected $_commit" >&2

@@ -2,6 +2,34 @@ Free firmware for the **TECKIN TC100** camera: Linux 6.6, RTSP H.264 / H.265 for
 Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
 [README](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918#is-it-safe) first.
 
+## What is new in 3.2.0-rc5 (test build, branch upgrade-3.2: ready for 3.0.2 -> 3.2 flash update)
+Everything of 3.2.0-rc4, plus:
+- **Updated acceptance checks (`tests/camera/recette.sh`):** `c_ssh_maps` checks Dropbear 2026.93 listener processes (`-2` session children re-exec without `LD_PRELOAD`), and `c_pwd_file` verifies `0640` group `1001` (`PRIVDROP=1`) / `0600` (`PRIVDROP=0`) in flash mode while skipping `vfat` SD trials.
+- **Cleaner updater messages:** updated stale `"3.0"` references in `update.cgi` and `update66.sh`.
+- **Leaner packages (`stack.sqfs` & SD zip):** excluded host/CI tools (`sbom.py`, `cve-report.*`, `sign_update.py`) from the flash image, and stripped CSS sources, 1 kHz bench tones, `envtool.c`, and duplicate installer docs from `tc100-3.2.0-rc5-sd.zip`.
+
+## What is new in 3.2.0-rc4 (test build, branch upgrade-3.2: SD gate then UP32-FLASH)
+Everything of 3.2.0-rc3, plus:
+- **SD trial video (`SD_FLASH_VENDOR=1`):** loads the camera's own `isp.conf` read-only from the flash `vendor` partition on SD trial boots of 3.0.x cameras.
+- **Stable Wi-Fi link monitoring:** fixes `wifi-rescue` gateway detection on Linux 6.6 (`[wifi-rescue-gw]`) so the camera does not open a spurious rescue AP every 25 minutes.
+- **Support bundle on BusyBox 1.37:** uses `tar cf - | gzip -9` instead of `tar -czf`.
+- **Plug-and-play SD package (`UP32-ONBOARD`):** ships a `wifi.txt` template (silently skipped while empty) and `ESSAI.txt.example`, falls back read-only to flash Wi-Fi slots (`SD_FLASH_WIFI=1`) in SD trial mode, persists the SSH host key on the SD card, and updates the SD readmes (`tc100-3/ADRESSE.txt`, `pass` in SD trial mode, safe eject).
+
+## What is new in 3.2.0-rc3 (test build, branch upgrade-3.2: try it from the SD card only)
+Everything of 3.0.2-rc8, plus the major upgrade:
+- **Up-to-date kernel:** Linux 6.6.163 (three years of stable fixes).
+- **Up-to-date base system:** BusyBox, Dropbear (ssh), wpa_supplicant / hostapd (Wi-Fi), curl, and the TLS library of
+  the WebRTC live view moved to maintained versions.
+- **Signed updates:** a package can carry a signature that the camera checks before writing anything; unsigned
+  packages are still accepted with a warning in this build.
+- **Less root:** the ONVIF, WebRTC, mDNS and log-forwarding services run without administrator rights
+  (`PRIVDROP=0` in `boot.conf` turns it off).
+- **Fix:** an ONVIF subscription with a very long duration got 5 s instead of one hour.
+- **rc2 and rc3 (two audits of the branch):** `/tmp` is reserved to root while those services run without
+  administrator rights, and a settings backup with an empty `boot.conf` no longer empties the camera's.
+- **To test (SD card, nothing written to the flash):** `UP32-KERNEL`, `UP32-BASE`, `UP32-SIGN`, `UP32-PRIVDROP`,
+  `UP32-FUZZ` in `docs/linux-port/test-queue.md` of the branch.
+
 ## What is new in 3.0.2-rc8 (test build, branch main)
 Everything of 3.0.2-rc7, plus:
 - **Night bit rate capped at 900 kbit/s by default:** in a dark room the sensor noise used to fill the whole 1600

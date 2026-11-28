@@ -210,6 +210,359 @@ older `to test` entries below.
 - **Pass:** as above; no reboot with `0`. Host tests: `tests/test_mqttd.py` (`test_admin_cmds_off_*`, parity case
   `admin commands off`).
 
+## 3.2 on branch `upgrade-3.2` (the major upgrade): SD-card tests only
+
+Branch `upgrade-3.2` (docs/linux-port/upgrade-3.2/README.md), not `main`. Every test below runs on the camera started
+**from the SD card in RAM** (`pack66/boot66b.sh` with `tc100test/c66.img` + `c66rd.gz` of the CI artifact
+`tc100-linux66-cma16-kernel` of a run on `upgrade-3.2`); nothing is written to the flash, U-Boot and its environment are
+not touched, the way back is a power cycle (the flash firmware boots). Flash writes of this branch wait for the owner.
+
+### UP32-KERNEL Kernel 6.6.0 -> 6.6.163, the 25 patches rebased (`[up-kernel]`) — `to test` (one camera, SD, 24 h)
+- **What / notes:** [upgrade-3.2/kernel.md](upgrade-3.2/kernel.md) (patch by patch, config diff, `oipc.img` 1,814,552
+  bytes, 278,528 free in the 2 MiB slot). Reviewed: same patch content, only 0004 resolved by hand (6.6.0 behaviour).
+- **Switch:** none in the kernel; the way back is the flash kernel (power cycle).
+- **Test:** kernel.md "Camera test": `/proc/cmdline` with the full initrd size, `uname -r` = 6.6.163, video 1080p and 720p,
+  sub-stream, 3D-NR, audio in/out, Wi-Fi, USB, clean `dmesg`, encoder 24 h. **Also (review):** the Wi-Fi signal: compare
+  `iw dev wlan0 link` / `station dump` signal at the same place with the flash kernel (6.6.0) and this one: stable commit
+  0f6b8aed5d91 clamps the 8188F TX power index when the efuse is blank (0xFF), up to ~12 dB less on such a chip; and the
+  Wi-Fi start time (stable retries the firmware download up to 6 times; with patch 0004's retries a bad USB link is slow
+  and verbose rather than quick to fail).
+- **Pass:** all of the above, no oops, signal within a few dB of 6.6.0.
+
+### UP32-SIGN Signed update packages (Ed25519, `tc100-sigcheck`, `UPDATE_REQUIRE_SIG`) (`[up-sign]`) — `to test` (SD)
+- **What / notes:** [upgrade-3.2/sign.md](upgrade-3.2/sign.md). Reviewed: nothing reaches the flash before the checks;
+  review fixes in (a settings restore never adds keys nor changes the policy; usable-key count; no lock-out without
+  `sha256sum`).
+- **Switch:** `UPDATE_REQUIRE_SIG` in `boot.conf` (0 on this branch: unsigned accepted with a warning, bad signature
+  always refused).
+- **Test:** sign.md "Camera test" steps 1-5 with the read-only `update66.sh sigcheck DIR` on the SD-booted camera.
+- **Pass:** steps 1-5 as written. Before 3.2 final: the owner's public key in `v3/install/update-keys/`, default 1.
+
+### UP32-FUZZ onvifd duration overflow fix, httpfront rebuilt (`[up-fuzz]`) — `to test` (SD, short)
+- **What / notes:** [upgrade-3.2/fuzz.md](upgrade-3.2/fuzz.md): 13 libFuzzer targets in CI; one bug found and fixed
+  (`dur_s()` in `src/onvifd/onvifd.c`: `PT999999H` wrapped to a negative duration).
+- **Switch:** none (a bound check in the parser; the fuzzing itself runs only in CI, never on the camera).
+- **Test:** fuzz.md "Camera test": ONVIF discovery, profiles, stream, a motion subscription (Create, Pull, Renew); the web
+  UI opens as before.
+- **Pass:** each of these answers as on 3.0.2 (same profiles, stream plays, the subscription renews), no daemon restart
+  in `/tmp/logs/onvif.log`.
+
+### UP32-BASE Base system: Buildroot 2025.02.20, Mbed TLS 3.6.7 (WebRTC port), musl 1.2.6 (`[up-base]`) — `to test` (SD, 48 h)
+- **What / notes:** [upgrade-3.2/base.md](upgrade-3.2/base.md): BusyBox 1.37, Dropbear 2026.93, wpa_supplicant/hostapd
+  2.12, curl 8.23, the Bootlin toolchain of 2025.02; the WebRTC gateway ported to Mbed TLS 3.6 (aiortc interop green);
+  `stack.sqfs` 2,338,816 bytes (491,520 free). Reviewed: SRTP keys derived as before; a build-time check that every
+  program of the initramfs and the stack finds its libraries; BusyBox 1.37 `flashcp` always erases; an update cut after
+  the stack write keeps working (all 1,863 imported symbols exported by the old initramfs libraries).
+- **Switch:** none (one base system); the way back is a power cycle (flash firmware).
+- **Test:** base.md "Camera test": Wi-Fi join, rescue access point (hostapd), ssh (dropbear), web UI, live view WebRTC
+  in a browser and the HTML5 fallback, RTSP in Frigate, MQTT, ONVIF, two-way audio, the read-only update check, 48 h.
+- **Pass:** every step as on 3.0.2, no new error in `dmesg` or the logs.
+
+### UP32-PRIVDROP Network daemons without root (`[up-privdrop]`, `PRIVDROP`) — `to test` (SD)
+- **What / notes:** [upgrade-3.2/privdrop.md](upgrade-3.2/privdrop.md): `tc100-onvifd` and `tc100-whep` as `tc100svc`
+  (uid/gid 1001, may read `user.pwd` and `rtspserver.conf`, mode 640 group 1001 while PRIVDROP is on), `tc100-mdnsd`
+  and `tc100-logfwd` as `tc100net` (1002, no secret); `httpfront`, `tc100-mqttd`, `tc100_rtsp` keep root (CGIs, admin
+  commands, devices). Two review rounds: owner/group/mode kept by every writer (rwconf, rewrite_config, import,
+  all_password), onvifd keeps its last good config, `auth_closed` refuses every authenticated ONVIF call while
+  `user.pwd` cannot be read. Audits of 2026-11-27 (`[audit 3.2]`): with PRIVDROP on, `privdrop_harden`
+  (scripts/secret-modes.sh; autorun step 0c at boot, and every daemon start on the camera) makes `/tmp` and `/dev/shm`
+  root-only (0755) and turns on the kernel's link protection (`fs.protected_symlinks=1`, `protected_hardlinks=1`,
+  `protected_fifos=1`, `protected_regular=2`): a daemon that no longer runs as root can neither pre-create
+  `/tmp/upd66` / `/tmp/update66` (and swap what the web update runs or writes) nor plant `/tmp/update66.failed`,
+  `.staged`, `.sig` or `cfg-persist.lock`.
+- **Switch:** `PRIVDROP=0` in `boot.conf` (every daemon as root, secret files back to 600, `/tmp` left 1777 and the
+  link protection off), then a reboot.
+- **Test:** privdrop.md section 5: `ps -o user,comm` shows the four daemons under 1001/1002 (names only after an
+  initramfs with the users), and every function works: web UI incl. a settings save, backup and restore, live view
+  WebRTC, RTSP in Frigate, ONVIF discovery / stream / events, MQTT state and commands, mDNS name, log forwarding;
+  a volume or motion change from the web UI keeps ONVIF's profiles right (the rwconf owner fix); `PRIVDROP=0` brings root
+  back for all. `stat -c %a /tmp /dev/shm` gives `755 755` and `cat /proc/sys/fs/protected_symlinks
+  /proc/sys/fs/protected_regular` gives `1` and `2` (`1777`, `0 0` after a reboot with `PRIVDROP=0`); every service
+  starts and runs (nothing else needs to write `/tmp` as another user); a web update of the same package still goes
+  through (it uses `/tmp`); `grep step_0c /tmp/boot-trace.txt` finds the step.
+- **Pass:** all of the above.
+
+### UP32-SD-ESSAI First SD gate attempt, 3.2.0-rc3 on IPCAM1 (one already running 3.0.2-rc8, trial mode) — 2026-11-28, `blocked`
+- **Setup:** `tc100-3.2.0-rc3-sd.zip` of the rc3 run, unzipped at the root of a blank FAT32 card plus an empty `ESSAI.txt`
+  (trial: nothing in the flash) and a `wifi.txt` (SSID/PASSWORD) since the card had no prior Wi-Fi state. Card put in
+  IPCAM1 (already on 3.0.2-rc8) while it was running, then a soft `reboot` over ssh to switch it to the SD kernel.
+- **Boot and Wi-Fi: PASS.** `uname -r` 6.6.163+, full `/proc/cmdline`, dropbear up (a one-off `config/authorized_keys`
+  with the tester's key was added to the card since the ESSAI card had none — no `RECETTE_PASS`, no stock-firmware
+  password involved), `httpfront` on :80, `wifi-applied.txt` on the card confirms the join. No oops/panic/stack-smashing
+  in `dmesg`. BusyBox 1.37.0, Buildroot 2025.02.20 as documented. USB host sees the Realtek Wi-Fi chip; ALSA sees the
+  `Ak AD/DA` card (not exercised further).
+- **PRIVDROP: as documented, partially exercised.** `PRIVDROP=1` by default. `tc100-mdnsd` runs as `tc100net` (1002),
+  `httpfront` and `tc100_rtsp` stay root, matching `boot.conf.dist`'s own comment (not a gap). `tc100-onvifd` and
+  `tc100-mqttd` are off by default (`onvif.conf`/`mqtt.conf` disabled): their own privilege drop was not exercised.
+- **Video: FAIL, blocks the SD gate.** `tc100_rtsp` runs but captures nothing (`STAT cap 0 enc 0 bytes 0` on every line;
+  `starts`/`cap_stall`/`exit3` climb together as the supervisor keeps restarting it, never recovering). `dmesg`:
+  `ak39-vi 8000000.video-input: Direct firmware load for anyka/isp.conf failed with error -2` / `ISP tuning not loaded
+  (-2), using defaults` on every open.
+  - **Root cause found:** this camera's own sensor tuning file (`isp.conf`, 69548 bytes, two 34774-byte day/night
+    sections as in `vendor-re-findings.md`) is real and intact — read-only mounted from the camera's own flash `vendor`
+    partition to check (`mount -t squashfs -o ro /dev/mtdblock6`, nothing written, unmounted after). The **SD ESSAI boot
+    never reads that flash partition**: it runs fully from the card, whose own `config/` only has the shipped `.dist`
+    defaults (no per-camera tuning file, nothing on an SD trial card can hold one since it isn't part of the zip).
+  - **Not a quick fix:** copying the camera's `isp.conf` straight into `/lib/firmware/anyka/isp.conf` on the running SD
+    system and restarting `tc100_rtsp` did **not** clear the error — the kernel still answered -2, so this build's
+    firmware loader has no direct-filesystem fallback active (or no mdev/udev firmware-request trigger in this
+    initramfs); dropping the file at the expected path is not enough on its own.
+  - **For the implementer:** either make the SD ESSAI boot mount the flash `vendor` partition read-only and point the
+    firmware search path at it (so a camera already on project firmware keeps its tuning on an SD trial, the way
+    `install66.sh` / `flashmode-prep.sh` already do for a flash boot), or carry the direct-fs firmware fallback /
+    mdev trigger so a file placed under `/lib/firmware/anyka/` is actually loaded. The `wifitest` stock-extraction
+    step (installed `isp_f23*mipi*.conf` to `config/`) does not apply here: a camera already on 3.0.x has no stock
+    firmware left to extract it from, so the SD ESSAI path needs its own way to carry an already-migrated camera's
+    tuning file.
+- **Network: two unexplained drops**, several minutes each, ping and ssh both unreachable, no reboot in between (uptime
+  kept counting across the first one: 21 min before, 35 min after). Not tied to a specific action on the tester's side;
+  may be the repeated capture-restart loop, may be the Wi-Fi chip under `ESSAI`/no-tuning conditions. Needs a serial
+  console capture to tell apart from a Wi-Fi driver issue.
+- **Not reached** (time cut short by the network drops and the video blocker): `UPDATE_REQUIRE_SIG` / signed-update
+  check, Wi-Fi signal dBm vs the flash 6.6.0 kernel, a 1 h soak, ONVIF/MQTT with their own user once enabled, rescue AP.
+- **State after the test:** nothing written to the flash (trial mode). The owner reverts by removing the card and power
+  cycling, back to 3.0.2-rc8. The card itself (config/, log/) now holds ESSAI-session artefacts (the tester's
+  `authorized_keys`, `wifi-applied.txt`) — harmless to reuse, best wiped before a stock-camera ESSAI run.
+- **Pass:** blocked until the ISP tuning / firmware-load gap above is fixed; nothing else here should gate it by itself.
+- **2026-11-28 follow-up (`[up32-sd-vendor]`, `to test`):** SD trial mode (`v3/autorun-linux66.sh` step 4a and
+  `v3/linux66-sd/rtsp-launch.sh`) now mounts the SPI flash `vendor` partition read-only at `/vendor` (controlled by
+  `SD_FLASH_VENDOR=1` in `config/boot.conf.dist`, `0` to disable), copies `/vendor/isp.conf` as a `0644` regular file
+  to `/lib/firmware/anyka/isp.conf` before `tc100_rtsp` starts, and logs the loaded size on `/dev/console`. Linux
+  6.6.163 has `CONFIG_FW_LOADER=y` direct filesystem loading (`fw_get_filesystem_firmware` -> `/lib/firmware/anyka/isp.conf`),
+  so if `-2` still appears on the next SD trial run, capture `ls -la /lib/firmware/anyka/isp.conf /vendor/isp.conf` and
+  `dmesg | grep -E 'ak39-vi|isp|firmware'` before concluding on firmware-loader fallback.
+- **2026-11-28 11:40, the network drops explained by the card's own logs (`log/important.log`, `log/reboot-history.log`,
+  `logs/boot-000N/`, copied on the tester's side before the card was rewritten) — `to fix` (owner asks the implementer):**
+  - **What happens:** from each SD boot, both `net-guard` and `wifi-rescue` decide the gateway is unreachable while the
+    camera is in fact on the LAN (ssh and ping from the LAN worked, and a `ping -c2 -W2 <gateway>` run by hand on the
+    camera at 09:07 got 0% loss). `net-guard` logs `gateway unreachable, reboot in 80 min if it stays so`, then
+    `no gateway for 9xx s: Wi-Fi reassociation`; `wifi-rescue` logs `access point TC100-CFDD up on channel 6 (no wifi
+    for 10 min)` about 10 min after boot or after the last return, takes `wlan0` for its access point (the station is
+    off: the camera leaves the LAN), then `access point down (station retry)` 15 min later, `Wi-Fi settings applied`,
+    `network back after 850-973 s`. Three full cycles on 28/11 (camera clock, UTC): AP up 09:16:51, 09:42:46, 10:08:40;
+    network back 09:33:39, 09:59:00, 10:25:19. That is the two "drops" of the SD gate entry above: not a Wi-Fi driver
+    fault, the rescue access point taking the radio on a false "no Wi-Fi" verdict. Left as is, `net-guard` would also
+    reboot the camera after 80 min.
+  - **Lead, not verified on the camera:** `scripts/wifi-rescue.sh` `_wr_gw` reads the gateway from `route -n` (BusyBox
+    `route` applet), `net-guard.sh` `_ng_gateway` from `/proc/net/route`; both then `ping -c 1 -W 3` it and check
+    `/sys/class/net/wlan0/carrier`. The scripts are the same as on `main`, where 3.0.2-rc8 never shows this, so the
+    difference is in the 3.2 base: BusyBox 1.37 applets/options (`route`, `ping -W`), the `carrier` value of rtl8xxxu on
+    6.6.163, or the rc3 "root-only `/tmp` with PRIVDROP" change touching the state files of these two watchers
+    (`/tmp/wifi-rescue/state`). To read on the next SD boot, within the first 10 min: `cat /sys/class/net/wlan0/carrier`,
+    `route -n`, `cat /proc/net/route`, `ping -c 1 -W 3 <gw>; echo $?`, `cat /tmp/wifi-rescue/state`, `ls -la /tmp/wifi-rescue`.
+  - **Workaround for a tester meanwhile:** none set by the tester (no setting changed on the card); the 10-min window
+    after each boot is enough for short checks.
+  - **Reboot history:** `reboot-history.log` lists two `UNEXPECTED (hardware watchdog, power loss or crash)` boots
+    (last alive at uptime 1256 s and 348 s, clock still 1970 = before NTP). Both match the owner's power cycles of the
+    session (adding `wifi.txt`, then the tester's key), so most likely power loss, not crashes; no oops in the kept `dmesg`.
+  - **Card rewritten with the `[up32-sd-vendor]` build (run 46133608677, sd.zip md5 06eee168e53de4e81fc55943614d0edf),**
+    301 files checked by md5 on the card, `ESSAI.txt`, the Wi-Fi settings and the tester's key kept. Note for testers:
+    `unzip -o` cannot replace files on a connected Mac folder where deleting is not allowed; copy in place (`cp -R`).
+- **2026-11-28 11:41, second SD trial boot with the `[up32-sd-vendor]` build (IPCAM1, uptime 1-2 min):**
+  - **`[up32-sd-vendor]`: PASS for the tuning load.** `/vendor/isp.conf` mounted from the flash (69548 bytes),
+    `/lib/firmware/anyka/isp.conf` 69548 bytes 0644, **no** `Direct firmware load ... failed` / `ISP tuning not loaded`
+    line in `dmesg` any more; sensor id 0xf23, MIPI 2 lanes, 3D-NR reference reserved. **Capture runs: `STAT cap 75-76`
+    per 5 s (15 fps), `cap_stall` 0, `exit3` 0, `starts` 1.** (So the earlier hand copy had failed for another reason;
+    the fix works as written.) `enc 0 bytes 0` only because no client plays: the LAN NVR is refused (`401` / `closed
+    after 2 s, 0 frames, no-transport`) since the SD card's `config/user.pwd` is not the flash one: expected in SD trial,
+    the encoder itself not yet seen running; to check with a client that has the card's password.
+  - **Network drops: cause confirmed on the camera (`to fix`).** All the ingredients work by hand: `carrier` 1,
+    `route -n` and `/proc/net/route` show the default route via the gateway on `wlan0`, `ping -c 1 -W 3 <gw>` returns 0.
+    But `/tmp/wifi-rescue/state` reads `ap=0 link_bad_s=120 link_good_s=0` (counting up from boot). In
+    `scripts/wifi-rescue.sh`, `STA` and `AP` both default to `wlan0` (line 31/33: rtl8xxxu has one interface), and
+    `_wr_gw` is `route -n | awk '$1 == "0.0.0.0" && $NF != "'"$AP"'" { print $2; exit }'`: the filter meant to skip the
+    access point's own route **drops the station's default route too** (same interface name), so `_wr_gw` is empty,
+    `wr_link_ok` fails every step, and after 10 min the rescue access point takes `wlan0`. Checked on the camera:
+    `AP=wlan0; route -n | awk ...` prints nothing. `net-guard`'s `gateway unreachable` lines then follow from the AP
+    holding the radio (its first one is ~40 s after each AP start). **Fix suggestion:** skip the AP filter when
+    `AP = STA` and the access point is not up (`wr_ap_up` false), or read the gateway like `net-guard` does
+    (`/proc/net/route`). Open question for the implementer: the script is the same on `main`, so why 3.0.2-rc8 on the
+    flash does not show it (is `wifi-rescue` started on a flash boot, or does `route -n` print a different last column
+    there?) — worth a `route -n` and `/tmp/wifi-rescue/state` read on a rc8 camera before fixing.
+- **Owner's requirement (2026-11-28): every fix found on the SD trial must work in BOTH boot modes, SD and flash.**
+  The SD trial only qualifies the build; the target is the flash. So each fix of this entry is done once for both
+  paths and checked on both:
+  - `[up32-sd-vendor]`: on a flash boot `/vendor` is already mounted by the flash user space, so the new SD step must
+    be a no-op there (no second mount, no error) and `/lib/firmware/anyka/isp.conf` must still come from `/vendor`.
+    Check after UP32-FLASH: `dmesg` without `ISP tuning not loaded`, `STAT cap` at the frame rate, the console line
+    `ISP tuning: /vendor/isp.conf (69548 bytes)`.
+  - `wifi-rescue` gateway filter (and `net-guard`): one fix for both modes, not an SD-only branch. Check on the SD
+    trial AND after UP32-FLASH: `/tmp/wifi-rescue/state` shows `link_good_s` counting up, no `access point ... up (no
+    wifi for 10 min)` and no `gateway unreachable` line in `important.log` over at least one hour on a working Wi-Fi;
+    and the rescue access point still comes up when the Wi-Fi is really gone (the feature must not be lost).
+  - Anything else changed for the SD path (autorun, rtsp-launch, card config handling) gets the same pair of checks.
+- **2026-11-28 follow-up (`[wifi-rescue-gw]`, `to test`):** fixed `scripts/wifi-rescue.sh` `_wr_gw()` once for both SD
+  and flash modes: when `AP == STA` (Linux 6.6 single `wlan0`), it returns empty while `wr_ap_up` and matches
+  `$NF == "$STA"` instead of filtering `$NF != "$AP"`. Switch: `WIFI_RESCUE=0` in `boot.conf` disables the rescue
+  watcher as before. Test & pass (SD trial and after UP32-FLASH): keep booted > 60 min with `WIFI_RESCUE=1`;
+  `/tmp/wifi-rescue/state` reads `ap=0 link_bad_s=0 link_good_s>=3600` with no rescue AP or `net-guard` outage, and
+  cutting Wi-Fi still brings up the rescue AP after 10 min. *(Same bug exists in `scripts/wifi-rescue.sh` on `main`
+  for any camera with `WIFI_RESCUE=1`.)*
+  - **2026-11-28 11:50, first reading on the SD trial (IPCAM1):** the fixed `scripts/wifi-rescue.sh` of `f49aaed`
+    (md5 62173ddf6963d9903efaf5f869745037) copied by hand onto the card over the rc3 one (kept as
+    `scripts/wifi-rescue.sh.rc3orig` on the card), the old watcher stopped at `link_bad_s=510`, 90 s before its
+    rescue access point, and restarted with `sh /mnt/scripts/wifi-rescue.sh run` (nothing restarted it by itself).
+    Right after: `ap=0 link_bad_s=0 link_good_s=30`; past the 10-min boot mark: `link_good_s=120`, no rescue AP line
+    and no `net-guard` line in `important.log`. **Early PASS on the SD**; still to do: the 60-min reading
+    (`link_good_s>=3600`), the real Wi-Fi cut (rescue AP after 10 min, by the owner), the CI build of `f49aaed` instead of
+    the hand copy, then the same on the flash (UP32-FLASH).
+  - **2026-11-28 12:46, the 60-min reading could not be taken:** the owner removed the card at 12:36 to update the flash
+    (state in RAM, gone). Evidence over the ~48 min the fixed script ran (11:48-12:36): the camera stayed reachable from
+    the LAN the whole time (ssh sessions at 11:50, 11:58, the safe bench 11:59-12:12, checks 12:15 and 12:18), where the
+    unfixed script had taken `wlan0` for its access point every ~26 min. Good sign, not the 60-min pass: on IPCAM1's flash
+    `WIFI_RESCUE=0`, so the pass is to be read on a camera with the rescue switched on (SD package default, or Services).
+    **Confirmed by the card's own logs** (read on the tester's Mac after the session): `log/important.log` has no
+    `wifi-rescue` and no `net-guard` line after the fix went in (10:48 UTC) until the card was removed (11:36 UTC), only
+    `Wi-Fi country: FR` at 10:57; before the fix it had an AP-up / net-guard pair every ~26 min. `logs/boot-0005/meta.txt`
+    (3.2.0-rc3, periodic save at 11:32 UTC, uptime 3162 s): about 43 min of the fixed watcher on record without an event.
+    `reboot-history.log`: the boot before ended `UNEXPECTED ... uptime 4844s` at 10:27 UTC = the owner's power cut to
+    swap the card's package (power loss, no crash).
+
+- **2026-11-28 12:15, recette bench (safe checks, the bench of this branch) on the SD trial of IPCAM1 (`[up32-sd-vendor]`
+  build, fixed `wifi-rescue.sh` copied by hand), no web password, no MQTT host:** `PASS 18 FAIL 3 SKIP 55`, 711 s.
+  `GLOBAL config-unchanged` PASS. The three FAIL read against `recette.log` and the rc8 runs:
+  - `AUDIT-1116-VENCIRQ irq-sample`: irq +1180 for 900 pictures in 60 s (ratio 1.31; rc8 on IPCAM1: +1448 for 1214, 1.19,
+    PASS). Same absolute surplus (~4-5 interrupts a second) on both: most likely the hardware JPEG pictures of the web
+    page (not in STAT, the bench says so), which weigh more when only the main stream is encoded (no client: `sub_enc +0`).
+    **Probable bench artefact**; to read again with a viewer on both streams before calling it a lost interrupt.
+  - `AUDIT-1116-NET ssh-netacl-maps`: `1 of 2 dropbear process(es)`. The listener (`dropbear -R -P ...`) maps
+    `libnetacl-musl.so`; the second process is a session started by the listener: **Dropbear 2026.93 re-executes
+    itself for each connection (`-2 8` on its command line)** and the preload is not carried into that re-exec. The LAN
+    filter acts at `accept` in the listener, so the camera still refuses outside addresses; **bench fixed in `3.2.0-rc5`
+    (`c_ssh_maps` skips `-2` session children)**, and worth one check that a refused address is still refused on 3.2.
+  - `B1-ONVIF pwd-file`: `user.pwd` mode `-rwxr-xr-x`. **SD only:** the card is FAT (`vfat ... fmask=0022`), it has no
+    Unix modes, so `secret-modes.sh` cannot make the secrets 600/640: on the SD trial every local user, the dropped
+    daemons included (`tc100net`, `tc100svc`), can read `user.pwd`, `wpa_supplicant.conf`, `mqtt.conf`. Note: `/mnt/sd`
+    cannot mount `fmask=0077` in SD mode because `/mnt` IS `/mnt/sd` and holds the executables/libs run by
+    `tc100svc`/`tc100net`; flash mode stores settings on tmpfs (`/mnt/config`) where `0600`/`0640` apply properly.
+    **Fixed in `3.2.0-rc5` (`c_pwd_file` checks `0640` group `1001` under `PRIVDROP=1`, `0600` under `PRIVDROP=0`, and
+    skips `vfat` SD trials).**
+  - SKIP: everything that needs the web password or an MQTT host; `onvif-no-auth` of the host part fails with no SOAP
+    answer on 8081 because ONVIF is off in the card's settings (on in the flash's: `autostart/onvif` in the slot).
+- **2026-11-28 12:18, update package check, read only (`[up-sign]`):** the `[up32-sd-vendor]` update tar unpacked in RAM,
+  `update66.sh sigcheck` -> `ok`, `/tmp/update66.sig` = `unsigned no signature (SHA256SUMS.sig) in the package`
+  (accepted: `UPDATE_REQUIRE_SIG=0`, no key in `v3/install/update-keys`), `SHA256SUMS` and md5 checked. The web upload
+  answers `sd_mode` on the SD trial, as designed; stale `"3.0"` wording updated in `update.cgi` and `update66.sh` for `3.2.0-rc5`.
+  Still to do with the owner: a package signed by his key, then a damaged one (refused), then `UPDATE_REQUIRE_SIG=1`.
+- **Other readings of the same boot (IPCAM1, SD trial, uptime 19-37 min):** load 1.0-1.3, ~17 MB available, `/tmp` 2 %;
+  `tc100_rtsp` 23 % CPU; main stream encoded at 15 fps (~570 kbit/s, `enc 75` per 5 s once a recording started),
+  recording to the card (`/mnt/DCIM`); picture right (colours, sharpness, 1080p, OSD with local time; a snapshot is on
+  the tester's side); Wi-Fi -59..-63 dBm, 0 % loss, 0 retries (`/tmp/wifi-roam`); `dmesg` clean (two harmless
+  warnings: `OF: reserved mem ... cma compatible matching fail`, wireless-extensions notice). Web server answers
+  (302 then Basic auth 401; `431` on a 5000-byte header); login itself left to the owner (`root` / `pass` on the SD).
+
+### UP32-ONBOARD The SD package must be plug and play for a new user (owner's request of 2026-11-28) — `to test (rc4)`
+- **Why:** on the SD trial of 28/11 the owner, who knows the camera, still needed several hand steps a new user would not
+  find. The SD path must work out of the card, then the same on the flash (UP32-SD-ESSAI rule: SD and flash).
+- **Done in `3.2.0-rc4` (`[up32-rc4]`):**
+  1. Shipped `wifi.txt` template (`v3/install/wifi.txt.dist`, excluded from `stack.sqfs` in `v3/build-stack.sh`) and
+     `ESSAI.txt.example` at the root of the SD zip (`v3/build-release.sh`); `scripts/wifi-txt.sh` silently returns `1`
+     when untouched (empty `SSID` and `PASSWORD`) without creating `wifi-invalid.txt`.
+  2. `SD_FLASH_WIFI=1` in `config/boot.conf.dist` + `v3/S39tc100-linux66`: in SD trial mode on an existing 3.0.x camera
+     without card Wi-Fi config, extracts `cfga`/`cfgb` read-only at boot via `initrd-rescue settings` for
+     `wpa_supplicant.conf` (`wifi.txt` / card `wpa_supplicant.conf` always wins; `SD_FLASH_WIFI=0` turns it off).
+  3. SD SSH host key persistence (`v3/S50dropbear-linux66`, `v3/S39tc100-linux66 stop`, `scripts/web-guard.sh` `wg_hk_sd`):
+     restores `$CFG/dropbear_ed25519_host_key` at boot and persists the generated key to `config/` (`0600`) in SD mode.
+  4. Updated `v3/install/README-SD.txt` and `v3/install/LISEZ-MOI.txt` (`tc100-3/ADRESSE.txt`, SD default `pass` vs
+     flash password in trial mode, `ESSAI.txt.example`, safe card eject).
+  5. Earlier in rc4: `[up32-sd-vendor]` (flash `vendor` read-only mount for `isp.conf`) and `[wifi-rescue-gw]` (`_wr_gw`
+     fix preventing 15-min rescue AP dropouts).
+- **Check (SD, then flash):** a blank card, the zip copied as is plus only the user's Wi-Fi name and password typed in
+  the shipped `wifi.txt` (or blank `wifi.txt` on a camera already in 3.0.x flash via `SD_FLASH_WIFI=1`): the camera joins
+  the LAN, `tc100-3/ADRESSE.txt` gives its address, the web page asks for `root` / `pass` (SD) and shows the video, no
+  rescue access point while the Wi-Fi works, the same ssh host key after a reboot.
+- **Pass:** the check above without any other hand step.
+
+### UP32-FLASH 3.2.0-rc5 written to the flash of ONE camera (owner's decision of 2026-11-27) — `to test` (ready from 3.0.2)
+- **What:** the web update `tc100-3.2.0-rc5-update.tar` of the CI artifact `tc100-3-release` of the rc5 run on
+  `upgrade-3.2` (same build as the SD test files). It writes `stack`, the kernel and the initramfs through `flashw`
+  (read back, md5); U-Boot, `boot`, `mac` and the U-Boot environment are not touched.
+- **Gate before flashing (a flashed kernel that does not boot never reaches the rescue initramfs, AGENTS.md):** the
+  same rc4/rc5 line booted from the SD card in RAM on that camera first (UP32-KERNEL boot checks `/proc/cmdline`
+  complete, `uname -r` 6.6.163, video 1080p and 720p, audio, Wi-Fi signal close to the flash kernel's, clean `dmesg`,
+  safe recette bench PASS, UP32-BASE + `UP32-ONBOARD`). Owner near the camera; the SD card in it
+  (the update saves each partition to the card first, `flashw -b`; no card = only with "install without a backup").
+- **Install:** web UI, Settings -> Update & backup, upload `tc100-3.2.0-rc5-update.tar`. The 3.0.2-rc8 updater of the camera installs it
+  (it ignores the new `SHA256SUMS`). Expected: version 3.2.0-rc5 after the reboot, settings kept.
+- **Switch:** none: the way back is a write of the previous package (below). Each partition is written only after the
+  owner confirms it at the time of the update (AGENTS.md: explicit agreement per partition write).
+- **Ways back:** (1) web update with `tc100-3.0.2-rc8-update.tar` (the 3.2 updater accepts an unsigned package at
+  `UPDATE_REQUIRE_SIG=0`, the default; 3.0.2 sets the secret files back to 600 at boot); (2) if the camera does not come
+  up: the 3.0.2-rc8 SD card with `tc100test/c66.img` (the SD kernel boots before the flash one), then Settings ->
+  Install to flash, or the partition backups of the card; (3) last resort, the full flash backup of the card.
+- **Pass:** the camera runs 48 h on the flash with the UP32 checks green, then the second camera.
+- **Settings carry-over on the browser update 3.0.2-rc8 -> 3.2 (owner, 2026-11-28: the flash version must get back ALL
+  the camera's settings):** read on IPCAM1 from the code of both branches and from the camera's own flash, nothing written.
+  - **Path:** the rc8 updater (`update66.sh` of `main`) writes `stack`, `kernel`, `initrd` only; `cfga`/`cfgb` (settings)
+    and `vendor` (sensor tuning) are not touched. 3.2 then restores the newest slot at boot. `cfg-persist` differs from
+    `main` by one line (`update-keys/` never removed by a slot's delete list): **same slot format**
+    (`TC1CFG <seq> <bytes> <md5>` + gzip'ed tar). The restore runs `gunzip | tar xf -`, which works with BusyBox 1.37
+    (its `tar` has **no `-z`**: checked on the camera, `tar: option: z`).
+  - **What IPCAM1's flash holds (slot `cfgb` seq 225, 19343 of 36864 bytes, `cfga` seq 224 the same 44 files):** Wi-Fi
+    (`wpa_supplicant.conf`), web password (`user.pwd`), `rtspserver.conf`, `rtsp.env` (with `RTSP_NIGHT_KBPS=900`),
+    `rtsp.codec`, `mqtt.conf`, `boot.conf`, `daynight.conf`, `motion.conf`, `sound_detection.conf`, `isp_tune.conf`,
+    `awb.state`, `dns.conf`, `hostname.conf`, `network.lease`, `authorized_keys`, `dropbear_ed25519_host_key`,
+    `whep-cert.pem`/`whep-key.pem`, `wifi_rescue.psk`, `autostart/onvif` (ONVIF switched on), the wizard/migration
+    markers, `log/*`. Every one of them except `overclock.state` has a reader in the 3.2 code; every `autostart/`
+    entry has its `controlscripts/` script except `cpu-scaler` (a leftover of the `overclock` branch test, missing on
+    `main` too: not a 3.2 regression, but it should be ignored quietly or cleaned by a migration).
+  - **PRIVDROP with 3.0 settings:** an absent `PRIVDROP` key = on (`privdrop_enabled`); `secret_modes_fix` runs after the
+    restore and gives `user.pwd`/`rtspserver.conf` mode 640 group `tc100svc`, the other secrets 600 root; `tc100-whep`
+    reads `whep-key.pem` before it drops root (`tc100_whep.c` line 912). So ONVIF and WebRTC should keep working with
+    the flash's 600 files. To confirm on the camera after UP32-FLASH (`ls -ln /mnt/config`, ONVIF and live view).
+  - **Manifest for the after-check:** md5, mode and path of the 44 files of the slot saved on the tester's side
+    (`ipcam1-flash-settings-manifest-rc8.txt`, not in the repo: it covers secret files). **Pass of the carry-over:** after
+    the browser update to 3.2 every file of the manifest is present in `/mnt/config` with the same md5 (modes may change
+    only as `secret-modes.sh` says), the camera on the same Wi-Fi, the same web password, Frigate (RTSP and its
+    credentials), MQTT, ONVIF, the night ceiling 900, the same ssh host key and authorized keys, the same WebRTC
+    certificate, and `/vendor/isp.conf` the same 69548 bytes.
+  - **Found on the way, fixed in `3.2.0-rc4` (`[up32-rc4]`):** `www/cgi-bin/supportbundle.cgi` ran `tar -czf`, which
+    BusyBox 1.37 refuses (`tar cf - . | gzip -9` used instead; audited runtime scripts — no other `tar` `-z` calls
+    outside host `v3/musl/build-musl.sh`). Still confirm the web UI's support bundle download on `3.2.0-rc4`.
+- **Also (owner, 2026-11-28):** the fixes qualified on the SD trial (UP32-SD-ESSAI: `[up32-sd-vendor]`, the
+  `wifi-rescue` gateway fix) are re-checked here on the flash, with the same commands as on the SD; a fix that works on
+  the SD only does not pass.
+
+- **2026-11-28 12:40, 3.2.0-rc4 written to the flash of IPCAM1 by the owner through the browser** (from 3.0.2-rc8 on the
+  flash, no SD card in the camera: "install without a backup"; update tar md5 a6708af528502caaa975b019e34eb8e5, build of
+  2d4e58d). Up again on its own in under 2 minutes, `/mnt/VERSION` 3.2.0-rc4, `uname -r` 6.6.163+, **same ssh host key**
+  (the tester's known_hosts of the rc8 flash accepted it).
+  - **Settings carry-over: PASS.** The 89 files of `/mnt/config` saved (md5 + mode) just before the update: 85 identical,
+    `boot.conf.dist` new (expected, it ships with the package), `log/boot-milestones.log` and `log/reboot-history.log`
+    grown (expected); none missing. `/vendor/isp.conf` md5 identical. Modes changed only as `secret-modes.sh` says:
+    `user.pwd` and `rtspserver.conf` 600 -> 640 group 1001 (`tc100svc`), `mqtt.conf`/`wpa_supplicant.conf` still 600
+    root. `rtsp.env` still has `RTSP_NIGHT_KBPS=900`.
+  - **Running, 2 min after boot:** `tc100_rtsp` counters 0, the LAN NVR connected again with the flash credentials
+    (`clients 2`), main and sub stream encoded (`cap/enc/sub_enc` 108-111 per 5 s); no `ISP tuning not loaded` in
+    `dmesg`, `/lib/firmware/anyka/isp.conf` 69548 bytes. PRIVDROP on (key absent from the 3.0 `boot.conf` = on):
+    `tc100-onvifd` uid 1001, `tc100-mdnsd` and `tc100-logfwd` uid 1002; `httpfront`, `tc100-mqttd`, `tc100_rtsp`,
+    `dropbear` root as designed; `/tmp` 0755. Wi-Fi -59 dBm, default route on `wlan0`. `dmesg` clean.
+  - **Answer to the `[wifi-rescue-gw]` open question:** this camera's flash `boot.conf` has `WIFI_RESCUE=0` (and no
+    `autostart` entry for it), while the SD package's default is on: that is why 3.0.2-rc8 on the flash never showed the
+    false rescue AP. The fix is therefore not exercised on this flash; to check it on the flash, switch the rescue on
+    (Services) and read `/tmp/wifi-rescue/state` for an hour.
+  - **Owner, 12:44: web login OK, Frigate OK, Home Assistant (MQTT) OK** on 3.2.0-rc4 from the flash.
+  - **Tester over ssh, 12:45 (no password used):** ONVIF answers on 8081 from the LAN (`GetSystemDateAndTime` returns
+    the camera time; the bench's `onvif-no-auth`: `GetDeviceInformation` without a token -> `NotAuthorized`, PASS),
+    served by `tc100-onvifd` as uid 1001; `tc100-mqttd` holds an ESTABLISHED connection to the broker on 1883;
+    `ntpd` running, clock right; `tc100-logfwd` forwards syslog to the LAN log host as uid 1002; `tc100_rtsp` (`-a 1`)
+    has the microphone open (`/dev/snd/pcmC0D0c` in its fds); day/night watcher running (day); `supportbundle.cgi` now
+    `tar cf - . | gzip -9` and that pipeline works on the camera's BusyBox; `httpfront` answers 431 to a 5000-byte
+    header. WebRTC (`tc100-whep`) starts on demand only (first offer from the page): to be seen by the owner's live view.
+    `/proc/asound/card0` shows only `id` on this kernel (no verbose procfs): the PCM state cannot be read there.
+  - **Safe recette bench on the flash** started 12:45 (camera folder `/tmp/recette-20261128-114518`): not read yet —
+    the tester's link to the Mac dropped before the reading; results stay in the camera's RAM until its next reboot.
+  - Still to do: ONVIF, WebRTC live view, a day/night
+    switch, 48 h on the flash (pass of UP32-FLASH), then IPCAM2.
+
+### UP32-SBOM SBOM and CVE report in every build (`[up-sbom]`) — `CI only` (nothing on the camera)
+- **What / notes:** [upgrade-3.2/sbom.md](upgrade-3.2/sbom.md). `sbom.cdx.json`, `sbom.md`, `cve-report.md/.json` in the
+  `tc100-3-release` artifact; the CVE step is non-blocking, its NVD data cached per ISO week.
+- **Check (owner, GitHub):** open `cve-report.md` of the latest `upgrade-3.2` run and read the kernel line and the
+  Buildroot package findings.
+- **Switch:** none on the camera (build step only; the CVE step never fails the build, the SBOM step only warns).
+- **Pass:** both files present in the artifact, the kernel listed as 6.6.163, no unexplained critical finding.
+
 ## Acceptance of the 3.0.2 final (`[recette]`)
 
 ### RECETTE-BENCH Acceptance bench: the scriptable checks of the readiness, one command per camera (`[recette]`) — `to test` (tester, session 2, then each camera)

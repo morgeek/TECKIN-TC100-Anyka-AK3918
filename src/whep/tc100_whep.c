@@ -1,7 +1,7 @@
 /* tc100-whep: WebRTC (WHEP) gateway of the camera, item 35 (design: docs/linux-port/whep-design.md).
  *
  * A browser (or any WHEP client) POSTs an SDP offer; we answer with ICE-lite (one host candidate on the LAN
- * interface), a DTLS 1.2 server (mbedTLS, use_srtp SRTP_AES128_CM_HMAC_SHA1_80, self-signed ECDSA P-256 certificate
+ * interface), a DTLS 1.2 server (Mbed TLS, use_srtp SRTP_AES128_CM_HMAC_SHA1_80, self-signed ECDSA P-256 certificate
  * kept in /mnt/config) and SRTP (srtp.h). The media is not made here: for each viewer we open an RTSP session
  * (TCP interleaved, on the loopback) to tc100_rtsp, the secondary stream by default, and send its RTP packets on,
  * with the payload type and SSRC of the answer (H.264: SPS and PPS are put in front of every IDR, the browsers
@@ -12,12 +12,13 @@
  * GET /status. A viewer that stops sending authenticated ICE consent checks is dropped after 30 s (RFC 7675).
  *
  *   tc100-whep [-i wlan0[,eth0]] [-p 8889] [-u 8189] [-s sub|main] [-m 2] [-a 1] [-r 554] [-U user] [-w pwfile]
- *              [-c /mnt/config] [-d]
- * Build: Buildroot package v3/buildroot/package/tc100-whep (musl, system mbedTLS 2.28 with MBEDTLS_SSL_DTLS_SRTP);
+ *              [-c /mnt/config] [-I idle_s] [-D uid:gid] [-d]
+ * Build: Buildroot package v3/buildroot/package/tc100-whep (musl, system Mbed TLS 3.6 with MBEDTLS_SSL_DTLS_SRTP);
  * on a host: see tests/docker/whep-interop.sh. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <grp.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -30,19 +31,22 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>	/* struct timeval: glibc brings it in through other headers, musl (the camera) does not */
+/* Mbed TLS 3 hides the structure fields: the negotiated SRTP profile (mbedtls_dtls_srtp_info) has no accessor in 3.6, so
+ * its one field is read through MBEDTLS_PRIVATE() (needs this define before the first Mbed TLS include) */
+#define MBEDTLS_ALLOW_PRIVATE_ACCESS
 #include "mbedtls/ctr_drbg.h"
+#include "psa/crypto.h"
 #include "mbedtls/entropy.h"
 #include "mbedtls/md.h"
 #include "mbedtls/pk.h"
 #include "mbedtls/ssl.h"
 #include "mbedtls/x509_crt.h"
 #include "mbedtls/x509_csr.h"
-#include "mbedtls/bignum.h"
 #include "mbedtls/ecp.h"
 #include "whep_proto.h"
 
 #ifndef MBEDTLS_SSL_DTLS_SRTP
-#error "mbedTLS built without MBEDTLS_SSL_DTLS_SRTP (v3/buildroot/external.mk enables it in the base image)"
+#error "Mbed TLS built without MBEDTLS_SSL_DTLS_SRTP (v3/buildroot/external.mk enables it in the base image)"
 #endif
 
 #define MAXS 4
@@ -63,7 +67,7 @@ struct sess {
 	uint8_t in[25 + WH_CH_MAX];		/* one datagram, or the ClientHello rebuilt from its fragments */
 	int in_len;
 	struct wh_chello ch;
-	int ch_done;			/* the ClientHello went to mbedTLS: later copies of its fragments are dropped */
+	int ch_done;			/* the ClientHello went to Mbed TLS: later copies of its fragments are dropped */
 	uint64_t t_int, t_fin;			/* DTLS retransmission timers (ms, 0 = off) */
 	uint8_t ms[48], cr[32], sr[32];
 	int have_keys, prf;
@@ -156,7 +160,7 @@ static int cert_init(void)
 	char kp[128], cp[128];
 	static char kpem[1024], cpem[1536];
 	mbedtls_x509write_cert w;
-	mbedtls_mpi serial;
+	unsigned char serial[3];
 	mbedtls_pk_context k;
 	unsigned char der[2];
 	int r;
@@ -164,7 +168,7 @@ static int cert_init(void)
 	snprintf(kp, sizeof kp, "%s/whep-key.pem", G.cdir);
 	snprintf(cp, sizeof cp, "%s/whep-cert.pem", G.cdir);
 	mbedtls_pk_init(&G.key); mbedtls_x509_crt_init(&G.crt);
-	if (!mbedtls_pk_parse_keyfile(&G.key, kp, NULL) && !mbedtls_x509_crt_parse_file(&G.crt, cp)) return 0;
+	if (!mbedtls_pk_parse_keyfile(&G.key, kp, NULL, mbedtls_ctr_drbg_random, &G.drbg) && !mbedtls_x509_crt_parse_file(&G.crt, cp)) return 0;
 	mbedtls_pk_free(&G.key); mbedtls_x509_crt_free(&G.crt);
 	mbedtls_pk_init(&G.key); mbedtls_x509_crt_init(&G.crt);
 	LOG("making the ECDSA P-256 certificate (once)");
@@ -174,25 +178,25 @@ static int cert_init(void)
 		LOG("key generation failed: -0x%x", -r); return -1;
 	}
 	mbedtls_x509write_crt_init(&w);
-	mbedtls_mpi_init(&serial);
 	rnd(der, 2);
-	mbedtls_mpi_lset(&serial, 0x10000 | (der[0] << 8 | der[1]));
+	serial[0] = 0x01; serial[1] = der[0]; serial[2] = der[1];	/* the value 0x10000 | random 16 bits, as before */
 	mbedtls_x509write_crt_set_md_alg(&w, MBEDTLS_MD_SHA256);
 	mbedtls_x509write_crt_set_subject_key(&w, &k);
 	mbedtls_x509write_crt_set_issuer_key(&w, &k);
 	mbedtls_x509write_crt_set_version(&w, MBEDTLS_X509_CRT_VERSION_3);
 	r = mbedtls_x509write_crt_set_subject_name(&w, "CN=tc100-whep") ||
 	    mbedtls_x509write_crt_set_issuer_name(&w, "CN=tc100-whep") ||
-	    mbedtls_x509write_crt_set_serial(&w, &serial) ||
+	    mbedtls_x509write_crt_set_serial_raw(&w, serial, sizeof serial) ||
 	    mbedtls_x509write_crt_set_validity(&w, "20200101000000", "20500101000000");	/* the clock may be wrong: browsers do not check it */
 	if (!r) r = mbedtls_x509write_crt_pem(&w, (unsigned char *)cpem, sizeof cpem, mbedtls_ctr_drbg_random, &G.drbg);
 	if (!r) r = mbedtls_pk_write_key_pem(&k, (unsigned char *)kpem, sizeof kpem);
-	mbedtls_x509write_crt_free(&w); mbedtls_mpi_free(&serial);
+	mbedtls_x509write_crt_free(&w);
 	if (r) { LOG("certificate failed: -0x%x", -r); mbedtls_pk_free(&k); return -1; }
 	if (write_secret(kp, kpem, 0600) || write_secret(cp, cpem, 0644))
 		LOG("cannot keep the certificate in %s (a new one is made at every start)", G.cdir);
 	mbedtls_pk_free(&k);
-	if (mbedtls_pk_parse_key(&G.key, (unsigned char *)kpem, strlen(kpem) + 1, NULL, 0) ||
+	if (mbedtls_pk_parse_key(&G.key, (unsigned char *)kpem, strlen(kpem) + 1, NULL, 0,
+				 mbedtls_ctr_drbg_random, &G.drbg) ||
 	    mbedtls_x509_crt_parse(&G.crt, (unsigned char *)cpem, strlen(cpem) + 1)) { LOG("made certificate does not parse"); return -1; }
 	return 0;
 }
@@ -245,15 +249,16 @@ static int timer_get(void *c)
 	return t >= s->t_fin ? 2 : t >= s->t_int ? 1 : 0;
 }
 
-static int export_keys(void *p, const unsigned char *ms, const unsigned char *kb, size_t maclen, size_t keylen,
-			size_t ivlen, const unsigned char cr[32], const unsigned char sr[32], mbedtls_tls_prf_types prf)
+/* Mbed TLS 3: mbedtls_ssl_set_export_keys_cb (the 2.x per-config ..._ext_cb gave the key block too, unused here); the
+ * callback returns nothing and gets the secret by type: only the DTLS 1.2 master secret (48 bytes) is kept */
+static void export_keys(void *p, mbedtls_ssl_key_export_type type, const unsigned char *ms, size_t mslen,
+			const unsigned char cr[32], const unsigned char sr[32], mbedtls_tls_prf_types prf)
 {
 	struct sess *s = p;
 
-	(void)kb; (void)maclen; (void)keylen; (void)ivlen;
+	if (type != MBEDTLS_SSL_KEY_EXPORT_TLS12_MASTER_SECRET || mslen != 48) return;
 	memcpy(s->ms, ms, 48); memcpy(s->cr, cr, 32); memcpy(s->sr, sr, 32);
 	s->prf = (int)prf; s->have_keys = 1;
-	return 0;
 }
 
 /* TLS 1.2 PRF with SHA-256 (RFC 5246 5): the one cipher suite we offer uses it */
@@ -507,7 +512,7 @@ static void dtls_done(struct sess *s)
 	uint8_t seed[64], km[60];
 
 	mbedtls_ssl_get_dtls_srtp_negotiation_result(&s->ssl, &info);
-	if (info.chosen_dtls_srtp_profile != MBEDTLS_TLS_SRTP_AES128_CM_HMAC_SHA1_80) { LOG("no SRTP profile agreed"); sess_free(s); return; }
+	if (info.MBEDTLS_PRIVATE(chosen_dtls_srtp_profile) != MBEDTLS_TLS_SRTP_AES128_CM_HMAC_SHA1_80) { LOG("no SRTP profile agreed"); sess_free(s); return; }
 	if (!pc) { LOG("the browser sent no certificate"); sess_free(s); return; }
 	fp_text(pc->raw.p, pc->raw.len, fp, sizeof fp);
 	if (strcasecmp(fp, s->ofp)) { LOG("DTLS certificate does not match the offer's fingerprint"); sess_free(s); return; }
@@ -672,13 +677,13 @@ static int ssl_prepare(struct sess *s)
 	mbedtls_ssl_conf_rng(&s->conf, mbedtls_ctr_drbg_random, &G.drbg);
 	if ((r = mbedtls_ssl_conf_own_cert(&s->conf, &G.crt, &G.key))) return r;
 	mbedtls_ssl_conf_authmode(&s->conf, MBEDTLS_SSL_VERIFY_OPTIONAL);	/* the browser's self-signed certificate is checked by fingerprint */
-	mbedtls_ssl_conf_min_version(&s->conf, MBEDTLS_SSL_MAJOR_VERSION_3, MBEDTLS_SSL_MINOR_VERSION_3);
+	mbedtls_ssl_conf_min_tls_version(&s->conf, MBEDTLS_SSL_VERSION_TLS1_2);
 	mbedtls_ssl_conf_ciphersuites(&s->conf, SUITES);
 	mbedtls_ssl_conf_dtls_cookies(&s->conf, NULL, NULL, NULL);		/* the address is already proved by the STUN checks */
 	mbedtls_ssl_conf_handshake_timeout(&s->conf, 500, 4000);
 	if ((r = mbedtls_ssl_conf_dtls_srtp_protection_profiles(&s->conf, PROFILES))) return r;
-	mbedtls_ssl_conf_export_keys_ext_cb(&s->conf, export_keys, s);
 	if ((r = mbedtls_ssl_setup(&s->ssl, &s->conf))) return r;
+	mbedtls_ssl_set_export_keys_cb(&s->ssl, export_keys, s);
 	mbedtls_ssl_set_bio(&s->ssl, s, bio_send, bio_recv, NULL);
 	mbedtls_ssl_set_timer_cb(&s->ssl, s, timer_set, timer_get);
 	mbedtls_ssl_set_mtu(&s->ssl, 1200);
@@ -814,10 +819,14 @@ static void read_pw(void)
 	static const char *b64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 	size_t n, i, o = 0;
 
-	G.auth[0] = 0;
-	if (!f) return;
+	if (!f) {
+		if (errno == ENOENT) G.auth[0] = 0;	/* no file: no password. A file that cannot be read (mode) keeps the last one */
+		return;
+	}
 	if (fgets(pw, sizeof pw, f)) pw[strcspn(pw, "\r\n")] = 0;
+	else if (ferror(f)) { fclose(f); return; }	/* a read error is no "no password": the last credentials stay */
 	fclose(f);
+	G.auth[0] = 0;
 	if (!pw[0]) return;			/* no password: tc100_rtsp is open */
 	n = (size_t)snprintf(plain, sizeof plain, "%s:%s", G.ruser, pw);
 	for (i = 0; i < n; i += 3) {
@@ -830,14 +839,36 @@ static void read_pw(void)
 	memset(pw, 0, sizeof pw); memset(plain, 0, sizeof plain);
 }
 
+/* [up-privdrop] -D UID:GID (PRIVDROP=1 in boot.conf, the start script passes it): after the sockets are bound and the
+ * files that only root may read are open, give up root for good: setgroups(0), setgid, setuid, every call checked, and
+ * root must not come back. Any failure aborts the daemon (a half-dropped process would be worse than none). The same
+ * function, word for word, is in src/onvifd, src/whep and src/logfwd (tests/test_privdrop.py compares them). */
+static int priv_drop(const char *spec)
+{
+	unsigned long v[2] = { 0, 0 };
+	int k, n;
+
+	if (!spec) return 0;
+	for (k = 0; k < 2; k++) {
+		for (n = 0; *spec >= '0' && *spec <= '9' && n < 6; n++) v[k] = v[k] * 10 + (unsigned long)(*spec++ - '0');
+		if (!n || (k == 0 && *spec++ != ':')) return -1;
+	}
+	if (*spec || !v[0] || !v[1] || v[0] > 65534 || v[1] > 65534) return -1;	/* never "drop" to root */
+	if (setgroups(0, NULL) || setgid((gid_t)v[1]) || setuid((uid_t)v[0])) return -1;
+	if (getuid() != (uid_t)v[0] || geteuid() != (uid_t)v[0] || getgid() != (gid_t)v[1] || getegid() != (gid_t)v[1]) return -1;
+	if (setuid(0) == 0) return -1;	/* root must be gone for good */
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	int o, i;
+	const char *drop = NULL;
 
 	G.http_port = 8889; G.udp_port = 8189; G.max = 2; G.audio = 1; G.rtsp_port = 554;
 	snprintf(G.iface, sizeof G.iface, "wlan0,eth0"); snprintf(G.cdir, sizeof G.cdir, "/mnt/config");
 	snprintf(G.pwfile, sizeof G.pwfile, "/mnt/config/user.pwd"); snprintf(G.ruser, sizeof G.ruser, "root");
-	while ((o = getopt(argc, argv, "i:p:u:s:m:a:r:U:w:c:I:d")) != -1) {
+	while ((o = getopt(argc, argv, "i:p:u:s:m:a:r:U:w:c:I:D:d")) != -1) {
 		switch (o) {
 		case 'i': snprintf(G.iface, sizeof G.iface, "%s", optarg); break;
 		case 'p': G.http_port = (unsigned)atoi(optarg); break;
@@ -850,14 +881,25 @@ int main(int argc, char **argv)
 		case 'w': snprintf(G.pwfile, sizeof G.pwfile, "%s", optarg); break;
 		case 'c': snprintf(G.cdir, sizeof G.cdir, "%s", optarg); break;
 		case 'I': G.idle_s = atoi(optarg); break;
+		case 'D': drop = optarg; break;
 		case 'd': G.debug = 1; break;
-		default: fprintf(stderr, "usage: tc100-whep [-i if[,if]] [-p http] [-u udp] [-s sub|main] [-m max] [-a 0|1] [-r rtsp] [-U user] [-w pwfile] [-c dir] [-I idle_s] [-d]\n"); return 2;
+		default: fprintf(stderr, "usage: tc100-whep [-i if[,if]] [-p http] [-u udp] [-s sub|main] [-m max] [-a 0|1] [-r rtsp] [-U user] [-w pwfile] [-c dir] [-I idle_s] [-D uid:gid] [-d]\n"); return 2;
 		}
 	}
 	if (G.max < 1) G.max = 1;
 	if (G.max > MAXS) G.max = MAXS;
 	for (i = 0; i < MAXS; i++) G.s[i].rfd = -1;
 	signal(SIGPIPE, SIG_IGN); signal(SIGTERM, on_term); signal(SIGINT, on_term);
+#if defined(MBEDTLS_PSA_CRYPTO_C)
+	/* Mbed TLS 3.6: the PSA core must be initialised before mbedtls_ssl_setup when TLS 1.3 is built in or
+	 * MBEDTLS_USE_PSA_CRYPTO is on (ssl.h); the DTLS 1.2 path works without today, but a point release or a
+	 * configuration change must not turn into a failed handshake for every viewer */
+	{
+		psa_status_t ps = psa_crypto_init();
+
+		if (ps != PSA_SUCCESS) { LOG("psa_crypto_init failed: %d", (int)ps); return 1; }
+	}
+#endif
 	mbedtls_entropy_init(&G.ent); mbedtls_ctr_drbg_init(&G.drbg);
 	if (mbedtls_ctr_drbg_seed(&G.drbg, mbedtls_entropy_func, &G.ent, (const unsigned char *)"tc100-whep", 10)) { LOG("no entropy"); return 1; }
 	if (cert_init()) return 1;
@@ -867,6 +909,9 @@ int main(int argc, char **argv)
 	if (G.http < 0 || G.udp < 0) { LOG("cannot listen (http %u on loopback, udp %u): %s", G.http_port, G.udp_port, strerror(errno)); return 1; }
 	read_pw();
 	wh_nets_parse(&nets, getenv("TC100_NET_ALLOW"));
+	/* [up-privdrop] the certificate is made or read and both sockets are bound: no root needed from here on (user.pwd is
+	 * read again at every request: scripts/secret-modes.sh keeps it readable by the service group) */
+	if (priv_drop(drop)) { LOG("cannot drop root (-D %s): stopping", drop); return 1; }
 	LOG("udp %u: %s", G.udp_port, nets.n ? "datagrams from the allowed networks only (NET_LAN_ONLY)" : "no network filter");
 	LOG("ready: WHEP on 127.0.0.1:%u, ICE-lite on udp %u (%s), %s stream, up to %d viewers, certificate %.23s...", G.http_port, G.udp_port, G.iface,
 	    G.main_stream ? "main" : "sub", G.max, G.fp);
