@@ -683,4 +683,65 @@
         echo "UPDATE_REQUIRE_SIG=$_sec_req (keys=$_sec_kcnt, effective=$_sec_eff)"
       fi
     ;;
+
+    factory_reset)
+      _fr_cfg="${TC100_CONFIG_DIR:-/mnt/config}"
+      _fr_dist="${TC100_DIST_DIR:-$_fr_cfg}"
+      _fr_no_reboot="${TC100_NO_REBOOT:-0}"
+      _fr_confirm="${F_confirm:-}"
+      case "$_fr_confirm" in
+        RESET) ;;
+        *)
+          if wants_json_response; then
+            json_body_err "CONFIRM_REQUIRED" "Type RESET to confirm factory reset."
+          else
+            echo "ERROR: Type RESET to confirm factory reset."
+          fi
+          exit 0 ;;
+      esac
+      case "${F_keep_wifi:-1}" in
+        0|no|off|false) _fr_keep_wifi=0 ;;
+        *) _fr_keep_wifi=1 ;;
+      esac
+      _fr_req_sig=0
+      if [ -r "$_fr_cfg/boot.conf" ]; then
+        _fr_sv=$(sed -n "s/^[[:space:]]*UPDATE_REQUIRE_SIG=[\"']\{0,1\}\([^\"' 	#]*\).*\$/\1/p" "$_fr_cfg/boot.conf" 2>/dev/null | tail -n 1)
+        case "$_fr_sv" in ''|0|no|off|false) _fr_req_sig=0 ;; *) _fr_req_sig=1 ;; esac
+      fi
+      # Wipe user settings, credentials, TLS keys, and logs while keeping update-keys/ untouched
+      for _fr_f in boot.conf mqtt.conf telegram.conf notify.conf ftp.conf rtspserver.conf rtsp.env \
+                   daynight.conf isp_tune.conf motion.conf sound_detection.conf tamper.conf \
+                   presence.conf recording.conf hostname.conf timezone.conf dns.conf network.conf \
+                   pttvolume.conf webcontrols.conf ntp_srv.conf onvif.conf service_trim.conf \
+                   frigate_live.conf awb.state user.pwd https-cert.pem https-key.pem \
+                   whep-cert.pem whep-key.pem .wizard3_done .wizard_done .boot-guard; do
+        rm -f "$_fr_cfg/$_fr_f" 2>/dev/null || true
+      done
+      for _fr_d in presets restore-point autostart log; do
+        rm -rf "$_fr_cfg/$_fr_d" 2>/dev/null || true
+      done
+      if [ "$_fr_keep_wifi" != 1 ]; then
+        rm -f "$_fr_cfg/wpa_supplicant.conf" 2>/dev/null || true
+        [ "$_fr_cfg" = "/mnt/config" ] && rm -f /mnt/wpa_supplicant.conf 2>/dev/null || true
+      fi
+      if [ -r "$_fr_dist/boot.conf.dist" ]; then
+        cp "$_fr_dist/boot.conf.dist" "$_fr_cfg/boot.conf" 2>/dev/null || true
+      fi
+      if [ "$_fr_req_sig" = 1 ]; then
+        [ -f "$_fr_cfg/boot.conf" ] || : > "$_fr_cfg/boot.conf"
+        rewrite_config "$_fr_cfg/boot.conf" UPDATE_REQUIRE_SIG 1 2>/dev/null || true
+      fi
+      if command -v audit_log_event >/dev/null 2>&1; then
+        audit_log_event "factory_reset" "keep_wifi=$_fr_keep_wifi"
+      fi
+      if [ "$_fr_no_reboot" != 1 ]; then
+        ( sleep 2 && reboot ) >/dev/null 2>&1 &
+      fi
+      if wants_json_response; then
+        printf '{"ok":true,"status":"success","keep_wifi":%s,"rebooting":%s,"message":"Factory reset applied."}\n' \
+          "$_fr_keep_wifi" "$([ "$_fr_no_reboot" = 1 ] && echo 0 || echo 1)"
+      else
+        echo "Factory reset applied (keep_wifi=$_fr_keep_wifi)."
+      fi
+    ;;
   esac

@@ -145,9 +145,14 @@ case "$QUERY" in
         # the time zone now in force (a re-run of the wizard keeps it as the choice unless it is the UTC0 default)
         _tzn="$(awk '!/^#/ && NF { print; exit }' "$TZ_CONF" 2>/dev/null)"; tz_valid "$_tzn" || _tzn=""
         _wifi_ctry="$(sed -n 's/^WIFI_COUNTRY="\{0,1\}\([A-Z][A-Z]\)"\{0,1\}$/\1/p' "$BOOT_CONF" 2>/dev/null | tail -n 1)"
-        printf '{"first_boot":%s,"storage":"%s","ssid":"%s","flash":"%s","card":%s,"flash_reason":"%s","tz":"%s","wifi_country":"%s"}\n' \
+        _def_pw=0
+        if [ -r "$CONFIG/user.pwd" ]; then
+            IFS= read -r _cur_pw < "$CONFIG/user.pwd" 2>/dev/null || _cur_pw=""
+            [ "$_cur_pw" = "pass" ] && _def_pw=1
+        fi
+        printf '{"first_boot":%s,"storage":"%s","ssid":"%s","flash":"%s","card":%s,"flash_reason":"%s","tz":"%s","wifi_country":"%s","default_password":%s}\n' \
             "$([ -f "$FIRST_BOOT_FLAG" ] && echo true || echo false)" "$STORAGE" "$(json_str "$_ssid")" "${_flash:-none}" "$_card" \
-            "$(json_str "$_why")" "$(json_str "$_tzn")" "$(json_str "$_wifi_ctry")"
+            "$(json_str "$_why")" "$(json_str "$_tzn")" "$(json_str "$_wifi_ctry")" "$_def_pw"
         exit 0
         ;;
 esac
@@ -256,8 +261,19 @@ if [ "$METHOD" = "POST" ]; then
         case "$_wifi_ssid$_wifi_pass" in *\"*|*\\*) echo '{"ok":false,"error":"invalid_wifi_chars"}'; exit 0 ;; esac
     fi
 
-    # New camera password (3.0 wizard, optional): same rules as Settings → System → Password.
+    # New camera password (3.0 wizard): same rules as Settings → System → Password, plus SEC-8 guard against "pass".
     _password="$(urldecode "$_password_raw" | awk 'NR == 1 { sub(/\r$/, ""); print }')"
+    _def_pw=0
+    if [ -r "$CONFIG/user.pwd" ]; then
+        IFS= read -r _cur_pw < "$CONFIG/user.pwd" 2>/dev/null || _cur_pw=""
+        [ "$_cur_pw" = "pass" ] && _def_pw=1
+    fi
+    if [ "$_password" = "pass" ]; then
+        echo '{"ok":false,"error":"default_password_refused"}'; exit 0
+    fi
+    if [ -z "$_password" ] && [ "$_def_pw" -eq 1 ]; then
+        echo '{"ok":false,"error":"password_required"}'; exit 0
+    fi
     if [ -n "$_password" ]; then
         case "$_password" in
             *[\"\'\$\`\\\ %]*|*"$(printf '\t')"*) echo '{"ok":false,"error":"invalid_password"}'; exit 0 ;;
@@ -419,7 +435,7 @@ cat << 'HTMLEOF'
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TC100 — Initial setup</title>
-<script src="/scripts/i18n.js?v=31512ba0"></script>
+<script src="/scripts/i18n.js?v=8be3f849"></script>
 <script src="/scripts/tzlist.js?v=dd72b6b1"></script>
 <style>
 /* no Bulma here (item 54): the wizard uses only its own wz-* classes; this is the part of Bulma's reset it relied on */
@@ -895,10 +911,11 @@ var current = 'start';
 
 function byId(id) { return document.getElementById(id); }
 function flashStep() { return info.storage === 'sd' && info.flash === 'ready66'; }
-// the access step sets the camera password (busybox httpd has no HTTPS); empty = keep the current one
+// the access step sets the camera password (HTTPS via tc100-httpsd or HTTP on port 80); require changing "pass"
 function pwError() {
     var a = byId('wzPw1').value, b = byId('wzPw2').value;
-    if (!a && !b) return '';
+    if (a === 'pass') return 'Choose a password other than the default (pass).';
+    if (!a && !b) return info.default_password === 1 ? 'Please choose a new password (the default password cannot be kept).' : '';
     if (/["'\\$`%\s]/.test(a)) return 'No spaces, quotes, %, $, ` or \\ in the password.';
     if (a.length < 4) return 'At least 4 characters.';
     if (a !== b) return 'The two passwords differ.';
@@ -1062,6 +1079,8 @@ var ERRORS = {
     invalid_tz: 'The time zone is not valid: choose another one in the list.',
     invalid_frigate_url: 'The Frigate address must look like http://192.168.1.20:5000.',
     invalid_password: 'The new password is not valid (at least 4 characters, no spaces, quotes, %, $, ` or \\).',
+    default_password_refused: 'Choose a password other than the default (pass).',
+    password_required: 'Please choose a new password (the default password cannot be kept).',
     wizard_already_completed: 'The setup was already completed (reload the page).',
     csrf_invalid: 'The page is out of date (the camera restarted?). Reload the page and start again.'
 };
@@ -1150,6 +1169,7 @@ function showSuccess(d) {
         byId('wzSsidNow').textContent = info.ssid ? 'Connected to ' + info.ssid : 'Settings stored in the camera';
         byId('wzRecNote').style.display = info.card ? 'none' : '';
         preselect('wifi', 'keep');
+        checkPw();
         renderStepBar();
     };
     xhr.send();

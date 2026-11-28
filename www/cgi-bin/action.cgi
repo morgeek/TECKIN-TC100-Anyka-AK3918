@@ -22,7 +22,7 @@ WIFI_CONFIG_PATH="/mnt/wpa_supplicant.conf"
 # Rate limit: commands that change something (POST). The pages poll read commands (sd_card_info, wifi_get_ssid,
 # local_rec_status...) with GET; counting them made the settings and dashboard pages hit 429.
 case "${REQUEST_METHOD:-GET}:$F_cmd" in
-  *:reboot|*:shutdown) rate_limit_check 3 300 ;;
+  *:reboot|*:shutdown|*:factory_reset) rate_limit_check 3 300 ;;
   POST:*) rate_limit_check 20 60 ;;
 esac
 
@@ -1252,7 +1252,7 @@ if [ -n "$F_cmd" ]; then
       _action_group=detection ;;
     hw_state|front_led_on|front_led_off|red_led_on|red_led_off|ir_led_on|ir_led_off|ir_cut_on|ir_cut_off|auto_night_mode_start|auto_night_mode_stop|night-mode-on|night-mode-off|set_led_config)
       _action_group=hardware ;;
-    mem_budget|reboot|shutdown|clear_mem|set_telnet|set_ftp|settz|set_http_password|set_all_password|service_trim_on|service_trim_off|set_performance_profile|set_reboot_schedule|set_telegram_config|set_syslog_config|save_preset|delete_preset|security_status|set_update_sig_policy)
+    mem_budget|reboot|shutdown|factory_reset|clear_mem|set_telnet|set_ftp|settz|set_http_password|set_all_password|service_trim_on|service_trim_off|set_performance_profile|set_reboot_schedule|set_telegram_config|set_syslog_config|save_preset|delete_preset|security_status|set_update_sig_policy)
       _action_group=system ;;
     set_network|conf_dns|conf_static_ip|wifi_scan|wifi_get_ssid|wifi_rescue_info|wifi_country_info|wifi_set_country|wifi_set_config|nvr_latency)
       _action_group=network ;;

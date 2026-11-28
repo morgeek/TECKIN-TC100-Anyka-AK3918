@@ -868,6 +868,28 @@
                     </form>
                 </div>
             </div>
+            <div class='card status_card mb-4' id="factoryResetCard">
+                <header class='card-header'><p class='card-header-title' id="fr_card_title">Factory reset &amp; data erase</p></header>
+                <div class='card-content'>
+                    <p class="is-size-7 mb-2">Erases all camera settings, passwords, logs, presets and TLS certificates on flash, and reboots into the first-boot wizard. Update signing keys and policy are preserved.</p>
+                    <form id="factoryResetForm" action="cgi-bin/action.cgi?cmd=factory_reset" method="post" aria-labelledby="fr_card_title">
+                        <div class="field">
+                            <label class="checkbox is-size-7" for="fr_keep_wifi">
+                                <input type="checkbox" id="fr_keep_wifi" name="keep_wifi" value="1" checked>
+                                <span>Keep Wi-Fi credentials (recommended)</span>
+                            </label>
+                        </div>
+                        <div class="field">
+                            <label class="label is-small" for="fr_confirm">Type RESET to confirm</label>
+                            <input class="input is-small" type="text" id="fr_confirm" name="confirm" placeholder="RESET" autocomplete="off" spellcheck="false">
+                        </div>
+                        <div class="buttons">
+                            <button type="submit" class="button is-small is-danger" id="btnFactoryReset">Factory reset &amp; reboot</button>
+                        </div>
+                        <p id="frMsg" class="help" role="status" aria-live="polite"></p>
+                    </form>
+                </div>
+            </div>
             <div class='card status_card mb-4' id="flashInstallCard" style="display:none">
                 <header class='card-header'><p class='card-header-title'>Install to flash (run without the SD card)</p></header>
                 <div class='card-content'>
@@ -1666,6 +1688,45 @@
                     .then(function () { btn.disabled = false; btn.classList.remove('is-loading'); });
             });
             load();
+        })();
+
+        (function initFactoryReset() {
+            var form = document.getElementById('factoryResetForm');
+            var conf = document.getElementById('fr_confirm');
+            var keepWifi = document.getElementById('fr_keep_wifi');
+            var btn = document.getElementById('btnFactoryReset');
+            var msg = document.getElementById('frMsg');
+            if (!form || !conf || !btn) return;
+            var T = window.tc100T || function (s) { return s; };
+            var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var val = (conf.value || '').trim();
+                if (val !== 'RESET') {
+                    if (msg) msg.textContent = T('Type RESET to confirm factory reset.');
+                    conf.focus();
+                    return;
+                }
+                btn.disabled = true;
+                btn.classList.add('is-loading');
+                if (msg) msg.textContent = T('Resetting settings and rebooting…');
+                var kw = keepWifi && keepWifi.checked ? '1' : '0';
+                cf('cgi-bin/action.cgi?cmd=factory_reset&format=json', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'confirm=RESET&keep_wifi=' + kw
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d || !d.ok) throw new Error((d && (d.message || d.error)) || 'refused');
+                        if (msg) msg.textContent = T('Factory reset applied. The camera is rebooting…');
+                    })
+                    .catch(function (err) {
+                        if (msg) msg.textContent = T('Error:') + ' ' + err.message;
+                        btn.disabled = false;
+                        btn.classList.remove('is-loading');
+                    });
+            });
         })();
 
         (function initWifiRescueInfo() {

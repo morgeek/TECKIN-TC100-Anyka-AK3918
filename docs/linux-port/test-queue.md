@@ -231,6 +231,15 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
     `httpfront` `0.1 %`); PSS `855 -> 1099 kB`; `MemAvailable` `16.3–17.0 MB`; `nr3d_overflow=0`, `dropped=0`, `pic_fail=0`,
     `cap_stall=0`, `dmesg` unchanged (`169` lines, 0 errors); `httpscert.cgi` returns PEM cert (`https-key.pem` `0600`).
   - Enabled permanently on IPCAM1 (`.24`) via `svc_set https-server 1` and switched to `HTTPS=1` by default on `main`.
+- **2026-11-28 17:19 UTC, IPCAM2 (`.11`, `3.2.1-rc1`, Linux `6.6.163+`) & IPCAM1 (`.24`) live checks — PASS:**
+  - IPCAM2 (`.11`) 60 s HTTPS Keep-Alive soak (`tc100-httpsd` `PID 2097`, `tc100net` `1002`, `916 -> 1046 kB` PSS): `30` req /
+    `60.2 s`, `0` errors, `ka_reuses=29`, TLS resumption `4/4`, TLS 1.1 rejected, `httpscert.cgi` PEM OK (`401` unauth),
+    RTSP `dropped=0 pic_fail=0 cap_stall=0 exit3=0`, `nr3d_overflow=0`, `dmesg` `169` lines (`0` errors).
+  - Ed25519 owner key `b0b2065e.pub` installed and verified on both `.24` and `.11` (`security_status` `sig_keys=1`, valid
+    signed tar `rc=0 signed b0b2065e`, tampered tar `rc=1 refused`).
+  - HTTPS Push-to-Talk & Audio on `.24`: unauth `POST upload_audio.cgi` = `401`; 8000-byte silent 8 kHz PCM = `200 OK`,
+    ALSA playback clean, locks freed cleanly afterward, `0` RTSP drop; RTSP backchannel `DESCRIBE` = `401` challenge;
+    `presence_info` valid JSON on both cameras.
 - **2026-11-28 16:30, IPCAM1 on 3.2.1-rc1 from the flash** (owner's browser update from 3.2.0-rc4; update tar md5
   043e021b39980fe35b72d7754e64f1c0, build of fdaf6dc), uptime 23 min, counters 0:
   - **Settings carry-over: PASS.** Against the 89-file record taken before the rc4 update: 82 identical, 6 runtime files
