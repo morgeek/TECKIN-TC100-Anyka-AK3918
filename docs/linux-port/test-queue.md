@@ -217,6 +217,39 @@ Branch `upgrade-3.2` (docs/linux-port/upgrade-3.2/README.md), not `main`. Every 
 `tc100-linux66-cma16-kernel` of a run on `upgrade-3.2`); nothing is written to the flash, U-Boot and its environment are
 not touched, the way back is a power cycle (the flash firmware boots). Flash writes of this branch wait for the owner.
 
+### UP321-HTTPS Native low-CPU HTTPS reverse proxy (`tc100-httpsd`, branch `upgrade-3.2.1`, `[up321-https]`, off by default: `HTTPS=0`) — `to test` (SD / flash)
+- **What / notes:** [upgrade-3.2/https.md](upgrade-3.2/https.md): `tc100-httpsd` (`src/httpsd/tc100_httpsd.c`) on `:443 -> 127.0.0.1:80` using Mbed TLS 3.6.7 (ChaCha20-Poly1305 + X25519 preferred, TLS session tickets + 32-entry cache, HTTP/1.1 Keep-Alive + chunked CGI wrapping, `HTTPSD_MAX_HS=2`, `nice(+5)`, drops root to `tc100net` 1002:1002), persistent ECDSA P-256 cert (`/mnt/config/https-cert.pem`), `cgi-bin/httpscert.cgi` button in Diagnostics.
+- **Switch:** `HTTPS=0` in `/mnt/config/boot.conf` (and `sh /mnt/controlscripts/https-server stop`).
+- **Test:** Boot `3.2.1-rc1`, switch HTTPS on (Services, or `HTTPS=1`; off by default since the CI fix of 2026-11-28), verify `ps` shows `tc100-httpsd` under `tc100net` (`1002`), open `https://<ip>/` for 5 min while RTSP H.265 streams, check `scripts/cpu-profile.sh 60`, verify `/tmp/logs/tc100_rtsp.log` shows 0 drops / 0 NR3D overflow, and download `HTTPS Cert (.pem)` from Diagnostics.
+- **Pass:** Web UI loads and polls smoothly over HTTPS on one reused TLS connection, CPU headroom stays healthy, RTSP uninterrupted, `https-key.pem` stays mode `0600`.
+- **2026-11-28 16:30, IPCAM1 on 3.2.1-rc1 from the flash** (owner's browser update from 3.2.0-rc4; update tar md5
+  043e021b39980fe35b72d7754e64f1c0, build of fdaf6dc), uptime 23 min, counters 0:
+  - **Settings carry-over: PASS.** Against the 89-file record taken before the rc4 update: 82 identical, 6 runtime files
+    changed (`.boot-guard`, `awb.state`, the new `boot.conf.dist`, three `log/` files), none missing; `/vendor/isp.conf`
+    identical; modes as `secret-modes.sh` says. No `HTTPS` key in the 3.0-born `boot.conf`: HTTPS off, port 443 closed.
+  - **Running:** main and sub stream encoded (107-118 per 5 s), NVR connected (`clients 2`), no `ISP tuning not loaded`,
+    ONVIF answers (uid 1001), MQTT connected to the broker, `tc100-mdnsd`/`tc100-logfwd` uid 1002, `dmesg` clean,
+    Wi-Fi -64 dBm, day mode; `cpuprofile.cgi` gone as planned.
+  - **HTTPS switched on for the test only** (`HTTPS=1` appended, `https-server start`, then stopped and `boot.conf`
+    put back: md5 identical, the flash slots seq 235/236 without an `HTTPS` line): `tc100-httpsd -p 443 -b 80` as uid
+    1002 (`tc100net`); certificate made on first start (`https-cert.pem` 644, `https-key.pem` **600**); from the LAN:
+    `302` then Basic auth `401` through the proxy; TLS 1.2 `ECDHE-ECDSA-CHACHA20-POLY1305`, P-256 key; TLS 1.1 refused;
+    two requests on one connection (Keep-Alive); a fresh handshake ~0.27 s (5 new connections in 1.34 s).
+  - **CPU note:** 15 fresh TLS connections in a row took `tc100-httpsd` to 53 % CPU in `top`, and the capture dipped to
+    107 frames per 5 s (from 117) in that window, no failed picture, counters 0. A browser tab keeps one connection,
+    so this is the worst case (many new handshakes); a 5-min web UI session over HTTPS with the CPU profile is still
+    to read, as the entry says.
+  - **Safe recette bench on the same boot (16:29-16:41, bench of `upgrade-3.2`, no web password, no MQTT host):**
+    `PASS 19 FAIL 1 SKIP 56`, `GLOBAL config-unchanged` PASS, `dmesg-errors` PASS, `smash-illegal` 0,
+    `counters-stat` PASS, `onvif-no-auth` PASS (`NotAuthorized`), `web-431` PASS.
+    - `irq-sample` **PASS** with a viewer on both streams: irq +2952 for 2627 pictures (1.12). This settles the SD
+      trial's FAIL (1.31 with the main stream only) as the bench artefact suspected there.
+    - `ssh-netacl-maps` PASS (`1 of 1`: no ssh session open at that moment). The Dropbear re-exec note of the SD
+      trial stands: the bench should count the listener only.
+    - **The one FAIL, `B1-ONVIF pwd-file`: `user.pwd mode -rw-r-----`, a false failure of the bench.** 0640 root:1001
+      (`tc100svc`) is what `secret-modes.sh` gives it on purpose when the privilege drop is on (ONVIF reads it after
+      giving up root). **Bench to fix:** accept 0600, or 0640 with group 1001 when the drop is on.
+
 ### UP32-KERNEL Kernel 6.6.0 -> 6.6.163, the 25 patches rebased (`[up-kernel]`) — `to test` (one camera, SD, 24 h)
 - **What / notes:** [upgrade-3.2/kernel.md](upgrade-3.2/kernel.md) (patch by patch, config diff, `oipc.img` 1,814,552
   bytes, 278,528 free in the 2 MiB slot). Reviewed: same patch content, only 0004 resolved by hand (6.6.0 behaviour).
