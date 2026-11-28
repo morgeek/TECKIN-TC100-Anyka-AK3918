@@ -18,7 +18,8 @@ done
 iv() { sed -n "s/^$1=//p" "$INV" | head -n 1; }
 bv() { sed -n "s/^$1=//p" "$2" | head -n 1; }
 [ -r "$INV" ] || { echo "unknown: no inventory ($INV)"; exit 1; }
-sid=$(iv sensor_id); smod=$(iv sensor_module); wifi=$(iv wifi_usb)
+sid=$(iv sensor_id); smod=$(iv sensor_module); wifi=$(iv wifi_usb); wdrv=$(iv wifi_driver)
+fw=$(iv firmware); kern=$(iv kernel)
 fsz=$(iv flash_size); fj=$(iv flash_jedec); fn=$(iv flash_name)
 why=
 for f in "$BD"/*.conf; do
@@ -29,7 +30,17 @@ for f in "$BD"/*.conf; do
 	elif [ -n "$smod" ] && [ "$smod" != unknown ]; then
 		[ "$smod" = "$(bv STOCK_SENSOR_MODULE "$f")" ] || r="$r sensor module $smod"
 	else r="$r sensor not identified"; fi
-	echo " $wifi " | grep -q " $(bv WIFI_USB "$f") " || r="$r Wi-Fi $wifi"
+	if [ -n "$wifi" ] && [ "$wifi" != unknown ]; then
+		echo " $wifi " | grep -q " $(bv WIFI_USB "$f") " || r="$r Wi-Fi $wifi"
+	else
+		swd=$(bv STOCK_WIFI_DRIVER "$f")
+		case "$HWCHECK_FLASH_ID:$kern:$fw" in
+			:3.4*:stock|:3.4*:2.x*)
+				[ -n "$swd" ] && [ "$wdrv" = "$swd" ] || r="$r Wi-Fi ${wifi:-unknown}" ;;
+			*)
+				r="$r Wi-Fi ${wifi:-unknown}" ;;
+		esac
+	fi
 	[ "$fsz" = "$(bv FLASH_SIZE "$f")" ] || r="$r flash size $fsz"
 	if [ -n "$fj$fn" ] && [ "$fj" != unknown -o "$fn" != unknown ]; then
 		[ "$fj" = "$(bv FLASH_JEDEC "$f")" ] || [ "$(echo "$fn" | awk '{ print tolower($0) }')" = "$(bv FLASH_NAME "$f")" ] || r="$r flash chip $fj $fn"

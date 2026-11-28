@@ -29,6 +29,10 @@ mtd_by_name() {	# mtd_by_name NAME... -> /dev/mtdN of the first partition with o
 	return 1
 }
 md5_of() { dd if="$1" bs=4096 ${2:+count=$2} 2>/dev/null | md5sum | cut -d' ' -f1; }
+env_has_kv() {
+	[ -n "$1" ] && [ -n "$TR" ] || return 1
+	dd if="$1" bs=4 skip="$2" count="$((1024 - $2))" 2>/dev/null | $TR '\0' '\n' | LC_ALL=C awk 'BEGIN { ok = 0 } NR == 1 { ok = ($0 ~ /^[A-Za-z_][A-Za-z0-9_.-]*=/); exit } END { exit !ok }'
+}
 
 # --- system
 kern=$(cat $PROC/sys/kernel/osrelease 2>/dev/null | first)
@@ -86,7 +90,7 @@ echo "isp_conf=$(echo $isp | first)"
 # --- U-Boot
 B=$(mtd_by_name spi0.0 boot)
 ub=unknown	# 228 KiB to read: skipped by --quick (slow on Linux 6.6)
-[ $QUICK = 0 ] && [ -n "$B" ] && [ -n "$TR" ] && ub=$(dd if=$B bs=4096 count=57 2>/dev/null | $TR -c '[:print:]' '\n' | grep '^U-Boot 20' | head -n 1 | first)
+[ $QUICK = 0 ] && [ -n "$B" ] && [ -n "$TR" ] && ub=$(dd if=$B bs=4096 count=57 2>/dev/null | LC_ALL=C $TR -c '\040-\176' '\n' | grep '^U-Boot 20' | head -n 1 | first)
 echo "uboot_version=$ub"
 if [ $QUICK = 0 ] && [ -n "$B" ]; then
 	echo "uboot_md5=$(md5_of $B 57)"
@@ -94,7 +98,27 @@ if [ $QUICK = 0 ] && [ -n "$B" ]; then
 	U=$(mtd_by_name C) && echo "stock_usr_md5=$(md5_of $U)"
 fi
 E=$(mtd_by_name ENV env)
-echo "env_bootcmd=$( { [ -n "$E" ] && [ -n "$TR" ] && dd if=$E bs=4 skip=1 count=1023 2>/dev/null | $TR '\0' '\n' | sed -n 's/^bootcmd=//p'; } | first)"
+e_fmt=unknown; e_skip=1
+if [ -n "$E" ] && [ -n "$TR" ]; then
+	h4=$(dd if="$E" bs=4 count=1 2>/dev/null | md5sum | cut -d' ' -f1)
+	h8=$(dd if="$E" bs=8 count=1 2>/dev/null | md5sum | cut -d' ' -f1)
+	if [ "$h4" = a54f0041a9e15b050f25c463f1db7449 ] && env_has_kv "$E" 2; then
+		e_fmt=anyka8; e_skip=2
+	elif env_has_kv "$E" 1; then
+		e_fmt=std4; e_skip=1
+	elif env_has_kv "$E" 2; then
+		e_fmt=hdr8; e_skip=2
+	elif [ "$h8" = c2cb56f4c5bf656faca0986e7eba0308 ]; then
+		e_fmt=empty; e_skip=1
+	fi
+fi
+echo "env_format=$e_fmt"
+eb=unknown
+case "$e_fmt" in
+	std4|anyka8|hdr8)
+		eb=$(dd if="$E" bs=4 skip=$e_skip count=$((1024 - e_skip)) 2>/dev/null | $TR '\0' '\n' | sed -n 's/^bootcmd=//p' | first) ;;
+esac
+echo "env_bootcmd=$eb"
 
 # --- raw sections
 echo
@@ -107,7 +131,10 @@ echo "## LEDs"; ls $SYS/class/leds 2>/dev/null
 echo "## GPIO chips"; for g in $SYS/class/gpio/gpiochip*; do [ -e $g/base ] && echo "${g##*/} base $(cat $g/base) ngpio $(cat $g/ngpio 2>/dev/null) $(cat $g/label 2>/dev/null)"; done
 echo "## I2C devices"; for d in $SYS/bus/i2c/devices/*; do [ -e "$d" ] && echo "${d##*/} $(cat $d/name 2>/dev/null)"; done
 echo "## U-Boot environment (addresses, serial numbers and keys hidden)"
-[ -n "$E" ] && [ -n "$TR" ] && dd if=$E bs=4 skip=1 count=1023 2>/dev/null | $TR '\0' '\n' | $TR -cd '[:print:]\n' | awk -F= 'NF < 2 { exit }
+case "$e_fmt" in
+	std4|anyka8|hdr8)
+		dd if="$E" bs=4 skip=$e_skip count=$((1024 - e_skip)) 2>/dev/null | LC_ALL=C $TR '\0' '\n' | LC_ALL=C $TR -cd '\040-\176\n' | awk -F= 'NF < 2 { exit }
 	{ k = tolower($1) }
-	k ~ /(ethaddr|mac|serial|sn$|uid|pass|key|token|secret|ipaddr|serverip|gatewayip)/ { print $1 "=<hidden>"; next } { print }'
+	k ~ /(ethaddr|mac|serial|sn$|uid|pass|key|token|secret|ipaddr|serverip|gatewayip)/ { print $1 "=<hidden>"; next } { print }' ;;
+esac
 exit 0

@@ -12,6 +12,13 @@ profiles** in `v3/board/*.conf` before anything is written.
 
 Your camera is not in the table, or you do not know? Send its inventory (below): it changes nothing in the camera.
 
+### Community-reported variants (work in progress on branch `hw-variants`)
+
+| Source | Hardware summary | U-Boot MD5 | Status |
+|---|---|---|---|
+| [Issue #17](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/17) (`alancharman`, Amazon UK Dec 2020) | TC100 (`2AQNX-TC100`): JX-F23 (`0xf23`), RTL8188FU, XM25QH64A 8 MiB | `7e8c99f0a2c07ea05ce572c54227d51e` (`AK_V3.0.05`, Jul 02 2020; 8-byte `ff ff ff ff` + CRC-32 `ENV` header; `mmc dev 0; mmc rescan; fatload mmc 0:1`) | SD trial verified 6h54+ on 3.0.1 (video, audio, Wi-Fi, UniFi Protect ONVIF). Pending `envtool` 8-byte CRC parameters before adding to `known-stock.txt` |
+| [Issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18) (`DimaOv1972`) | TS100 (`CLOUD39EV3_AK3918EV300_MNBD`): JX-F23 (`0xf23`), `8188fu`, Winbond `w25q64` 8 MiB | `5dbe5c256780ffefbf41c71e77df47a7` | Core hardware compatible; pending U-Boot/ENV details, Wi-Fi USB ID, GPIOs, and UART-assisted RAM boot before adding a `ts100` profile |
+
 ## FCC filings (photos of the inside)
 
 The TC100 has two FCC IDs. The photos are public on the FCC site and its mirrors (fccid.io, fcc.report); they are
@@ -43,7 +50,7 @@ gives YZ01-V1.0.0 for our cameras, next to the marking WVC3310S2_V5.0: to confir
 | Sensor | the sensor module loaded (`sensor_f22+f23+f28+f35+f37_mipi`), the tuning files | the id the kernel matched (`sensor id 0xf23` in its log) |
 | Wi-Fi | USB vendor:product, driver | same |
 | Flash | size and erase size from the partition table | same, plus JEDEC id and part name (`/sys/bus/spi/devices/spi0.0/spi-nor`) |
-| U-Boot | version string, md5 of its 228 KiB, `bootcmd` | version and md5 with `?full=1` only (the 6.6 flash reads slowly) |
+| U-Boot | version string, md5 of its 228 KiB, `env_format` (`std4`/`anyka8`/`empty`), `bootcmd` | version and md5 with `?full=1` only (the 6.6 flash reads slowly) |
 | Other | RAM, `mem=`, partition table, md5 of the stock root and `/usr`, LEDs, GPIO chips, I2C devices, U-Boot environment | same |
 
 The report holds no MAC address (the `mac` partition is never read) and no Wi-Fi setting; in the U-Boot environment,
@@ -62,7 +69,7 @@ Then open a GitHub issue with the **Hardware inventory** template.
 `v3/install/hwcheck.sh INVENTORY` prints `board=<profile>` (exit 0) or `unknown: <what differs>` (exit 1):
 
 - **sensor**: `SENSOR_ID` when the kernel logged an id, else the stock module `STOCK_SENSOR_MODULE`;
-- **Wi-Fi**: `WIFI_USB`;
+- **Wi-Fi**: `WIFI_USB` (`STOCK_WIFI_DRIVER` fallback applies only on stock 3.4 kernels when `wifi_usb=unknown` and never under Linux 6.6 or `HWCHECK_FLASH_ID=1`);
 - **flash**: `FLASH_SIZE`, and `FLASH_JEDEC` or `FLASH_NAME` when the kernel reports them. With
   `HWCHECK_FLASH_ID=1` (the flash install) a chip the kernel did not identify is refused too.
 
