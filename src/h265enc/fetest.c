@@ -97,6 +97,19 @@ int main(int argc, char **argv)
 	fe_set_vbr(&e, vbr);
 	if (getenv("FE_T_VBRQP")) fe_set_vbr_qp(&e, atoi(getenv("FE_T_VBRQP")));
 	fe_set_smart(&e, smart, glong, 0, maxs);
+	if (getenv("FE_T_QPMAP") && !strcmp(getenv("FE_T_QPMAP"), "1")) {
+		static uint8_t mask[2040];
+		int cols = (w + 31) / 32, rows = (h + 31) / 32;
+
+		memset(mask, 0, (size_t)(cols * (rows / 2)));
+		memset(mask + cols * (rows / 2), 1, (size_t)(cols * (rows - rows / 2)));
+		fe_set_qpmap(&e, 1);
+		fe_qpmap_fill(&e, mask, cols, rows, FE_QPMAP_SKIP, 0);
+		fprintf(stderr, "qpmap %02x %02x %02x\n",
+			e.mem[e.tables_off + FE_QPMAP_OFF],
+			e.mem[e.tables_off + FE_QPMAP_OFF + FE_QPMAP_STRIDE - 1],
+			e.mem[e.tables_off + FE_QPMAP_OFF + (cols * (rows / 2)) * FE_QPMAP_STRIDE]);
+	}
 	for (k = 0; k < n; k++) {
 		uint8_t *d;
 		uint32_t len, *l;

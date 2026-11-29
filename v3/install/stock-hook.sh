@@ -180,10 +180,13 @@ sync
 # 4. Boot commands
 grep -q '^flashcheck=' "$K/env-stock.txt" && say "note: 3.0 boot commands already present, written again"
 "$K/envtool" set ${MTD}3 "$K/backup/env-stock.bin" \
+	"sdargs=$BOOTARGS" \
+	"flashargs=$BOOTARGS flashroot=1" \
 	"sdload=fatload mmc 0 0x82000000 tc100test/c66.img; fatload mmc 0 0x81000000 tc100test/c66rd.gz" \
-	"sdboot=setenv bootargs $BOOTARGS; bootm 0x82000000" \
+	"sdboot=setenv bootargs \${sdargs}; bootm 0x82000000" \
 	"flashcheck=sf probe 0:0 20000000 0; sf read 0x81000000 0x23b000 0x1ec000; mw.b 0x80800000 0xfd; mw.b 0x80800001 0x37; mw.b 0x80800002 0x7a; mw.b 0x80800003 0x58; mw.b 0x80800004 0x5a; mw.b 0x80800005 0x00; cmp.b 0x80800000 0x81000000 6" \
-	"flashboot=sf read 0x82000000 0x39000 0x200000; setenv bootargs $BOOTARGS flashroot=1; bootm 0x82000000" \
+	"flashload=sf read 0x82000000 0x39000 0x200000" \
+	"flashboot=run flashload; setenv bootargs \${flashargs}; bootm 0x82000000" \
 	"bootcmd=run sdload sdboot; run flashcheck flashboot; run boot_normal" >> "$LOG" 2>&1
 rc=$?
 case $rc in

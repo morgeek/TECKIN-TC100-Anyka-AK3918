@@ -4010,6 +4010,95 @@ static void night_enc_sync(void)
 	if (n > 2) LOG("night setting (%s%s): %s\n", night ? "night" : "day", fresh ? ", new main encoder" : "", m + 2);
 }
 
+/* ---- T1-QP-SKIP: opt-in per-CTB static skip / +QP map (RTSP_QP_SKIP=0 default = off) ---- */
+#define QPSKIP_MAX_CTB 2040
+#define QPSKIP_HOLD_FR 15
+static int qp_skip_mode, qp_skip_thr = 12;
+static uint8_t qp_skip_val = FE_QPMAP_SKIP;
+
+static void qp_skip_cfg_init(void)
+{
+	const char *m = getenv("RTSP_QP_SKIP"), *d = getenv("RTSP_QP_SKIP_DELTA"), *t = getenv("RTSP_QP_SKIP_THR");
+	int mv = m && *m ? atoi_(m) : 0, dv = d && *d ? atoi_(d) : 0, tv = t && *t ? atoi_(t) : 12;
+
+	qp_skip_mode = mv < 0 ? 0 : mv > 2 ? 2 : mv;
+	qp_skip_val = (dv >= 1 && dv <= 15) ? (uint8_t)dv : FE_QPMAP_SKIP;
+	qp_skip_thr = tv < 4 ? 4 : tv > 60 ? 60 : tv;
+	if (qp_skip_mode > 0)
+		LOG("qp_skip: enabled (mode %d, val 0x%02x, thr %d)\n", qp_skip_mode, qp_skip_val, qp_skip_thr);
+}
+
+static void qp_skip_update(struct fe_enc *fe, const unsigned char *y, int w, int h, int want_on)
+{
+	static uint8_t qp_prev[QPSKIP_MAX_CTB], qp_hold[QPSKIP_MAX_CTB], qp_act[QPSKIP_MAX_CTB];
+	static int qp_have;
+	static void *qp_enc;
+	int cols, rows, n, cy, cx, idx = 0, chg = 0;
+
+	if (!want_on || !fe || !fe->hevc || !y || w <= 0 || h <= 0) {
+		if (fe) fe_set_qpmap(fe, 0);
+		qp_have = 0;
+		return;
+	}
+	cols = (w + 31) / 32; rows = (h + 31) / 32; n = cols * rows;
+	if (n <= 0 || n > QPSKIP_MAX_CTB) {
+		fe_set_qpmap(fe, 0);
+		qp_have = 0;
+		return;
+	}
+	if (!qp_have || qp_enc != fe || fe_next_idr(fe)) {
+		for (cy = 0; cy < rows; cy++) {
+			int y0 = cy * 32 + 8, y1 = cy * 32 + 24;
+			if (y0 >= h) y0 = h - 1;
+			if (y1 >= h) y1 = h - 1;
+			for (cx = 0; cx < cols; cx++, idx++) {
+				int x0 = cx * 32 + 8, x1 = cx * 32 + 24;
+				if (x0 >= w) x0 = w - 1;
+				if (x1 >= w) x1 = w - 1;
+				qp_prev[idx] = (uint8_t)(((unsigned)y[y0 * w + x0] + y[y0 * w + x1] + y[y1 * w + x0] + y[y1 * w + x1]) >> 2);
+				qp_hold[idx] = 0;
+			}
+		}
+		fe_set_qpmap(fe, 0);
+		qp_have = 1; qp_enc = fe;
+		return;
+	}
+	for (cy = 0; cy < rows; cy++) {
+		int y0 = cy * 32 + 8, y1 = cy * 32 + 24;
+		if (y0 >= h) y0 = h - 1;
+		if (y1 >= h) y1 = h - 1;
+		for (cx = 0; cx < cols; cx++, idx++) {
+			int x0 = cx * 32 + 8, x1 = cx * 32 + 24;
+			uint8_t avg;
+			int d;
+			if (x0 >= w) x0 = w - 1;
+			if (x1 >= w) x1 = w - 1;
+			avg = (uint8_t)(((unsigned)y[y0 * w + x0] + y[y0 * w + x1] + y[y1 * w + x0] + y[y1 * w + x1]) >> 2);
+			d = (int)avg - (int)qp_prev[idx]; if (d < 0) d = -d;
+			qp_prev[idx] = avg;
+			if (d > qp_skip_thr) {
+				int dy, dx;
+				chg++;
+				for (dy = -1; dy <= 1; dy++) {
+					int ny = cy + dy;
+					if (ny < 0 || ny >= rows) continue;
+					for (dx = -1; dx <= 1; dx++) {
+						int nx = cx + dx;
+						if (nx >= 0 && nx < cols) qp_hold[ny * cols + nx] = QPSKIP_HOLD_FR;
+					}
+				}
+			}
+		}
+	}
+	if (chg * 100 > n * 35) memset(qp_hold, QPSKIP_HOLD_FR, (size_t)n);
+	for (idx = 0; idx < n; idx++) {
+		qp_act[idx] = qp_hold[idx] > 0 ? 1 : 0;
+		if (qp_hold[idx] > 0) qp_hold[idx]--;
+	}
+	fe_set_qpmap(fe, 1);
+	fe_qpmap_fill(fe, qp_act, cols, rows, qp_skip_val, 0);
+}
+
 /* Smart mode of the free encoder (rtspserver.conf [0] smart, exported as RTSP_SMART; RTSP_SMART_SUB for the sub-stream),
  * [fe-smart]: on a still scene the GOP grows to RTSP_FE_SMART_GOP frames (default 250, at most 300) and the lowest QP
  * is raised by RTSP_FE_SMART_QP (default 4); see fe_set_smart in src/h265enc/freeenc.h. It needs VBR (vbr=1), as on
@@ -4571,6 +4660,7 @@ int main(int argc, char **argv)
 	LOG("tc100_rtsp: vbr main %u sub %u; client queue %d KB; rtp scatter-gather %d\n",
 	    S[0].pa.rc_vbr, S[1].pa.rc_vbr, q_cap / 1024, sg_on);
 	cfg_reload(now_s());
+	qp_skip_cfg_init();
 
 	{	/* RTSP_SENDER_THREAD=1: a thread of its own sends the frames to the clients (see "sender thread" above) */
 		const char *e = getenv("RTSP_SENDER_THREAD");
@@ -4984,6 +5074,8 @@ int main(int argc, char **argv)
 				dirty_reset();
 				if (dm) post_inplace(cur); else post_copy(pf, vb[b.index]);
 				post_overlay(cur, W, H, 1);
+				if (qp_skip_mode > 0 && free_enc && S[0].active && S[0].enc)
+					qp_skip_update((struct fe_enc *)S[0].enc, cur, W, H, !priv_on && (qp_skip_mode == 2 || bw_want != 0));
 				if (bw && !bw_isp) memset(cur + W * H, 128, W * H / 2);
 				if (priv_on) priv_black(cur, W, H);
 				if (dm) dm_clean(cur, W, H, bw && !bw_isp);
