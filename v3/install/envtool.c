@@ -3,8 +3,13 @@
  *   envtool show DEV                     print the variables (DEV: the MTD character device of the "ENV" partition)
  *   envtool set DEV BACKUP NAME=VALUE...  set (or, with an empty VALUE, remove) variables
  *
- * The environment is one CRC32 word followed by NAME=VALUE strings, each ended by a zero byte, and a final zero
- * byte. Its size is not known here (U-Boot's CONFIG_ENV_SIZE): the sizes that fit the partition are tried, and the
+ * The environment is a header followed by NAME=VALUE strings, each ended by a zero byte, and a final zero byte.
+ * Two headers are known, and the one found on the camera is kept when writing:
+ *   std4    4 bytes: CRC-32 (zlib, reflected) of the data, little-endian. Mainline U-Boot, the tested TC100s.
+ *   anyka8  8 bytes: ff ff ff ff, then CRC-32/BZIP2 of the data (poly 0x04C11DB7, init and xorout 0xFFFFFFFF, not
+ *           reflected), little-endian. The Anyka U-Boot forks "2013.10.0-AK_V3.0.05" of Jul 2020 and Jan 2021
+ *           (GitHub issues #17 and #18; checked against a TS100 dump: stored e087eb9e = computed).
+ * Its size is not known here (U-Boot's CONFIG_ENV_SIZE): the sizes that fit the partition are tried, and the
  * one whose CRC matches is used. When none matches (empty or damaged environment, U-Boot then runs on its built-in
  * one) nothing is written.
  *
@@ -42,7 +47,24 @@ static uint32_t crc32(const unsigned char *p, size_t n)
 	return ~c;
 }
 
+/* CRC-32/BZIP2: the check of the Anyka 8-byte header ("123456789" -> 0xfc891918) */
+static uint32_t crc32_bzip2(const unsigned char *p, size_t n)
+{
+	uint32_t c = 0xffffffffu;
+
+	while (n--) {
+		c ^= (uint32_t)*p++ << 24;
+		for (int k = 0; k < 8; k++)
+			c = (c << 1) ^ (0x04c11db7u & -(c >> 31));
+	}
+	return ~c;
+}
+
+static uint32_t le32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+
 static unsigned char part[MAXPART], want[MAXPART], back[MAXPART];
+static size_t hdr = 4;			/* header size: 4 (std4) or 8 (anyka8) */
+static const char *fmt = "std4";
 static size_t psize, esize;		/* partition size, environment size */
 static unsigned eblock;			/* erase block size */
 static int testmode;			/* ENVTOOL_TEST=1: DEV is a plain file (host tests) */
@@ -89,11 +111,12 @@ static int open_env(const char *dev)
 	psize = mi.size; eblock = mi.erasesize;
 	if (read_all(dev, part)) return -1;
 	for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0] && sizes[i] <= psize; i++) {
-		uint32_t stored = part[0] | part[1] << 8 | part[2] << 16 | (uint32_t)part[3] << 24;
-
-		if (crc32(part + 4, sizes[i] - 4) == stored) { esize = sizes[i]; break; }
+		if (crc32(part + 4, sizes[i] - 4) == le32(part)) { esize = sizes[i]; hdr = 4; fmt = "std4"; break; }
+		if (le32(part) == 0xffffffffu && crc32_bzip2(part + 8, sizes[i] - 8) == le32(part + 4)) {
+			esize = sizes[i]; hdr = 8; fmt = "anyka8"; break;
+		}
 	}
-	if (!esize) { fprintf(stderr, "envtool: no valid environment in %s (CRC does not match any size)\n", dev); return -1; }
+	if (!esize) { fprintf(stderr, "envtool: no valid environment in %s (CRC does not match any size or header)\n", dev); return -1; }
 	writable = !!(mi.flags & MTD_WRITEABLE);
 	return 0;
 }
@@ -105,9 +128,9 @@ static int nvar;
 static int parse(void)
 {
 	static char data[MAXPART];
-	size_t i = 0, end = esize - 4;
+	size_t i = 0, end = esize - hdr;
 
-	memcpy(data, part + 4, end);
+	memcpy(data, part + hdr, end);
 	nvar = 0;
 	while (i < end && data[i]) {
 		size_t l = strnlen(data + i, end - i);
@@ -160,7 +183,7 @@ int main(int argc, char **argv)
 	if (open_env(dev) || parse()) return 2;
 	if (!strcmp(argv[1], "set") && !writable) { fprintf(stderr, "envtool: %s is read-only: nothing written\n", dev); return 2; }
 	if (!strcmp(argv[1], "show")) {
-		printf("# %s: environment %zu bytes in a %zu-byte partition\n", dev, esize, psize);
+		printf("# %s: environment %zu bytes in a %zu-byte partition, format %s\n", dev, esize, psize, fmt);
 		for (int i = 0; i < nvar; i++) puts(var[i]);
 		return 0;
 	}
@@ -191,7 +214,7 @@ int main(int argc, char **argv)
 
 	memset(want, 0xff, psize);
 	memset(want, 0, esize);
-	size_t o = 4;
+	size_t o = hdr;
 
 	for (int i = 0; i < n; i++) {
 		size_t l = strlen(nv[i]) + 1;
@@ -200,9 +223,17 @@ int main(int argc, char **argv)
 		memcpy(want + o, nv[i], l);
 		o += l;
 	}
-	uint32_t c = crc32(want + 4, esize - 4);
+	/* the header of the format found on the camera, never another one */
+	unsigned char *cw = want;
+	uint32_t c;
 
-	want[0] = c; want[1] = c >> 8; want[2] = c >> 16; want[3] = c >> 24;
+	if (hdr == 8) {
+		memset(want, 0xff, 4);
+		cw = want + 4;
+		c = crc32_bzip2(want + 8, esize - 8);
+	} else
+		c = crc32(want + 4, esize - 4);
+	cw[0] = c; cw[1] = c >> 8; cw[2] = c >> 16; cw[3] = c >> 24;
 	if (!memcmp(want, part, psize)) { printf("envtool: nothing to change\n"); return 0; }
 
 	/* backup first */
@@ -220,7 +251,7 @@ int main(int argc, char **argv)
 	}
 	fclose(b);
 
-	if (!write_checked(dev, want)) { printf("envtool: environment written and verified (%zu bytes)\n", esize); return 0; }
+	if (!write_checked(dev, want)) { printf("envtool: environment written and verified (%zu bytes, format %s)\n", esize, fmt); return 0; }
 	for (int t = 0; t < 3; t++)
 		if (!write_checked(dev, part)) { fprintf(stderr, "envtool: write failed, original restored\n"); return 4; }
 	fprintf(stderr, "envtool: write failed and the original could not be restored; backup in %s\n", argv[3]);

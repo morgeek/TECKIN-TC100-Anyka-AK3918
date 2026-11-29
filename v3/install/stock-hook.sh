@@ -179,10 +179,23 @@ sync
 
 # 4. Boot commands
 grep -q '^flashcheck=' "$K/env-stock.txt" && say "note: 3.0 boot commands already present, written again"
+# The Anyka U-Boot forks with the 8-byte environment header (envtool "format anyka8", GitHub #17 / #18) do not set the
+# card up by themselves: they need "mmc dev 0; mmc rescan" and the first partition named ("mmc 0:1"), as found on the
+# camera of #17. The mainline 4-byte one (the tested TC100s) keeps its commands unchanged. envtool writes the
+# environment back in the format it found.
+envfmt=$(sed -n '1s/.*, format \([a-z0-9]*\)$/\1/p' "$K/env-stock.txt")
+SDDEV=0; SDINIT=
+if [ "$envfmt" = anyka8 ]; then
+	case " $ucmds " in
+		*" mmc "*) SDDEV=0:1; SDINIT="mmc dev 0; mmc rescan; " ;;
+		*) stop "this U-Boot has the Anyka 8-byte environment but no mmc command: the card could not be read at boot" ;;
+	esac
+	say "U-Boot environment: Anyka 8-byte header, card loaded with 'mmc dev 0; mmc rescan; fatload mmc 0:1'"
+fi
 "$K/envtool" set ${MTD}3 "$K/backup/env-stock.bin" \
 	"sdargs=$BOOTARGS" \
 	"flashargs=$BOOTARGS flashroot=1" \
-	"sdload=fatload mmc 0 0x82000000 tc100test/c66.img; fatload mmc 0 0x81000000 tc100test/c66rd.gz" \
+	"sdload=${SDINIT}fatload mmc $SDDEV 0x82000000 tc100test/c66.img; fatload mmc $SDDEV 0x81000000 tc100test/c66rd.gz" \
 	"sdboot=setenv bootargs \${sdargs}; bootm 0x82000000" \
 	"flashcheck=sf probe 0:0 20000000 0; sf read 0x81000000 0x23b000 0x1ec000; mw.b 0x80800000 0xfd; mw.b 0x80800001 0x37; mw.b 0x80800002 0x7a; mw.b 0x80800003 0x58; mw.b 0x80800004 0x5a; mw.b 0x80800005 0x00; cmp.b 0x80800000 0x81000000 6" \
 	"flashload=sf read 0x82000000 0x39000 0x200000" \

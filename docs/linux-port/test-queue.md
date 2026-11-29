@@ -53,7 +53,20 @@ HW-09 night part, the patch 0003 `finish_request_epx` fix (a-faire-implementeur.
 (just below, 2026-11-15), and the
 older `to test` entries below.
 
-### TOOLS-CLEANUP-1125 Test and diagnostic tools removed (`[cleanup]`) — `to test` (one camera, with the next rc)
+### HW-ANYKA8 SD install on the Anyka U-Boot forks with the 8-byte environment (`[hw-anyka8]`, issues #17/#18) — `to test` (an owner of such a camera)
+- **What:** `v3/install/envtool.c` recognises the Anyka 8-byte header (`ff ff ff ff` + CRC-32/BZIP2 little-endian over
+  bytes 8..end) besides the mainline 4-byte one, and writes back the format it found (never converts). `stock-hook.sh`
+  reads the format from `envtool show` and, for `anyka8` with an `mmc` command in U-Boot, writes
+  `sdload=mmc dev 0; mmc rescan; fatload mmc 0:1 ...` (`fatload mmc 0 ...` unchanged for `std4`). Details:
+  `docs/hardware-variants.md` "The Anyka 8-byte U-Boot environment".
+- **Switch:** none; the camera's own format decides. Both U-Boot md5s stay out of `known-stock.txt` (SD trial only).
+- **Test:** on a camera of #17 or #18, card with the latest `main` SD package and `ESSAI.txt`: `tc100-3/STATUS.txt`
+  says "Anyka 8-byte header", `tc100-3/env-3.0.txt` lists the new commands with `format anyka8`, the camera starts
+  Linux 6.6 from the card (`tc100-3/tc100-trial-report.txt` appears), and without the card it starts its stock
+  firmware as before (`bootcmd` falls through to `run boot_normal`).
+- **Pass:** all of the above; `tests/test_envtool.py` green.
+
+Test and diagnostic tools removed (`[cleanup]`) — `to test` (one camera, with the next rc)
 - **What was removed (owner, 2026-11-25; only tools whose problem is fixed):** `scripts/perf-baseline.sh`,
   `scripts/wifi-diag.sh` (+ its test; `wifi-stall-watch.sh` stays), `v3/selftest66.sh` and steps 5 (`tc100test/selftest`)
   and 6 (`tc100test/diag`) of `v3/S39tc100-linux66`, `README-TEST.txt`, the `jpegenc` and `srtp-bench` binaries of the CI
