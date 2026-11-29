@@ -81,7 +81,7 @@ il n'écrit que `tc100-inventory.txt` sur la carte) et envoyez ce fichier dans u
 
 ## 4. Assistant de configuration et mot de passe
 
-1. Ouvrez **https://tc100/** (le HTTPS est actif par défaut depuis la 3.2.1 : acceptez une fois l'avertissement de
+1. Ouvrez **https://tc100/** (le HTTPS est actif par défaut depuis la 3.2.2 : acceptez une fois l'avertissement de
    certificat auto-signé dans votre navigateur, ou utilisez `http://tc100/`). Si ça ne marche pas, prenez l'adresse de la
    caméra dans la liste des appareils de votre box ; elle est aussi écrite dans `tc100-3/ADRESSE.txt` sur la carte.
 2. Connectez-vous avec l'utilisateur `root`. Le **mot de passe par défaut est public ; il figure dans le premier fichier du
