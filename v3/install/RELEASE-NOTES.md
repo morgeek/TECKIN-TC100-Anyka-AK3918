@@ -10,8 +10,9 @@ Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
   `HTTPS=0` in `boot.conf`) turns HTTPS off. A camera whose settings already say `HTTPS=0` or `HTTPS=1` keeps its
   choice after the update; a camera born on 3.0 (no such line) gets HTTPS on.
 - **More cameras accepted for a trial from the SD card** (issues #17 and #18): other common 8 MiB flash chips, and the
-  U-Boot environment format used by some other Anyka AK3918EV300 cameras. Those cameras run from the card only (nothing
-  is written to their flash) and the card now writes a detailed report, `tc100-3/tc100-trial-report.txt`, to send
+  U-Boot environment format used by some other Anyka AK3918EV300 cameras. Those cameras run from the card only: the system
+  stays as it was, only the boot settings are changed (saved to the card first) so that the camera starts from the
+  card, and without the card it starts its own firmware. The card now writes a detailed report, `tc100-3/tc100-trial-report.txt`, to send
   with an issue.
 - **Optional night encoder map** (`RTSP_QP_SKIP` in `rtsp.env`, off by default): spends fewer bits on the parts of the
   picture that do not move. `1` = at night only, `2` = day and night.
