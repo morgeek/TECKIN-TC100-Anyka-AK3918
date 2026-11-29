@@ -1,4 +1,6 @@
-# Liste de l'implémenteur — état courant au 2026-11-27 (3.0.2-rc8)
+# Liste de l'implémenteur — état courant au 2026-11-29 (3.2.1 → 3.2.2 en préparation sur main)
+
+**État 29/11 :** `main` porte 3.2.1 ainsi que les consolidations en vue d'une release unique `v3.2.2` : mode essai SD flexible + liste NOR 8 Mio étendue + rapport enrichi `sd-trial-report.txt` pour les issues #17/#18, `stock-hook.sh` raccourci sous 256 caractères (`AUDIT-1116-FLASHBOOT`), preuve T1 E6 vérifiée sur les deux caméras et câblée en opt-in (`RTSP_QP_SKIP=0`), plus les validations terrain (`recette.sh` 26 PASS / 0 FAIL, `NATIVE-02`, `SECRET-MODES`, `MQTT-ADMIN`, `PRES-01`, Push-to-Talk HTTPS). En attente des retours sur les issues #17 et #18 (et d'un essai nocturne optionnel de `RTSP_QP_SKIP=1`) avant de couper `v3.2.2`.
 
 **Décisions du 27/11 pour la finale 3.0.2 :** `readiness-3.0.2.md` section 3 (critères, ce qui se fait avant, ce qui est clos sans test, esbuild 0.25 et actions Node 24, publication par le propriétaire, après 3.0.2 le masque vie privée ISP seul).
 
@@ -58,7 +60,8 @@ Rapport : [audit-2026-11-24-optim.md](audit-2026-11-24-optim.md) (lecture seule,
 L'audit complet est dans [audit-2026-11-16.md](audit-2026-11-16.md). Les corrections sont dans `main` et attendent
 les tests caméra `AUDIT-1116-*` de `test-queue.md`. Ce qui reste ouvert, par ordre de priorité :
 
-- [ ] **AUDIT-1116-FLASHBOOT** (propriétaire ; 25/11 : vérification en lecture seule sur les deux caméras). Vérifier qu'une caméra installée par `stock-hook.sh` démarre bien la
+- [x] **AUDIT-1116-FLASHBOOT** (résolu le 2026-11-29 avec accord explicite du propriétaire) : lecture seule U-Boot confirmée sur `.24` (`flashboot=227`) et `.11` (`flashargs=200`, `flashboot=61`) `< 256` ; `v3/install/stock-hook.sh` mis à jour pour écrire `sdargs`, `flashargs`, `flashload` et `sdboot`/`flashboot` courts (`< 256` car. bruts et expansés, vérifié par `tests/test_hwinventory.py::HWInventoryTest::test_stock_hook_uboot_vars_under_256`).
+  Vérifier qu'une caméra installée par `stock-hook.sh` démarre bien la
   3.0 depuis la flash : la ligne `flashboot` fait environ 270 caractères, au-delà de la limite de 256.
   *Décision du propriétaire 25/11 :* lecture seule de l'environnement U-Boot sur les deux caméras (rien n'est écrit) :
   `m=$(grep '"env"' /proc/mtd | cut -d: -f1); tr '\0' '\n' < /dev/${m}ro | grep -E '^(bootcmd|flashboot|flashargs)=' |
