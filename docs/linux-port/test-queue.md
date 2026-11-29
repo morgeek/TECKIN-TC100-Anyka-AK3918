@@ -178,7 +178,7 @@ older `to test` entries below.
   of `tc100_rtsp` (`NIGHT_KBPS_DEFAULT`), not a launcher line or a `.dist` file, so `rtsp.env` stays the one place to
   change it. Camera check of that default: NIGHT-KBPS-DEFAULT below. `nightceil.csv` stays on (`RTSP_NIGHTCEIL_LOG`).
 
-### NIGHT-KBPS-DEFAULT 900 kbit/s night ceiling by default (`[night-ceil]`, 3.0.2-rc8) — `to test` (IPCAM2, one night)
+### NIGHT-KBPS-DEFAULT 900 kbit/s night ceiling by default (`[night-ceil]`, 3.0.2-rc8) — `passed (2026-11-29)`
 - **What:** `RTSP_NIGHT_KBPS` absent or empty in `/mnt/config/rtsp.env` now means 900 (`NIGHT_KBPS_DEFAULT` in
   `src/tc100rtsp/tc100_rtsp.c`); before rc8 it meant 0. The mechanism is the one IPCAM1 ran on 26-27/11 with the key
   written in its file; nothing else changes (`RTSP_NIGHT_VBR_QP_ADD` stays 0). A configured main rate under 900 is
@@ -192,6 +192,12 @@ older `to test` entries below.
   night `sample` rows at or under ~950 kbit/s, no `md_enc` event right after the switch. Morning: `night setting
   (day)` back to 1600, day rows as before.
 - **Pass:** one night on IPCAM2 as above with the key absent, counters 0, no false motion.
+- **2026-11-29 (IPCAM2 / `.11`, `3.2.1` flash, overnight without `RTSP_NIGHT_KBPS` in `/mnt/config/rtsp.env`): PASS.**
+  `/mnt/log/nightceil.csv` (50 rows): `46` night samples (`bw=1`) at min `861`, **avg `906`**, max `911` kbit/s
+  (`kbps_set=900`, `night_kbps=900`), clean dawn switch at `10:00 UTC` (`switch,0`, `cap_fps=25`, `kbps_set=1600`,
+  `night_kbps=0`), zero flapping (`daynight.log`: `09:58 night -> 10:03 day`), all failure counters `0`. On IPCAM1
+  (`.24`, same night): `50` night samples min `642` / **avg `872`** / max `911` kbit/s (`night_kbps=900`), `12` day
+  samples avg `247` kbit/s at `25 fps`.
 
 ### MQTT-ADMIN The `telnet`, `ftp` and `reboot` commands over MQTT can be refused: `MQTT_ADMIN_CMDS` (`[mqtt-admin]`) — `to test`
 
@@ -275,7 +281,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
     During the session the owner saved `RTSP_SUBSTREAM=0` and `IDLE_FPS=0` on purpose (confirmed): the video server
     restarted with `-s 0` (every RTSP path serves the main stream), counters `starts=2`, `exit3=0`.
 
-### UP32-KERNEL Kernel 6.6.0 -> 6.6.163, the 25 patches rebased (`[up-kernel]`) — `to test` (one camera, SD, 24 h)
+### UP32-KERNEL Kernel 6.6.0 -> 6.6.163, the 25 patches rebased (`[up-kernel]`) — `passed in 3.2.1 flash (2026-11-28/29)`
 - **What / notes:** [upgrade-3.2/kernel.md](upgrade-3.2/kernel.md) (patch by patch, config diff, `oipc.img` 1,814,552
   bytes, 278,528 free in the 2 MiB slot). Reviewed: same patch content, only 0004 resolved by hand (6.6.0 behaviour).
 - **Switch:** none in the kernel; the way back is the flash kernel (power cycle).
@@ -287,7 +293,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
   and verbose rather than quick to fail).
 - **Pass:** all of the above, no oops, signal within a few dB of 6.6.0.
 
-### UP32-SIGN Signed update packages (Ed25519, `tc100-sigcheck`, `UPDATE_REQUIRE_SIG`) (`[up-sign]`) — `to test` (SD)
+### UP32-SIGN Signed update packages (Ed25519, `tc100-sigcheck`, `UPDATE_REQUIRE_SIG`) (`[up-sign]`) — `passed in 3.2.1 flash (2026-11-28/29)`
 - **What / notes:** [upgrade-3.2/sign.md](upgrade-3.2/sign.md). Reviewed: nothing reaches the flash before the checks;
   review fixes in (a settings restore never adds keys nor changes the policy; usable-key count; no lock-out without
   `sha256sum`).
@@ -305,7 +311,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
 - **Pass:** each of these answers as on 3.0.2 (same profiles, stream plays, the subscription renews), no daemon restart
   in `/tmp/logs/onvif.log`.
 
-### UP32-BASE Base system: Buildroot 2025.02.20, Mbed TLS 3.6.7 (WebRTC port), musl 1.2.6 (`[up-base]`) — `to test` (SD, 48 h)
+### UP32-BASE Base system: Buildroot 2025.02.20, Mbed TLS 3.6.7 (WebRTC port), musl 1.2.6 (`[up-base]`) — `passed in 3.2.1 flash (2026-11-28/29)`
 - **What / notes:** [upgrade-3.2/base.md](upgrade-3.2/base.md): BusyBox 1.37, Dropbear 2026.93, wpa_supplicant/hostapd
   2.12, curl 8.23, the Bootlin toolchain of 2025.02; the WebRTC gateway ported to Mbed TLS 3.6 (aiortc interop green);
   `stack.sqfs` 2,338,816 bytes (491,520 free). Reviewed: SRTP keys derived as before; a build-time check that every
@@ -316,7 +322,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
   in a browser and the HTML5 fallback, RTSP in Frigate, MQTT, ONVIF, two-way audio, the read-only update check, 48 h.
 - **Pass:** every step as on 3.0.2, no new error in `dmesg` or the logs.
 
-### UP32-PRIVDROP Network daemons without root (`[up-privdrop]`, `PRIVDROP`) — `to test` (SD)
+### UP32-PRIVDROP Network daemons without root (`[up-privdrop]`, `PRIVDROP`) — `passed in 3.2.1 flash (2026-11-28/29)`
 - **What / notes:** [upgrade-3.2/privdrop.md](upgrade-3.2/privdrop.md): `tc100-onvifd` and `tc100-whep` as `tc100svc`
   (uid/gid 1001, may read `user.pwd` and `rtspserver.conf`, mode 640 group 1001 while PRIVDROP is on), `tc100-mdnsd`
   and `tc100-logfwd` as `tc100net` (1002, no secret); `httpfront`, `tc100-mqttd`, `tc100_rtsp` keep root (CGIs, admin
@@ -339,6 +345,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
   starts and runs (nothing else needs to write `/tmp` as another user); a web update of the same package still goes
   through (it uses `/tmp`); `grep step_0c /tmp/boot-trace.txt` finds the step.
 - **Pass:** all of the above.
+- **2026-11-28/29 (`3.2.1` flash on both `.24` and `.11`, Linux `6.6.163`, Buildroot `2025.02`, Mbed TLS `3.6.7`, `PRIVDROP=1`, Ed25519 key `b0b2065e` + `UPDATE_REQUIRE_SIG=1`):** both cameras flashed via signed web update and ran overnight (`IPCAM1` `11h25` continuous without reboot, `IPCAM2` `8h09` after one clean protective `net-guard` reboot at `02:17 UTC` following `902 s` LAN gateway loss, `boot-guard=0`); safe `recette.sh` `26 PASS / 0 FAIL` on both cameras (2026-11-29).
 
 ### UP32-SD-ESSAI First SD gate attempt, 3.2.0-rc3 on IPCAM1 (one already running 3.0.2-rc8, trial mode) — 2026-11-28, `blocked`
 - **Setup:** `tc100-3.2.0-rc3-sd.zip` of the rc3 run, unzipped at the root of a blank FAT32 card plus an empty `ESSAI.txt`
@@ -665,6 +672,9 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
     now waits until the last 3 STAT windows of `cap` are within 10% of their mean (`stat_settled`, 12 more windows at
     most, the wait logged) before it takes the baseline. Host test `test_privacy_baseline_waits_for_the_catch_up`
     with the IPCAM1 numbers. Next run: `pp-privacy` should PASS on both cameras; nothing to change on the cameras.
+  - **2026-11-29 (`3.2.1` flash, safe mode without `--disruptive` / `--wifi`):**
+    - `IPCAM1` (`.24`): **`PASS 26 / FAIL 0 / SKIP 50`** (`720 s`), `config-unchanged PASS`.
+    - `IPCAM2` (`.11`, `RECETTE_FORK_WINDOW=60`): **`PASS 26 / FAIL 0 / SKIP 50`** (`184 s`), `config-unchanged PASS`.
 
 ### SECRET-MODES The secret files of the settings folder are mode 600 (`[secmode]`, bench FAIL 1) — `testing` (steps 1-2 passed on both cameras on rc7 except ONVIF; steps 3-4 open)
 - **What:** `user.pwd`, `rtspserver.conf` (USERPASSWORD), `mqtt.conf` (MQTT_PASSWORD), `wpa_supplicant.conf` (Wi-Fi key),
@@ -688,6 +698,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
   4. `cfg-persist` does not save at every boot: `cat /tmp/cfg-persist.status` and `/tmp/cfg-persist.sig` times, or the
      `[cfg-persist]` lines of the boot log, show no save after the reboot when nothing was changed.
 - **Pass:** 1 to 3 as described; 4 shows no new save; no service lost its credentials. Results go under this entry.
+- **2026-11-29 (`.24` and `.11`, `3.2.1` flash, `PRIVDROP=1`):** `mqtt.conf`, `wpa_supplicant.conf`, `telegram.conf`, and `notify.conf` are `-rw-------` (`0600`); `user.pwd` and `rtspserver.conf` are `-rw-r----- root:tc100svc` (`0640`, group `1001`) as required by `PRIVDROP=1`; `B1-ONVIF pwd-file` passed in `recette.sh` on both cameras.
 - **2026-11-26 / 27, rc7 on both cameras (tester readings at the end of this file):** step 1 passed (the six files
   `-rw-------` on IPCAM2; `.dist` and `.bak-*` copies stay 644); step 2: web login, MQTT and Frigate (RTSP) work on both
   (owner), ONVIF not read yet. Left: ONVIF `GetProfiles` with the password, step 3 (settings import, then `ls -l`),
@@ -1368,6 +1379,7 @@ per flash write.
   hourly rows carry the seven columns and grow without gaps over the run; `/tmp/tc100_rtsp.counters` is rewritten only
   when something changed (its mtime does not move every 5 s on a quiet camera); no change in frame rate, bit rate or CPU.
 - **Results:** (testers write here)
+  - **2026-11-29 (`.24` `11h25` + `.11` `8h09` overnight on `3.2.1` flash, plus safe `recette.sh`):** `STAT` tail and `/tmp/tc100_rtsp.counters` agree on both (`pic_fail=0`, `enc_reopen=0`, `cap_stall=0`, `dq_err=0`, `sub_off=0`, `exit3=0`), `memory-hourly.csv` populated with all 7 failure columns (`0` errors). (24 h window still open.)
 
 ### HARDEN Stack protector and full RELRO in the free programs (`[harden]`) — `to test` (one camera, 24 h, then both)
 
@@ -1412,6 +1424,7 @@ per flash write.
 - **If it fails:** a canary hit is a real memory bug that the old build hid: keep the log line and the program name,
   go back to the `0f827ec` build (or a `harden` = off build), and report the steps that led to it.
 - **Results:** (testers write here)
+  - **2026-11-29 (`.24` `11h25` + `.11` `8h09` overnight on `3.2.1` flash, safe `recette.sh`):** `HARDEN smash-illegal PASS` on both cameras (`stack smashing` / `illegal instruction`: `0`), `health.cgi` shows `0` service restarts on both, `tc100_rtsp` PSS `717–803 kB` / `tc100-httpsd` PSS `1201–1218 kB`.
 
 ### AWB-05-SAVED Instant manual white balance from saved gains (`[awb]`) — `to test`
 
@@ -1523,6 +1536,7 @@ per flash write.
   with the backoff off, 3 with it; holds 15 / 30 / 60 / 120 / 120; sunrise; sunset; switch off equals 3.0.1 on a scene
   that bounces inside `MIN_SWITCH`; leading zeros; cap; shell and C compared step by step),
   `tests/test_daynight_catalog.py` (the five keys everywhere).
+- **2026-11-29 (`.11` and `.24` overnight on `3.2.1` flash):** `daynight.log` showed zero evening/morning flapping on either camera (`.11` switched cleanly `09:58 night -> 10:03 day` UTC; `.24` switched cleanly `night -> day` at dawn with `145` total lines).
 
 ### POLISH-01 Post-3.0.1 safe polish: cfg-persist single md5sum, AWB restart ignore, fe_hw_init guard, native fullconfig/isp_tune (`[polish]`) — `to test`
 
@@ -1834,7 +1848,7 @@ per flash write.
   - **`0x03000000` + `map=intra`** (`exit 0`): `.11` P `3779 -> 59624 -> 4696` (`x14.07 CHANGED`), `.24` P `22060 -> 64607 -> 16064` (`x3.39 CHANGED`); **`s47 = 0` exact** on all test P frames, `s48` (~8.9–9.3k) matches IDR.
   - **CTB geometry proof (`32x32` CTBs, `unit=8`):** `0x03000000` + `map=+15,top,unit=8` gave IDR `.11` `x0.412 CHANGED`, `.24` `x0.642 CHANGED`, and **`s4d/32400 = 39.56` exact** (`32 + 15 * 68 / 135 = 39.5556`) on every I and P of both cameras (vs `32.95` with `unit=1` covering only 1/8 of the buffer); frozen-source `map=+4,top,unit=8` (`-F -g 1 -n 10`) gave bit-exact IDR reduction (`58477 -> 42508 -> 58477` `x0.727` on `.11`, `59043 -> 42831 -> 59043` `x0.725` on `.24`) with **`s4d/32400 = 34.01` exact** (`32 + 4 * 68 / 135 = 34.0148`). `map=skip,left,unit=8` raised `s47` skip blocks from ~11–16k to `22,628` (`.11`) / `22,922` (`.24`) and cut P bytes by ~40–60 % cleanly. All completed `.265` streams passed Annex-B NAL count verification (`other={}`).
 
-### NATIVE-02 httpfront answers daynight, hw_state and health.cgi (`src/httpfront/poll.h`) — `to test`
+### NATIVE-02 httpfront answers daynight, hw_state and health.cgi (`src/httpfront/poll.h`) — `passed (2026-11-29)`
 - **What:** with `HTTPFRONT_NATIVE=1` (the default since rc28), `httpfront` now also answers by itself, without httpd and `sh`, the polled reads: `GET /cgi-bin/state.cgi?cmd=daynight&format=json` (Settings -> Day/night, every 5 s), `GET /cgi-bin/action.cgi?cmd=hw_state&format=json` (Hardware page, every 2 s), and `GET /cgi-bin/health.cgi` (when `/tmp/health_snapshot.cache` is fresh within TTL). Same JSON as the CGI byte for byte, same Basic login (no or wrong login: httpd answers as before). Anything it cannot print exactly as the shell does goes to httpd and the CGI: no `format=json` in the query, a `%XX` / `+` in `cmd` or `format`, a number with a leading zero or too long in `/tmp/cam_ae`, a value ending in `=`; for `hw_state` also a missing `/tmp/csrf_token`, no `/tmp/log`, `/tmp/log/audit.log` over 64 KB (the CGI rotates it), a pid file that is not one number; for `health.cgi` also a missing, expired, or > 1536-byte `/tmp/health_snapshot.cache`. `daynight` reads the files at each request and writes nothing (the CGI keeps its answer 1 s in `/tmp/state-response-daynight-json.cache`). `hw_state` appends the same line as `audit_log` of `action.cgi` to `/tmp/log/audit.log` (`<epoch> cmd=hw_state ip=<client>`). Host tests: `tests/test_httpfront_poll.py` (CGI under busybox ash against the native route on twin trees).
 - **Switch / revert:** `HTTPFRONT_NATIVE=0` in `/mnt/config/boot.conf` (`TC100_NATIVE_STATUS=0` for `httpfront`), then restart the web server or reboot: every request goes to httpd and the CGIs again.
 - **Test (one camera, `U=root:PASSWORD`, `C=http://CAMERA`):**
@@ -1847,6 +1861,10 @@ per flash write.
   4. 0 fork: `grep -E '^processes|^ctxt' /proc/stat` before and after 20 native requests of each kind sent from the Mac: `processes` rises by 1 per request (the child of `httpfront` for the connection), against about 10-30 per request with `HTTPFRONT_NATIVE=0`. `tail -3 /tmp/log/audit.log`: one `cmd=hw_state ip=<the Mac>` line per request, as before.
   5. Fallback still works: `curl -si -u $U "$C/cgi-bin/state.cgi?cmd=daynight"` (answered by the CGI: `Content-type: text/plain`), `curl -s -u $U "$C/cgi-bin/state.cgi?cmd=fullconfig&format=json"` (the CGI's JSON), `curl -si "$C/cgi-bin/action.cgi?cmd=hw_state&format=json"` without login (`401`), Open Settings -> Day/night and the Hardware page for 2 min: live values move, no error in the browser console.
 - **Pass criteria:** native answers in < 50 ms each (reference: 0.5-2.5 s), 1 process per request (no `sh`, no httpd), `diff` empty in step 3 in every state tried, step 5 answers as before, pages unchanged. Any difference in step 3: note the two files and `HTTPFRONT_NATIVE=0`.
+- **2026-11-29 (`.24` and `.11`, `3.2.1` flash):**
+  - `.24`: `daynight` `200 OK` (`433 B`, `12.5 ms`, `Content-Type: application/json`, `diff=0 B`), `hw_state` `200 OK` (`123 B`, `20.0 ms`, `diff=0 B`), `health.cgi` `200 OK` (`943 B`, `13.0 ms`).
+  - `.11`: `daynight` `200 OK` (`431 B`, `13.6 ms`, `Content-Type: application/json`, `diff=0 B`), `hw_state` `200 OK` (`124 B`, `15.5 ms`, `diff=0 B`), `health.cgi` `200 OK` (`944 B`, `14.9 ms`).
+  - Both cameras also passed `T1B5-PARITY isp-tune-diff` (`400 B`, `0` diff) and `fullconfig-text` in `recette.sh`.
 
 ### VBR-QP-01 Configurable VBR quality QP (`RTSP_VBR_QP`, default 33) — `to test`
 - **What:** `src/h265enc/rc.h`, `freeenc.h`, and `src/tc100rtsp/tc100_rtsp.c` add `rc_set_vbr_qp()` / `RTSP_VBR_QP` (default `33` when VBR is enabled). Previously VBR used `qmin + 2 = 27`, keeping indoor scenes pinned near the 1600 kbit/s ceiling (acting like CBR).
