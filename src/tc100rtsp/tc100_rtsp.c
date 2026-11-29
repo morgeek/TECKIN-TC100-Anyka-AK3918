@@ -4010,6 +4010,41 @@ static void night_enc_sync(void)
 	if (n > 2) LOG("night setting (%s%s): %s\n", night ? "night" : "day", fresh ? ", new main encoder" : "", m + 2);
 }
 
+/* Smart mode of the free encoder (rtspserver.conf [0] smart, exported as RTSP_SMART; RTSP_SMART_SUB for the sub-stream),
+ * [fe-smart]: on a still scene the GOP grows to RTSP_FE_SMART_GOP frames (default 250, at most 300) and the lowest QP
+ * is raised by RTSP_FE_SMART_QP (default 4); see fe_set_smart in src/h265enc/freeenc.h. It needs VBR (vbr=1), as on
+ * the vendor firmware, and motion detection running (the "still" signal is md_on && !md_motion and no sound event for 8 s).
+ * smart=2 (the vendor's variable GOP) has no free equivalent: it is treated as 1. The vendor's ak_venc_set_smart_config
+ * path (R11-01) is gone: its mode 1 needed 3.4 MB more pool, mode 2 stopped the encoder, and the library is not loaded. */
+static int env_int(const char *k, int def, int lo, int hi)
+{
+	const char *e = getenv(k);
+	int v = e && *e ? atoi_(e) : def;
+
+	return v < lo || v > hi ? def : v;
+}
+
+static void smart_setup(struct strm *s)
+{
+	const char *sub = s == &S[1] ? getenv("RTSP_SMART_SUB") : NULL;
+	const char *ks = sub && *sub ? "RTSP_SMART_SUB" : "RTSP_SMART";
+	int m = env_int(ks, 0, 0, 2), gl = env_int("RTSP_FE_SMART_GOP", 250, 1, FE_SMART_GOP_MAX);
+	/* at most FE_SMART_QP_MAX: with RTSP_MD_ENC=1 a bigger floor makes its release look like motion (false events from +6) */
+	int qx = env_int("RTSP_FE_SMART_QP", FE_SMART_QP_EXTRA, 1, 100), ms = env_int("RTSP_FE_SMART_MAXS", FE_SMART_MAXS_DEFAULT, 0, 1000);
+
+	if (qx > FE_SMART_QP_MAX) qx = FE_SMART_QP_MAX;
+	ms = ms < 2 ? 2 : ms > 12 ? 12 : ms;	/* a keyframe at least every MAXS seconds (2 to 12, default 10), whatever the frame rate */
+
+	s->smart = 0;
+	if (!s->enc || !m) return;
+	if (m == 2) LOG("encoder %s: smart=2 (variable GOP of the vendor library) has no free equivalent: treated as smart=1\n", s->name);
+	if (!free_enc) { LOG("encoder %s: smart mode needs the free encoder: not set\n", s->name); return; }
+	if (!s->pa.rc_vbr) { LOG("encoder %s: smart mode needs VBR (vbr=1): not set\n", s->name); return; }
+	s->smart = fe_set_smart(s->enc, 1, gl, qx, ms);
+	LOG("encoder %s: smart mode on: GOP %d to %d frames and keyframes %d QP below the P pictures on a still scene\n", s->name, s->pa.gop,
+	    ((struct fe_enc *)s->enc)->gop_long, ((struct fe_enc *)s->enc)->idr_extra);
+}
+
 /* ---- T1-QP-SKIP: opt-in per-CTB static skip / +QP map (RTSP_QP_SKIP=0 default = off) ---- */
 #define QPSKIP_MAX_CTB 2040
 #define QPSKIP_HOLD_FR 15
@@ -4097,41 +4132,6 @@ static void qp_skip_update(struct fe_enc *fe, const unsigned char *y, int w, int
 	}
 	fe_set_qpmap(fe, 1);
 	fe_qpmap_fill(fe, qp_act, cols, rows, qp_skip_val, 0);
-}
-
-/* Smart mode of the free encoder (rtspserver.conf [0] smart, exported as RTSP_SMART; RTSP_SMART_SUB for the sub-stream),
- * [fe-smart]: on a still scene the GOP grows to RTSP_FE_SMART_GOP frames (default 250, at most 300) and the lowest QP
- * is raised by RTSP_FE_SMART_QP (default 4); see fe_set_smart in src/h265enc/freeenc.h. It needs VBR (vbr=1), as on
- * the vendor firmware, and motion detection running (the "still" signal is md_on && !md_motion and no sound event for 8 s).
- * smart=2 (the vendor's variable GOP) has no free equivalent: it is treated as 1. The vendor's ak_venc_set_smart_config
- * path (R11-01) is gone: its mode 1 needed 3.4 MB more pool, mode 2 stopped the encoder, and the library is not loaded. */
-static int env_int(const char *k, int def, int lo, int hi)
-{
-	const char *e = getenv(k);
-	int v = e && *e ? atoi_(e) : def;
-
-	return v < lo || v > hi ? def : v;
-}
-
-static void smart_setup(struct strm *s)
-{
-	const char *sub = s == &S[1] ? getenv("RTSP_SMART_SUB") : NULL;
-	const char *ks = sub && *sub ? "RTSP_SMART_SUB" : "RTSP_SMART";
-	int m = env_int(ks, 0, 0, 2), gl = env_int("RTSP_FE_SMART_GOP", 250, 1, FE_SMART_GOP_MAX);
-	/* at most FE_SMART_QP_MAX: with RTSP_MD_ENC=1 a bigger floor makes its release look like motion (false events from +6) */
-	int qx = env_int("RTSP_FE_SMART_QP", FE_SMART_QP_EXTRA, 1, 100), ms = env_int("RTSP_FE_SMART_MAXS", FE_SMART_MAXS_DEFAULT, 0, 1000);
-
-	if (qx > FE_SMART_QP_MAX) qx = FE_SMART_QP_MAX;
-	ms = ms < 2 ? 2 : ms > 12 ? 12 : ms;	/* a keyframe at least every MAXS seconds (2 to 12, default 10), whatever the frame rate */
-
-	s->smart = 0;
-	if (!s->enc || !m) return;
-	if (m == 2) LOG("encoder %s: smart=2 (variable GOP of the vendor library) has no free equivalent: treated as smart=1\n", s->name);
-	if (!free_enc) { LOG("encoder %s: smart mode needs the free encoder: not set\n", s->name); return; }
-	if (!s->pa.rc_vbr) { LOG("encoder %s: smart mode needs VBR (vbr=1): not set\n", s->name); return; }
-	s->smart = fe_set_smart(s->enc, 1, gl, qx, ms);
-	LOG("encoder %s: smart mode on: GOP %d to %d frames and keyframes %d QP below the P pictures on a still scene\n", s->name, s->pa.gop,
-	    ((struct fe_enc *)s->enc)->gop_long, ((struct fe_enc *)s->enc)->idr_extra);
 }
 
 static int strm_reopen(struct strm *s)
