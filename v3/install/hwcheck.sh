@@ -6,8 +6,9 @@
 #   sensor  the id logged by the 3.0 kernel when there is one (SENSOR_ID), else the stock sensor module
 #           (STOCK_SENSOR_MODULE): the stock kernel's log does not keep the id
 #   Wi-Fi   USB vendor:product (WIFI_USB)
-#   flash   size (FLASH_SIZE), and the JEDEC id or part name when the kernel reports them (FLASH_JEDEC, FLASH_NAME);
-#           HWCHECK_FLASH_ID=1 (the flash install, on Linux 6.6) also refuses a chip the kernel did not identify
+#   flash   size (FLASH_SIZE), erase size (FLASH_ERASE), and JEDEC id / part name (FLASH_JEDEC, FLASH_NAME);
+#           HWCHECK_FLASH_ID=1 (flash install, on Linux 6.6) also refuses a chip the kernel did not identify;
+#           HWCHECK_TRIAL=1 (SD trial only, ignored if HWCHECK_FLASH_ID=1) allows an unlisted 8 MiB / 4 KiB flash chip
 INV=${1:?usage: hwcheck.sh INVENTORY [BOARD_DIR]}
 BD=${2:-$(cd "$(dirname "$0")/../board" 2>/dev/null && pwd)}
 # an applet missing from the camera's own busybox: the card's busybox (bin/busybox, 1.35) has them all
@@ -20,7 +21,7 @@ bv() { sed -n "s/^$1=//p" "$2" | head -n 1; }
 [ -r "$INV" ] || { echo "unknown: no inventory ($INV)"; exit 1; }
 sid=$(iv sensor_id); smod=$(iv sensor_module); wifi=$(iv wifi_usb); wdrv=$(iv wifi_driver)
 fw=$(iv firmware); kern=$(iv kernel)
-fsz=$(iv flash_size); fj=$(iv flash_jedec); fn=$(iv flash_name)
+fsz=$(iv flash_size); ferase=$(iv flash_erase); fj=$(iv flash_jedec); fn=$(iv flash_name)
 why=
 for f in "$BD"/*.conf; do
 	[ -f "$f" ] || continue
@@ -42,8 +43,20 @@ for f in "$BD"/*.conf; do
 		esac
 	fi
 	[ "$fsz" = "$(bv FLASH_SIZE "$f")" ] || r="$r flash size $fsz"
+	want_erase=$(bv FLASH_ERASE "$f")
+	if [ -n "$want_erase" ] && [ -n "$ferase" ] && [ "$ferase" != unknown ]; then
+		[ "$ferase" = "$want_erase" ] || r="$r flash erase $ferase"
+	fi
 	if [ -n "$fj$fn" ] && [ "$fj" != unknown -o "$fn" != unknown ]; then
-		[ "$fj" = "$(bv FLASH_JEDEC "$f")" ] || [ "$(echo "$fn" | awk '{ print tolower($0) }')" = "$(bv FLASH_NAME "$f")" ] || r="$r flash chip $fj $fn"
+		fnl=$(echo "$fn" | awk '{ print tolower($0) }')
+		j_ok=0; n_ok=0
+		[ -n "$fj" ] && [ "$fj" != unknown ] && echo " $(bv FLASH_JEDEC "$f") " | grep -q " $fj " && j_ok=1
+		[ -n "$fnl" ] && [ "$fnl" != unknown ] && echo " $(bv FLASH_NAME "$f") " | grep -q " $fnl " && n_ok=1
+		if [ $j_ok = 0 ] && [ $n_ok = 0 ]; then
+			if [ -n "$HWCHECK_FLASH_ID" ] || [ -z "$HWCHECK_TRIAL" ]; then
+				r="$r flash chip $fj $fn"
+			fi
+		fi
 	elif [ -n "$HWCHECK_FLASH_ID" ]; then r="$r flash chip not identified"
 	fi
 	[ -z "$r" ] && { echo "board=$b"; exit 0; }

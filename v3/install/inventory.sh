@@ -90,14 +90,30 @@ echo "isp_conf=$(echo $isp | first)"
 # --- U-Boot
 B=$(mtd_by_name spi0.0 boot)
 ub=unknown	# 228 KiB to read: skipped by --quick (slow on Linux 6.6)
-[ $QUICK = 0 ] && [ -n "$B" ] && [ -n "$TR" ] && ub=$(dd if=$B bs=4096 count=57 2>/dev/null | LC_ALL=C $TR -c '\040-\176' '\n' | grep '^U-Boot 20' | head -n 1 | first)
+ucmds=unknown
+if [ $QUICK = 0 ] && [ -n "$B" ] && [ -n "$TR" ]; then
+	_ustrs=$(dd if=$B bs=4096 count=57 2>/dev/null | LC_ALL=C $TR -c '\040-\176' '\n' | grep -E 'U-Boot 20|fatload|mmc|^sf$|^sf[[:space:]]|bootm|cmp\.b' | head -n 200)
+	ub=$(printf '%s\n' "$_ustrs" | grep '^U-Boot 20' | head -n 1 | first)
+	ucmds=
+	for _c in fatload mmc sf bootm cmp.b; do
+		printf '%s\n' "$_ustrs" | grep -Eq "(^|[[:space:]])$_c([[:space:]]|\$)" && ucmds="$ucmds $_c"
+	done
+	ucmds=$(echo $ucmds | first)
+fi
 echo "uboot_version=$ub"
+echo "uboot_cmds=$ucmds"
 if [ $QUICK = 0 ] && [ -n "$B" ]; then
 	echo "uboot_md5=$(md5_of $B 57)"
 	A=$(mtd_by_name A) && echo "stock_rootfs_md5=$(md5_of $A)"
 	U=$(mtd_by_name C) && echo "stock_usr_md5=$(md5_of $U)"
 fi
 E=$(mtd_by_name ENV env)
+ehdr=unknown
+if [ -n "$E" ] && command -v od >/dev/null 2>&1; then
+	ehdr=$(dd if="$E" bs=8 count=1 2>/dev/null | od -An -tx1 2>/dev/null | awk '{ gsub(/[[:space:]]/, ""); printf "%s", tolower($0) }')
+	[ -n "$ehdr" ] || ehdr=unknown
+fi
+echo "env_hdr8_hex=$ehdr"
 e_fmt=unknown; e_skip=1
 if [ -n "$E" ] && [ -n "$TR" ]; then
 	h4=$(dd if="$E" bs=4 count=1 2>/dev/null | md5sum | cut -d' ' -f1)
@@ -127,9 +143,20 @@ echo "## /proc/cmdline"; cat $PROC/cmdline 2>/dev/null
 echo "## /proc/modules"; cut -d' ' -f1 $PROC/modules 2>/dev/null
 echo "## USB devices"
 for d in $SYS/bus/usb/devices/*; do [ -r $d/idVendor ] && echo "${d##*/} $(cat $d/idVendor):$(cat $d/idProduct 2>/dev/null) $(cat $d/product 2>/dev/null)"; done
-echo "## LEDs"; ls $SYS/class/leds 2>/dev/null
+echo "## LEDs"
+for _l in $SYS/class/leds/*; do
+	[ -e "$_l" ] || continue
+	echo "${_l##*/} brightness=$(cat "$_l/brightness" 2>/dev/null | first) max=$(cat "$_l/max_brightness" 2>/dev/null | first) trigger=$(cat "$_l/trigger" 2>/dev/null | sed -n 's/.*\[\([^]]*\)\].*/\1/p' | first)"
+done
 echo "## GPIO chips"; for g in $SYS/class/gpio/gpiochip*; do [ -e $g/base ] && echo "${g##*/} base $(cat $g/base) ngpio $(cat $g/ngpio 2>/dev/null) $(cat $g/label 2>/dev/null)"; done
 echo "## I2C devices"; for d in $SYS/bus/i2c/devices/*; do [ -e "$d" ] && echo "${d##*/} $(cat $d/name 2>/dev/null)"; done
+echo "## ISP tuning files"
+for d in /etc/jffs2 /usr/local /usr/etc /etc/config /vendor /mnt/config /lib/firmware/anyka; do
+	for f in $d/isp_*.conf $d/isp.conf; do [ -f "$f" ] && echo "$f ($(wc -c < "$f" 2>/dev/null) bytes)"; done
+done
+echo "## Audio / Video"
+[ -r $PROC/asound/cards ] && cat $PROC/asound/cards 2>/dev/null
+for _v in $DEV/video*; do [ -e "$_v" ] && echo "$_v"; done
 echo "## U-Boot environment (addresses, serial numbers and keys hidden)"
 case "$e_fmt" in
 	std4|anyka8|hdr8)

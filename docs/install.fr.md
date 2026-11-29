@@ -61,10 +61,13 @@ il n'écrit que `tc100-inventory.txt` sur la carte) et envoyez ce fichier dans u
 **Ce que vous devez voir :**
 - **LED bleue qui clignote** environ 2 minutes : la caméra copie toute sa mémoire sur la carte
   (`tc100-3/backup/flash-stock.bin` : c'est votre retour arrière), puis redémarre sur le nouveau firmware **depuis la carte**.
-- Environ une minute plus tard, un **petit son**. En mode essai, le firmware ne tourne que depuis la carte. Il n'est pas
-  écrit dans la mémoire de la caméra : retirez la carte et redémarrez, la caméra relance son firmware précédent.
+- Environ une minute plus tard, un **petit son**. En mode essai, le firmware ne tourne que depuis la carte (et écrit
+  au bout d'environ 35 s un bilan matériel anonymisé dans `tc100-3/tc100-trial-report.txt` sur la carte, très utile
+  pour tester une nouvelle révision). Il n'est pas écrit dans la mémoire de la caméra : retirez la carte et redémarrez, la caméra relance son firmware précédent.
   (Tout au début, une petite entrée est ajoutée une seule fois aux réglages de démarrage de la caméra pour qu'elle regarde
   la carte en premier ; le chargeur de démarrage lui-même n'est jamais écrit.)
+- Le mode essai (`ESSAI.txt` / `TRIAL.txt`) est aussi plus souple pour tester sans risque une révision U-Boot ou une
+  puce flash 8 Mio non encore listée tout en bloquant l'écriture flash automatique (`tc100-3/FORCE-TRIAL`).
 - Sans le fichier `ESSAI.txt`, la caméra poursuit seule vers l'installation dans sa mémoire (étape 6) : LED bleue qui
   clignote de nouveau environ 10 minutes, puis un son. Ne la débranchez pas.
 

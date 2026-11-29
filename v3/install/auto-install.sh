@@ -45,6 +45,7 @@ grep -q " $C vfat " /proc/mounts || exit 1
 if [ "$1" = pending ]; then
 	card_file RESTAURER.txt RESTORE.txt >/dev/null && exit 0
 	card_file ESSAI.txt TRIAL.txt >/dev/null && exit 1
+	[ -e "$K/FORCE-TRIAL" ] && exit 1
 	first_install; exit
 fi
 mkdir -p "$K"
@@ -70,6 +71,11 @@ fi
 first_install || exit 0	# not a card fresh from the stock-firmware hook, 3.0 already in the flash, or tried once
 if t=$(card_file ESSAI.txt TRIAL.txt); then
 	say "$t found: trial mode kept, nothing written to the flash. To install: Settings -> Update & backup -> Install to flash, or remove $t and restart."
+	: > "$K/auto-install.tried"; sync
+	exit 0
+fi
+if [ -e "$K/FORCE-TRIAL" ]; then
+	say "FORCE-TRIAL active: trial mode kept for this unverified variant (nothing written to flash). Inspect tc100-3/tc100-trial-report.txt or install manually via Settings -> Update & backup."
 	: > "$K/auto-install.tried"; sync
 	exit 0
 fi

@@ -8,7 +8,7 @@ profiles** in `v3/board/*.conf` before anything is written.
 
 | Profile | Sensor | Wi-Fi (USB id) | Flash | U-Boot | Status |
 |---|---|---|---|---|---|
-| `tc100-f23-rtl8188fu` | SOI JX-F23, MIPI 2 lanes (id 0xf23) | Realtek RTL8188FU (0bda:f179) | XMC XM25QH64A, 8 MiB | 2013.10.0-AK_V3.0.05 | the author's two cameras, vendor firmware V1.1.41 |
+| `tc100-f23-rtl8188fu` | SOI JX-F23, MIPI 2 lanes (id 0xf23) | Realtek RTL8188FU (0bda:f179) | Standard 8 MiB / 4 KiB SPI NOR (`xm25qh64a`, `w25q64*`, `gd25q64*`, `mx25l6405d`, `en25qh64`, `zb25vq64`) | 2013.10.0-AK_V3.0.05 | author's two cameras (`xm25qh64a`, V1.1.41) validated; standard 8 MiB chips supported by Linux 6.6 `spi-nor` |
 
 Your camera is not in the table, or you do not know? Send its inventory (below): it changes nothing in the camera.
 
@@ -50,8 +50,8 @@ gives YZ01-V1.0.0 for our cameras, next to the marking WVC3310S2_V5.0: to confir
 | Sensor | the sensor module loaded (`sensor_f22+f23+f28+f35+f37_mipi`), the tuning files | the id the kernel matched (`sensor id 0xf23` in its log) |
 | Wi-Fi | USB vendor:product, driver | same |
 | Flash | size and erase size from the partition table | same, plus JEDEC id and part name (`/sys/bus/spi/devices/spi0.0/spi-nor`) |
-| U-Boot | version string, md5 of its 228 KiB, `env_format` (`std4`/`anyka8`/`empty`), `bootcmd` | version and md5 with `?full=1` only (the 6.6 flash reads slowly) |
-| Other | RAM, `mem=`, partition table, md5 of the stock root and `/usr`, LEDs, GPIO chips, I2C devices, U-Boot environment | same |
+| U-Boot | version string, `uboot_cmds` (`fatload`/`bootm`...), md5 of its 228 KiB, `env_format` + `env_hdr8_hex`, `bootcmd` | version and md5 with `?full=1` only (the 6.6 flash reads slowly) |
+| Other | RAM, `mem=`, partition table, md5 of the stock root and `/usr`, LEDs (brightness/trigger), GPIO chips, I2C devices, ISP tuning files, audio/video devices, U-Boot environment | same |
 
 The report holds no MAC address (the `mac` partition is never read) and no Wi-Fi setting; in the U-Boot environment,
 `ethaddr`, IP addresses, serial numbers and keys are replaced by `<hidden>`.
@@ -77,11 +77,12 @@ Where they run:
 
 | Step | What is written | Checks before writing |
 |---|---|---|
-| SD card hook on the stock firmware (`v3/install/stock-hook.sh`) | the 4 KiB U-Boot environment, once | board profile (stock sensor module, Wi-Fi, flash size); md5 of U-Boot, stock root and `/usr` (`v3/install/known-stock.txt`, several lines per key allowed) |
-| Install to flash (`v3/install/install66.sh`) | kernel, initrd, stack, vendor | board profile with the sensor id of the 6.6 kernel and the flash chip identified |
+| SD card hook on the stock firmware (`v3/install/stock-hook.sh`) | the 4 KiB U-Boot environment, once | board profile (`SENSOR_ID`/module, Wi-Fi, 8 MiB / 4 KiB flash); md5 of U-Boot in `known-stock.txt` (stock `rootfs`/`/usr` diffs are logged only, since no vendor `.so` library is used). With `ESSAI.txt`/`TRIAL.txt`, an unlisted 8 MiB flash chip (`HWCHECK_TRIAL=1`) or unlisted U-Boot with `fatload`+`bootm` can still try from SD and creates `tc100-3/FORCE-TRIAL` so auto-flash stays disabled |
+| Install to flash (`v3/install/install66.sh`) | kernel, initrd, stack, vendor | board profile with the sensor id of the 6.6 kernel (`0xf23`), Wi-Fi USB ID (`0bda:f179`), and an identified 8 MiB / 4 KiB SPI NOR chip (`HWCHECK_FLASH_ID=1`) |
 
-The U-Boot md5 can be overridden by an expert (`tc100-3/ALLOW-OTHER-STOCK` on the card); the board profile cannot:
-supporting a new variant means adding a profile.
+When booted in SD trial mode, `v3/autorun-linux66.sh` writes a privacy-safe Linux 6.6 diagnostic summary to `tc100-3/tc100-trial-report.txt` on the card (Linux 6.6 inventory, `hwcheck` results, kernel `dmesg`, RTSP status, and Wi-Fi signal).
+
+The U-Boot md5 can be overridden by an expert (`tc100-3/ALLOW-OTHER-STOCK` on the card); strict flash chip verification (`HWCHECK_FLASH_ID=1`) is always required before writing to SPI flash.
 
 ## At each start of 3.0
 
