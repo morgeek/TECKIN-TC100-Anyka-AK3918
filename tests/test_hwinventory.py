@@ -178,6 +178,18 @@ class Inventory(unittest.TestCase):
             self.assertIn('bootdelay=1', out)
             self.assertNotIn('00:11:22:33:44:55', out)
 
+    def test_uboot_cmd_base_name_is_reported_as_cmp_b(self):
+        # #18: a U-Boot string table holds the base command "cmp" (help "cmp - memory compare"), not "cmp.b"
+        head = b'\x00\xff\x01U-Boot 2013.10.0-AK_V3.0.05 (Jan 08 2021 - 04:14:06)\x00fatload\x00mmc\x00bootm\x00'
+        for strs, want in ((b'\x00cmp\x00', True), (b'\x00cmp - memory compare\x00', True), (b'\x00cmp.b\x00', True),
+                           (b'\x00cmpxyz\x00', False)):
+            with tempfile.TemporaryDirectory() as t:
+                d = tree(t, '3.4.35', STOCK_MTD, ['8188fu', 'akcamera', 'sensor_f22+f23+f28+f35+f37_mipi'],
+                         uboot_bytes=head + strs + b'\xff')
+                k = kv(run_inventory(d))
+                self.assertEqual('cmp.b' in k['uboot_cmds'].split(), want, strs)
+                self.assertIn('fatload', k['uboot_cmds'])
+
     def test_empty_env_detected(self):
         with tempfile.TemporaryDirectory() as t:
             d = tree(t, '3.4.35', STOCK_MTD, ['8188fu', 'akcamera', 'sensor_f22+f23+f28+f35+f37_mipi'], env_bytes=b'')

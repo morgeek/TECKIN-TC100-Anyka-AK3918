@@ -4,7 +4,7 @@
 
 ## Suivi post-3.2.2 — issues #17 et #18
 
-- [ ] **Faux négatif `cmp.b` dans `v3/install/inventory.sh` (ligne 98) :** la recherche littérale `cmp.b` rate les U-Boot qui n'exposent que la commande de base `cmp` (vu dans #18 comment #3 : `uboot_cmds=fatload mmc sf bootm`) ; reconnaître `cmp` en plus de `cmp.b` et ajouter un cas dans `tests/test_hwinventory.py`.
+- [x] **Faux négatif `cmp.b` dans `v3/install/inventory.sh` (corrigé le 29/11, `test_uboot_cmd_base_name_is_reported_as_cmp_b`) :** la recherche littérale `cmp.b` rate les U-Boot qui n'exposent que la commande de base `cmp` (vu dans #18 comment #3 : `uboot_cmds=fatload mmc sf bootm`) ; reconnaître `cmp` en plus de `cmp.b` et ajouter un cas dans `tests/test_hwinventory.py`.
 - [ ] **Validation terrain `HW-ANYKA8` (3.2.2, [hardware-variants.md](../hardware-variants.md) & [test-queue.md](test-queue.md)) :** retours `ESSAI.txt` (`tc100-trial-report.txt`) sur #17 et #18 ; confirmer sur la TS100 (#18) fixe vs PTZ, Wi-Fi `0bda:f179` sous 6.6 et GPIO (`system_state_led`, IR-cut `81`/`80`, LED IR, reset, HP) avant tout profil `ts100` ou ajout dans `v3/install/known-stock.txt`.
 - [ ] **Modération / confidentialité issue #18 (propriétaire) :** demander à `DimaOv1972` de supprimer sa pièce jointe publique `anyka_spi_full.rar.txt` (dump SPI complet) et de changer son mot de passe Wi-Fi.
 
