@@ -17,7 +17,7 @@ Your camera is not in the table, or you do not know? Send its inventory (below):
 | Source | Hardware summary | U-Boot MD5 | Status |
 |---|---|---|---|
 | [Issue #17](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/17) (`alancharman`, Amazon UK Dec 2020) | TC100 (`2AQNX-TC100`): JX-F23 (`0xf23`), RTL8188FU, XM25QH64A 8 MiB | `7e8c99f0a2c07ea05ce572c54227d51e` (`AK_V3.0.05`, Jul 02 2020; 8-byte `ff ff ff ff` + CRC-32 `ENV` header; `mmc dev 0; mmc rescan; fatload mmc 0:1`) | SD trial verified 6h54+ on 3.0.1 (video, audio, Wi-Fi, UniFi Protect ONVIF). Pending `envtool` 8-byte CRC parameters before adding to `known-stock.txt` |
-| [Issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18) (`DimaOv1972`) | TS100 (`CLOUD39EV3_AK3918EV300_MNBD`): JX-F23 (`0xf23`), `8188fu`, Winbond `w25q64` 8 MiB | `5dbe5c256780ffefbf41c71e77df47a7` | Core hardware compatible; pending U-Boot/ENV details, Wi-Fi USB ID, GPIOs, and UART-assisted RAM boot before adding a `ts100` profile |
+| [Issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18) (`DimaOv1972`) | TS100 (`CLOUD39EV3_AK3918EV300_MNBD`): JX-F23 (`0xf23`), `8188fu`, Winbond `w25q64` 8 MiB | `5dbe5c256780ffefbf41c71e77df47a7` (`AK_V3.0.05`, Jan 08 2021; same 8-byte `ENV` header; `mmc dev`, `mmc rescan`, `fatload`, `mmcinfo` in U-Boot; `boot_normal`/`read_kernel` and partition table as on the TC100; stock V1.2.15) | Passes the board check (`tc100-f23-rtl8188fu`) with the stock inventory; SD trial possible once `envtool` writes `anyka8` (done 2026-11-29, to test); fixed or PTZ, Wi-Fi USB ID under 6.6 and GPIOs still to confirm before a `ts100` profile |
 
 ## FCC filings (photos of the inside)
 
@@ -64,7 +64,27 @@ How to get it:
 
 Then open a GitHub issue with the **Hardware inventory** template.
 
-## The checks
+### The Anyka 8-byte U-Boot environment (`anyka8`)
+
+Both cameras above run an Anyka U-Boot fork (`2013.10.0-AK_V3.0.05`, Jul 2020 and Jan 2021) whose environment does
+not start with the usual 4-byte CRC:
+
+| Bytes | Content |
+|---|---|
+| 0-3 | `ff ff ff ff` |
+| 4-7 | CRC of bytes 8..4095, **little-endian** |
+| 8.. | `NAME=VALUE\0` strings, a final `\0`, zero fill |
+
+The CRC is **CRC-32/BZIP2**: polynomial `0x04C11DB7`, init `0xFFFFFFFF`, not reflected (in or out), xorout
+`0xFFFFFFFF` (check value of `123456789`: `0xFC891918`). Found on the TS100 dump of #18 (stored `e087eb9e` = computed;
+the dump itself was not kept). Synthetic vectors: 4088 bytes of `00` -> `0x61F16D25` (stored `25 6d f1 61`), 4088
+bytes of `ff` -> `0xA0379BAC` (stored `ac 9b 37 a0`). `inventory.sh` reports it as `env_format=anyka8`; `envtool`
+reads both formats and always writes back the one it found (`show` prints `format std4` or `format anyka8`;
+`tests/test_envtool.py`). With `anyka8`, `stock-hook.sh` loads the card with `mmc dev 0; mmc rescan; fatload mmc 0:1`,
+as these forks need (found on the camera of #17); the 4-byte U-Boot of the tested TC100s keeps `fatload mmc 0`.
+Neither U-Boot md5 is in `known-stock.txt`: they boot in SD trial mode only (`ESSAI.txt`, `FORCE-TRIAL`), never with
+an automatic flash write, until a flash install has been tested on one of them.
+
 
 `v3/install/hwcheck.sh INVENTORY` prints `board=<profile>` (exit 0) or `unknown: <what differs>` (exit 1):
 
