@@ -17,6 +17,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `v3/install/` and boot/inventory helpers.
 
 ### Changed / Fixed
+- **HTTPS enabled by default from 3.2.2** (`19b29b2`; owner decision confirmed 2026-11-29, after the 5-min soak on IPCAM1): `HTTPS=1` in
+  `config/boot.conf.dist`, `SW_DEF=1` in `scripts/service-switch.sh`, and an absent `HTTPS` key (such as an upgraded
+  3.0 `boot.conf`) starts `tc100-httpsd` in `controlscripts/https-server` and reports `https_enabled=1` in
+  `security_status`; `HTTPS=0` (or toggling *Services → HTTPS*) turns it off. The camera serves HTTPS only through
+  `tc100-httpsd` (`test_camera_https_only_through_httpsd`).
+  An update keeps the camera's `boot.conf`: a camera whose file already has an `HTTPS=` line stays as it was, while a
+  3.0-born `boot.conf` without the key gets HTTPS on.
 - **`v3/install/stock-hook.sh` (`AUDIT-1116-FLASHBOOT`):** split U-Boot `sdboot` / `flashboot` via `sdargs`,
   `flashargs`, and `flashload` so every raw and expanded command stays under U-Boot's 256-character limit
   (`tests/test_hwinventory.py::HWInventoryTest::test_stock_hook_uboot_vars_under_256`).
@@ -33,14 +40,10 @@ Final of the 3.2 work: 3.2.1-rc1 below, on top of the 3.2.0 summary and the 3.0.
 in `v3/install/RELEASE-NOTES.md`.
 
 ### Changed
-- **HTTPS enabled by default** (owner, 2026-11-28, following the 5-min soak on IPCAM1): `HTTPS=1` in
-  `config/boot.conf.dist`, `SW_DEF=1` in `scripts/service-switch.sh`, and an absent `HTTPS` key (such as an upgraded
-  3.0 `boot.conf`) starts `tc100-httpsd` in `controlscripts/https-server` and reports `https_enabled=1` in
-  `security_status`; `HTTPS=0` (or toggling *Services → HTTPS*) turns it off. The camera serves HTTPS only through
-  `tc100-httpsd` (`test_camera_https_only_through_httpsd`).
+- **HTTPS stays off by default in the published 3.2.1** (`HTTPS=0` in its `config/boot.conf.dist`); switch it on
+  in *Services → HTTPS* or with `HTTPS=1`. The default changes in 3.2.2 (see *Unreleased*).
 - **Repository cleanup & README update (2026-11-28):** removed obsolete unreferenced Bulma fixture
-  (`tests/fixtures/bulma-classes-used.txt`), refreshed `docs/known-issues.md`, updated `README.md` and guides to
-  reflect 3.2.1 with HTTPS enabled by default.
+  (`tests/fixtures/bulma-classes-used.txt`), refreshed `docs/known-issues.md`, updated `README.md` and guides.
 - **ETSI EN 303 645 hardening & release signing (`[up321-sec]`):**
   - Added owner Ed25519 public key `v3/install/update-keys/b0b2065e.pub` (verified on both IPCAM1 `.24` and IPCAM2 `.11`).
   - `wizard.cgi` (`SEC-8`): exposes `default_password`, blocks literal `pass`, and requires a new password while the
