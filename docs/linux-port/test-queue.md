@@ -64,6 +64,9 @@ older `to test` entries below.
   says "Anyka 8-byte header", `tc100-3/env-3.0.txt` lists the new commands with `format anyka8`, the camera starts
   Linux 6.6 from the card (`tc100-3/tc100-trial-report.txt` appears), and without the card it starts its stock
   firmware as before (`bootcmd` falls through to `run boot_normal`).
+- **2026-11-29, issue #17 (`alancharman`):** CRC parameters confirmed on his original stock environment (stored
+  `0e ca 7b f5` = computed `0xF57BCA0E`, CRC-32/BZIP2 over bytes 8..4095). The SD trial with the 3.2.2 package is still
+  to be run on his camera and on the TS100 of #18.
 - **Pass:** all of the above; `tests/test_envtool.py` green.
 
 Test and diagnostic tools removed (`[cleanup]`) — `to test` (one camera, with the next rc)

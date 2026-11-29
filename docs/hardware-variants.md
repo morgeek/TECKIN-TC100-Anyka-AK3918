@@ -77,7 +77,9 @@ not start with the usual 4-byte CRC:
 
 The CRC is **CRC-32/BZIP2**: polynomial `0x04C11DB7`, init `0xFFFFFFFF`, not reflected (in or out), xorout
 `0xFFFFFFFF` (check value of `123456789`: `0xFC891918`). Found on the TS100 dump of #18 (stored `e087eb9e` = computed;
-the dump itself was not kept). Synthetic vectors: 4088 bytes of `00` -> `0x61F16D25` (stored `25 6d f1 61`), 4088
+the dump itself was not kept), and confirmed independently on the 2020 U-Boot of #17 (2026-11-29, from its original
+4096-byte stock environment: header `ff ff ff ff 0e ca 7b f5`, computed `0xF57BCA0E`). That environment was never
+corrupt: the earlier "invalid CRC" only meant that the 4-byte reflected-CRC `envtool` did not know this format. Synthetic vectors: 4088 bytes of `00` -> `0x61F16D25` (stored `25 6d f1 61`), 4088
 bytes of `ff` -> `0xA0379BAC` (stored `ac 9b 37 a0`). `inventory.sh` reports it as `env_format=anyka8`; `envtool`
 reads both formats and always writes back the one it found (`show` prints `format std4` or `format anyka8`;
 `tests/test_envtool.py`). With `anyka8`, `stock-hook.sh` loads the card with `mmc dev 0; mmc rescan; fatload mmc 0:1`,
