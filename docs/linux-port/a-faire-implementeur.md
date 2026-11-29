@@ -2,6 +2,12 @@
 
 **État 29/11 :** `main` porte 3.2.1 ainsi que les consolidations en vue d'une release unique `v3.2.2` : mode essai SD flexible + liste NOR 8 Mio étendue + rapport enrichi `sd-trial-report.txt` pour les issues #17/#18, `stock-hook.sh` raccourci sous 256 caractères (`AUDIT-1116-FLASHBOOT`), preuve T1 E6 vérifiée sur les deux caméras et câblée en opt-in (`RTSP_QP_SKIP=0`), plus les validations terrain (`recette.sh` 26 PASS / 0 FAIL, `NATIVE-02`, `SECRET-MODES`, `MQTT-ADMIN`, `PRES-01`, Push-to-Talk HTTPS). Le propriétaire a demandé de couper `v3.2.2` le 29/11 sans attendre les retours des issues #17 / #18 (support `anyka8` ajouté en `2b3a4de`, essai SD seulement) ni l'essai nocturne de `RTSP_QP_SKIP=1` (resté désactivé par défaut) : ces deux points restent à suivre après la release.
 
+## Suivi post-3.2.2 — issues #17 et #18
+
+- [ ] **Faux négatif `cmp.b` dans `v3/install/inventory.sh` (ligne 98) :** la recherche littérale `cmp.b` rate les U-Boot qui n'exposent que la commande de base `cmp` (vu dans #18 comment #3 : `uboot_cmds=fatload mmc sf bootm`) ; reconnaître `cmp` en plus de `cmp.b` et ajouter un cas dans `tests/test_hwinventory.py`.
+- [ ] **Validation terrain `HW-ANYKA8` (3.2.2, [hardware-variants.md](../hardware-variants.md) & [test-queue.md](test-queue.md)) :** retours `ESSAI.txt` (`tc100-trial-report.txt`) sur #17 et #18 ; confirmer sur la TS100 (#18) fixe vs PTZ, Wi-Fi `0bda:f179` sous 6.6 et GPIO (`system_state_led`, IR-cut `81`/`80`, LED IR, reset, HP) avant tout profil `ts100` ou ajout dans `v3/install/known-stock.txt`.
+- [ ] **Modération / confidentialité issue #18 (propriétaire) :** demander à `DimaOv1972` de supprimer sa pièce jointe publique `anyka_spi_full.rar.txt` (dump SPI complet) et de changer son mot de passe Wi-Fi.
+
 **Décisions du 27/11 pour la finale 3.0.2 :** `readiness-3.0.2.md` section 3 (critères, ce qui se fait avant, ce qui est clos sans test, esbuild 0.25 et actions Node 24, publication par le propriétaire, après 3.0.2 le masque vie privée ISP seul).
 
 **Mise à niveau majeure, décision du propriétaire en attente (27/11) :** audit de sécurité
