@@ -5,7 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased] (3.2.2 in preparation on `main`)
+## [Unreleased]
+
+## [3.2.2] - 2026-11-29
+
+HTTPS on by default, more cameras accepted for the SD trial (issues #17 / #18), opt-in night encoder map, fixes.
+User-facing summary in `v3/install/RELEASE-NOTES.md`.
 
 ### Added
 - **Opt-in T1 per-CTB static skip / relative `+QP` encoder map (`T1-QP-SKIP`):** wired in `src/h265enc/freeenc.h`,
@@ -13,8 +18,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `2` = day+night; `RTSP_QP_SKIP_DELTA`, `RTSP_QP_SKIP_THR`), backed by the 2026-11-29 camera E0–E6 proof in
   `docs/linux-port/frontier/t1-qp-bench.md`.
 - **Flexible SD trial mode & expanded hardware compatibility (Issues #17 / #18):** relaxed flash gate barriers, expanded
-  the standard 8 MiB SPI NOR allowlist, and added rich SD trial diagnostic output (`sd-trial-report.txt`) in
+  the standard 8 MiB SPI NOR allowlist, and added rich SD trial diagnostic output (`tc100-3/tc100-trial-report.txt`) in
   `v3/install/` and boot/inventory helpers.
+- **Anyka 8-byte U-Boot environment (`anyka8`, issues #17 / #18, `2b3a4de`):** `v3/install/envtool.c` reads and
+  writes it (`ff ff ff ff` + CRC-32/BZIP2 little-endian over bytes 8..4095) and always writes back the format it found;
+  `v3/install/stock-hook.sh` loads the card with `mmc dev 0; mmc rescan; fatload mmc 0:1` on those U-Boots and stops
+  before writing when they have no `mmc` command. Neither U-Boot is in `known-stock.txt`: SD trial only
+  (`tests/test_envtool.py`, `docs/hardware-variants.md`, test-queue `HW-ANYKA8`).
 
 ### Changed / Fixed
 - **HTTPS enabled by default from 3.2.2** (`19b29b2`; owner decision confirmed 2026-11-29, after the 5-min soak on IPCAM1): `HTTPS=1` in

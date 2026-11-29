@@ -78,7 +78,7 @@ Not sure the camera is supported? Use `tc100-<version>-inventory.zip` instead (s
 
 ## 4. Setup wizard and password
 
-1. Open **https://tc100/** (HTTPS is enabled by default since 3.2.1: accept the browser's self-signed certificate warning
+1. Open **https://tc100/** (HTTPS is enabled by default since 3.2.2: accept the browser's self-signed certificate warning
    once, or use plain `http://tc100/`). If that does not work, use the camera's address from your router's device list;
    it is also written in `tc100-3/ADRESSE.txt` on the card.
 2. Sign in as user `root`. The **default password is public and is given in the first file of the zip**

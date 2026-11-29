@@ -15,9 +15,10 @@ the camera.
 **Guides:** [Installation guide](docs/install.md) · [Guide d'installation (français)](docs/install.fr.md) ·
 [Known issues](docs/known-issues.md) · [Changelog](CHANGELOG.md) · [Contributing & UART](CONTRIBUTING.md)
 
-**Current release:** [3.2.1](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases) (2026-11-28), a major
-upgrade over 3.0.1: Linux 6.6.163, an up-to-date base system, signed updates, fewer services running as root, and
-built-in HTTPS (off by default in 3.2.1, on by default from 3.2.2). A camera on 3.0.x updates from its web page and keeps all its settings. What changed:
+**Current release:** [3.2.2](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases) (2026-11-29). The 3.2 series is a
+major upgrade over 3.0.1: Linux 6.6.163, an up-to-date base system, signed updates, fewer services running as
+root, and HTTPS on by default (since 3.2.2). A camera on 3.0.x or 3.2.x updates from its web page and keeps all its
+settings. What changed:
 [release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
 
 ---
@@ -42,7 +43,7 @@ built-in HTTPS (off by default in 3.2.1, on by default from 3.2.2). A camera on 
 - **Kept up to date and hardened**: Linux 6.6.163 LTS, current BusyBox, Dropbear (ssh) and Mbed TLS; updates that can be
   signed and are checked before anything is written; ONVIF, WebRTC, mDNS and log forwarding run without root; each
   release lists its components and their known CVEs.
-- **Built-in HTTPS** (on by default from 3.2.2, off by default in 3.2.1; `https://CAMERA-IP/`, port 443; `tc100-httpsd`, TLS 1.2+, ChaCha20-Poly1305, ~0.2 % CPU /
+- **HTTPS on by default** (since 3.2.2; `https://CAMERA-IP/`, port 443; `tc100-httpsd`, TLS 1.2+, ChaCha20-Poly1305, ~0.2 % CPU /
   ~1 MB RAM) with a self-signed certificate downloadable from *Diagnostics*. Plain HTTP on port 80 stays available, and
   HTTPS can be switched on or off in *Services* (or `HTTPS=1` / `HTTPS=0`).
 - **Easy to run**: setup wizard, English and French, light and dark theme, phone layout, **updates from the web page**
@@ -78,7 +79,7 @@ each step, in the **[installation guide](docs/install.md)** ([en français](docs
 6. **Install into the camera** (without `ESSAI.txt` the card does it by itself; in trial mode use Settings → Update &
    backup → *Install to flash*). From then on the camera runs without the card and updates from the web page.
 
-**Already on 3.0.x?** Settings → Update & backup → Firmware update with `tc100-3.2.1-update.tar`: about 2 minutes, all
+**Already on 3.0.x or 3.2.x?** Settings → Update & backup → Firmware update with `tc100-3.2.2-update.tar`: about 2 minutes, all
 settings kept. On a trial card (`ESSAI.txt`) the web login is `root` / `pass`.
 
 ---
@@ -118,7 +119,7 @@ and [docs/api.md](docs/api.md). Two-way audio: [docs/two-way-audio.md](docs/two-
 
 ## Limits, and what is not included
 
-- **HTTPS on by default from 3.2.2** (off by default in 3.2.1; self-signed certificate: the browser warns once,
+- **HTTPS on by default since 3.2.2** (self-signed certificate: the browser warns once,
   downloadable from *Diagnostics*); plain HTTP on port 80 remains available. Either way, use the camera on your own
   network and never forward its ports from the internet. A [reverse proxy](docs/linux-port/internals.md#https-with-a-reverse-proxy) in front still works.
 - No VPN on the camera, and only the 1080p or 720p main stream and the 640x360 sub-stream (no other sizes).

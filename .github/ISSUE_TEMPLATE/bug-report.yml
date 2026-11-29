@@ -13,7 +13,7 @@ body:
     attributes:
       label: Firmware version
       description: Shown on the Information page (or VERSION on the SD card).
-      placeholder: "3.2.1 (flash) or 3.2.1 (SD trial)"
+      placeholder: "3.2.2 (flash) or 3.2.2 (SD trial)"
     validations:
       required: true
   - type: input

@@ -2,8 +2,27 @@ Free firmware for the **TECKIN TC100** camera: Linux 6.6, RTSP H.264 / H.265 for
 Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
 [README](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918#is-it-safe) first.
 
-## What is new in 3.2.1
-3.2.1 is a major upgrade over 3.0.1 (the last final release). It gathers the 3.0.2, 3.2.0 and 3.2.1 test builds.
+## What is new in 3.2.2
+3.2.2 follows 3.2.1 (2026-11-28). **Updating keeps all the settings.**
+
+- **HTTPS on by default** (`https://<camera>/`, port 443; the browser warns once about the self-signed certificate,
+  which you can download from *Diagnostics*). Plain HTTP on port 80 stays available, and *Services → HTTPS* (or
+  `HTTPS=0` in `boot.conf`) turns HTTPS off. A camera whose settings already say `HTTPS=0` or `HTTPS=1` keeps its
+  choice after the update; a camera born on 3.0 (no such line) gets HTTPS on.
+- **More cameras accepted for a trial from the SD card** (issues #17 and #18): other common 8 MiB flash chips, and the
+  U-Boot environment format used by some other Anyka AK3918EV300 cameras. Those cameras run from the card only (nothing
+  is written to their flash) and the card now writes a detailed report, `tc100-3/tc100-trial-report.txt`, to send
+  with an issue.
+- **Optional night encoder map** (`RTSP_QP_SKIP` in `rtsp.env`, off by default): spends fewer bits on the parts of the
+  picture that do not move. `1` = at night only, `2` = day and night.
+- Fixes: some web pages could answer `502` over HTTPS; the U-Boot commands written on a first install from the stock
+  firmware are now each short enough for U-Boot's 256-character limit.
+
+Tested on both test cameras (2026-11-29): the full acceptance bench, HTTPS, MQTT, two-way audio over HTTPS, and the
+night encoder map. Not tested yet on the hardware of issues #17 / #18 themselves.
+
+## Coming from 3.0.x: what 3.2.1 brought
+3.2.1 is a major upgrade over 3.0.1 (the last 3.0 release). It gathers the 3.0.2, 3.2.0 and 3.2.1 test builds.
 **Updating from 3.0.x keeps all the settings** (Wi-Fi, password, video, MQTT, ONVIF, night settings, ssh keys):
 checked file by file on a test camera updated from 3.0.2-rc8 to 3.2.0-rc4, then to 3.2.1-rc1.
 
@@ -15,11 +34,8 @@ checked file by file on a test camera updated from 3.0.2-rc8 to 3.2.0-rc4, then 
 - **Less root:** ONVIF and WebRTC run as `tc100svc`, mDNS and log forwarding as `tc100net` (`PRIVDROP=0` turns it off).
   Files holding a password, a token or the Wi-Fi key are readable by root only (or by `tc100svc` for the camera
   password).
-- **Built-in HTTPS** (`https://<camera>/`, port 443): off by default in 3.2.1, switch it on in *Services* or with
-  `HTTPS=1` (on by default from 3.2.2).
-  A light proxy (`tc100-httpsd`, TLS 1.2+, ChaCha20-Poly1305, one connection per tab; validated at ~0.2 % CPU / ~1 MB
-  PSS in 5-min soak) in front of the web server, with a self-signed certificate made on the camera (download it from
-  *Diagnostics*). Plain HTTP on port 80 stays available.
+- **Built-in HTTPS proxy** (`tc100-httpsd`, TLS 1.2+, ChaCha20-Poly1305, one connection per tab, about 0.2 % CPU and
+  1 MB of memory) in front of the web server, with a certificate made on the camera.
 
 **Video**
 - **Night bit rate capped at 900 kbit/s** by default: in a dark room the sensor noise used to fill the 1600 kbit/s
@@ -48,7 +64,7 @@ Still being measured: 48 h runs on the flash and the second test camera.
 Full details, version by version: [CHANGELOG.md](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/main/CHANGELOG.md).
 
 ## Update a camera already on 3.0.x or 3.2.x
-Settings → Update & backup → Firmware update with `tc100-3.2.1-update.tar` (about 2 minutes, the camera restarts by
+Settings → Update & backup → Firmware update with `tc100-3.2.2-update.tar` (about 2 minutes, the camera restarts by
 itself). With an SD card in the camera each partition is saved to the card first; without a card the page asks you
 to confirm "install without a backup". The way back is the same page with an older update file.
 
