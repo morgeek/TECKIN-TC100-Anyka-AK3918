@@ -92,11 +92,14 @@ B=$(mtd_by_name spi0.0 boot)
 ub=unknown	# 228 KiB to read: skipped by --quick (slow on Linux 6.6)
 ucmds=unknown
 if [ $QUICK = 0 ] && [ -n "$B" ] && [ -n "$TR" ]; then
-	_ustrs=$(dd if=$B bs=4096 count=57 2>/dev/null | LC_ALL=C $TR -c '\040-\176' '\n' | grep -E 'U-Boot 20|fatload|mmc|^sf$|^sf[[:space:]]|bootm|cmp\.b' | head -n 200)
+	_ustrs=$(dd if=$B bs=4096 count=57 2>/dev/null | LC_ALL=C $TR -c '\040-\176' '\n' | grep -E 'U-Boot 20|fatload|mmc|^sf$|^sf[[:space:]]|bootm|cmp' | head -n 200)
 	ub=$(printf '%s\n' "$_ustrs" | grep '^U-Boot 20' | head -n 1 | first)
 	ucmds=
-	for _c in fatload mmc sf bootm cmp.b; do
-		printf '%s\n' "$_ustrs" | grep -Eq "(^|[[:space:]])$_c([[:space:]]|\$)" && ucmds="$ucmds $_c"
+	for _c in fatload mmc sf bootm cmp; do
+		printf '%s\n' "$_ustrs" | grep -Eq "(^|[[:space:]])$_c(\.b)?([[:space:]]|\$)" || continue
+		# U-Boot registers the base command "cmp" (cmp.b is its byte suffix): report it as cmp.b, as before
+		[ "$_c" = cmp ] && _c=cmp.b
+		ucmds="$ucmds $_c"
 	done
 	ucmds=$(echo $ucmds | first)
 fi
