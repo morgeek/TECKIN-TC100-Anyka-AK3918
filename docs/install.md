@@ -60,10 +60,13 @@ Not sure the camera is supported? Use `tc100-<version>-inventory.zip` instead (s
 **What you should see:**
 - **Blue LED blinking** for about 2 minutes: the camera saves a copy of its whole memory to the card
   (`tc100-3/backup/flash-stock.bin`: this is your way back), then restarts on the new firmware **from the card**.
-- About a minute later, a **short chime**. In trial mode the firmware runs from the card only. The firmware itself is not
-  written to the camera's memory: take the card out and restart, and the camera starts its previous firmware.
+- About a minute later, a **short chime**. In trial mode the firmware runs from the card only (and writes a privacy-safe
+  hardware summary to `tc100-3/tc100-trial-report.txt` on the card after ~35 s, useful when testing a new camera
+  revision). The firmware itself is not written to the camera's memory: take the card out and restart, and the camera starts its previous firmware.
   (At the very start, one small entry is added once to the camera's boot settings so that it looks at the card first; the
   bootloader itself is never written.)
+- Trial mode (`ESSAI.txt` / `TRIAL.txt`) is also more permissive for safe testing on unlisted U-Boot or 8 MiB flash chips
+  while blocking automatic flash writes (`tc100-3/FORCE-TRIAL`).
 - Without the `ESSAI.txt` file the camera goes on by itself to install into its flash (step 6): blue LED blinking again for
   about 10 minutes, then a chime. Do not unplug it.
 

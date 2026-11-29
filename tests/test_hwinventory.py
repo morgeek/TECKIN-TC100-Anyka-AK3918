@@ -81,12 +81,14 @@ def kv(out):
     return dict(l.split('=', 1) for l in out.splitlines() if re.match(r'^[a-z0-9_]+=', l))
 
 
-def hwcheck(inv_text, strict=False):
+def hwcheck(inv_text, strict=False, trial=False):
     with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False) as f:
         f.write(inv_text)
     env = dict(os.environ)
     if strict:
         env['HWCHECK_FLASH_ID'] = '1'
+    if trial:
+        env['HWCHECK_TRIAL'] = '1'
     r = subprocess.run(['sh', str(HW), f.name], env=env, capture_output=True, text=True, timeout=30)
     os.unlink(f.name)
     return r.returncode, r.stdout.strip()
@@ -130,9 +132,9 @@ class Inventory(unittest.TestCase):
             self.assertEqual(hwcheck(out, strict=True), (0, 'board=tc100-f23-rtl8188fu'))
 
     def test_unknown_variants_refused(self):
-        base = 'sensor_id=0xf23\nwifi_usb=0bda:f179\nflash_size=8388608\nflash_jedec=207017\nflash_name=xm25qh64a\n'
-        for change in ('sensor_id=0x2053', 'wifi_usb=0bda:8179', 'flash_size=16777216',
-                       'flash_jedec=c84017\nflash_name=gd25q64'):
+        base = 'sensor_id=0xf23\nwifi_usb=0bda:f179\nflash_size=8388608\nflash_erase=00001000\nflash_jedec=207017\nflash_name=xm25qh64a\n'
+        for change in ('sensor_id=0x2053', 'wifi_usb=0bda:8179', 'flash_size=16777216', 'flash_erase=00010000',
+                       'flash_jedec=dead01\nflash_name=unknown64'):
             text = base
             for line in change.split('\n'):
                 key = line.split('=')[0]
@@ -142,17 +144,36 @@ class Inventory(unittest.TestCase):
             self.assertTrue(msg.startswith('unknown:'), msg)
         self.assertEqual(hwcheck('wifi_usb=0bda:f179\nflash_size=8388608\n')[0], 1)	# sensor not identified
 
+    def test_standard_8m_nor_chips_and_trial_mode(self):
+        base = 'sensor_id=0xf23\nwifi_usb=0bda:f179\nflash_size=8388608\nflash_erase=00001000\n'
+        for fj, fn in (('ef4017', 'w25q64'), ('c84017', 'gd25q64'), ('c22017', 'mx25l6405d')):
+            txt = f'{base}flash_jedec={fj}\nflash_name={fn}\n'
+            self.assertEqual(hwcheck(txt, strict=True), (0, 'board=tc100-f23-rtl8188fu'), (fj, fn))
+
+        unlisted = f'{base}flash_jedec=dead01\nflash_name=new8m\n'
+        self.assertEqual(hwcheck(unlisted)[0], 1)
+        self.assertEqual(hwcheck(unlisted, strict=True, trial=True)[0], 1)
+        self.assertEqual(hwcheck(unlisted, trial=True), (0, 'board=tc100-f23-rtl8188fu'))
+        # Trial mode never bypasses sensor, Wi-Fi, flash size, or erase size
+        self.assertEqual(hwcheck('sensor_id=0x2053\nwifi_usb=0bda:f179\nflash_size=8388608\nflash_erase=00001000\nflash_name=new8m\n', trial=True)[0], 1)
+        self.assertEqual(hwcheck('sensor_id=0xf23\nwifi_usb=0bda:8179\nflash_size=8388608\nflash_erase=00001000\nflash_name=new8m\n', trial=True)[0], 1)
+        self.assertEqual(hwcheck('sensor_id=0xf23\nwifi_usb=0bda:f179\nflash_size=16777216\nflash_erase=00001000\nflash_name=new8m\n', trial=True)[0], 1)
+
     def test_anyka8_env_and_binary_uboot_version(self):
         anyka_env = b'\xff\xff\xff\xff\xaa\xbb\xcc\xdd' + b'bootcmd=run boot_normal\0ethaddr=00:11:22:33:44:55\0bootdelay=1\0\0'
-        ub_bin = b'\x00\xff\x01U-Boot 2013.10.0-AK_V3.0.05 (Jul 02 2020 - 13:38:53)\x00\xff'
+        ub_bin = b'\x00\xff\x01U-Boot 2013.10.0-AK_V3.0.05 (Jul 02 2020 - 13:38:53)\x00fatload\x00mmc\x00bootm\x00\xff'
         with tempfile.TemporaryDirectory() as t:
             d = tree(t, '3.4.35', STOCK_MTD, ['8188fu', 'akcamera', 'sensor_f22+f23+f28+f35+f37_mipi'],
                      env_bytes=anyka_env, uboot_bytes=ub_bin)
             out = run_inventory(d)
             k = kv(out)
             self.assertEqual(k['env_format'], 'anyka8')
+            self.assertEqual(k['env_hdr8_hex'], 'ffffffffaabbccdd')
             self.assertEqual(k['env_bootcmd'], 'run boot_normal')
             self.assertEqual(k['uboot_version'], 'U-Boot 2013.10.0-AK_V3.0.05 (Jul 02 2020 - 13:38:53)')
+            self.assertIn('fatload', k['uboot_cmds'])
+            self.assertIn('bootm', k['uboot_cmds'])
+            self.assertIn('## Audio / Video', out)
             self.assertIn('ethaddr=<hidden>', out)
             self.assertIn('bootdelay=1', out)
             self.assertNotIn('00:11:22:33:44:55', out)
@@ -177,8 +198,9 @@ class Inventory(unittest.TestCase):
         # wrong stock module refused
         base = 'firmware=stock\nkernel=3.4.35\nsensor_module=sensor_f22+f23+f28+f35+f37_mipi\nwifi_usb=unknown\nflash_size=8388608\n'
         self.assertEqual(hwcheck(base + 'wifi_driver=8188eu\n')[0], 1)
-        # TS100 (w25q64) still refused even with 8188fu fallback
-        self.assertEqual(hwcheck(base + 'wifi_driver=8188fu\nflash_name=w25q64\n')[0], 1)
+        # Winbond w25q64 (standard 8 MiB / 4 KiB NOR) accepted with 8188fu fallback on stock 3.4; unlisted flash refused unless trial
+        self.assertEqual(hwcheck(base + 'wifi_driver=8188fu\nflash_name=w25q64\n'), (0, 'board=tc100-f23-rtl8188fu'))
+        self.assertEqual(hwcheck(base + 'wifi_driver=8188fu\nflash_name=unknown64\n')[0], 1)
         # Linux 6.6 never falls back to wifi_driver
         self.assertEqual(hwcheck('firmware=3.0 3.2.1\nkernel=6.6.163\nsensor_id=0xf23\nwifi_usb=unknown\nwifi_driver=8188fu\nflash_size=8388608\nflash_jedec=207017\nflash_name=xm25qh64a\n')[0], 1)
         # Wrong USB ID still refused even if wifi_driver=8188fu
@@ -189,6 +211,10 @@ class Inventory(unittest.TestCase):
         self.assertLess(hook.index('hwcheck.sh'), hook.index('envtool" set'))
         self.assertLess(hook.index('hwcheck.sh'), hook.index('of="$K/backup/flash-stock.bin"'))
         self.assertLess(hook.index('INVENTORY-ONLY'), hook.index('envtool" set'))
+        self.assertIn('HWCHECK_TRIAL=1', hook)
+        self.assertIn('FORCE-TRIAL', hook)
+        self.assertIn('FORCE-TRIAL', (ROOT / 'v3/install/auto-install.sh').read_text())
+        self.assertIn('tc100-trial-report.txt', (ROOT / 'v3/autorun-linux66.sh').read_text())
         inst = (ROOT / 'v3/install/install66.sh').read_text()
         self.assertIn('HWCHECK_FLASH_ID=1', inst.split('check() {')[1].split('\n}')[0])
         # since 3.0.1-rc35 (item 62.3), neither stock-hook.sh nor install66.sh copies vendor .so libraries,

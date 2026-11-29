@@ -55,10 +55,19 @@ say "3.0 install, step 1 (stock firmware): $(cat $C/VERSION 2>/dev/null)"
 
 # 0. Hardware inventory (read-only), then: is this a known variant?
 [ -f "$C/v3/install/inventory.sh" ] || stop "v3/install/inventory.sh is missing from the card (copy the whole package)"
+TRIAL=0; { [ -e "$C/ESSAI.txt" ] || [ -e "$C/TRIAL.txt" ]; } && TRIAL=1
+FORCE_TRIAL=0
 sh "$C/v3/install/inventory.sh" > "$K/inventory.txt" 2>/dev/null
 hw=$(sh "$C/v3/install/hwcheck.sh" "$K/inventory.txt" "$C/v3/board"); hwrc=$?
+if [ $hwrc != 0 ] && [ $TRIAL = 1 ]; then
+	hw_trial=$(HWCHECK_TRIAL=1 sh "$C/v3/install/hwcheck.sh" "$K/inventory.txt" "$C/v3/board")
+	if [ $? = 0 ]; then
+		hw="$hw_trial"; hwrc=0; FORCE_TRIAL=1
+		say "TRIAL MODE: continuing with unlisted 8 MiB flash chip ($hw); automatic flash write stays disabled"
+	fi
+fi
 { echo "board_check=$hw"; cat "$K/inventory.txt"; } > "$C/tc100-inventory.txt" 2>/dev/null; sync
-say "inventory: $(grep -E '^(board|sensor_id|sensor_module|wifi_usb|flash_size|flash_name|uboot_version|uboot_md5)=' "$K/inventory.txt" | awk '{ printf "%s ", $0 }')"
+say "inventory: $(grep -E '^(board|sensor_id|sensor_module|wifi_usb|flash_size|flash_name|uboot_version|uboot_md5|env_format)=' "$K/inventory.txt" | awk '{ printf "%s ", $0 }')"
 if [ -e "$C/INVENTORY-ONLY" ]; then
 	say "inventory only: written to tc100-inventory.txt on the card ($hw). Nothing else was done."
 	blink_stop; led blue 1; exit 0
@@ -94,14 +103,28 @@ awk -v m="$usr" '$1 == "usr" && $2 == m { f = 1 } END { exit !f }' "$K/known-sto
 [ $usrkind = other ] && [ -e /usr/tc100/VERSION ] && [ "$(dd if=${MTD}6 bs=4 count=1 2>/dev/null)" = hsqs ] && usrkind="2.x $(cat /usr/tc100/VERSION)"
 { echo "uboot $uboot"; echo "rootfs $rootfs"; echo "usr $usr"; echo "usrkind $usrkind"; } > "$K/camera.txt"
 say "camera: U-Boot $uboot, root $rootfs, /usr $usr ($usrkind)"
+ucmds=$(sed -n 's/^uboot_cmds=//p' "$K/inventory.txt" 2>/dev/null | head -n 1)
 for k in uboot rootfs usr; do
 	case "$k:$usrkind" in usr:2.x*) continue ;; esac
 	want=$(awk -v k=$k '$1 == k { printf "%s ", $2 }' "$K/known-stock.txt" 2>/dev/null)
 	eval got=\$$k
 	[ -z "$want" ] && { say "note: no known $k md5 to compare with"; continue; }
 	case " $want" in *" $got "*) continue ;; esac
+	if [ "$k" != uboot ]; then
+		# Since 3.0.1-rc35 only the tiny isp.conf tuning file is copied, never vendor libraries: log rootfs/usr diffs without stopping
+		say "note: stock $k ($got) differs from listed ($want); continuing (only isp tuning is used)"
+		continue
+	fi
 	[ -e "$K/ALLOW-OTHER-STOCK" ] && { say "WARNING: $k differs from the tested camera, going on (ALLOW-OTHER-STOCK)"; continue; }
-	stop "$k ($got) is not the one of the TECKIN TC100 firmware V1.1.41 this was tested with ($want). Create tc100-3/ALLOW-OTHER-STOCK on the card to try anyway (at your own risk)."
+	if [ $TRIAL = 1 ]; then
+		case " $ucmds " in
+			*" fatload "*" bootm "*|*" bootm "*" fatload "*)
+				FORCE_TRIAL=1
+				say "TRIAL MODE: U-Boot $uboot is unlisted in known-stock.txt, but supports fatload+bootm; continuing in SD trial mode only"
+				continue ;;
+		esac
+	fi
+	stop "$k ($got) is not in tc100-3/known-stock.txt ($want). Rename ESSAI.txt.example to ESSAI.txt to test safely in SD trial mode, or create tc100-3/ALLOW-OTHER-STOCK (at your own risk)."
 done
 chmod 755 "$K/envtool"
 "$K/envtool" show ${MTD}3 > "$K/env-stock.txt" 2>&1 || stop "the U-Boot environment does not read correctly: $(tail -n 1 "$K/env-stock.txt")"
@@ -171,6 +194,7 @@ case $rc in
 	*) say "FAILED: envtool stopped during the U-Boot environment write (exit $rc): the environment may be incomplete. U-Boot then uses its built-in environment. Backup: tc100-3/backup/env-stock.bin"; blink_stop; led red 1; exit 1 ;;
 esac
 "$K/envtool" show ${MTD}3 > "$K/env-3.0.txt" 2>&1
+[ $FORCE_TRIAL = 1 ] && echo "trial-only: unverified uboot or flash chip" > "$K/FORCE-TRIAL"
 date > "$K/stage1.done"; sync
 say "step 1 DONE: restarting; the camera now starts the 3.0 firmware from this card, checks itself and installs to the flash (unless ESSAI.txt is on the card: trial mode)."
 blink_stop; led blue 1

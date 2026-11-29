@@ -652,6 +652,43 @@ bt step_12f
 #      RESTAURER.txt puts the original system back). Trial mode only; the video server needs 20 s to deliver frames.
 [ $AUTO_INSTALL = 1 ] && ( sleep 20; exec sh /mnt/v3/install/auto-install.sh ) </dev/null >/dev/null 2>&1 &
 
+# 12g. In SD trial mode, collect a privacy-safe Linux 6.6 hardware & streaming report onto the card (never in flash mode)
+if [ ! -f /tmp/flashmode ]; then
+  ( sleep 35
+    _sd_on=0
+    while read -r _m_dev _m_mp _m_fs _; do
+      [ "$_m_mp $_m_fs" = "/mnt/sd vfat" ] && { _sd_on=1; break; }
+    done < /proc/mounts
+    [ "$_sd_on" = 1 ] || exit 0
+    mkdir -p /mnt/sd/tc100-3
+    _rpt=/mnt/sd/tc100-3/tc100-trial-report.txt
+    sh /mnt/v3/install/inventory.sh --quick > /tmp/inventory.txt 2>/dev/null || :
+    {
+      echo "# TC100 Linux 6.6 SD trial report ($(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null))"
+      echo "uname=$(uname -a 2>/dev/null)"
+      echo "cmdline=$(cat /proc/cmdline 2>/dev/null)"
+      echo "board_profile=$(cat /tmp/board 2>/dev/null)"
+      echo "hwcheck=$(sh /mnt/v3/install/hwcheck.sh /tmp/inventory.txt /mnt/v3/board 2>&1 || true)"
+      echo "hwcheck_strict=$(HWCHECK_FLASH_ID=1 sh /mnt/v3/install/hwcheck.sh /tmp/inventory.txt /mnt/v3/board 2>&1 || true)"
+      echo
+      echo "## Linux 6.6 inventory (--quick)"
+      cat /tmp/inventory.txt 2>/dev/null
+      echo
+      echo "## Kernel hardware messages (dmesg)"
+      dmesg 2>/dev/null | grep -iE 'spi|nor|mtd|ak39|sensor|isp|rtl8|usb 1-|ak_pcm|asoc|gpio|mmc' | tail -n 80
+      echo
+      echo "## Video & WebRTC live status"
+      cat /tmp/tc100_live/status 2>/dev/null || echo "(no live status)"
+      head -n 20 /tmp/logs/tc100_rtsp.log 2>/dev/null || :
+      grep 'STAT ' /tmp/logs/tc100_rtsp.log 2>/dev/null | tail -n 5 || :
+      echo
+      echo "## Wi-Fi link summary (privacy-safe)"
+      ip -4 addr show wlan0 2>/dev/null | grep 'inet ' | head -n 1 || echo "no wlan0 IPv4"
+      iw dev wlan0 link 2>/dev/null | grep -E 'freq:|RX:|TX:|signal:|tx bitrate:' || :
+    } > "$_rpt.tmp" 2>/dev/null && mv -f "$_rpt.tmp" "$_rpt" && sync
+  ) </dev/null >/dev/null 2>&1 &
+fi
+
 bt step_13
 # 13. Low memory (45 MB, no swap): when the web pages start many CGI processes at once the kernel OOM killer may
 #     run. The streaming server, the web server and ONVIF must never be its victims (shells and CGIs may be).
