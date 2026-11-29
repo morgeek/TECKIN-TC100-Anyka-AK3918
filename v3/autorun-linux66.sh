@@ -652,6 +652,7 @@ bt step_12f
 #      RESTAURER.txt puts the original system back). Trial mode only; the video server needs 20 s to deliver frames.
 [ $AUTO_INSTALL = 1 ] && ( sleep 20; exec sh /mnt/v3/install/auto-install.sh ) </dev/null >/dev/null 2>&1 &
 
+bt step_12g
 # 12g. In SD trial mode, collect a privacy-safe Linux 6.6 hardware & streaming report onto the card (never in flash mode)
 if [ ! -f /tmp/flashmode ]; then
   ( sleep 35
