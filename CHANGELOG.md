@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased] (3.2.2 in preparation on `main`)
+
+### Added
+- **Opt-in T1 per-CTB static skip / relative `+QP` encoder map (`T1-QP-SKIP`):** wired in `src/h265enc/freeenc.h`,
+  `src/tc100rtsp/tc100_rtsp.c`, and `v3/linux66-sd/rtsp-launch.sh` (`RTSP_QP_SKIP=0` off by default, `1` = night only,
+  `2` = day+night; `RTSP_QP_SKIP_DELTA`, `RTSP_QP_SKIP_THR`), backed by the 2026-11-29 camera E0–E6 proof in
+  `docs/linux-port/frontier/t1-qp-bench.md`.
+- **Flexible SD trial mode & expanded hardware compatibility (Issues #17 / #18):** relaxed flash gate barriers, expanded
+  the standard 8 MiB SPI NOR allowlist, and added rich SD trial diagnostic output (`sd-trial-report.txt`) in
+  `v3/install/` and boot/inventory helpers.
+
+### Changed / Fixed
+- **`v3/install/stock-hook.sh` (`AUDIT-1116-FLASHBOOT`):** split U-Boot `sdboot` / `flashboot` via `sdargs`,
+  `flashargs`, and `flashload` so every raw and expanded command stays under U-Boot's 256-character limit
+  (`tests/test_hwinventory.py::HWInventoryTest::test_stock_hook_uboot_vars_under_256`).
+- **`tc100-httpsd`:** fixed `502` responses on BusyBox CGI bare-LF headers (`fbef73c9`).
+- **`v3/autorun-linux66.sh`:** restored missing `bt step_12g` boot-trace marker (`d5a7b7cd`).
+
+### Tested (2026-11-29, IPCAM1 `.24` and IPCAM2 `.11`)
+- Safe `recette.sh` (`26 PASS / 0 FAIL` on both cameras), `NATIVE-02`, `SECRET-MODES`, and `T1-QP-BENCH` E0–E6 on both
+  cameras; `MQTT-ADMIN`, `PRES-01` HTTPS flow, and HTTPS Push-to-Talk (`upload_audio.cgi`) on IPCAM2 (`.11`).
+
 ## [3.2.1] - 2026-11-28 (main: `upgrade-3.2` and `upgrade-3.2.1` merged)
 
 Final of the 3.2 work: 3.2.1-rc1 below, on top of the 3.2.0 summary and the 3.0.2 test builds. User-facing summary

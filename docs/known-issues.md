@@ -4,17 +4,18 @@ Moved out of the README in 2.0.0. History of every fix: [CHANGELOG.md](../CHANGE
 
 ## 3.2 (Linux 6.6.163 LTS)
 
-State as of 2026-11-28 (release `3.2.1` on `main`, both test cameras IPCAM1 and IPCAM2 on final `3.2.1` flash with HTTPS and enforced Ed25519 signature checks active): two cameras of the same variant;
+State as of 2026-11-29 (release `3.2.1` + `3.2.2` preparation on `main`, both test cameras IPCAM1 and IPCAM2 on final `3.2.1` flash with HTTPS and enforced Ed25519 signature checks active): two cameras of the same variant;
 details and results are in [linux-port/test-queue.md](linux-port/test-queue.md):
-- **Qualification status:** core areas are validated on both devices (Linux `6.6.163` LTS until Dec 2027, Buildroot `2025.02` + Mbed TLS `3.6.7` LTS until Mar 2027, native HTTPS `tc100-httpsd` on by default at ~0.2 % CPU / ~1 MB PSS, `PRIVDROP=1`, Ed25519 signing key `b0b2065e` installed, 22 PASS / 0 FAIL safe `recette.sh`, zero oops/drops/3D-NR overflows). The planned seven-day soak was cancelled by the owner on 2026-11-09,
+- **Qualification status:** core areas are validated on both devices (Linux `6.6.163` LTS until Dec 2027, Buildroot `2025.02` + Mbed TLS `3.6.7` LTS until Mar 2027, native HTTPS `tc100-httpsd` on by default at ~0.2 % CPU / ~1 MB PSS, `PRIVDROP=1`, Ed25519 signing key `b0b2065e` installed, 26 PASS / 0 FAIL safe `recette.sh` on both cameras, `NATIVE-02` & `SECRET-MODES` passed, `MQTT-ADMIN` verified on IPCAM2, zero oops/drops/3D-NR overflows). The planned seven-day soak was cancelled by the owner on 2026-11-09,
   so it has no pass result.
 - **Free Video Encoder:** 100% free hardware encoder (`src/h265enc/freeenc.h`) built against `musl` with `libakuio`.
   No proprietary vendor `.so` libraries are loaded or stored in SPI flash. Supports H.265/H.264 at 1080p and 720p,
-  and H.264 at 360p sub-stream.
+  and H.264 at 360p sub-stream. Opt-in per-CTB static skip / `+QP` map (`RTSP_QP_SKIP=0` default, `1` = night,
+  `2` = day+night; `T1-QP-SKIP` in [test-queue.md](linux-port/test-queue.md)) is wired after the T1 E0–E6 camera proof.
 - **Multi-client RTSP streaming:** Asynchronous sender thread (`RTSP_SENDER_THREAD=1`) is available as an opt-in to keep
   socket sends out of the capture/encode loop. It remains off by default pending a recorded pass of the four-client
   throughput and one-hour mixed TCP/UDP criteria; changing the default requires a separate follow-up.
-- **Presence modes (#65):** implementation is complete but the camera check is still open (PRES-01). Home Assistant
+- **Presence modes (#65):** core HTTPS flow (`PRES-01`) verified on IPCAM2 (`action.cgi`, non-configured profile rejected, `night` profile saved/applied/restored cleanly to `custom`; reboot persistence and HA UI click remain optional). Home Assistant
   lists the fixed profile choices; save a profile in camera Settings before applying it. The displayed state is the
   selected profile and returns to Custom after a controlled setting is changed manually.
 - **Colours:** slightly warm; the software white balance of the video server corrects them (on by default). The
@@ -29,8 +30,9 @@ details and results are in [linux-port/test-queue.md](linux-port/test-queue.md):
   still unresolved and may be on the access point / LAN / ICMP path. Normal association and transfers work. The ~8 s
   downstream stalls of one camera were the camera's own TX aggregation (A-MPDU) sessions: off by default since 3.0.1
   (`WIFI_AMPDU_TX=0` in `boot.conf`).
-- **Speaker and talk:** speaker playback works, but browser push-to-talk (UI-13) and end-to-end ONVIF/RTSP backchannel
-  talk from go2rtc / Frigate / Home Assistant (P4) still need camera qualification. The audio-duck code mutes the
+- **Speaker and talk:** speaker playback works, and browser HTTPS push-to-talk (`upload_audio.cgi` with `X-CSRF-Token`)
+  returned `200 OK` on IPCAM2 with `rtsp-h26x` staying `HEALTHY`. End-to-end ONVIF/RTSP backchannel talk from
+  go2rtc / Frigate / Home Assistant (P4) still needs camera qualification. The audio-duck code mutes the
   microphone while the speaker plays (`RTSP_AUDIO_DUCK=1`).
 - **Day / night:** anti-flapping minimum switch delay defaults to 180 s; optional dynamic 720p night mode (`NIGHT_720P=1`)
   can drop resolution at night for higher SNR and lower bitrate. In a dark room the sensor noise at high gain used to

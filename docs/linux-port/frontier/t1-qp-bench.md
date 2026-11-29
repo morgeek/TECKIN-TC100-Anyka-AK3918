@@ -1,8 +1,9 @@
 # T1 bench: is the encoder's "tables" buffer its QP control buffer? (2026-11-16)
 
 Item T1 of [a-faire-implementeur.md](../a-faire-implementeur.md), hypothesis of the
-[encoder review](encoder-2026-11-15-reponse.md). **A bench, not a product change:** `tc100_rtsp` is untouched and
-nothing here runs unless the owner starts it. Nothing has run on a camera yet. Test-queue entry: `T1-QP-BENCH`.
+[encoder review](encoder-2026-11-15-reponse.md). Originally a bench only (`tc100_rtsp` untouched); E0–E6 ran across both
+cameras on 2026-11-29 (`T1-QP-BENCH` passed in [test-queue.md](../test-queue.md)), and the proven per-CTB map is now
+wired opt-in behind `RTSP_QP_SKIP=0` (`T1-QP-SKIP`).
 
 ## What is known, what is guessed
 The free encoder gives the core a 0x4040-byte buffer (list word 0x23, `FE_TABLES_SIZE` in `src/h265enc/freeenc.h`).
@@ -95,3 +96,20 @@ change with its own switch and test-queue entry, never a default before 24 h on 
 - Values that make pictures bigger (`max=`, `map=` read as absolute QP, `intra`) can exceed the 518 KB stream buffer: the
   bench counts that as a failed picture and stops. Stay at or above 25 for `min` / `max` until E1 is understood.
 - While the bench runs the camera is blind (no stream, no recording); the output is in RAM (`/tmp`), remove it.
+
+## Results (2026-11-29, both cameras: IPCAM2/.11 and IPCAM1/.24)
+
+- **E0–E5 (28/28 runs `exit 0`):** `QP_CTRL` (bytes `0..19`) is active (`min=45`, `max=28`, `dq=0` -> exact block QPs),
+  with no hard-coded `[25, 48]` picture QP clamp; T2 status words decoded: **`s4d` (`0x4d`) = sum of 32,400 8x8 block QPs**,
+  **`s47` (`0x47`) = skipped 8x8 block count**.
+- **E6 (`QP_BY_MB` proof):** disassembly of `libakv_encode.so` (`SliceParamToCmdRegsEnc1` / `GenerateROIBuffer`) confirmed
+  list `word 0x09` bits 24–27 (`mask 0x0f000000`) and `32x32` CTB `8`-byte stride (`unit=8`, `60x34` at 1080p, `40x23` at 720p):
+  - `0x03000000` (`LOAD_QP | RELATIVE_QP`) + `map=+10`: `s4d/32400 = 42.00` exact, I `x0.29`, P `x0.04–0.14`.
+  - `0x02000000` (`LOAD_QP | ABSOLUTE_QP`) + `map=42`: `s4d/32400 = 42.00` exact including IDR.
+  - `0x03000000` + `map=skip`: `54.0 B/frame` on all P frames (`s47 = 32,400` exact = 100 % skip).
+  - `0x03000000` + `map=intra`: P `x3.4–14.1`, `s47 = 0` exact.
+  - `0x03000000` + `map=+15,top,unit=8`: `s4d/32400 = 39.56` exact (`32 + 15*68/135 = 39.5556`) vs `32.95` at `unit=1`;
+    frozen `-F` `map=+4,top,unit=8`: `34.01` exact (`x0.725–0.727`, 0.0 % baseline diff).
+  - **Warning:** `0x07000000` (`AUTO_QP` + `LOAD_QP`) overflows the stream buffer and must not be combined.
+- **Product wiring:** opt-in `RTSP_QP_SKIP=0` (`1` = night only, `2` = day+night), `RTSP_QP_SKIP_DELTA`, `RTSP_QP_SKIP_THR`
+  in `src/h265enc/freeenc.h`, `src/tc100rtsp/tc100_rtsp.c`, and `v3/linux66-sd/rtsp-launch.sh` (`T1-QP-SKIP`).
