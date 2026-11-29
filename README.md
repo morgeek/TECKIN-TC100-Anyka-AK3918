@@ -17,7 +17,7 @@ the camera.
 
 **Current release:** [3.2.1](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases) (2026-11-28), a major
 upgrade over 3.0.1: Linux 6.6.163, an up-to-date base system, signed updates, fewer services running as root, and
-HTTPS on by default. A camera on 3.0.x updates from its web page and keeps all its settings. What changed:
+built-in HTTPS (off by default in 3.2.1, on by default from 3.2.2). A camera on 3.0.x updates from its web page and keeps all its settings. What changed:
 [release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
 
 ---
@@ -42,9 +42,9 @@ HTTPS on by default. A camera on 3.0.x updates from its web page and keeps all i
 - **Kept up to date and hardened**: Linux 6.6.163 LTS, current BusyBox, Dropbear (ssh) and Mbed TLS; updates that can be
   signed and are checked before anything is written; ONVIF, WebRTC, mDNS and log forwarding run without root; each
   release lists its components and their known CVEs.
-- **HTTPS on by default** (`https://CAMERA-IP/`, port 443; `tc100-httpsd`, TLS 1.2+, ChaCha20-Poly1305, ~0.2 % CPU /
+- **Built-in HTTPS** (on by default from 3.2.2, off by default in 3.2.1; `https://CAMERA-IP/`, port 443; `tc100-httpsd`, TLS 1.2+, ChaCha20-Poly1305, ~0.2 % CPU /
   ~1 MB RAM) with a self-signed certificate downloadable from *Diagnostics*. Plain HTTP on port 80 stays available, and
-  HTTPS can be turned off in *Services* (or `HTTPS=0`).
+  HTTPS can be switched on or off in *Services* (or `HTTPS=1` / `HTTPS=0`).
 - **Easy to run**: setup wizard, English and French, light and dark theme, phone layout, **updates from the web page**
   (no SD card needed), backups, diagnostics, Wi-Fi rescue access point, safe mode after repeated crashes.
 
@@ -118,9 +118,9 @@ and [docs/api.md](docs/api.md). Two-way audio: [docs/two-way-audio.md](docs/two-
 
 ## Limits, and what is not included
 
-- **HTTPS on by default** (self-signed certificate: the browser warns once, downloadable from *Diagnostics*); plain
-  HTTP on port 80 remains available. Either way, use the camera on your own network and never forward its ports from
-  the internet. A [reverse proxy](docs/linux-port/internals.md#https-with-a-reverse-proxy) in front still works.
+- **HTTPS on by default from 3.2.2** (off by default in 3.2.1; self-signed certificate: the browser warns once,
+  downloadable from *Diagnostics*); plain HTTP on port 80 remains available. Either way, use the camera on your own
+  network and never forward its ports from the internet. A [reverse proxy](docs/linux-port/internals.md#https-with-a-reverse-proxy) in front still works.
 - No VPN on the camera, and only the 1080p or 720p main stream and the 640x360 sub-stream (no other sizes).
 - Only one hardware variant is officially validated so far (JX-F23 sensor, RTL8188FU Wi-Fi, 8 MiB flash):
   [hardware variants](docs/hardware-variants.md).

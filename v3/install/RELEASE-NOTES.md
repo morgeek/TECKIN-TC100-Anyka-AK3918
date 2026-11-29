@@ -15,7 +15,8 @@ checked file by file on a test camera updated from 3.0.2-rc8 to 3.2.0-rc4, then 
 - **Less root:** ONVIF and WebRTC run as `tc100svc`, mDNS and log forwarding as `tc100net` (`PRIVDROP=0` turns it off).
   Files holding a password, a token or the Wi-Fi key are readable by root only (or by `tc100svc` for the camera
   password).
-- **HTTPS enabled by default** (`https://<camera>/`, port 443; `HTTPS=0` or *Services* turns it off).
+- **Built-in HTTPS** (`https://<camera>/`, port 443): off by default in 3.2.1, switch it on in *Services* or with
+  `HTTPS=1` (on by default from 3.2.2).
   A light proxy (`tc100-httpsd`, TLS 1.2+, ChaCha20-Poly1305, one connection per tab; validated at ~0.2 % CPU / ~1 MB
   PSS in 5-min soak) in front of the web server, with a self-signed certificate made on the camera (download it from
   *Diagnostics*). Plain HTTP on port 80 stays available.
