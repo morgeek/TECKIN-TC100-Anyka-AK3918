@@ -142,6 +142,9 @@ export RTSP_SENDER_THREAD="${RTSP_SENDER_THREAD:-0}"
 # RTSP_NIGHT_VBR_QP_ADD (0-6, default 0 = off) and RTSP_NIGHT_KBPS (kbit/s, default 900 since 3.0.2-rc8, 0 = off) (single
 # keys: /mnt/config/rtsp.env, read by tc100_rtsp): at night the main stream's VBR quality QP + N and / or a bit rate ceiling
 # (the lower of it and ABR's rate); by day as set.
+# RTSP_QP_SKIP (0 = off default, 1 = night only, 2 = day+night; /mnt/config/rtsp.env, read once at start):
+# enables the free HEVC encoder per-CTB (32x32, 8-byte stride) map for static regions. Companion keys:
+# RTSP_QP_SKIP_DELTA (0 = forced skip 0x80 default, 1..15 = relative +QP), RTSP_QP_SKIP_THR (4..60, default 12).
 # RTSP_CAPTURE_STALL_S (single key: /mnt/config/rtsp.env, read by tc100_rtsp itself, default 30, 0 = off): seconds without a
 # captured frame (or 100 VIDIOC_DQBUF errors in a row) after which the server exits with status 3 and the service watchdog
 # starts it again with the same arguments. Read once at start.

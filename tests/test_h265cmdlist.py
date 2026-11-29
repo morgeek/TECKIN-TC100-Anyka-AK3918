@@ -692,6 +692,30 @@ class FreeEnc(unittest.TestCase):
                 self.assertEqual(p['list'][0x21] - p['list'][0x20], w * h, mode)
                 self.assertEqual(p['data'].startswith(ps), bool(p['idr']), mode)
 
+    def test_qpmap_word9_and_ctb_layout(self):
+        """T1-QP-SKIP: default keeps word 0x09 unchanged (0xfc048000); FE_T_QPMAP=1 enables 0x03000000 on HEVC P frames
+        only and populates the 32x32 CTB map at 8-byte stride (avc unchanged)"""
+        base_pics = self.run_fe('hevc', 4, 32, 3)
+        self.assertEqual([p['list'][0x09] for p in base_pics], [0xfc048000] * 4)
+        for mode in ('hevc', 'hevc720', 'avc'):
+            pics = self.run_fe(mode, 4, 32, 3, env={'FE_T_QPMAP': '1'})
+            w9 = [p['list'][0x09] for p in pics]
+            if mode.startswith('hevc'):
+                self.assertEqual(w9[0], 0xfc048000, mode)      # IDR unchanged
+                self.assertEqual(w9[1], 0xf3048000, mode)      # P uses LOAD_QP | RELATIVE_QP (0x03000000)
+                self.assertEqual(w9[2], 0xf3048000, mode)
+                self.assertEqual(w9[3], 0xfc048000, mode)      # IDR unchanged
+            else:
+                self.assertEqual(w9, [0x3c000000] * 4, mode)   # H.264 leaves word 0x09 alone
+        r = subprocess.run([self.bin, 'hevc', '2', '32', '3'], capture_output=True, text=True, check=True,
+                           env=dict(os.environ, FE_T_QPMAP='1'))
+        self.assertIn('qpmap 80 80 00', r.stderr)
+        with open(os.path.join(ROOT, 'src/tc100rtsp/tc100_rtsp.c'), encoding='utf-8') as f:
+            rtsp = f.read()
+        fn = rtsp[rtsp.index('static void qp_skip_update('):]
+        fn = fn[:fn.index('\n}\n')]
+        self.assertLess(fn.index('fe_set_qpmap(fe, 1);'), fn.index('fe_qpmap_fill(fe,'))
+
 
 class FreeEncEnc02Wiring(unittest.TestCase):
     """ENC-02 source checks in tc100_rtsp.c (the C cannot be run here): the capture rate and the clock reach every free

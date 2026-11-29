@@ -52,6 +52,7 @@ struct fe_enc {
 	uint32_t pa, frame_size, f_uv, f_mv, f_col, rec_pitch, stream_off, stream_alloc, tables_off, work_off, small_off,
 		 list_off;
 	int cur, frame, idrs, force_idr;
+	int qpmap_on;				/* T1-QP-SKIP: 1 = send 32x32 CTB QP/skip map on HEVC P frames */
 	int smart, gop_long, idr_extra;		/* smart mode (fe_set_smart): long GOP and a better keyframe while the scene is still */
 	int fps_now, timed, row;		/* capture rate in use (fe_set_fps); fe_set_time was called; failed pictures in a row */
 	uint32_t gop_ms, overs;			/* the base GOP in time (at the configured rate); pictures larger than the stream buffer */
@@ -68,6 +69,11 @@ struct fe_enc {
 
 #define FE_STREAM_HEAD 0x820u
 #define FE_TABLES_SIZE 0x4040u
+#define FE_QPMAP_OFF 64u
+#define FE_QPMAP_STRIDE 8u
+#define FE_QPMAP_SKIP 0x80u
+#define FE_QPMAP_WORD9_MASK 0x0f000000u
+#define FE_QPMAP_WORD9_REL 0x03000000u	/* T1 E6 proven: LOAD_QP | RELATIVE_QP (sp_81=1, sp_82=1, sp_83=0, sp_84=0) */
 #define FE_WORK_SIZE 0x6400u
 #define FE_SMALL_SIZE 0x100u
 #define FE_LIST_WORDS 112
@@ -265,6 +271,31 @@ static inline void fe_set_still(struct fe_enc *e, int still)
 /* a client waits for a keyframe (wait_idr was set): the next one comes at the base GOP at the latest */
 static inline void fe_want_idr(struct fe_enc *e) { e->idr_want = 1; }
 
+/* enable/disable the per-CTB QP/skip map (HEVC P frames only); disabling zeroes the map bytes once */
+static inline void fe_set_qpmap(struct fe_enc *e, int on)
+{
+	int v = on && e->hevc;
+
+	if (v == e->qpmap_on) return;
+	e->qpmap_on = v;
+	if (e->mem) memset(e->mem + e->tables_off + FE_QPMAP_OFF, 0, FE_TABLES_SIZE - FE_QPMAP_OFF);
+}
+
+/* populate the 8-byte-per-CTB QP/skip map from an active-CTB mask (0 -> static_val, nonzero -> active_val) */
+static inline void fe_qpmap_fill(struct fe_enc *e, const uint8_t *active, int cols, int rows,
+				 uint8_t static_val, uint8_t active_val)
+{
+	uint32_t n;
+	uint8_t *map;
+
+	if (!e->mem || !e->hevc || !active || cols <= 0 || rows <= 0) return;
+	n = (uint32_t)cols * (uint32_t)rows;
+	if (n * FE_QPMAP_STRIDE > FE_TABLES_SIZE - FE_QPMAP_OFF) return;
+	map = e->mem + e->tables_off + FE_QPMAP_OFF;
+	for (uint32_t i = 0; i < n; i++)
+		memset(map + i * FE_QPMAP_STRIDE, active[i] ? active_val : static_val, FE_QPMAP_STRIDE);
+}
+
 /* 1 when the next fe_encode codes a keyframe (the thumbnails of the recorder are made on those frames):
  * frame 0, after a failed picture, the long GOP over, or the base GOP over and the scene not still, a client waiting
  * or max_ms since the last keyframe.
@@ -408,6 +439,8 @@ static inline int fe_encode(struct fe_enc *e, uint32_t src_pa, uint8_t **data, u
 	poc = 2 * fr;
 	q = rc_qp(&e->rc, idr);
 	fe_list(e, l, src_pa, src_pa + (uint32_t)e->stride * (uint32_t)e->h, idr, q, poc);
+	if (e->hevc && !idr && e->qpmap_on)
+		l[0x09] = (l[0x09] & ~FE_QPMAP_WORD9_MASK) | FE_QPMAP_WORD9_REL;
 	e->mem[e->tables_off + 18] = !e->hevc && idr ? 0x1f : 0x19;
 	e->mem[e->tables_off + 19] = idr ? 0x24 : 0x30;
 #ifdef FE_BENCH_HOOK	/* qpbench.c only (T1 bench): the tables buffer and the list of this picture, right before the start */

@@ -243,6 +243,29 @@ class Inventory(unittest.TestCase):
                       'IRCUT_NIGHT_GPIO'):
                 self.assertIn(k, keys, (f.name, k))
 
+    def test_stock_hook_uboot_vars_under_256(self):
+        hook = (ROOT / 'v3/install/stock-hook.sh').read_text()
+        initrd_m = re.search(r'^INITRD_SIZE=(\d+)$', hook, re.M)
+        self.assertIsNotNone(initrd_m)
+        bootargs_m = re.search(r'^BOOTARGS="([^"]+)"$', hook, re.M)
+        self.assertIsNotNone(bootargs_m)
+        bootargs = bootargs_m.group(1).replace('$INITRD_SIZE', initrd_m.group(1))
+        block_m = re.search(r'"\$K/envtool" set \$\{MTD\}3 "\$K/backup/env-stock\.bin" \\\n(.*?) >> "\$LOG"', hook, re.S)
+        self.assertIsNotNone(block_m)
+        pairs = re.findall(r'"([a-z0-9_]+=[^"]+)"', block_m.group(1))
+        env = {}
+        for item in pairs:
+            k, v = item.split('=', 1)
+            v = v.replace('$BOOTARGS', bootargs).replace(r'\$', '$')
+            env[k] = v
+            self.assertLess(len(v), 256, (k, len(v), v))
+        self.assertIn('flashargs', env)
+        self.assertIn('sdargs', env)
+        sd_exp = env['sdboot'].replace('${sdargs}', env['sdargs'])
+        fl_exp = env['flashboot'].replace('${flashargs}', env['flashargs'])
+        self.assertLess(len(sd_exp), 256, len(sd_exp))
+        self.assertLess(len(fl_exp), 256, len(fl_exp))
+
 
 if __name__ == '__main__':
     unittest.main()

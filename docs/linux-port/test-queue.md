@@ -215,6 +215,12 @@ older `to test` entries below.
   bridge restart. (c) back to `1`: the button returns and `{"cmd":"reboot"}` reboots.
 - **Pass:** as above; no reboot with `0`. Host tests: `tests/test_mqttd.py` (`test_admin_cmds_off_*`, parity case
   `admin commands off`).
+- **2026-11-29 (IPCAM2 / `.11`, `3.2.1` flash): PASS (on-camera verification).** With `MQTT_ADMIN_CMDS=0` in
+  `/mnt/config/mqtt.conf` and `mqtt-bridge restart`, `tc100-mqttd` started against `192.168.1.25:1883` and
+  `mqtt-bridge.sh print-config` reported `HA_ADMIN_CMDS=0`; `mqtt-bridge.sh command ... mqtt` refused `reboot`,
+  `telnet`, and `ftp` (`exit 1`, logged `MQTT admin command refused: MQTT_ADMIN_CMDS=0 (...)`) while `snapshot`
+  succeeded; original `mqtt.conf` (`HA_ADMIN_CMDS=1`) restored (`md5sum OK`). (Visual check of Home Assistant Reboot
+  button removal when `0` remains optional.)
 
 ## 3.2 on branch `upgrade-3.2` (the major upgrade): SD-card tests only
 
@@ -934,6 +940,10 @@ per flash write.
   2. It must start 3.0 from the flash (hostname, `/proc/cmdline` with `flashroot=1`).
 - **If it fails:** the camera starts the stock firmware (`boot_normal`). The hook must then write `flashargs` and a
   short `flashboot`. This is a U-Boot environment change, so it waits for the owner's agreement.
+- **2026-11-29 (owner's agreement):** read-only U-Boot `env` check confirmed `.24` (`flashboot=227`) and `.11`
+  (`flashargs=200`, `flashboot=61`) are both `< 256` chars; updated `v3/install/stock-hook.sh` to write `sdargs`,
+  `flashargs`, `flashload`, and short `sdboot`/`flashboot` (every raw and expanded command `< 256` chars, verified by
+  `tests/test_hwinventory.py::HWInventoryTest::test_stock_hook_uboot_vars_under_256`).
 
 ### AUDIT-1116-RTSP `tc100_rtsp`: monotonic timeouts, capture stall exit, UDP burst, audio gap, SETUP — `to test`
 - **What:**
@@ -1848,6 +1858,22 @@ per flash write.
   - **`0x03000000` + `map=intra`** (`exit 0`): `.11` P `3779 -> 59624 -> 4696` (`x14.07 CHANGED`), `.24` P `22060 -> 64607 -> 16064` (`x3.39 CHANGED`); **`s47 = 0` exact** on all test P frames, `s48` (~8.9–9.3k) matches IDR.
   - **CTB geometry proof (`32x32` CTBs, `unit=8`):** `0x03000000` + `map=+15,top,unit=8` gave IDR `.11` `x0.412 CHANGED`, `.24` `x0.642 CHANGED`, and **`s4d/32400 = 39.56` exact** (`32 + 15 * 68 / 135 = 39.5556`) on every I and P of both cameras (vs `32.95` with `unit=1` covering only 1/8 of the buffer); frozen-source `map=+4,top,unit=8` (`-F -g 1 -n 10`) gave bit-exact IDR reduction (`58477 -> 42508 -> 58477` `x0.727` on `.11`, `59043 -> 42831 -> 59043` `x0.725` on `.24`) with **`s4d/32400 = 34.01` exact** (`32 + 4 * 68 / 135 = 34.0148`). `map=skip,left,unit=8` raised `s47` skip blocks from ~11–16k to `22,628` (`.11`) / `22,922` (`.24`) and cut P bytes by ~40–60 % cleanly. All completed `.265` streams passed Annex-B NAL count verification (`other={}`).
 
+### T1-QP-SKIP Opt-in per-CTB static skip / +QP map in `tc100_rtsp` (`RTSP_QP_SKIP`, default `0`) — `to test`
+- **What:** wires the T1 E6 proof (`freeenc.h` word `0x09` `0x03000000` on HEVC P frames, `32x32` CTBs, `8`-byte stride)
+  behind `RTSP_QP_SKIP=0` (off by default, documented in `v3/linux66-sd/rtsp-launch.sh`). When enabled (`1` = night
+  only, `2` = day+night), `qp_skip_update()` in `src/tc100rtsp/tc100_rtsp.c` checks 4 luma samples per 32x32 CTB
+  against the previous frame (with a 3x3 neighbor halo held active for 15 frames and global scene-change reset above
+  35 % changed CTBs) and sets static CTBs to forced skip (`0x80`, default) or relative `+N` QP (`RTSP_QP_SKIP_DELTA=1..15`).
+- **Switch / revert:** unset or `RTSP_QP_SKIP=0` in `/mnt/config/rtsp.env`, then `controlscripts/rtsp-h26x restart`
+  (leaves `word 0x09` at `0xfc048000` as before).
+- **Test (`.11`, 24 h / night soak after next `tc100_rtsp` build):**
+  1. Confirm default `RTSP_QP_SKIP=0` leaves behavior and night bitrate unchanged.
+  2. Set `RTSP_QP_SKIP=1` in `/mnt/config/rtsp.env` and restart `tc100_rtsp`; check `/tmp/logs/tc100_rtsp.log` for
+     `qp_skip: enabled`, confirm `0` failed/dropped frames, crisp static night scene, and moving objects/OSD clock clean
+     without ghosting across a full night.
+- **Pass criteria:** no encoder errors, no ghosting or motion smearing on real motion or OSD clock, measurable night
+  bitrate/quality headroom vs `RTSP_QP_SKIP=0`, host test `FreeEnc::test_qpmap_word9_and_ctb_layout` passing.
+
 ### NATIVE-02 httpfront answers daynight, hw_state and health.cgi (`src/httpfront/poll.h`) — `passed (2026-11-29)`
 - **What:** with `HTTPFRONT_NATIVE=1` (the default since rc28), `httpfront` now also answers by itself, without httpd and `sh`, the polled reads: `GET /cgi-bin/state.cgi?cmd=daynight&format=json` (Settings -> Day/night, every 5 s), `GET /cgi-bin/action.cgi?cmd=hw_state&format=json` (Hardware page, every 2 s), and `GET /cgi-bin/health.cgi` (when `/tmp/health_snapshot.cache` is fresh within TTL). Same JSON as the CGI byte for byte, same Basic login (no or wrong login: httpd answers as before). Anything it cannot print exactly as the shell does goes to httpd and the CGI: no `format=json` in the query, a `%XX` / `+` in `cmd` or `format`, a number with a leading zero or too long in `/tmp/cam_ae`, a value ending in `=`; for `hw_state` also a missing `/tmp/csrf_token`, no `/tmp/log`, `/tmp/log/audit.log` over 64 KB (the CGI rotates it), a pid file that is not one number; for `health.cgi` also a missing, expired, or > 1536-byte `/tmp/health_snapshot.cache`. `daynight` reads the files at each request and writes nothing (the CGI keeps its answer 1 s in `/tmp/state-response-daynight-json.cache`). `hw_state` appends the same line as `audit_log` of `action.cgi` to `/tmp/log/audit.log` (`<epoch> cmd=hw_state ip=<client>`). Host tests: `tests/test_httpfront_poll.py` (CGI under busybox ash against the native route on twin trees).
 - **Switch / revert:** `HTTPFRONT_NATIVE=0` in `/mnt/config/boot.conf` (`TC100_NATIVE_STATUS=0` for `httpfront`), then restart the web server or reboot: every request goes to httpd and the CGIs again.
@@ -2408,6 +2434,13 @@ These are the current owner-confirmed work items. The detailed switch-by-switch 
 - **Pass:** no action before an explicit profile selection; saved profiles survive an SD test reboot; applying one
   changes only its four selected actions; manual edits switch the reported mode to Custom and remain in effect; the
   Home Assistant entity and local controls agree; no service or RTSP regression.
+- **2026-11-29 (IPCAM2 / `.11`, `3.2.1` flash over HTTPS `action.cgi` + `upload_audio.cgi`):**
+  - `PRES-01`: verified `presence_info` starts at `"custom"` (`configured=0`); `presence_apply` on unconfigured
+    `present` rejected with `profile_not_configured`; `presence_profiles_save` on `night` saved `configured=1` while
+    live `mode` stayed `"custom"`; `presence_apply` switched cleanly to `"night"` and back to `"custom"`; all configs
+    restored (`md5sum OK`). (Reboot persistence & HA UI click stay optional.)
+  - HTTPS Push-to-Talk (`upload_audio.cgi` with `X-CSRF-Token` and silent 3,200 B 8 kHz S16_LE mono PCM): `200 OK`
+    (`OK`), `rtsp-h26x health` stayed `HEALTHY`.
 - **2026-11-25 12:15, day watch on both cameras in rc4 (09:35-11:15 UTC), tester:** `starts=1`, all other failure
   counters 0, same video-server pid all the time, mode `day` (source `vendor`) without flap, MemAvailable flat
   (17.3-17.9 MB). Details and the 30-minute table: [watch-2026-11-25-rc4-day.md](watch-2026-11-25-rc4-day.md). The
