@@ -53,7 +53,7 @@ Sommaire : [1. Ce qu'il faut](#1-ce-quil-faut) · [2. Télécharger et préparer
 de la carte. Un doute sur la compatibilité de la caméra ? Utilisez plutôt `tc100-<version>-inventory.zip` (mêmes étapes ;
 il n'écrit que `tc100-inventory.txt` sur la carte) et envoyez ce fichier dans un ticket *Hardware inventory*.
 
-## 3. Premier démarrage (mode essai, rien d'écrit dans la mémoire flash)
+## 3. Premier démarrage (mode essai : seuls les réglages de démarrage changent, après une sauvegarde)
 
 1. Caméra **éteinte**, mettez la carte, puis branchez l'alimentation.
 2. **Laissez-la branchée. Ne la débranchez pas pendant les deux premières minutes.**

@@ -25,6 +25,7 @@ User-facing summary in `v3/install/RELEASE-NOTES.md`.
   `v3/install/stock-hook.sh` loads the card with `mmc dev 0; mmc rescan; fatload mmc 0:1` on those U-Boots and stops
   before writing when they have no `mmc` command. Neither U-Boot is in `known-stock.txt`: SD trial only
   (`tests/test_envtool.py`, `docs/hardware-variants.md`, test-queue `HW-ANYKA8`).
+- **`v3/install/inventory.sh` (#18, `86b6a30`):** reports `cmp.b` when U-Boot only lists the base command `cmp`.
 
 ### Changed / Fixed
 - **HTTPS enabled by default from 3.2.2** (`19b29b2`; owner decision confirmed 2026-11-29, after the 5-min soak on IPCAM1): `HTTPS=1` in

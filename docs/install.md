@@ -52,7 +52,7 @@ Contents: [1. What you need](#1-what-you-need) · [2. Download and prepare the c
 Not sure the camera is supported? Use `tc100-<version>-inventory.zip` instead (same steps; it only writes
 `tc100-inventory.txt` to the card) and send that file with a *Hardware inventory* issue.
 
-## 3. First start (trial mode, nothing written to the flash)
+## 3. First start (trial mode: only the boot settings are changed, after a backup)
 
 1. With the camera **switched off**, put the card in, then power it on.
 2. **Leave it plugged in. Do not unplug it during the first two minutes.**
