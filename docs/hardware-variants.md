@@ -16,8 +16,8 @@ Your camera is not in the table, or you do not know? Send its inventory (below):
 
 | Source | Hardware summary | U-Boot MD5 | Status |
 |---|---|---|---|
-| [Issue #17](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/17) (`alancharman`, Amazon UK Dec 2020) | TC100 (`2AQNX-TC100`): JX-F23 (`0xf23`), RTL8188FU, XM25QH64A 8 MiB | `7e8c99f0a2c07ea05ce572c54227d51e` (`AK_V3.0.05`, Jul 02 2020; 8-byte `ff ff ff ff` + CRC-32 `ENV` header; `mmc dev 0; mmc rescan; fatload mmc 0:1`) | SD trial verified 6h54+ on 3.0.1 (video, audio, Wi-Fi, UniFi Protect ONVIF). Pending `envtool` 8-byte CRC parameters before adding to `known-stock.txt` |
-| [Issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18) (`DimaOv1972`) | TS100 (`CLOUD39EV3_AK3918EV300_MNBD`): JX-F23 (`0xf23`), `8188fu`, Winbond `w25q64` 8 MiB | `5dbe5c256780ffefbf41c71e77df47a7` (`AK_V3.0.05`, Jan 08 2021; same 8-byte `ENV` header; `mmc dev`, `mmc rescan`, `fatload`, `mmcinfo` in U-Boot; `boot_normal`/`read_kernel` and partition table as on the TC100; stock V1.2.15) | Passes the board check (`tc100-f23-rtl8188fu`) with the stock inventory; SD trial possible once `envtool` writes `anyka8` (done 2026-11-29, to test); fixed or PTZ, Wi-Fi USB ID under 6.6 and GPIOs still to confirm before a `ts100` profile |
+| [Issue #17](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/17) (`alancharman`, Amazon UK Dec 2020) | TC100 (`2AQNX-TC100`): JX-F23 (`0xf23`), RTL8188FU, XM25QH64A 8 MiB | `7e8c99f0a2c07ea05ce572c54227d51e` (`AK_V3.0.05`, Jul 02 2020; 8-byte `ff ff ff ff` + CRC-32 `ENV` header; `mmc dev 0; mmc rescan; fatload mmc 0:1`) | SD trial verified 6h54+ on 3.0.1 (video, audio, Wi-Fi, UniFi Protect ONVIF). `envtool` `anyka8` + `sdload` `mmc` init landed in 3.2.2 (`2b3a4de9`); pending SD trial confirmation before adding to `known-stock.txt` |
+| [Issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18) (`DimaOv1972`) | TS100 (`CLOUD39EV3_AK3918EV300_MNBD`): JX-F23 (`0xf23`), `8188fu` / RTL8188FU (`0bda:f179`), Winbond `w25q64` (JEDEC `0x00ef4017`) 8 MiB, LEDs `blue_led`/`red_led`/`system_state_led` | `5dbe5c256780ffefbf41c71e77df47a7` (`AK_V3.0.05`, Jan 08 2021; `env_format=anyka8`; `stock_rootfs_md5=9a0dbea87266981ecf5c725314548a86`, `stock_usr_md5=e2258ef1381a6bbacc6f6307de7afa52`; `mmc dev`, `mmc rescan`, `fatload`, `mmcinfo`; `boot_normal`/`read_kernel` and partition table as on TC100; stock `V1.2.15`) | Passes board check (`tc100-f23-rtl8188fu`); Comment #4 also noted `rtsp=v4l2rtspserver` (likely an earlier 3.4 SD hack — test 3.2.2 on a clean FAT32 card with `ESSAI.txt`); `anyka8` landed in `2b3a4de9` (`HW-ANYKA8` in `test-queue.md`), to test; fixed vs PTZ, Wi-Fi `0bda:f179` under 6.6 and GPIOs still to confirm before a `ts100` profile |
 
 ## FCC filings (photos of the inside)
 
@@ -84,6 +84,13 @@ reads both formats and always writes back the one it found (`show` prints `forma
 as these forks need (found on the camera of #17); the 4-byte U-Boot of the tested TC100s keeps `fatload mmc 0`.
 Neither U-Boot md5 is in `known-stock.txt`: they boot in SD trial mode only (`ESSAI.txt`, `FORCE-TRIAL`), never with
 an automatic flash write, until a flash install has been tested on one of them.
+
+- **Known minor `inventory.sh` issue (follow-up):** `v3/install/inventory.sh` (line 98) checks for the literal token
+  `cmp.b` in U-Boot strings, which misses builds that only expose the base command `cmp` (reported as
+  `uboot_cmds=fatload mmc sf bootm` in Issue #18 Comment #3; SD trial mode only requires `fatload` + `bootm`).
+- **Privacy reminder (Issue #18 Comment #4):** `DimaOv1972` attached a public SPI dump (`anyka_spi_full.rar.txt`). No
+  camera dump or credential is stored in this repository; ask the user to delete that attachment and rotate their Wi-Fi
+  password.
 
 
 `v3/install/hwcheck.sh INVENTORY` prints `board=<profile>` (exit 0) or `unknown: <what differs>` (exit 1):
