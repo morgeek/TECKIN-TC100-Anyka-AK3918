@@ -1234,6 +1234,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      without ghosting across a full night.
 - **Pass criteria:** no encoder errors, no ghosting or motion smearing on real motion or OSD clock, measurable night
   bitrate/quality headroom vs `RTSP_QP_SKIP=0`, host test `FreeEnc::test_qpmap_word9_and_ctb_layout` passing.
+- **2026-11-30 (IPCAM2, `3.2.1` flash): not run, needs 3.2.2.** `RTSP_QP_SKIP=1` in `rtsp.env` and a restart gave no `qp_skip: enabled` line: the `tc100_rtsp` of 3.2.1 has no such string (the option came with 3.2.2). A 3.2.2 binary tried in RAM would not last the night (`rtsp-launch.sh` copies the flash binary back at every start). `rtsp.env` restored (same md5). Run it after the 3.2.2 update.
 
 ### VBR-QP-01 Configurable VBR quality QP (`RTSP_VBR_QP`, default 33) — `to test`
 - **What:** `src/h265enc/rc.h`, `freeenc.h`, and `src/tc100rtsp/tc100_rtsp.c` add `rc_set_vbr_qp()` / `RTSP_VBR_QP` (default `33` when VBR is enabled). Previously VBR used `qmin + 2 = 27`, keeping indoor scenes pinned near the 1600 kbit/s ceiling (acting like CBR).
