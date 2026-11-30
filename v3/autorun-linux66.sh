@@ -687,6 +687,13 @@ if [ ! -f /tmp/flashmode ]; then
       ip -4 addr show wlan0 2>/dev/null | grep 'inet ' | head -n 1 || echo "no wlan0 IPv4"
       iw dev wlan0 link 2>/dev/null | grep -E 'freq:|RX:|TX:|signal:|tx bitrate:' || :
     } > "$_rpt.tmp" 2>/dev/null && mv -f "$_rpt.tmp" "$_rpt" && sync
+    # compatibility report of the TC100 family (one verdict per function, tc100-3/compat-report.txt), once the video
+    # has run a minute; also added to the end of the trial report (Hardware -> Compatibility check runs it again)
+    sleep 60
+    if sh /mnt/v3/install/compat-check.sh --quiet && [ -s /mnt/sd/tc100-3/compat-report.txt ]; then
+      { echo; echo "## Compatibility report (tc100-3/compat-report.txt)"; cat /mnt/sd/tc100-3/compat-report.txt; } >> "$_rpt" 2>/dev/null
+      sync
+    fi
   ) </dev/null >/dev/null 2>&1 &
 fi
 
