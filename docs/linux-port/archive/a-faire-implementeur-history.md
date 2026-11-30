@@ -4,7 +4,7 @@
 1. **WIFI-STALL-01 (.11), mis à jour le 14/11 après-midi :** essais sans le propriétaire (test-queue « Wi-Fi trials on
    the .11 ») : **`ampdu_rx=0` retire ~60 % des blocages** (0,8 et 0,6 / min contre 2,2 / 1,8 / 1,7), `tx_atten=12` ne
    change rien. Les patchs **0022** (contrôleur USB, plus de lecture de l'URB après la restitution) et **0023**
-   (`ampdu_tx` + compteurs BlockAck) sont sur `main` (449abfb), compilés par la CI ; à essayer sur la .11 avec une nouvelle
+   (`ampdu_tx` + compteurs BlockAck) sont sur `main` (ffc5544), compilés par la CI ; à essayer sur la .11 avec une nouvelle
    build (`wifi-try.sh ampdu_tx=0 600`). **Décision du propriétaire :** `ampdu_rx=0` par défaut sur la .11 (ou pour
    toutes) en attendant ? Historique : les compteurs montrent le chemin USB au repos pendant les blocages (hypothèse « URB coincées
    dans le contrôleur » réfutée). Analyse Fable du 14/11 ([réponse](frontier/wifi-stall-2026-11-14-reponse.md)) : trou dans
@@ -13,7 +13,7 @@
    `ieee80211_start_tx_ba_session()` dans `rtl8xxxu_tx()`) + compteurs 0444 `ba_tx_start/oper/stop`,
    `tx_qos_data/tx_other` ; `wifi-try.sh ampdu_tx=0`. Le test à deux pings sur deux TID depuis le Mac n'est pas concluant
    (marquage TOS perdu sur le chemin de la VM).
-2. **Patch 0003, `finish_request_epx` :** **[Implémenté le 14/11 : patch `0022` sur `main`, `449abfb`, compilé en CI]** ; à essayer sur
+2. **Patch 0003, `finish_request_epx` :** **[Implémenté le 14/11 : patch `0022` sur `main`, `ffc5544`, compilé en CI]** ; à essayer sur
    caméra avec la prochaine build.
 3. AWB-01 étape 3 (propriétaire : papier blanc, lampe à incandescence) ; **AWB-02** (contrôle fin d'oscillation ci-dessous) ;
    UPD-01 (b) ; WIFI-TRY-01 / WIFI-TXATTEN / WIFI-RXAGG sur une caméra ; mesures ENC-01 et AEC-01 ; HW-09 la nuit ; HRTIMER-01
@@ -83,7 +83,7 @@
 2. **3D-NR (NR3D-02) : pas de débordement de jour sur la .24, même à 1080p 25 i/s** (A-D à +0 en 60 s, aucune image
    perdue), contrairement aux ~1500/min attendus. Les 3895 débordements de la .11 datent du test de nuit à 25 i/s du
    propriétaire. **Piste :** la limite dépendrait de la lumière (gain de nuit, TNR plus chargée) ou de l'unité, pas de la
-   cadence seule ; le seuil `auto` à <= 15 i/s (1a114b4) coupe la 3D-NR de jour alors qu'elle passe ici, et la met la nuit
+   cadence seule ; le seuil `auto` à <= 15 i/s (5303c0b) coupe la 3D-NR de jour alors qu'elle passe ici, et la met la nuit
    où les débordements ont été vus. Endurance de 2 h à 1080p 25 i/s en cours sur la .24 ; ensuite : mesurer la .24 de
    nuit à 25 i/s et la .11 de jour avant de changer la règle `auto`.
    Réglages 3D-NR du fabricant (`isp.conf`) relevés : jeu manuel `1 0 1 1 1 0`, jeux 1-5 `0 1 1 1 1 2`, 6 `1 1 1 1 1 2`,
@@ -109,7 +109,7 @@
 3. **3D-NR de la .11.** Sa ligne `NR3D=0` (écrite le 12/11 après l'échec de la rc40) empêche le nouveau défaut `auto`.
    `nr3d_overflow=3895` depuis le démarrage alors que `nr3d=0` : à expliquer avant de retirer la ligne (accord du
    propriétaire).
-4. **WHEP à la demande.** Sur la .24, `tc100-whep` ne tourne pas avec `WHEP=1` (attendu depuis 261d24d) : vérifier qu'une
+4. **WHEP à la demande.** Sur la .24, `tc100-whep` ne tourne pas avec `WHEP=1` (attendu depuis 7029941) : vérifier qu'une
    vue en direct le démarre.
 5. **VBR réel sur la .24.** Son ancien `vbr=1` donne maintenant un vrai VBR (plafond 1600 kbit/s) : surveiller le débit et
    l'image dans Frigate.
@@ -129,7 +129,7 @@ Captures simultanées `ping -i 0.5` depuis le Mac (fichiers locaux `/tmp/ping_*.
 
 ### 2. Plan d'action détaillé pour l'agent / testeur suivant
 1. **Tester `rtl8xxxu.ampdu_rx=0` sur `.11` (déjà prêt sur `main`, patch `0018`, entrée `WIFI-RXAGG` dans `test-queue.md`) :**
-   - Nécessite d'avoir booté le noyau CI ≥ `56b641f` (sinon `/sys/module/rtl8xxxu/parameters/ampdu_rx` n'existe pas et `echo 0 > ...` renvoie `Permission denied`).
+   - Nécessite d'avoir booté le noyau CI ≥ `0224734` (sinon `/sys/module/rtl8xxxu/parameters/ampdu_rx` n'existe pas et `echo 0 > ...` renvoie `Permission denied`).
    - Commande à chaud (sans reboot) : `echo 0 > /sys/module/rtl8xxxu/parameters/ampdu_rx && wpa_cli -i wlan0 reassociate`, puis `ping -i 0.5 -c 120 192.168.1.11` depuis le Mac.
    - Si le burst disparaît : l'agrégation BlockAck RX (A-MPDU, active surtout sur `.11` en MCS 7) est en cause → envisager `ampdu_rx=0` par défaut.
 2. **Si le burst persiste avec `ampdu_rx=0`, localiser RX vs USB vs TX en 30 s :**
@@ -138,8 +138,8 @@ Captures simultanées `ping -i 0.5` depuis le Mac (fichiers locaux `/tmp/ping_*.
    - Si les interruptions USB continuent mais les requêtes ICMP arrivent en rafale côté Linux → piste `rtl8xxxu` (URBs bulk-IN RX, pseudo-PS firmware RTL8188FU ou buffering AP).
 3. **Ne pas oublier l'architecture de garde-fou (`wifi-try.sh`)** décrite dans `audit-2026-11-06.md` si un réglage doit être testé à distance sans accès physique.
 
-### 3. Ce qui vient d'être réalisé sur `main` (commits `56b641f` et `261d24d`)
-- **`NR3D=auto`** par défaut (`bcd117b`, patch `0017` UV dans le pool encodeur).
+### 3. Ce qui vient d'être réalisé sur `main` (commits `0224734` et `7029941`)
+- **`NR3D=auto`** par défaut (`0bc6792`, patch `0017` UV dans le pool encodeur).
 - **Envoi UDP non-bloquant** dans `src/tc100rtsp/tc100_rtsp.c` (`MSG_DONTWAIT | MSG_NOSIGNAL`, drop vers prochain IDR sur `EAGAIN`/`EWOULDBLOCK`/`ENOBUFS`, entrée `RTSP-UDP-NB`).
 - **`rtl8xxxu.ampdu_rx`** (`0644`, patch `0018`, entrée `WIFI-RXAGG`).
 - **Ré-amorçage `TALK_PREFILL`** dans `src/tc100rtsp/talk.c` après underrun/`PREPARE` (`AEC-01`).
@@ -155,9 +155,9 @@ Captures simultanées `ping -i 0.5` depuis le Mac (fichiers locaux `/tmp/ping_*.
 existe.** Recommandation : **gel des fonctions** jusqu'aux résultats de la prochaine RC, puis tri des résultats, puis le
 diagnostic Wi-Fi. Cette section est un avis à vérifier, pas une décision du propriétaire.
 
-### Ce qui est sur `main` et n'a tourné sur aucune caméra (2026-11-12, jusqu'à `603af66`)
+### Ce qui est sur `main` et n'a tourné sur aucune caméra (2026-11-12, jusqu'à `a6f4601`)
 
-Tout a passé la CI locale (`local-ci.sh all` sur `603af66` : 935 tests, cross, noyau) et une relecture en lecture seule
+Tout a passé la CI locale (`local-ci.sh all` sur `a6f4601` : 935 tests, cross, noyau) et une relecture en lecture seule
 (agent `reviewer`, modèle Fable, 1 à 3 tours par sujet, corrections relues avant fusion). Entrées dans `test-queue.md` :
 
 | Entrée | Sujet | Défaut | Écrit en flash ? |
@@ -210,7 +210,7 @@ Plans et faits vérifiés : `plans-2026-11-12.md` (smart mode, 3D-NR, annulation
   ssh de la mise à jour web qui sautait les contrôles ; fenêtre WebRTC de 12 s trop courte pour Firefox).
 - **Vérifier la configuration réelle avant de briefer un relecteur** : un « safe » du 12/11 reposait sur une hypothèse
   fausse du coordinateur (`WEB_LOCKOUT` et `HTTPFRONT_NATIVE` sont actifs par défaut).
-- **Ne jamais pousser du C non compilé** : `7b1e33b` ne compilait pas (`-Werror`), corrigé par `4183f56`.
+- **Ne jamais pousser du C non compilé** : `1a3bb73` ne compilait pas (`-Werror`), corrigé par `658bc46`.
 - **CI locale une à la fois** : deux `local-ci.sh` en parallèle ont donné de faux échecs ; Docker Desktop a planté
   plusieurs fois (relancer, puis rejouer).
 - **Isolation par worktree** de l'outil Agent refusée sur ce poste Windows (casse `c:\` / `C:/`) : créer les worktrees à
@@ -346,7 +346,7 @@ par défaut. Les sections suivantes conservent les notes et décisions historiqu
 refusées, XSS de `viewrecords` / `camcontrols` / `showlog`, `frigateyaml` sans mot de passe, `integrationmanifest`
 25 fps) ; TLS sortant avec le bundle de Buildroot (GitHub, ntfy) ; import JSON (13,6 s) ; RTSP TCP principal +
 sous-flux + audio ; **pont MQTT en C** : une nuit stable (un seul démon, pas de reconnexion, PSS 209 Ko contre
-1 129 Ko) → défaut depuis `8b0ddcf` ; RAM de la .11 sans fuite sur 15 h ; jour / nuit de la .11 correct.
+1 129 Ko) → défaut depuis `429c3f2` ; RAM de la .11 sans fuite sur 15 h ; jour / nuit de la .11 correct.
 
 **Échec / à reprendre** : pertes Wi-Fi inchangées (9,5 % des mesures, le pays FR n'y fait rien) ; carte SD de la .24
 encore « not properly unmounted » après la mise à jour web ; aller-retour jour / nuit à l'aube sur la .24 (05:42 jour
@@ -359,8 +359,8 @@ sauf mention : `[audit-fix]` (W2 LAN seul pour le web et le RTSP, R1, R2, B4-B6 
 actif), `[time-http]` (#24, actif), `[privacy]` (#25).
 
 **Changé par un autre agent le 2026-11-05 matin, sans essai** (entrées ajoutées dans `test-queue.md` le même jour) :
-pont MQTT en C par défaut dans `mqtt.conf.dist` (`8b0ddcf`, `[mqtt-c-default]`) ; `RTSP_PACING_US=100` par défaut
-(`d99330a`, `[pacing]`) ; `dosfsck -a` avant de remonter la carte (`954ca68`, `[sd-fsck]` : **sans effet aujourd'hui**,
+pont MQTT en C par défaut dans `mqtt.conf.dist` (`429c3f2`, `[mqtt-c-default]`) ; `RTSP_PACING_US=100` par défaut
+(`f3cbe18`, `[pacing]`) ; `dosfsck -a` avant de remonter la carte (`4373b17`, `[sd-fsck]` : **sans effet aujourd'hui**,
 voir #41) ; #33 coché (le pre-roll existait déjà dans `rec.c`).
 
 ## POINT DE SITUATION — 2026-11-05 au soir (implémenteur, pour le propriétaire et le testeur)
@@ -513,8 +513,8 @@ la rc30 par la mise à jour web, sur les deux caméras, sans carte SD.
 ### Règles pour ne pas avoir d'accident
 
 1. **Ne rien défaire de ce que le testeur a corrigé ce jour** ; chaque correctif a un test qui doit rester vert :
-   `1749475` + `0383ec6` (WebRTC Chrome 157 : offre 12 Ko, ClientHello DTLS fragmenté), `536ebec` + `7a32536`
-   (mise à jour : `halt` au lieu de `stop` pour `auto-night-detection`, `recording`, `motion-detection`), `9378837`
+   `1749475` + `4589b14` (WebRTC Chrome 157 : offre 12 Ko, ClientHello DTLS fragmenté), `bf238dc` + `cf5c9b5`
+   (mise à jour : `halt` au lieu de `stop` pour `auto-night-detection`, `recording`, `motion-detection`), `4698dc2`
    (syslog : options BusyBox). Tests : `tests/test_whep.py`, `tests/whep_chrome_interop.py`,
    `tests/test_audit_fixes.py` (classes `UpdateKeepsAutoDayNight`, `SyslogdOptionsExist`, `WhepAcceptsBrowserOffers`),
    `tests/test_audit_20261104.py` (`UpdateStopsWhatRestarts`).
@@ -525,7 +525,7 @@ la rc30 par la mise à jour web, sur les deux caméras, sans carte SD.
 3. **Jamais de changement de valeur par défaut qui touche une caméra déjà installée** sans migration unique et notée
    (le modèle : `scripts/migrate-rc28-defaults.sh`). Ne pas réactiver ce que l'utilisateur a éteint.
 4. **Ne pas toucher à U-Boot** ni à l'environnement de démarrage (règle du propriétaire).
-5. **Image de base** : `9378837` change `v3/buildroot/board/tc100/busybox.fragment` ; la rc30 doit sortir avec une
+5. **Image de base** : `4698dc2` change `v3/buildroot/board/tc100/busybox.fragment` ; la rc30 doit sortir avec une
    image de base reconstruite (`build-base-rootfs.yml`, appelé par la release). Vérifier que la taille de BusyBox reste
    raisonnable (+ quelques Ko) et que `tests/fixtures/busybox-6.6-applets.txt` ne change pas (aucun applet ajouté).
 6. Avant la release : `python3 -m unittest discover -s tests` vert en CI (en local, `test_httpfront_*` échoue hors CI
@@ -634,7 +634,7 @@ R22. [x] *(fait, `[r22-cache]` : plus de `Last-Modified`)* **Cache du navigateur
     `ETag`, 304 bon marché) ; les fichiers marqués `?v=<empreinte>` (bundles, CSS, i18n) peuvent garder un long cache
     (`max-age=31536000, immutable`). Test : en-têtes de `index.html` et d'un `?v=` ; la page Pico apparaît après une
     mise à jour sans rechargement forcé.
-R23. [x] *(corrigé par le testeur en `78e29d3`)* **`tc100-logfwd` mourait à sa première ligne** (`__isoc99_sscanf`,
+R23. [x] *(corrigé par le testeur en `8cd316f`)* **`tc100-logfwd` mourait à sa première ligne** (`__isoc99_sscanf`,
     `__ctype_b_loc`), `libnetacl.so` importait `__isoc23_strtol` : syslog distant jamais fonctionnel avec la build CI
     (rc28-rc31). Ne plus utiliser `sscanf` / `strto*` / `is*()` / `to*()` dans les programmes à libc de remplacement
     (le test et `check-libc-data-imports.sh` le refusent). À livrer dans la rc32 ; le testeur vérifie que
@@ -643,7 +643,7 @@ R24. [x] *(fait, `[rc32-fixes]`)* Direct : « Live fetch error: Erreur HTTP 503 
     `live.cgi` est refusé, un seul lecteur MP4) : sans effet visible ; ne pas lancer le MP4 quand le WebRTC est établi,
     ou ne pas l'écrire en avertissement.
 
-R25. [x] *(fait, `[rc32-fixes]` : montage en lecture seule d'abord, verrou ; **pas suffisant** : la vraie cause était `flashmode-prep.sh`, corrigée par le testeur en `d880d70`, à livrer en rc33)* **Carte refusée mais restée montée en écriture** (IPCAM1, rc31, test-queue 15:15) : `scripts/rec-storage.sh`
+R25. [x] *(fait, `[rc32-fixes]` : montage en lecture seule d'abord, verrou ; **pas suffisant** : la vraie cause était `flashmode-prep.sh`, corrigée par le testeur en `9158ef5`, à livrer en rc33)* **Carte refusée mais restée montée en écriture** (IPCAM1, rc31, test-queue 15:15) : `scripts/rec-storage.sh`
     `_mount_card` (l. 40-66) n'est pas protégé contre deux appels en même temps, et `_mounted` (l. 42) accepte une carte
     déjà montée sans vérifier les fichiers de démarrage ; le `umount` du refus (l. 54) peut échouer (occupé) sans que
     personne le voie. À faire : verrou (`mkdir /tmp/rec-storage.lock`, comme `speaker-play.lock`) autour de
@@ -656,7 +656,7 @@ R26. [x] *(fait, `[rc32-fixes]` : repère en RAM, confirmation si plus ancien)* 
     (ou effacer `ok` à chaque démarrage, et refuser d'installer une version plus ancienne que l'actuelle sans
     confirmation explicite).
 
-R27. [x] *(outil corrigé par le testeur, `424e60d` : `gap_ms` = dépassement du `sleep` seul, nouvelle colonne `work_ms`, fraction de `/proc/uptime` plus lue en octal — « 0.05 » donnait 40 ms et « 0.08 » faisait échouer le calcul, d'où les écarts de 868 s ; `summary` inchangé ; tests. Reste : la mesure de l'autre côté, avec le propriétaire)* **`wifi-diag.sh` (rc31, 2 h sur la .11, test-queue 17:05)** : la réception et l'USB ne se figent jamais pendant
+R27. [x] *(outil corrigé par le testeur, `ce3ddc3` : `gap_ms` = dépassement du `sleep` seul, nouvelle colonne `work_ms`, fraction de `/proc/uptime` plus lue en octal — « 0.05 » donnait 40 ms et « 0.08 » faisait échouer le calcul, d'où les écarts de 868 s ; `summary` inchangé ; tests. Reste : la mesure de l'autre côté, avec le propriétaire)* **`wifi-diag.sh` (rc31, 2 h sur la .11, test-queue 17:05)** : la réception et l'USB ne se figent jamais pendant
     les pertes (9,7 % des pings) ; corriger l'outil (le délai d'attente d'un ping perdu compté comme « stall », seuil
     300 ms sous le coût de la boucle à HZ=100 (~190 ms), écarts énormes mal lus dans `summary`, ~1,28 s par ligne)
     puis mesurer de l'autre côté (ping de la .11 vers la .24, et depuis la box) pour situer la perte.
@@ -666,20 +666,20 @@ R27. [x] *(outil corrigé par le testeur, `424e60d` : `gap_ms` = dépassement du
 Détails et mesures : `test-queue.md`, entrées du 2026-11-05 19:35 et 20:40. La .11 tourne en rc27 avec des binaires
 corrigés **superposés en RAM** (perdus au prochain redémarrage) : la rc28 est urgente.
 
-R1. [x] *(rc28 publiée par le testeur, `8131144`, installée sur la .11 le 2026-11-05 ~23:45 ; contrôles : test-queue 2026-11-06 00:00)* **Publier la rc28** avec, au minimum : `cb6ef5c` (onvifd/supervisord sans variable libc), `55ee277` (whep :
+R1. [x] *(rc28 publiée par le testeur, `8131144`, installée sur la .11 le 2026-11-05 ~23:45 ; contrôles : test-queue 2026-11-06 00:00)* **Publier la rc28** avec, au minimum : `362f386` (onvifd/supervisord sans variable libc), `e2e4076` (whep :
     paquets RTP de 1412 octets), le point R2, et un `tc100-whep` reconstruit (image de base, `build-base-rootfs` lancé à
     la main le 2026-11-05 ~20:35 : vérifier qu'il est vert et que le build de la rc28 prend bien cette image).
-R2. [x] *(fait, `[rc28-fixes]`)* **Annuler `RTSP_PACING_US=100` par défaut** (`d99330a`, `v3/linux66-sd/rtsp-launch.sh`) : noyau `CONFIG_HZ=100`
+R2. [x] *(fait, `[rc28-fixes]`)* **Annuler `RTSP_PACING_US=100` par défaut** (`f3cbe18`, `v3/linux66-sd/rtsp-launch.sh`) : noyau `CONFIG_HZ=100`
     sans minuterie haute résolution (`/proc/timer_list` : résolution 10 ms) → `usleep(100)` dort ≥ 10 ms ; le pacing
     ne touche que les clients **UDP** et dort dans la boucle principale (un seul fil) après chaque paquet : un client
     UDP plafonne vers 100 paquets/s (< 1,6 Mbit/s) et retarde la capture pour tous. Un vrai lissage demanderait
     `CONFIG_HIGH_RES_TIMERS=y` ou un envoi par lots sans `usleep`, mesuré sur caméra.
-R3. [x] *(contrôle CI ajouté : `tests/check-libc-data-imports.sh` sur les `imports.txt`, `[rc28-fixes]`)* **`tc100-onvifd` plantait au démarrage** (corrigé par le testeur, `cb6ef5c`) : la libc factice de ces Makefiles
+R3. [x] *(contrôle CI ajouté : `tests/check-libc-data-imports.sh` sur les `imports.txt`, `[rc28-fixes]`)* **`tc100-onvifd` plantait au démarrage** (corrigé par le testeur, `362f386`) : la libc factice de ces Makefiles
     déclare tout import comme une fonction, donc **aucune variable libc** (`stderr`, `stdout`, `optarg`, `environ`,
     `timezone`…) dans `src/tc100rtsp`, `src/mqttd`, `src/onvifd`, `src/supervisord` : le test
     `tests/test_audit_fixes.NoLibcDataImports` le vérifie désormais. Contrôle à ajouter en CI : `readelf --dyn-syms` des
     binaires ARM contre une liste des symboles OBJECT de la uClibc (aucun import de donnée).
-R4. [x] *(clos par le testeur le 2026-11-06 : WebRTC validé dans Chrome 157 depuis la flash en rc29, rc31 et rc32)* **WHEP sans vidéo** (corrigé par le testeur, `55ee277` ; image de base reconstruite (run 42089030516) et binaire validé sur la .11 le 2026-11-05 21:30 : 18 img/s reçues par aiortc, voir test-queue) : `on_video()` jetait tout paquet > 1400 ; le test
+R4. [x] *(clos par le testeur le 2026-11-06 : WebRTC validé dans Chrome 157 depuis la flash en rc29, rc31 et rc32)* **WHEP sans vidéo** (corrigé par le testeur, `e2e4076` ; image de base reconstruite (run 42089030516) et binaire validé sur la .11 le 2026-11-05 21:30 : 18 img/s reçues par aiortc, voir test-queue) : `on_video()` jetait tout paquet > 1400 ; le test
     d'interop découpe maintenant comme `tc100_rtsp` (échoue avec l'ancien code). Sur caméra : retester avec la rc28
     (aiortc : images reçues, page web : direct WebRTC, retour MP4 si échec). Point d'UI à vérifier : si le WebRTC
     s'établit mais **sans image**, la page doit aussi retomber sur le MP4 (sinon direct noir avec le son). *(2026-11-05 soir : corrigé, la page exige `videoWidth > 0` et compte les images décodées, `[rc28-fixes]`)*
@@ -687,7 +687,7 @@ R5. [x] *(fait pour les 15 scripts sans `restart`, test pour tous, `[rc28-fixes]
     `restart` (Services, passage `SUPERVISOR_IMPL`) ne fait rien. Ajouter `restart` (stop puis start), vérifier les
     autres scripts de service.
 R6. [x] *(fait, plus la taille 720p, `[rc28-fixes]`)* **`controlscripts/onvif` plafonne les fps annoncés à 15** (`FPS0=15` « unless the file says less ») alors que
-    les flux tournent à 25 : même défaut que `frigateyaml` corrigé en `162982d`. Annoncer la valeur réelle.
+    les flux tournent à 25 : même défaut que `frigateyaml` corrigé en `fee22f7`. Annoncer la valeur réelle.
 R7. [~] *(main: commit helper skips unchanged files and global sync in flash mode; camera timing still pending)* **Import JSON plus lent** : 20-25 s pour 144 valeurs en rc27 (12-15 s pour 123 en rc25) et la capture tombe à
     11-17 img/s pendant l'import. The import now avoids rollback copies for unchanged files and skips global `sync` when
     `/mnt/config` is the flash-mode tmpfs; SD mode keeps both durability syncs. Measure first and repeated imports on both cameras.
@@ -696,7 +696,7 @@ R8. [x] *(2026-11-05 soir, consigne du propriétaire « active tous les items co
     identique octet pour octet, plus d'`arecord`, son réel), `ONVIF_IMPL=c` (validé avec le binaire corrigé). WHEP
     après R4. Bilan de nuit du testeur le 2026-11-06 au matin.
 
-R9. [x] *(rc29 depuis la flash : OK, 20 img/s de jour, 2026-11-06 08:10)* *(validé dans Chrome 157 sur la .11 le 2026-11-06 01:05 avec les binaires en RAM : WebRTC 640x360 à 10 img/s de nuit ; reste la rc29)* *(2e cause trouvée et corrigée en `0383ec6` : ClientHello DTLS 1.3 + ML-KEM fragmenté, mbedTLS 2.28 → -0x7900 ; voir test-queue 2026-11-06 00:20 ; mettre `tests/whep_chrome_interop.py` en CI)* **WebRTC refusé par Chrome (413)** — corrigé par le testeur en `1749475` (offre Chrome 157 = 7607 octets > 6000 ;
+R9. [x] *(rc29 depuis la flash : OK, 20 img/s de jour, 2026-11-06 08:10)* *(validé dans Chrome 157 sur la .11 le 2026-11-06 01:05 avec les binaires en RAM : WebRTC 640x360 à 10 img/s de nuit ; reste la rc29)* *(2e cause trouvée et corrigée en `4589b14` : ClientHello DTLS 1.3 + ML-KEM fragmenté, mbedTLS 2.28 → -0x7900 ; voir test-queue 2026-11-06 00:20 ; mettre `tests/whep_chrome_interop.py` en CI)* **WebRTC refusé par Chrome (413)** — corrigé par le testeur en `1749475` (offre Chrome 157 = 7607 octets > 6000 ;
     limite 12000 commune à `whep.cgi` et `tc100-whep`, tampon 16 Ko). Il faut un `tc100-whep` reconstruit (image de base)
     → **rc29** ; le testeur revalide P7 dans Chrome. Vérifier aussi Firefox / Safari (offres de taille voisine).
 R10. [~] **T9 : client RTSP muet fermé après ~31 s**. `tc100_rtsp` has two distinct deadlines: 30 s until a request
@@ -717,7 +717,7 @@ R14. [x] *(fait pour la rc30, `[rc30]` : `scripts/sd-diag.sh` `repair()` — (a)
     dans la page SD ; donner `oom_score_adj` 1000 au fsck. (c) Après un fsck en échec, la carte doit être remontée
     (`rec-storage.sh resume`) si elle est acceptable.
 
-R15. [x] *(corrigé par le testeur en `536ebec`, puis `7a32536` pour `recording` (REC_LOCAL=0) et `motion-detection` (mdenabled=0) ; à revalider à la prochaine mise à jour)* **La mise à jour coupait le
+R15. [x] *(corrigé par le testeur en `bf238dc`, puis `cf5c9b5` pour `recording` (REC_LOCAL=0) et `motion-detection` (mdenabled=0) ; à revalider à la prochaine mise à jour)* **La mise à jour coupait le
     jour / nuit automatique** : `update66.sh` / `install66.sh` / `update.cgi` appelaient `auto-night-detection stop`,
     qui écrit `daynight=3` (manuel, persistant) depuis que la rc28 fournit `rwconf`. Nouveau verbe `halt`. Vérifier
     s'il reste d'autres `stop` « techniques » qui écrivent un réglage utilisateur (`service_trim`, `mqtt-bridge.sh`
@@ -729,7 +729,7 @@ R16. [~] *(code fait derrière `RTSP_SENDER_THREAD`; le lanceur firmware met 1 p
     et par flux (le même entrelacement TCP pour tous les clients qui ont les mêmes canaux), ou envoi dans un fil à part
     pour que la capture n'attende jamais l'envoi. Mesurer avec les mêmes 4 clients.
 
-R17. [~] *(testeur 2026-11-06 soir, `bd14c6a` : scan de Services à froid 5,56 → 1,43 s (.11) et 6,64 → 1,16 s (.24), `boot.conf` lu une fois par awk au lieu de ~7 boucles shell ; même JSON. `fullconfig` à froid reste ~3,2 s : profil sur la .11 = préambule 0,30 s, chargement de `boot.conf` 0,72 s (une version awk + eval fait 0,60 s, pas retenue), autres fichiers ~0,4 s, puis le `printf` final et ses ~134 `$(…)` (~8,5 ms par fork) ~0,85 s ; piste si besoin : `get_cfg` qui affecte une variable au lieu d'`echo` dans un `$(…)`.)* *(rc32 .11 : 2e appel rapide — `fullconfig` 3,35 → 0,40 s, `allstates` 8,1 → 0,24 s, `md_zones_info` 1,84 → 0,48 s ; 1er affichage de Services encore 4,7 s)* **Pages lentes** (rc29, test-queue 2026-11-06 09:00) : `scripts.cgi?cmd=allstates` 7,3-7,7 s et `scripts.cgi`
+R17. [~] *(testeur 2026-11-06 soir, `32e8c8e` : scan de Services à froid 5,56 → 1,43 s (.11) et 6,64 → 1,16 s (.24), `boot.conf` lu une fois par awk au lieu de ~7 boucles shell ; même JSON. `fullconfig` à froid reste ~3,2 s : profil sur la .11 = préambule 0,30 s, chargement de `boot.conf` 0,72 s (une version awk + eval fait 0,60 s, pas retenue), autres fichiers ~0,4 s, puis le `printf` final et ses ~134 `$(…)` (~8,5 ms par fork) ~0,85 s ; piste si besoin : `get_cfg` qui affecte une variable au lieu d'`echo` dans un `$(…)`.)* *(rc32 .11 : 2e appel rapide — `fullconfig` 3,35 → 0,40 s, `allstates` 8,1 → 0,24 s, `md_zones_info` 1,84 → 0,48 s ; 1er affichage de Services encore 4,7 s)* **Pages lentes** (rc29, test-queue 2026-11-06 09:00) : `scripts.cgi?cmd=allstates` 7,3-7,7 s et `scripts.cgi`
     jusqu'à 11 s (page Services : un `status` par script), `state.cgi?cmd=fullconfig` 3-5,6 s, `dashinfo`, `isp_tune`,
     `md_zones_info` 1,2-1,5 s. Main now caches `fullconfig`, `daynight`, `isp_tune`, `dashinfo` and `md_zones_info` responses briefly;
     allstates timestamps after the scan and serves a recent stale snapshot while refreshing in the background. Measure cold,
@@ -749,7 +749,7 @@ R20. [x] *(rc32, `[ui-r20]`, entrée de `test-queue.md` : D1-D6, U2, U4-U9 faits
     cache mémoire », texte du durcissement + `lightweight_mode` fantôme, clés `boot.conf` 2.x sans lecteur,
     `autostart/cpu-scaler` ignoré, « 25+ Discovery Nodes », colonne « Quality » en dBm, âge de `web-server`, seuils
     jour/nuit des deux méthodes affichés ensemble, lien manquant depuis l'alerte « identifiants par défaut »).
-R21. [x] *(clos le 2026-11-06 : rc32 sur les deux caméras, `syslogd -D -f` et `tc100-logfwd` démarrés seuls au boot, voir aussi R23)* *(corrigé par le testeur en `9378837` ; relancé en RAM sur les deux caméras ; demande l'image de base reconstruite, rc30)* **syslog mort quand le renvoi
+R21. [x] *(clos le 2026-11-06 : rc32 sur les deux caméras, `syslogd -D -f` et `tc100-logfwd` démarrés seuls au boot, voir aussi R23)* *(corrigé par le testeur en `4698dc2` ; relancé en RAM sur les deux caméras ; demande l'image de base reconstruite, rc30)* **syslog mort quand le renvoi
     est actif** : `syslogd -D -f` refusé par la BusyBox de la base → plus de `/var/log/messages` ni de syslog distant.
     Demande l'image de base reconstruite (rc30) ; à vérifier : `ps` montre `syslogd` et `tc100-logfwd`, le serveur
     192.168.1.23 reçoit.
@@ -778,7 +778,7 @@ T6. [~] *(lecture seule : cfga / cfgb valides sur les deux ; retour arrière non
 **Sécurité (T)**
 T7. [ ] *(bloqué à distance : même IP que le propriétaire)* Limite d'essais de mot de passe du web (`WEB_LOCKOUT`) : blocage, déblocage, sans gêner Frigate/HA.
 T8. [x] *(rc28 .11 : OK, voir R11)* `httpfront` face à une avalanche de connexions muettes (R2 de l'audit) : la caméra reste joignable.
-T9. [x] *(nuit complète rc28 : Frigate connecté sans coupure ; client muet coupé à 31 s : R10)* Expiration des clients RTSP inactifs (`f334606`) : **Frigate en TCP n'est jamais déconnecté** (une nuit),
+T9. [x] *(nuit complète rc28 : Frigate connecté sans coupure ; client muet coupé à 31 s : R10)* Expiration des clients RTSP inactifs (`f3a5129`) : **Frigate en TCP n'est jamais déconnecté** (une nuit),
     un client muet après SETUP l'est.
 
 **Fonctions rc27 jamais activées (T, une à la fois, avec retour arrière noté)**
@@ -790,7 +790,7 @@ T12. [ ] `RTSP_ABR=1` (débit adaptatif), `RTSP_MD_ENC=1` (mouvement par l'encod
 T13. [~] *(rc29 : abonnement PullPoint, messages d'état, désabonnement OK sur les deux ; mouvement réel avec HA à voir)* Événements de mouvement **ONVIF** (PullPoint) vus par Home Assistant (avec P5).
 
 **Matériel (P)**
-P1. [ ] Anti-masquage avec la main (correctif `10e0de6` jamais retesté) : `tamper_active=1` après ≥ 6 s, retour à 0.
+P1. [ ] Anti-masquage avec la main (correctif `3c7bd03` jamais retesté) : `tamper_active=1` après ≥ 6 s, retour à 0.
 P2. [ ] Bouton reset avec `tc100-supervisord` (appui court / long : actions attendues).
 P3. [ ] LED (avant, rouge, IR), IR coupé derrière une vitre (`IR_LED_MODE=off`), page `hardware.html` complète.
 P4. [ ] Haut-parleur : push-to-talk du navigateur, audio bidirectionnel depuis HA / Frigate / go2rtc (ONVIF backchannel).
@@ -799,7 +799,7 @@ P4. [ ] Haut-parleur : push-to-talk du navigateur, audio bidirectionnel depuis H
 P5. [ ] RTSP en **UDP** dans VLC (confirme R2 / pacing), intégration ONVIF de Home Assistant, un NVR tiers (Synology
     Surveillance Station ou Blue Iris).
 P6. [ ] Point d'accès Wi-Fi de secours (bouton reset 3-7 s) et Wi-Fi par `wifi.txt` sur la carte.
-P7. [x] *(2026-11-06 : OK dans Chrome 157 après `1749475` + `0383ec6`, binaires en RAM ; à reconfirmer en rc29)* Direct **WebRTC** dans le navigateur du propriétaire (après R4), retour MP4 si échec.
+P7. [x] *(2026-11-06 : OK dans Chrome 157 après `1749475` + `4589b14`, binaires en RAM ; à reconfirmer en rc29)* Direct **WebRTC** dans le navigateur du propriétaire (après R4), retour MP4 si échec.
 
 **Carte SD, sur la .24 (P pour poser / retirer la carte, T pour le reste)**
 P8. [ ] Enregistrement, frise (`view_records.html`), pré-enregistrement, `REC_KEEP_EVENTS`, réparation automatique
@@ -814,10 +814,10 @@ P10. [ ] Coupure de courant pendant une mise à jour web : la caméra redémarre
 
 ## P0 — rc26, avant le tag 3.0.1
 
-1. [x] **Publier une rc26** avec ce qui est sur `main` depuis la rc25, en particulier `3e80b9a` + `9853759` : arrêt du
+1. [x] **Publier une rc26** avec ce qui est sur `main` depuis la rc25, en particulier `432f5fd` + `9853759` : arrêt du
    pont MQTT en C (`stop` laissait le démon tourner, un deuxième démon démarrait avec le même client id, `availability`
    basculait toutes les 2 s). Aujourd'hui le correctif n'existe sur la .11 qu'en RAM.
-   *Fait : rc26 publiée (build `acd7dca`), relue et téléchargée par le testeur le 2026-11-04 20:15 ; installation sur
+   *Fait : rc26 publiée (build `a7438cb`), relue et téléchargée par le testeur le 2026-11-04 20:15 ; installation sur
    la .11 prévue. Tout ce qui est sur `main` depuis le 2026-11-05 (voir le résumé ci-dessus) demande une **rc27**.*
 2. [x] **Supprimer les sous-shells qui restent en mémoire** (~0,3 Mo, aucun C à écrire) :
    *Fait le 2026-11-05 pour le pont MQTT (`( exec "$BB" nohup … ) &`, `$!` = le démon, shell et C). La boucle getty
@@ -880,7 +880,7 @@ P10. [ ] Coupure de courant pendant une mise à jour web : la caméra redémarre
    *Bilan de la nuit du 2026-11-05 : 9,5 % des mesures avec perte totale (rc23 : 11 %) malgré FR + regdb, signal fort
    (-19 dBm, MCS 7, 0 retry au compteur iw) : pas le domaine réglementaire, plutôt la réception ou un blocage du pilote.
    `RTSP_QMAX=1024` : 5 courts épisodes d'images sautées en début de nuit, rien de négatif, mais pas de témoin pour
-   chiffrer. `RTSP_PACING_US=100` est le défaut depuis `d99330a` (sans essai, entrée `[pacing]`). Suite : mesurer le
+   chiffrer. `RTSP_PACING_US=100` est le défaut depuis `f3cbe18` (sans essai, entrée `[pacing]`). Suite : mesurer le
    pacing, canal Wi-Fi de la box (propriétaire), puis le pilote `rtl8xxxu`.*
 10. [ ] **Mémoire de la .24** : 20,5 Mo disponibles hier soir, 18,6 Mo après 23 h 40 (enregistrement SD actif) :
     vérifier demain matin si c'est du cache ou une dérive.
@@ -906,7 +906,7 @@ P10. [ ] Coupure de courant pendant une mise à jour web : la caméra redémarre
      - Effet recherché par cette annonce : permettre le Two-Way Audio natif dans Home Assistant (WebRTC / Go2RTC) et Frigate sans URL manuelle.
     - Coût CPU / RAM : 0 % (métadonnées XML / profil statique côté démon ONVIF + exploitation du code RTSP déjà présent dans `tc100_rtsp`).
 13. [ ] **Régulation de trafic réseau / Pacing RTSP (`tc100_rtsp`)** :
-    *2026-11-05 : `RTSP_PACING_US=100` mis par défaut par un autre agent (`d99330a`), puis **retiré par R2** (noyau
+    *2026-11-05 : `RTSP_PACING_US=100` mis par défaut par un autre agent (`f3cbe18`), puis **retiré par R2** (noyau
     `HZ=100` : `usleep(100)` dort 10 ms) ; aujourd'hui pas de pacing par défaut. Demande les minuteries haute
     résolution (audit 2026-11-06 H4/H5).*
     - Lissage temporel de l'envoi des paquets RTP lors des pics d'I-frames H.264/H.265 (pacing microsecondes `RTSP_PACING_US`).
@@ -974,7 +974,7 @@ P10. [ ] Coupure de courant pendant une mise à jour web : la caméra redémarre
     - Rejeu de la méthode d'origine (`DAYNIGHT_SOURCE=vendor`, déjà codée, test R12-03) sur la même capture : la luminance d'exposition (`exp × gains / lumi`) vaut 2892 à 3005 sous IR seul (médiane 2934, toutes les nuits du journal), sous le seuil jour 1536 seulement 2 échantillons de suite (il en faut 3) : **aucune bascule fausse**. En jour : 45 566 à 91 133 dans le noir (avec un compte de balance des blancs sous 50 000, donc bascule nuit), 12 427 dans la pièce éclairée (compte de balance des blancs au-dessus de 50 000, donc reste en jour). Non vérifiable avec ces données : l'heure de retour en jour le matin (il faut que la lumière du jour divise l'exposition par 2 sous IR).
     - Proposition (demande l'accord du propriétaire) : passer la .24 sur `DAYNIGHT_SOURCE=vendor` pour une nuit (test R12-03), garder la capture 5 s ; si le matin bascule à une heure correcte, en faire la source par défaut.
     - **Nuit réelle en `vendor` (2026-11-11/12, .24, capture 5 s)** : **2 bascules en 13 h** (nuit 22:44 UTC, jour 07:02 UTC), aucune entre les deux (contre 44 en `luma`). Sous IR, luminance 2953-3017 puis 1566 à l'aube ; comptes de balance des blancs 11 000-18 000 sous IR, 220 000 à l'aube. Une pièce faiblement éclairée (21:46-22:41, lum 17 087, comptes 550 000) reste en jour : **décision du propriétaire (2026-11-12) : la couleur est acceptable tant qu'il y a de la lumière, même faible.** `vendor` mis aussi sur la .11 le 12/11 (sauvegarde `daynight.conf.bak-20261112`) : nuit puis jour à 06:58 UTC sans rebond. Résumé : `frontier/data/daynight-2026-11-12.md`. Reste à décider : `vendor` comme source par défaut (dossier `daynight` prêt pour un modèle frontier).
-    - **Filtre IR-Cut inversé sur la .11 (2026-11-12)** : image de nuit noire (luma 23-39 au gain maximum, lum 136 800, comptes ~1000), LED IR coupées / allumées sans effet ; impulsions inversées. Corrigé dans `boot.conf` de la .11 (comme la .24) et dans le profil matériel par défaut (`5e7c689`, HW-10). C'est aussi pourquoi la .11 n'oscillait pas en `luma` : la nuit n'éclairait rien.
+    - **Filtre IR-Cut inversé sur la .11 (2026-11-12)** : image de nuit noire (luma 23-39 au gain maximum, lum 136 800, comptes ~1000), LED IR coupées / allumées sans effet ; impulsions inversées. Corrigé dans `boot.conf` de la .11 (comme la .24) et dans le profil matériel par défaut (`73781e8`, HW-10). C'est aussi pourquoi la .11 n'oscillait pas en `luma` : la nuit n'éclairait rien.
     - Verrouillage anti-rebond temporisé (au moins 60 s) après commutation du filtre IR-Cut pour éliminer le cliquetis en zone de pénombre crépusculaire.
     - Transition progressive de l'exposition/gain AWB lors de l'allumage des LED IR pour éviter le flash blanc.
 22. [x] **Sauvegarde / Restauration 1-clic de la configuration Web** :
@@ -1109,8 +1109,8 @@ P10. [ ] Coupure de courant pendant une mise à jour web : la caméra redémarre
     en lecture seule échouait. `stop` arrête maintenant l'enregistreur, `sync`, remonte la carte en lecture seule
     (sinon `tc100-3/shutdown.log` dit qui la tient). `fsck.fat` (dosfstools) dans `ext/` : le bouton Réparer de la page
     Carte SD marche ; `SD_AUTO_REPAIR=1` répare une carte laissée sale par une coupure, une minute après le démarrage
-    (mode flash). Le `dosfsck -a` de `954ca68` est retiré. Entrée `[sd-clean]`.*
-    *2026-11-05 : `954ca68` (autre agent) lance `dosfsck -a` dans `rec-storage.sh _mount_card`, mais (1) `dosfsck` n'est
+    (mode flash). Le `dosfsck -a` de `4373b17` est retiré. Entrée `[sd-clean]`.*
+    *2026-11-05 : `4373b17` (autre agent) lance `dosfsck -a` dans `rec-storage.sh _mount_card`, mais (1) `dosfsck` n'est
     pas dans l'image (ni dosfstools dans Buildroot, ni applet busybox : la ligne ne fait rien), (2) au démarrage la carte
     est montée par `v3/S39tc100-linux66`, pas par `_mount_card` (qui ne sert qu'après une éjection en mode flash), (3)
     `-a` répare tout seul (peut tronquer) et vérifierait toute la carte à chaque montage (RAM, minutes). Reste à faire :
@@ -1240,7 +1240,7 @@ P10. [ ] Coupure de courant pendant une mise à jour web : la caméra redémarre
       4. **Élimination de la dépendance à `arecord` dans la stack** : Une fois `RTSP_ALSA_DIRECT=1` figé par défaut, évaluer le retrait d'`arecord` de `ext/bin/` dans `build-stack.sh`.
       5. **Nettoyage des résidus 2.x (`bin/rwconf`, `bin/getflag`, `bin/getimage`)** : Remplacement ou suppression définitive. *(Note : `getflag`, `getimage` et l'ancien binaire `rwconf` ont déjà été supprimés de git ce soir !)*
 
-59. [x] *(fait le 2026-11-07, `c469406` : CONFIG_SLUB_DEBUG=n, CONFIG_MAGIC_SYSRQ=n, CONFIG_PRINTK_TIME=n, CONFIG_SND_SUPPORT_OLD_API=n, CONFIG_SND_VERBOSE_PROCFS=n)* **Cure d'amaigrissement du noyau Linux 6.6 (`defconfig_cma`) — gain 90 à 120 Ko sur le uImage (Consigne propriétaire 2026-11-05 fin de soirée)** :
+59. [x] *(fait le 2026-11-07, `0fe0a09` : CONFIG_SLUB_DEBUG=n, CONFIG_MAGIC_SYSRQ=n, CONFIG_PRINTK_TIME=n, CONFIG_SND_SUPPORT_OLD_API=n, CONFIG_SND_VERBOSE_PROCFS=n)* **Cure d'amaigrissement du noyau Linux 6.6 (`defconfig_cma`) — gain 90 à 120 Ko sur le uImage (Consigne propriétaire 2026-11-05 fin de soirée)** :
     - **Contexte** : le noyau Linux 6.6 (`uImage` compressé en XZ) pèse actuellement ~1,89 Mio pour une partition Flash stricte de 2,0 Mio (`0x39000`), ce qui laisse une marge très étroite.
     - **Objectif** : réduire l'empreinte du noyau à ~1,78 Mio sans supprimer aucune fonctionnalité matérielle utile de la TECKIN TC100 :
       1. *(audit 2026-11-06, D8 : **sans effet**, ces options n'ouvrent que des menus, aucun pilote derrière ; voir S14 pour les vraies options)* **Pilotes et stubs Wi-Fi / Ethernet tiers superflus (gain ~40-50 Ko)** : la caméra ne possède physiquement qu'un unique adaptateur Realtek RTL8188FU (`CONFIG_RTL8XXXU=y`). Désactiver les catégories et stubs de fondeurs absents (`CONFIG_WLAN_VENDOR_ATH=n`, `CONFIG_WLAN_VENDOR_BROADCOM=n`, `CONFIG_WLAN_VENDOR_INTEL=n`, `CONFIG_WLAN_VENDOR_MARVELL=n`, `CONFIG_WLAN_VENDOR_MEDIATEK=n`, `CONFIG_WLAN_VENDOR_RALINK=n`, `CONFIG_WLAN_VENDOR_ZYDAS=n`, `CONFIG_NET_VENDOR_BROADCOM=n`, `CONFIG_NET_VENDOR_INTEL=n`).
@@ -1248,7 +1248,7 @@ P10. [ ] Coupure de courant pendant une mise à jour web : la caméra redémarre
       3. **Sous-système audio OSS legacy (gain ~15-20 Ko)** : retirer la couche rétro-compatible obsolète des années 90 `CONFIG_SND_SUPPORT_OLD_API=n`.
     - **Vérification** : recompiler le noyau, vérifier la taille de `oipc.img` (< 1,80 Mio) et valider le boot sur caméra (.11).
 
-60. [x] *(fait le 2026-11-07, `17b7d01`, `c0209d4`, `60a8697`)* **Pack d'améliorations globales : Flash, Démarrage, Carte SD & Bruit Wi-Fi (Consigne propriétaire 2026-11-05 fin de soirée)** :
+60. [x] *(fait le 2026-11-07, `5f292f8`, `dbf9059`, `48828c5`)* **Pack d'améliorations globales : Flash, Démarrage, Carte SD & Bruit Wi-Fi (Consigne propriétaire 2026-11-05 fin de soirée)** :
     - **1. Suppression du `.gz` pré-compressé de `fr.js` dans la Flash SquashFS (Gain Flash net : ~40 Ko)** :
       - *Constat* : `fr.js` (121 Ko) est actuellement stocké en double dans `stack.sqfs` sous sa forme `.js` et `.js.gz` (40,7 Ko). Comme SquashFS XZ compresse déjà tout le système de fichiers, stocker un fichier déjà gzippé (bruit incompressible pour XZ) gaspille ~40 Ko réels sur la flash SPI.
       - *Action* : Exclure `fr.js.gz` de la flash dans `build-stack.sh` et laisser `fr.js` seul (qui se compresse magnifiquement dans SquashFS XZ), servi directement par `httpfront`.
@@ -1265,7 +1265,7 @@ P10. [ ] Coupure de courant pendant une mise à jour web : la caméra redémarre
       - *Action* : Configurer un filtrage strict au niveau socket BPF ou restreindre les tables de hachage multicast USB pour ignorer les trames non pertinentes.
       - *Bénéfice* : Moins d'interruptions CPU par seconde, réduction de la chauffe du dongle USB, et connexion Wi-Fi plus stable.
 
-61. [x] *(fait le 2026-11-07, `c469406` pour Support Bundle ; télémétrie HA déjà intégrée dans mqtt-bridge et tc100-mqttd)* **Chantiers d'intégration domotique & résilience système (Avis propriétaire 2026-11-05 fin de soirée : 2 oui, 4 oui ; 1 et 3 écartés)** :
+61. [x] *(fait le 2026-11-07, `0fe0a09` pour Support Bundle ; télémétrie HA déjà intégrée dans mqtt-bridge et tc100-mqttd)* **Chantiers d'intégration domotique & résilience système (Avis propriétaire 2026-11-05 fin de soirée : 2 oui, 4 oui ; 1 et 3 écartés)** :
     - **1. Domotique & Sécurité réseau (Point 2 validé)** :
       - *Télémétrie Home Assistant enrichie dans `tc100-mqttd`* : publication des métriques de santé matérielle sous forme d'entités HA natives (santé de la carte MicroSD, taux de paquets Wi-Fi réémis, uptime système précis).
       - *RTSP sécurisé sur TLS (RTSPS / port 322)* : exploiter `mbedTLS 2.28` (déjà intégrée pour WHEP et curl) pour encapsuler le flux RTSP dans une session TLS chiffrée de bout en bout pour les accès distants sans VPN.
