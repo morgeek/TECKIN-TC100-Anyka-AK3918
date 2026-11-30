@@ -24,6 +24,10 @@ verdict is `compatible`, `compatible, still to check: ...` or `not compatible ye
 whether the installer knows this camera's U-Boot: a camera whose U-Boot is not known stays on the SD trial until a
 flash install has been tested on one like it. The report holds no MAC address, Wi-Fi name, password or IP address.
 
+The report informs; it does not block anything (owner's decision, 2026-11-30): a user may install to the flash
+whatever the verdict, so that those who want to try a camera still can. Only an unknown U-Boot keeps the automatic
+install off, and `tc100-3/ALLOW-OTHER-STOCK` on the card lifts that too, at the user's own risk.
+
 Made by `v3/install/compat-check.sh` (read only), shown and run again by `cgi-bin/compat.cgi`. A camera with another
 sensor, another Wi-Fi chip or another Anyka processor is outside the TC100 family: the report shows it (`board`,
 `sensor`, `wifi` or `soc` FAIL), and the firmware has no driver for it.
