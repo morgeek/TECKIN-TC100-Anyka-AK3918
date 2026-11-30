@@ -51,7 +51,7 @@ released. See [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and the late
 
 ## Building the 6.6 kernel
 
-The port is a series of 25 patches on the stable tag `v6.6.163` (`LINUX_TAG` in `.github/ci-pins.sh`), in `patches/kernel-6.6/series/`:
+The port is a series of 26 patches on the stable tag `v6.6.163` (`LINUX_TAG` in `.github/ci-pins.sh`), in `patches/kernel-6.6/series/`:
 
 1. `ARM: anyka` — `ARCH_ANYKA`, machine, interrupt controller, system timer, UART
 2. `soc: anyka` — L2 buffer engine helper and the SD/MMC host (`akmci`)
@@ -76,6 +76,9 @@ The port is a series of 25 patches on the stable tag `v6.6.163` (`LINUX_TAG` in 
 21. `usb: host: anyka` — read-only NAK counters
 22. `usb: host: anyka` — do not read the URB after giveback
 23. `wifi: rtl8xxxu` — runtime `ampdu_tx` parameter and BlockAck
+24. `usb: host: anyka` — give an unlinked active URB back at once
+25. `misc: ak39_venc` — mask the encoder interrupt when it is disarmed
+26. `media: anyka-isp` — pulse the sensor `reset-gpios` (GPIO 49, active low) before the probe (issue #18, TS100); `ak39_vi.sensor_reset=0` turns it off
 
 ```
 git clone --depth 1 -b v6.6.163 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git

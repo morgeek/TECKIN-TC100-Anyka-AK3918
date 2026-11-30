@@ -141,9 +141,9 @@ and the stock driver pulses the reset before the probe. The 6.6 driver calls the
 never drives GPIO 49. On the TC100s that is enough: GPIO 49 (`gpio561` under 6.6, base 512) is an input that reads 1,
 so the sensor is out of reset by itself (IPCAM2, 2026-11-30). On the TS100 of #18 the sensor does not answer on I2C,
 which is what a reset held low gives. To check on that camera: drive `gpio561` low, then high, then restart the video
-server. Fix to make if it is confirmed: the kernel drives GPIO 49 itself (low 10 ms, then high) before the probe, as the
-stock firmware does, from a device-tree property of the video input, on every board (the TC100 gets the same pulse as
-under its stock firmware). `I2C 117 kHz` and `0-0040 dummy` in the TS100 log are normal: the TC100s print them too.
+server. Since 3.2.3-rc1 (kernel patch `0026`) the kernel drives it itself before the probe (low 10 ms, high, 20 ms), as the
+stock firmware does, from `reset-gpios = <&gpio1 17 1>` of the video input, on every board (the TC100 gets the same
+pulse as under its stock firmware); `ak39_vi.sensor_reset=0` turns it off. `I2C 117 kHz` and `0-0040 dummy` in the TS100 log are normal: the TC100s print them too.
 
 **Confirmed on 2026-11-30 by the owner of #18:** `gpio561` was an input reading 0; driven low for 1 s, then high, and
 after a restart of the video server the kernel found `sensor id 0xf23` and set up MIPI (2 lanes, 768 Mbps, THS-SETTLE
@@ -158,6 +158,7 @@ found but never initialised: no MIPI frames (`ak39-vi` interrupt count 0, `cap 0
 as the TC100s (`/usr/local/isp_f23_mipi2lane.conf` in its stock `/usr`, md5 `926b0a2ab209074a9c8f1c6f44c74946`,
 69548 bytes, the md5 of `/vendor/isp.conf` on IPCAM2). Under 6.6 the stock `/usr` squashfs of these 8 MiB cameras
 starts at flash offset `0x438000`, 509 blocks of 4 KiB into `mtd4` (`initrd`, which starts at `0x23b000`) and runs into
-`mtd5`; the 6.6 kernel has no loop device, so it is copied out with `cat /dev/mtdblock4 /dev/mtdblock5 | dd bs=4096
-skip=509 count=829` and unpacked on a computer. A camera that was never installed to flash has no `vendor` squashfs
+`mtd5`; before 3.2.3-rc1 the 6.6 kernel had no loop device, so it was copied out with `cat /dev/mtdblock4 /dev/mtdblock5 | dd bs=4096
+skip=509 count=829` and unpacked on a computer; since 3.2.3-rc1 `v3/install/isp-from-stock.sh` does it on the camera (loop device), from
+`rtsp-launch.sh` and `install66.sh`, when no tuning file is found. A camera that was never installed to flash has no `vendor` squashfs
 (`mtd6` holds stock data there): that is expected.

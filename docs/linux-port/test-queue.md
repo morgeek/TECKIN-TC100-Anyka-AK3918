@@ -782,6 +782,25 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Pass:** (1) values plausible and unchanged in format; (2) lower; (3) not higher; no error in `/tmp/logs`.
   Host test: `tests/test_wifiq_forks.py` (identical files over 132 simulated minutes against the old script, fork count).
 
+### HW-TS100-SENSOR — sensor reset pulse and tuning from the stock flash (3.2.3-rc1) — to test
+
+- **What:** kernel patch `0026` pulses the video input's `reset-gpios` (GPIO 49, active low: low 10 ms, high, 20 ms)
+  before the sensor probe, at every power-up; `CONFIG_BLK_DEV_LOOP=y`; `v3/install/isp-from-stock.sh` copies the
+  stock `isp_f23*mipi*.conf` out of the stock `/usr` squashfs in the flash when no tuning file is found
+  (`rtsp-launch.sh`, once per boot, copy kept in `config/` on the card; `install66.sh` before the `vendor` write).
+- **Switch off:** `echo 0 > /sys/module/ak39_vi/parameters/sensor_reset` (read at each video start); the stock-flash
+  copy runs only when no tuning file exists (delete `/tmp/isp-from-stock.tried` to retry by hand).
+- **Test, both TC100 (IPCAM1, IPCAM2, after the update to 3.2.3-rc1):** `dmesg | grep -E "sensor reset pulsed|sensor
+  id|MIPI"`: the pulse line, `sensor id 0xf23`, MIPI 2 lanes; video as before (STAT `cap` ~120 per window, no
+  `pic_fail`); the bench `--only AUDIT-1116-KERNEL --disruptive` (kill loop and stream cycles: each start pulses);
+  `/vendor/isp.conf` still used (no `isp-from-stock` line on the console).
+- **Test, TS100 of #18 (owner of the issue, SD trial):** no manual GPIO step: `sensor id 0xf23` at the first start, the
+  `ak39-vi` interrupt count growing, STAT `cap` ~120; with no `config/isp_f23_mipi_2lane.conf` on the card, the console
+  shows `isp-from-stock: /local/isp_f23_mipi2lane.conf from the stock firmware in the flash (block 509)` and the file
+  appears in `config/` on the card (md5 `926b0a2ab209074a9c8f1c6f44c74946`).
+- **Pass:** both TC100 unchanged (bench PASS as on 30/11, same picture), and the TS100 streams from the trial without
+  any manual step.
+
 ### FAILCOUNT Failure totals of the video server over a day: STAT, /tmp file, memory-hourly.csv (`[failcount]`) — `to test` (both cameras, 24 h or more)
 
 - **What:** measurement only, no behaviour change. `src/tc100rtsp/tc100_rtsp.c` counts since the process start
