@@ -131,3 +131,16 @@ install refuses it. Today the profile gives:
 3. A new `v3/board/<name>.conf` with its identity and settings, and the md5 of its U-Boot and stock partitions in
    `v3/install/known-stock.txt`.
 4. A first run with the serial console connected.
+
+### Sensor reset GPIO 49 (issue #18, TS100: "no sensor answered on I2C")
+
+The stock 3.4 kernels of the TC100 (August build) and of the TS100 of #18 (November build) declare the same sensor
+link for `aksensor` (I2C 0x40): reset on **GPIO 49**, active low, and no power-down pin (`-1`); the stock camera modules
+(`akcamera.ko`, `sensor_f23_mipi.ko`, the one module for JX-F22/F23/F28/F35/F37 over MIPI) are byte-identical on both,
+and the stock driver pulses the reset before the probe. The 6.6 driver calls the power-on with no pins (`-1, -1`) and
+never drives GPIO 49. On the TC100s that is enough: GPIO 49 (`gpio561` under 6.6, base 512) is an input that reads 1,
+so the sensor is out of reset by itself (IPCAM2, 2026-11-30). On the TS100 of #18 the sensor does not answer on I2C,
+which is what a reset held low gives. To check on that camera: drive `gpio561` low, then high, then restart the video
+server. Fix to make if it is confirmed: the kernel drives GPIO 49 itself (low 10 ms, then high) before the probe, as the
+stock firmware does, from a device-tree property of the video input, on every board (the TC100 gets the same pulse as
+under its stock firmware). `I2C 117 kHz` and `0-0040 dummy` in the TS100 log are normal: the TC100s print them too.

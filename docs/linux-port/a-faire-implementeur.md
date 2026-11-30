@@ -31,6 +31,14 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   jour/nuit). Aucun effet constaté. Voir côté pilote ISP s'il est sans conséquence, et le faire taire si c'est le cas.
 - [ ] **Signature des mises à jour : décision du propriétaire** (point ci-dessous dans « Suivi post-3.2.2 »).
   L'implémenteur applique la décision dans `config/boot.conf.dist` et la documentation.
+- [ ] **Reset du capteur sur le GPIO 49 (#18, TS100 : « no sensor answered on I2C »).** Les noyaux 3.4 d'origine de la
+  TC100 et de la TS100 déclarent le reset du capteur sur le GPIO 49 (actif bas, pas de broche de mise en veille), et le
+  pilote d'origine le pulse avant la détection ; notre pilote 6.6 appelle la mise sous tension avec `-1, -1` et ne le
+  pilote jamais (sur nos TC100 la broche lit 1 toute seule). Détails : [hardware-variants.md](../hardware-variants.md)
+  « Sensor reset GPIO 49 ». Attendre le test manuel demandé à `DimaOv1972` (gpio561 bas puis haut, puis relance du
+  serveur vidéo) ; s'il est confirmé : propriété device tree du nœud `video-input` (par ex. `reset-gpios = <&gpio1 17
+  GPIO_ACTIVE_LOW>`), impulsion bas 10 ms puis haut avant `probe_sensor`, test hôte, entrée `test-queue.md` (les deux
+  TC100 doivent toujours voir `sensor id 0xf23`).
 - [ ] **Profil `ts100` (#18) :** rien dans `known-stock.txt` tant que la vidéo ne marche pas (point suivant).
 - [ ] **TS100 (#18) : capteur non détecté sous 6.6, séquence GPIO à trouver (retour de `DimaOv1972` du 30/11 10:49).**
   La 3.2.2 démarre depuis la carte SD sur sa TS100, flash d'origine intacte : carte reconnue `tc100-f23-rtl8188fu`,
