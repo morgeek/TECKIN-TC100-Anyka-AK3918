@@ -33,7 +33,20 @@ if [ ! -s /lib/firmware/anyka/isp.conf ]; then
       $TB/isp_f23_mipi_2lane.conf $TB/isp_f23_mipi2lane.conf /mnt/config/isp.conf /mnt/sd/config/isp_f23_mipi_2lane.conf; do
     [ -s "$f" ] && { cp "$f" /lib/firmware/anyka/isp.conf && chmod 644 /lib/firmware/anyka/isp.conf 2>/dev/null; break; }
   done
-  [ -s /lib/firmware/anyka/isp.conf ] || echo "rtsp-launch: no sensor tuning file (isp.conf): the colours will be off" > /dev/console
+  # issue #18 (TS100 trial): no copy anywhere, but the stock firmware is still in the flash: take the camera's own file
+  # from its stock /usr (read only), and keep it on the card for the next starts and for the flash install
+  # (tried once per boot: on a camera without the stock firmware the scan of the flash takes some seconds)
+  if [ ! -s /lib/firmware/anyka/isp.conf ] && [ -f /mnt/v3/install/isp-from-stock.sh ] && [ ! -e /tmp/isp-from-stock.tried ] &&
+     : > /tmp/isp-from-stock.tried && sh /mnt/v3/install/isp-from-stock.sh /lib/firmware/anyka/isp.conf > /dev/console 2>&1; then
+    chmod 644 /lib/firmware/anyka/isp.conf 2>/dev/null
+    if grep -q " /mnt/sd vfat " /proc/mounts 2>/dev/null; then
+      mkdir -p /mnt/sd/config 2>/dev/null
+      [ -s "/mnt/sd/config/${ISPN:-isp_f23_mipi_2lane.conf}" ] ||
+        cp /lib/firmware/anyka/isp.conf "/mnt/sd/config/${ISPN:-isp_f23_mipi_2lane.conf}" 2>/dev/null
+    fi
+  fi
+  # the file also carries the sensor's register init list: without it the sensor is found but never started
+  [ -s /lib/firmware/anyka/isp.conf ] || echo "rtsp-launch: no sensor tuning file (isp.conf): the sensor cannot be started, no picture (put the camera's isp_f23_mipi_2lane.conf in config/ on the card)" > /dev/console
 fi
 # Frame rate (Settings -> Streams & audio, rtspserver.conf [0] fps): one rate for both streams (they share the capture
 # loop). Only 10, 12, 15, 20 and 25 are passed as -f; anything else (the 16 of older config files, an empty value)

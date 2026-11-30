@@ -1,0 +1,108 @@
+From d1b375420ce2e7cd0f3b1da59c9ffed91f6753f7 Mon Sep 17 00:00:00 2001
+From: morgeek <morgeek@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 14:30:52 +0100
+Subject: [PATCH] media: anyka-isp: pulse the sensor reset-gpios (GPIO 49)
+ before the probe
+
+The stock 3.4 kernels of the TC100 and of the TS100 (issue #18) give the
+JX-F23 reset to GPIO 49, active low, and the stock sensor driver pulses it
+before reading the id (low 10 ms, high, 20 ms). The 6.6 driver called the
+vendor power-on with no pins, so GPIO 49 stayed as the board leaves it: high on
+the TC100 (pull-up), low on the TS100, whose sensor then held in reset and did
+not answer on I2C.
+
+The video input now takes an optional reset-gpios from the DT, requested
+as-is at probe (no change at boot), and pulses it before probe_sensor at every
+power-up. ak39_vi.sensor_reset=0 (0644) turns the pulse off.
+---
+ arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts |  5 +++
+ drivers/media/platform/anyka-isp/ak39_vi.c    | 31 +++++++++++++++++++
+ 2 files changed, 36 insertions(+)
+
+diff --git a/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts b/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts
+index 39b169e7d..b5ccefdd6 100644
+--- a/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts
++++ b/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts
+@@ -244,6 +244,11 @@ vi: video-input@20000000 {
+ 		memory-region = <&capture_pool>;
+ 		i2c-bus = <&i2c0>;
+ 		mclk-mhz = <24>;
++		/* sensor reset: GPIO 49, active low (1), as the stock kernels of the TC100
++		 * and of the TS100 declare it; pulsed before the sensor is probed. On the
++		 * TC100 the pin reads high by itself, on the TS100 of issue #18 it reads
++		 * low and holds the sensor in reset */
++		reset-gpios = <&gpio1 17 1>;
+ 		/* OR-ed into SYSCTRL 0x74/0x78/0x7c/0x80 at stream start: the
+ 		 * sensor clock pad (pin 3) and the I2C pins (27, 28). The 4.4
+ 		 * values also muxed the Ethernet RMII pads (10 11 13 14 15 19 20
+diff --git a/drivers/media/platform/anyka-isp/ak39_vi.c b/drivers/media/platform/anyka-isp/ak39_vi.c
+index 8218272b2..5e62eac66 100644
+--- a/drivers/media/platform/anyka-isp/ak39_vi.c
++++ b/drivers/media/platform/anyka-isp/ak39_vi.c
+@@ -30,6 +30,7 @@
+ #include <linux/ak39_venc.h>
+ #include <linux/delay.h>
+ #include <linux/dma-mapping.h>
++#include <linux/gpio/consumer.h>
+ #include <linux/i2c.h>
+ #include <linux/interrupt.h>
+ #include <linux/io.h>
+@@ -122,6 +123,7 @@ struct ak39_vi {
+ 	int irq;
+ 	struct i2c_adapter *adap;
+ 	struct i2c_client *client;
++	struct gpio_desc *sensor_reset;	/* optional: reset-gpios in the DT */
+ 	AK_ISP_SENSOR_CB *scb;
+ 	bool isp_owned;
+ 
+@@ -263,11 +265,34 @@ static void mipi_setup(struct ak39_vi *vi)
+ 
+ /* -------------------------------------------------------------- sensor -- */
+ 
++/* Issue #18 (TS100): the stock kernels give the sensor reset to GPIO 49 (active low) and the stock sensor driver pulses
++ * it before reading the id (f22_set_power_on: low 10 ms, high, 20 ms). The vendor callbacks get no pins here, so the
++ * pulse is done with the reset-gpios of the DT. On the TC100s the pin already reads high (pull-up): the pulse only
++ * repeats what their stock firmware did. ak39_vi.sensor_reset=0 on the kernel command line turns it off. */
++static bool sensor_reset = true;
++module_param(sensor_reset, bool, 0644);
++MODULE_PARM_DESC(sensor_reset, "pulse the sensor reset-gpios of the DT before probing the sensor (default 1)");
++
++static void pulse_sensor_reset(struct ak39_vi *vi)
++{
++	if (!vi->sensor_reset || !sensor_reset)
++		return;
++	if (gpiod_direction_output(vi->sensor_reset, 1)) {	/* asserted: the pin low */
++		dev_warn(vi->dev, "sensor reset pin: cannot drive it\n");
++		return;
++	}
++	msleep(10);
++	gpiod_set_value_cansleep(vi->sensor_reset, 0);	/* released: the pin high */
++	msleep(20);
++	dev_info(vi->dev, "sensor reset pulsed\n");
++}
++
+ static AK_ISP_SENSOR_CB *probe_sensor(struct ak39_vi *vi)
+ {
+ 	AK_ISP_SENSOR_CB *si;
+ 	int index = 0;
+ 
++	pulse_sensor_reset(vi);
+ 	while ((si = ispdrv_get_sensor(&index))) {
+ 		int rd, want;
+ 
+@@ -935,6 +960,12 @@ static int vi_probe(struct platform_device *pdev)
+ 	of_property_read_u32(dev->of_node, "mclk-mhz", &vi->mclk_mhz);
+ 	of_property_read_u32_array(dev->of_node, "anyka,sharepin-or",
+ 				   vi->share_board, 4);
++	/* left as the board has it until the first power-up (no glitch at boot) */
++	vi->sensor_reset = devm_gpiod_get_optional(dev, "reset", GPIOD_ASIS);
++	if (IS_ERR(vi->sensor_reset)) {
++		dev_warn(dev, "sensor reset-gpios: %ld, not used\n", PTR_ERR(vi->sensor_reset));
++		vi->sensor_reset = NULL;
++	}
+ 
+ 	/* SYSCTRL is shared with the irq, timer, watchdog and L2 code: map
+ 	 * it without claiming the region */
+-- 
+2.43.0
+

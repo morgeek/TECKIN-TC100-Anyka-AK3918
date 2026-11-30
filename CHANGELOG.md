@@ -7,6 +7,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.2.3-rc1] - 2026-11-30
+
+TECKIN TS100 (issue #18) next to the TC100: sensor reset and sensor tuning from the stock flash. To be tested on both
+TC100 test cameras and on the TS100 of #18 before 3.2.3 (test-queue `HW-TS100-SENSOR`).
+
+### Fixed
+- **Sensor reset pin (kernel patch `0026`):** the video input pulses its DT `reset-gpios` before probing the sensor
+  (`<&gpio1 17 1>`: GPIO 49, active low; low 10 ms, high, 20 ms), as the stock firmware of the TC100 and of the TS100
+  does. The 6.6 driver never drove it: harmless on the TC100 (the pin reads high), but on the TS100 the sensor stayed in
+  reset and did not answer on I2C. `ak39_vi.sensor_reset=0` (runtime, `/sys/module/ak39_vi/parameters/sensor_reset`)
+  turns the pulse off.
+- **No sensor tuning file = no picture, now said as such:** `isp.conf` carries the sensor's register init list, not
+  only the colours (`Div ERROR 000!` and zero `ak39-vi` interrupts without it). `rtsp-launch.sh` said "the colours will
+  be off".
+
+### Added
+- **`v3/install/isp-from-stock.sh`:** copies the camera's own `isp_f23*mipi*.conf` out of the stock `/usr` squashfs
+  still in the flash (block 509 of `initrd` + `stack` = flash `0x438000`, else a scan), read only, through a loop device
+  (`CONFIG_BLK_DEV_LOOP=y` in `defconfig_cma`). `rtsp-launch.sh` runs it once per boot when no tuning file is found and
+  keeps the copy in `config/` on the card; `install66.sh` uses it before writing the `vendor` partition.
+  `tests/test_isp_from_stock.py`.
+
 ## [3.2.2] - 2026-11-29
 
 HTTPS on by default, more cameras accepted for the SD trial (issues #17 / #18), opt-in night encoder map, fixes.

@@ -34,7 +34,15 @@ has_part() { for d in /sys/class/mtd/mtd[0-9]*; do case $d in *ro) continue;; es
 prebuilt() { [ -f "$K/vendor.sqfs.prebuilt" ] && [ -s "$K/vendor.sqfs" ] && [ "$(want_md5 "$K/vendor.sqfs")" = "$(md5 "$K/vendor.sqfs")" ]; }
 
 # the sensor tuning in use (copied at boot from the card), else the card's copy
-isp_src() { for f in /lib/firmware/anyka/isp.conf /mnt/config/isp_f23_mipi_2lane.conf; do [ -s $f ] && { echo $f; return 0; }; done; return 1; }
+isp_src() {
+	for f in /lib/firmware/anyka/isp.conf /mnt/config/isp_f23_mipi_2lane.conf /mnt/sd/config/isp_f23_mipi_2lane.conf; do
+		[ -s $f ] && { echo $f; return 0; }
+	done
+	# issue #18: no copy on the card, but the stock firmware is still in the flash (read only, before anything is written)
+	mkdir -p /lib/firmware/anyka
+	sh $V/install/isp-from-stock.sh /lib/firmware/anyka/isp.conf >/dev/null 2>&1 && { echo /lib/firmware/anyka/isp.conf; return 0; }
+	return 1
+}
 
 check() {
 	[ -f /tmp/linux66 ] || { echo "not the 3.0 firmware"; return 1; }
