@@ -144,7 +144,7 @@ Not needed: per-unit calibration files, a kernel parameter, the live-statistics 
   switch is turned off): it is what the stock firmware does at every night switch. The picture at night is still to be
   looked at (R12-01 step: grain, brightness, smearing) on the next dark evening.
 - rc15 is built once the night tests (R12-02, R12-03, R12-05), the listening (R12-04, R12-06), the R12-09 dumps and the
-  owner's checks (R12-07, R12-08) are in: one build with every default decided ([release-3.0.1.md](release-3.0.1.md)).
+  owner's checks (R12-07, R12-08) are in: one build with every default decided ([release-3.0.1.md](archive/release-3.0.1.md)).
   Please run them on rc14 (same features).
 
 ### Next build: 3.0.1-rc13 = rc12 + the R11 answers — install rc13, not rc12 (2026-10-31)
@@ -1846,7 +1846,7 @@ Clients RTSP principaux (hevc 1080p, TCP, `ffmpeg -c copy -f null`) depuis la VM
 ### R15-04 The owner's checks — `superseded: rc15 build note; owner checks now per RC (2026-11-14)`
 - R12-07 (the web page: Streams & audio bit rate mode, Day/night switches and live value, Picture anti-flicker, in
   French too) and R12-08 (no SD card: power off, card out, power on, one hour: video, page, Wi-Fi, MQTT, settings kept
-  after a page reboot). Then the release: [release-3.0.1.md](release-3.0.1.md).
+  after a page reboot). Then the release: [release-3.0.1.md](archive/release-3.0.1.md).
 
 ### R14-02 Night parameter set (R12-01 again, rc14 kernel) — `passed: the night parameter set is the default and in use (10 fps at night, nights of 13-14/11, both cameras) (2026-11-14)`
 - As R12-01: dmesg `tuning parameter set 1` at night and `0` at day, the log `ISP: night parameter set of the

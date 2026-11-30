@@ -2,12 +2,13 @@
 
 Thank you for helping improve and extend this firmware!
 
-- **`main`** is the single active branch (released `v3.2.1` for TECKIN TC100 `tc100-f23-rtl8188fu`, plus read-only/guarded onboarding improvements for upcoming Anyka `AK3918EV300` camera variants listed in [docs/hardware-variants.md](docs/hardware-variants.md)).
+- **`main`** is the single active branch (released `v3.2.2` for TECKIN TC100 `tc100-f23-rtl8188fu`, test build `v3.2.3-rc2` for the TECKIN TS100 in trial mode, plus read-only/guarded onboarding improvements for upcoming Anyka `AK3918EV300` camera variants listed in [docs/hardware-variants.md](docs/hardware-variants.md)).
 
 ---
 
 ## 1. Reporting bugs or sharing hardware inventories
 
+- **Camera of the TC100 family (TC100, TS100, same board):** run the SD trial and send its compatibility report with the **Hardware compatibility report** form ([docs/compatibility.md](docs/compatibility.md)).
 - **Unsupported / unrecognised camera:** copy `tc100-<version>-inventory.zip` (read-only) to a FAT32 microSD card, power on until the blue LED stays solid, and open a **Hardware inventory** issue with `tc100-inventory.txt`.
 - **Bugs on a supported camera:** include your firmware version, `tc100-3/STATUS.txt` (if installing from SD), or the anonymised **Support Bundle** from *Diagnostics*.
 - **Privacy rule:** never post passwords, Wi-Fi credentials, MQTT/RTSP tokens, or `tc100-3/backup/flash-stock.bin` (which contains vendor files and device-specific data).

@@ -17,7 +17,7 @@ Your camera is not in the table, or you do not know? Send its inventory (below):
 | Source | Hardware summary | U-Boot MD5 | Status |
 |---|---|---|---|
 | [Issue #17](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/17) (`alancharman`, Amazon UK Dec 2020) | TC100 (`2AQNX-TC100`): JX-F23 (`0xf23`), RTL8188FU, XM25QH64A 8 MiB | `7e8c99f0a2c07ea05ce572c54227d51e` (`AK_V3.0.05`, Jul 02 2020; 8-byte `ff ff ff ff` + CRC-32 `ENV` header; `mmc dev 0; mmc rescan; fatload mmc 0:1`) | SD trial verified 6h54+ on 3.0.1 (video, audio, Wi-Fi, UniFi Protect ONVIF). `envtool` `anyka8` + `sdload` `mmc` init landed in 3.2.2 (`eed3095b`); pending SD trial confirmation before adding to `known-stock.txt` |
-| [Issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18) (`DimaOv1972`) | TS100 (`CLOUD39EV3_AK3918EV300_MNBD`): JX-F23 (`0xf23`), `8188fu` / RTL8188FU (`0bda:f179`), Winbond `w25q64` (JEDEC `0x00ef4017`) 8 MiB, LEDs `blue_led`/`red_led`/`system_state_led` | `5dbe5c256780ffefbf41c71e77df47a7` (`AK_V3.0.05`, Jan 08 2021; `env_format=anyka8`; `stock_rootfs_md5=9a0dbea87266981ecf5c725314548a86`, `stock_usr_md5=e2258ef1381a6bbacc6f6307de7afa52`; `mmc dev`, `mmc rescan`, `fatload`, `mmcinfo`; `boot_normal`/`read_kernel` and partition table as on TC100; stock `V1.2.15`) | **Picture working from the SD trial (3.2.2, 2026-11-30)**: the `anyka8` environment is handled and the card boots Linux 6.6 with the stock firmware in the flash untouched; board check `tc100-f23-rtl8188fu`; Wi-Fi `0bda:f179` works under 6.6; fixed lens, no PTZ, no LEDs to drive on this unit. The video needed two manual steps (sensor reset on GPIO 49, stock sensor tuning file copied to the card, sections below), then gave H.265 1080p + H.264 640x360 and recording with no capture error. 3.2.3-rc2 does both steps by itself: to test (`HW-TS100-SENSOR`). Not installed to flash; no `ts100` profile and nothing in `known-stock.txt` until rc2 passes |
+| [Issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18) (`DimaOv1972`) | TS100 (`CLOUD39EV3_AK3918EV300_MNBD`): JX-F23 (`0xf23`), `8188fu` / RTL8188FU (`0bda:f179`), Winbond `w25q64` (JEDEC `0x00ef4017`) 8 MiB, LEDs `blue_led`/`red_led`/`system_state_led` | `5dbe5c256780ffefbf41c71e77df47a7` (`AK_V3.0.05`, Jan 08 2021; `env_format=anyka8`; `stock_rootfs_md5=9a0dbea87266981ecf5c725314548a86`, `stock_usr_md5=e2258ef1381a6bbacc6f6307de7afa52`; `mmc dev`, `mmc rescan`, `fatload`, `mmcinfo`; `boot_normal`/`read_kernel` and partition table as on TC100; stock `V1.2.15`) | **Picture working from the SD trial (3.2.2, 2026-11-30)**: the `anyka8` environment is handled and the card boots Linux 6.6 with the stock firmware left in the flash (only the boot settings changed, after a backup); board check `tc100-f23-rtl8188fu`; Wi-Fi `0bda:f179` works under 6.6; fixed lens, no PTZ, no LEDs to drive on this unit. The video needed two manual steps (sensor reset on GPIO 49, stock sensor tuning file copied to the card, sections below), then gave H.265 1080p + H.264 640x360 and recording with no capture error. 3.2.3-rc2 does both steps by itself: confirmed by the owner of the issue on 2026-11-30 (sensor reset pulsed, `sensor id 0xf23`, MIPI, picture; his card already held the tuning file). Not installed to flash; no `ts100` profile and nothing in `known-stock.txt` until rc2 passes |
 
 ## FCC filings (photos of the inside)
 
@@ -77,7 +77,7 @@ not start with the usual 4-byte CRC:
 
 The CRC is **CRC-32/BZIP2**: polynomial `0x04C11DB7`, init `0xFFFFFFFF`, not reflected (in or out), xorout
 `0xFFFFFFFF` (check value of `123456789`: `0xFC891918`). Found on the TS100 dump of #18 (stored `e087eb9e` = computed;
-the dump itself was not kept), and confirmed independently on the 2020 U-Boot of #17 (2026-11-29, from its original
+the dump is not in the repository), and confirmed independently on the 2020 U-Boot of #17 (2026-11-29, from its original
 4096-byte stock environment: header `ff ff ff ff 0e ca 7b f5`, computed `0xF57BCA0E`). That environment was never
 corrupt: the earlier "invalid CRC" only meant that the 4-byte reflected-CRC `envtool` did not know this format. Synthetic vectors: 4088 bytes of `00` -> `0x61F16D25` (stored `25 6d f1 61`), 4088
 bytes of `ff` -> `0xA0379BAC` (stored `ac 9b 37 a0`). `inventory.sh` reports it as `env_format=anyka8`; `envtool`
@@ -163,8 +163,10 @@ Result: `sensor id 0xf23`, MIPI 2 lanes, `power up: 0`; RTSP main stream H.265 1
 window: the 10 fps low-light mode, as on the TC100). Without step 2 the sensor still does not answer after a boot.
 
 **3.2.3-rc2** does both steps by itself on every board: the kernel pulses GPIO 49 before each sensor probe (patch
-`0026`), and `isp-from-stock.sh` copies the tuning file from the stock firmware when the card has none. To be confirmed
-on that TS100 and on both TC100s (test-queue `HW-TS100-SENSOR`) before a `ts100` profile and any flash install.
+`0026`), and `isp-from-stock.sh` copies the tuning file from the stock firmware when the card has none. Confirmed on
+that TS100 on 2026-11-30 for the sensor (no manual step; its card already held the tuning file, so the stock-flash copy
+was not exercised). Still to do before a `ts100` profile and any flash install: both TC100s on 3.2.3-rc2, the TS100's
+LEDs / IR-cut / speaker / button, and a first flash install (test-queue `HW-TS100-SENSOR`, `HW-TS100-GPIO`).
 
 ### The sensor tuning file is required, not optional (issue #18)
 
