@@ -55,7 +55,9 @@ jobs:
               -Wl,--build-id=none -s "$f" -o /tmp/fs.bin || exit 1
           done
       - name: Busybox (the scripts run under busybox ash on the camera; the tests use it when present, else dash)
-        run: sudo apt-get install -y -qq -o Acquire::Retries=3 busybox-static
+        # squashfs-tools: tests/test_isp_from_stock.py builds squashfs images (skipped without it: the 3.2.3-rc1 bug of
+        # issue #18 went through unseen)
+        run: sudo apt-get install -y -qq -o Acquire::Retries=3 busybox-static squashfs-tools
       - name: Python regressions
         run: |
           set -o pipefail

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Issue #18 (TS100): the sensor tuning file from the stock firmware still in the flash, and the sensor reset pin.
 
-v3/install/isp-from-stock.sh reads the stock /usr squashfs out of the 6.6 'initrd' + 'stack' partitions (block 509 =
-flash 0x438000 first, then every 4 KiB block) and copies isp_f23*mipi*.conf. On the host the MTD partitions are plain
-files, and losetup / mount / umount are stand-ins (PATH) that unpack the squashfs at the offset with unsquashfs.
+v3/install/isp-from-stock.sh reads the stock /usr squashfs out of the 6.6 'initrd' + 'stack' + 'vendor' partitions
+(block 509 = flash 0x438000 first, then every 4 KiB block) and copies isp_f23*mipi*.conf. The stock /usr is 829 blocks
+long and ends in 'vendor' (issue #18: 3.2.3-rc1 read only initrd + stack, a truncated image). On the host the MTD
+partitions are plain files, and losetup / mount / umount are stand-ins (PATH) that unpack the squashfs at the offset with unsquashfs.
 The squashfs images are made here (synthetic content, no vendor data).
 """
 import os
@@ -78,13 +79,23 @@ class IspFromStock(unittest.TestCase):
                        capture_output=True)
         return out.read_bytes()
 
-    def flash(self, sq=None, block=509, initrd_blocks=510, stack_blocks=1200):
-        """initrd + stack as two files; the squashfs at `block` of their concatenation (may cross the boundary)."""
-        img = bytearray(b'\xff' * (BLOCK * (initrd_blocks + stack_blocks)))
+    # the 6.6 partitions (patch 0010): initrd 0x23b000 + 0x200000, stack 0x43b000 + 0x2b3000, vendor 0x6ee000 + 0x100000
+    INITRD, STACK, VENDOR = 0x200000 // BLOCK, 0x2b3000 // BLOCK, 0x100000 // BLOCK
+
+    def flash(self, sq=None, block=509, vendor=True):
+        """initrd + stack (+ vendor) as files of their real sizes; the squashfs at `block` of their concatenation (may
+        cross the boundaries)."""
+        img = bytearray(b'\xff' * (BLOCK * (self.INITRD + self.STACK + self.VENDOR)))
         if sq is not None:
             img[block * BLOCK:block * BLOCK + len(sq)] = sq
-        (self.t / 'mtdblock4').write_bytes(bytes(img[:BLOCK * initrd_blocks]))
-        (self.t / 'mtdblock5').write_bytes(bytes(img[BLOCK * initrd_blocks:]))
+        a, b = BLOCK * self.INITRD, BLOCK * (self.INITRD + self.STACK)
+        (self.t / 'mtdblock4').write_bytes(bytes(img[:a]))
+        (self.t / 'mtdblock5').write_bytes(bytes(img[a:b]))
+        if vendor:
+            (self.t / 'mtdblock6').write_bytes(bytes(img[b:]))
+        else:   # an older layout without 'vendor': the first two are still read
+            shutil.rmtree(self.t / 'sys' / 'mtd6', True)
+            shutil.rmtree(self.t / 'sys' / 'mtd6ro', True)
 
     def run_script(self, dest):
         env = dict(os.environ, PATH=f"{self.t / 'bin'}:{os.environ['PATH']}", STUB_STATE=str(self.t / 'state'),
@@ -105,6 +116,31 @@ class IspFromStock(unittest.TestCase):
         self.assertEqual(dest.read_bytes(), tuning)
         self.assertIn('/local/isp_f23_mipi2lane.conf', r.stdout)
         self.assertIn('block 509', r.stdout)
+        self.assert_clean()
+
+    def test_stock_usr_of_829_blocks_ends_in_vendor(self):
+        """Issue #18: the real stock /usr (829 blocks from 0x438000) ends at 0x775000, inside 'vendor'; read from
+        initrd + stack only, the image is cut after 694 blocks and the squashfs does not mount (3.2.3-rc1)."""
+        tuning = os.urandom(6000)
+        pad = os.urandom(BLOCK * 820)    # incompressible: the squashfs keeps about the size of the real one
+        sq = self.squashfs({'local/isp_f23_mipi2lane.conf': tuning, 'local/zz-pad.bin': pad})
+        self.assertGreater(len(sq), BLOCK * (self.INITRD + self.STACK - 509), 'the test squashfs must reach vendor')
+        self.assertLess(len(sq), BLOCK * (self.INITRD + self.STACK + self.VENDOR - 509))
+        self.flash(sq)
+        dest = self.t / 'isp.conf'
+        r = self.run_script(dest)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(dest.read_bytes(), tuning)
+        self.assertIn('block 509', r.stdout)
+        self.assert_clean()
+
+    def test_without_a_vendor_partition_the_first_two_are_read(self):
+        tuning = b'older layout\n' * 100
+        self.flash(self.squashfs({'local/isp_f23_mipi2lane.conf': tuning}), vendor=False)
+        dest = self.t / 'isp.conf'
+        r = self.run_script(dest)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(dest.read_bytes(), tuning)
         self.assert_clean()
 
     def test_other_offset_found_by_the_scan(self):

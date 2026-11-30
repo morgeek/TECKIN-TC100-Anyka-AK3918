@@ -2,9 +2,13 @@ Free firmware for the **TECKIN TC100** camera: Linux 6.6, RTSP H.264 / H.265 for
 Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
 [README](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918#is-it-safe) first.
 
-## What is new in 3.2.3-rc1 (test build)
+## What is new in 3.2.3-rc2 (test build)
 A test build for the **TECKIN TS100** (issue #18), which has the same board as the TC100, and for the TC100 itself.
-**Updating keeps all the settings.**
+**Updating keeps all the settings.** On the TS100 of issue #18 the picture works from the SD card once the sensor is
+reset and its tuning file is present; this build does both by itself, with no manual step.
+
+- **rc2:** the sensor tuning file is now really found in the original firmware: rc1 read too little of the flash and
+  could not open it.
 
 - **Sensor reset:** the camera now resets the image sensor before using it, as the original firmware does. The TS100
   needs it (without it: no sensor, no picture); on the TC100 nothing changes.
