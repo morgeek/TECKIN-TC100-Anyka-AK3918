@@ -115,6 +115,7 @@ Rules that apply to every entry:
   and no `gateway unreachable` line in `important.log`. Then the owner switches the Wi-Fi access point off: the rescue
   access point comes up after 10 min, and the camera is back on the LAN once the Wi-Fi returns.
 - **Pass:** both parts.
+- **2026-11-30 (IPCAM1, `3.2.1` flash): part 1 passed.** `WIFI_RESCUE=1` from 10:12 to 11:21 UTC on a working Wi-Fi: `/tmp/wifi-rescue/state` `ap=0 link_bad_s=0 link_good_s=4110` (68 min); no `access point ... up` and no `gateway unreachable` line in `important.log` in that window (the last ones are from 29/11 02:01, before). Then `WIFI_RESCUE=0` again (the owner's setting) and the watcher stopped; `boot.conf` md5 back to the value before the test. Part 2 (a real cut of the Wi-Fi access point): not run by the tester; the owner reports on 30/11 that the rescue works, from what he sees in Home Assistant.
 
 ### UP32-SBOM SBOM and CVE report in every build (`[up-sbom]`) — `CI only` (nothing on the camera)
 - **What / notes:** [upgrade-3.2/sbom.md](upgrade-3.2/sbom.md). `sbom.cdx.json`, `sbom.md`, `cve-report.md/.json` in the
