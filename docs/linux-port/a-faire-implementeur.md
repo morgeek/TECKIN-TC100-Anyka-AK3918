@@ -31,8 +31,33 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   jour/nuit). Aucun effet constaté. Voir côté pilote ISP s'il est sans conséquence, et le faire taire si c'est le cas.
 - [ ] **Signature des mises à jour : décision du propriétaire** (point ci-dessous dans « Suivi post-3.2.2 »).
   L'implémenteur applique la décision dans `config/boot.conf.dist` et la documentation.
-- [ ] **Profil `ts100` (#18) :** préparer ce qui ne dépend pas du rapport d'essai, rien dans `known-stock.txt` avant le
-  retour de `DimaOv1972` (voir « Suivi post-3.2.2 » ci-dessous).
+- [ ] **Profil `ts100` (#18) :** rien dans `known-stock.txt` tant que la vidéo ne marche pas (point suivant).
+- [ ] **TS100 (#18) : capteur non détecté sous 6.6, séquence GPIO à trouver (retour de `DimaOv1972` du 30/11 10:49).**
+  La 3.2.2 démarre depuis la carte SD sur sa TS100, flash d'origine intacte : carte reconnue `tc100-f23-rtl8188fu`,
+  Wi-Fi `0bda:f179` correct. Mais `ak39-vi` répond `no sensor answered on I2C` puis `power up: -19` à chaque mise en
+  route, et la capture échoue (`No such device`). Le firmware d'origine (3.4.35) lit bien `f22_probe_id id:0xf23`.
+  L'adresse I2C est la bonne (le client `0-0040` est celui du JX-F23, `0x80 >> 1`). Cause probable : les broches
+  d'alimentation (PWDN) et de remise à zéro (RESET) du capteur. `probe_sensor()` (patch 0006) appelle
+  `sensor_set_power_on_func(-1, -1)` : aucune broche n'est pilotée, ce qui suffit sur la TC100. Sur la TS100, ces
+  broches sont sans doute reliées à des GPIO, ou l'horloge du capteur (`anyka,sharepin-or`, `mclk-mhz`) passe par
+  un autre plot. Les fonctions `ak_sensor_set_pin_*` savent déjà piloter un vrai GPIO. Tests à prévoir pour trouver
+  la bonne séquence, sans écrire la flash (essai SD seulement) :
+  1. **Lire la séquence du firmware d'origine.** Demander à `DimaOv1972`, sous le firmware d'origine, le journal de
+     démarrage complet autour de `aksensor_module_init` et l'état des broches avant `f22_set_power_on`. Ou l'extraire
+     du noyau 3.4 de sa TS100 (structure `pin_pwdn` / `pin_reset` des données de plateforme du capteur). Ne pas
+     redemander le dump complet.
+  2. **Rendre les broches réglables sans recompiler.** `ak39_vi.sensor_pwdn`, `ak39_vi.sensor_reset` et leurs niveaux
+     actifs, en `0644`, relus à chaque mise en route (règle « runtime-writable » d'AGENTS.md). Par défaut `-1` : la
+     TC100 ne change pas. Test hôte : `apply --check` et valeur par défaut.
+  3. **Script de recherche pour l'essai SD** (`v3/install/` ou `tests/camera/`). Il essaie chaque couple de broches
+     candidates venu de l'étape 1, éventuellement les deux niveaux et `mclk-mhz` 24 puis 27, relance la capture et
+     écrit une ligne par essai (broches, niveaux, résultat `sensor id 0x...` ou `-19`). Il ne touche qu'aux broches
+     de la liste, jamais au Wi-Fi ni à la flash.
+  4. **Une fois la séquence trouvée**, la mettre dans le profil `ts100` (arbre de périphériques ou réglage du profil),
+     puis seulement l'ajouter à `known-stock.txt`. Entrée `test-queue.md` : critère « `sensor id 0xf23`, image sur
+     les deux flux de la TS100, TC100 inchangée ».
+  Sa TS100 n'a ni objectif motorisé, ni PTZ, ni LED à tester. Il reste en essai SD et ne flashera pas avant que la
+  vidéo marche.
 
 ## Suivi post-3.2.2 — issues #17 et #18
 
@@ -44,7 +69,7 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   interrupteur et une nuit, le propriétaire). Nouvelle entrée `WIFI-RESCUE-GW` (reste ouvert de UP32-SD-ESSAI).
 - [ ] **Politique de signature (décision du propriétaire) :** les deux caméras tournent avec `UPDATE_REQUIRE_SIG=1` et
   la clé `b0b2065e` (livrée dans `v3/install/update-keys/`) ; `config/boot.conf.dist` reste à `0`.
-- [x] **Modération / confidentialité issue #18 (fait le 30/11, réponse sur #18) :** demander à `DimaOv1972` de supprimer sa pièce jointe publique `anyka_spi_full.rar.txt` (dump SPI complet) et de changer son mot de passe Wi-Fi.
+- [ ] **Modération / confidentialité issue #18 (demandé le 29/11 sur #18) :** demander à `DimaOv1972` de supprimer sa pièce jointe publique `anyka_spi_full.rar.txt` (dump SPI complet) et de changer son mot de passe Wi-Fi. Le 30/11 à midi, la pièce jointe est toujours dans son commentaire du 29/11 15:02 : le relancer, ou masquer le commentaire (propriétaire).
 
 **Décisions du 27/11 pour la finale 3.0.2 :** `readiness-3.0.2.md` section 3 (critères, ce qui se fait avant, ce qui est clos sans test, esbuild 0.25 et actions Node 24, publication par le propriétaire, après 3.0.2 le masque vie privée ISP seul).
 
