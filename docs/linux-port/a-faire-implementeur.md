@@ -39,37 +39,29 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   serveur vidéo) ; s'il est confirmé : propriété device tree du nœud `video-input` (par ex. `reset-gpios = <&gpio1 17
   GPIO_ACTIVE_LOW>`), impulsion bas 10 ms puis haut avant `probe_sensor`, test hôte, entrée `test-queue.md` (les deux
   TC100 doivent toujours voir `sensor id 0xf23`).
-- [ ] **Profil `ts100` (#18) :** rien dans `known-stock.txt` tant que la vidéo ne marche pas (point suivant).
-- [ ] **TS100 (#18) : capteur non détecté sous 6.6, séquence GPIO à trouver (retour de `DimaOv1972` du 30/11 10:49).**
-  La 3.2.2 démarre depuis la carte SD sur sa TS100, flash d'origine intacte : carte reconnue `tc100-f23-rtl8188fu`,
-  Wi-Fi `0bda:f179` correct. Mais `ak39-vi` répond `no sensor answered on I2C` puis `power up: -19` à chaque mise en
-  route, et la capture échoue (`No such device`). Le firmware d'origine (3.4.35) lit bien `f22_probe_id id:0xf23`.
-  L'adresse I2C est la bonne (le client `0-0040` est celui du JX-F23, `0x80 >> 1`). Cause probable : les broches
-  d'alimentation (PWDN) et de remise à zéro (RESET) du capteur. `probe_sensor()` (patch 0006) appelle
-  `sensor_set_power_on_func(-1, -1)` : aucune broche n'est pilotée, ce qui suffit sur la TC100. Sur la TS100, ces
-  broches sont sans doute reliées à des GPIO, ou l'horloge du capteur (`anyka,sharepin-or`, `mclk-mhz`) passe par
-  un autre plot. Les fonctions `ak_sensor_set_pin_*` savent déjà piloter un vrai GPIO. Tests à prévoir pour trouver
-  la bonne séquence, sans écrire la flash (essai SD seulement) :
-  1. **Lire la séquence du firmware d'origine.** Demander à `DimaOv1972`, sous le firmware d'origine, le journal de
-     démarrage complet autour de `aksensor_module_init` et l'état des broches avant `f22_set_power_on`. Ou l'extraire
-     du noyau 3.4 de sa TS100 (structure `pin_pwdn` / `pin_reset` des données de plateforme du capteur). Ne pas
-     redemander le dump complet.
-  2. **Rendre les broches réglables sans recompiler.** `ak39_vi.sensor_pwdn`, `ak39_vi.sensor_reset` et leurs niveaux
+- [ ] **Profil `ts100` (#18) :** rien dans `known-stock.txt` tant que la vidéo ne marche pas (GPIO 49 ci-dessus, repli ci-dessous).
+- [ ] **TS100 (#18) : plan de repli si le GPIO 49 ne suffit pas.** Retour de `DimaOv1972` du 30/11 10:49 : la 3.2.2
+  démarre depuis la carte SD sur sa TS100 (flash d'origine intacte, carte `tc100-f23-rtl8188fu`, Wi-Fi `0bda:f179`),
+  mais `ak39-vi` répond `no sensor answered on I2C` puis `power up: -19`. Le point « Reset du capteur sur le GPIO 49 »
+  ci-dessus est la piste principale ; le test manuel lui est demandé sur #18
+  ([commentaire du 30/11](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18#issuecomment-7277097874)).
+  Si `sensor id 0xf23` n'apparaît toujours pas après l'impulsion sur `gpio561`, chercher la séquence par des tests,
+  toujours en essai SD, sans écrire la flash :
+  1. **Rendre les broches réglables sans recompiler.** `ak39_vi.sensor_pwdn`, `ak39_vi.sensor_reset` et leurs niveaux
      actifs, en `0644`, relus à chaque mise en route (règle « runtime-writable » d'AGENTS.md). Par défaut `-1` : la
-     TC100 ne change pas. Test hôte : `apply --check` et valeur par défaut.
-  3. **Script de recherche pour l'essai SD** (`v3/install/` ou `tests/camera/`). Il essaie chaque couple de broches
-     candidates venu de l'étape 1, éventuellement les deux niveaux et `mclk-mhz` 24 puis 27, relance la capture et
-     écrit une ligne par essai (broches, niveaux, résultat `sensor id 0x...` ou `-19`). Il ne touche qu'aux broches
-     de la liste, jamais au Wi-Fi ni à la flash.
-  4. **Une fois la séquence trouvée**, la mettre dans le profil `ts100` (arbre de périphériques ou réglage du profil),
-     puis seulement l'ajouter à `known-stock.txt`. Entrée `test-queue.md` : critère « `sensor id 0xf23`, image sur
-     les deux flux de la TS100, TC100 inchangée ».
+     TC100 ne change pas. Les fonctions `ak_sensor_set_pin_*` savent déjà piloter un vrai GPIO.
+  2. **Script de recherche pour l'essai SD** (`v3/install/` ou `tests/camera/`). Il essaie les broches candidates (celles
+     des données de plateforme du noyau 3.4 de la TS100, les deux niveaux, `mclk-mhz` 24 puis 27), relance la capture et
+     écrit une ligne par essai (broches, niveaux, résultat `sensor id 0x...` ou `-19`). Il ne touche qu'aux broches de
+     la liste, jamais au Wi-Fi ni à la flash.
+  3. **Une fois la séquence trouvée**, la mettre dans le profil `ts100`, puis seulement l'ajouter à `known-stock.txt`.
+     Entrée `test-queue.md` : « `sensor id 0xf23`, image sur les deux flux de la TS100, les deux TC100 inchangées ».
   Sa TS100 n'a ni objectif motorisé, ni PTZ, ni LED à tester. Il reste en essai SD et ne flashera pas avant que la
   vidéo marche.
-- [ ] **Réponse à #18 du 30/11 (à poster, texte validé par le propriétaire) :**
-  [issue-18-reply-2026-11-30.md](issue-18-reply-2026-11-30.md). Elle dit que le démarrage est une bonne nouvelle, que
-  les GPIO du capteur diffèrent probablement, annonce les tests ci-dessus, demande le journal de démarrage du firmware
-  d'origine et rappelle la pièce jointe à supprimer. Une fois postée : cocher ici avec le lien du commentaire.
+- [x] **Réponse à #18 du 30/11 (postée le 30/11 à 12:29, heure de Paris) :**
+  [commentaire](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18#issuecomment-7277097874). Démarrage
+  salué, piste GPIO 49 et commandes de test, LED/PTZ notés. Elle ne rappelle pas la pièce jointe publique : voir le point
+  « Modération / confidentialité » ci-dessous.
 
 ## Suivi post-3.2.2 — issues #17 et #18
 
