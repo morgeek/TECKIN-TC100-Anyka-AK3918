@@ -160,7 +160,8 @@ for b in curl; do printf '#!/bin/sh\nexec /mnt/ext/bin/%s "$@"\n' $b > "$T/bin/$
 chmod -R a+rX "$T"; chmod 755 "$T"/bin/* "$T"/ext/bin/* "$T"/tc100test/tc100_rtsp "$T"/tc100test/httpfront "$T"/tc100test/tc100-mdnsd "$T"/tc100test/tc100-mqttd "$T"/tc100test/tc100-onvifd; [ -f "$T/tc100test/tc100-supervisord" ] && chmod 755 "$T/tc100test/tc100-supervisord"
 
 # 3. The flash image. Left out of it (they stay in the tree, which is the SD card package):
-#    - ext/bin/mksquashfs: only the install uses it, and it runs from the card
+#    - ext/bin/mksquashfs: only the install uses it, and it runs from the card; with it ext/lib/liblzma.so.5 (149 KB,
+#      68 KB in the image), which no other program of the image needs (busybox has its own unxz)
 #    - bin/busybox, the uClibc busybox of the 2.x era (1.1 MB): it is the stock firmware's helper of the SD hook;
 #      on 3.0 /mnt/bin/busybox becomes a link to the system busybox, which has every applet the scripts call
 #      (tests/test_flash_image.py checks the list)
@@ -183,7 +184,7 @@ sdt=; [ -z "${SOURCE_DATE_EPOCH:-}" ] || sdt="-mkfs-time $SOURCE_DATE_EPOCH -all
 # shellcheck disable=SC2086
 env -u SOURCE_DATE_EPOCH mksquashfs "$T" "$OUT/stack.sqfs" -comp xz $bcj $sdt -b 128K -noappend -all-root -quiet \
 	-p "bin/busybox s 777 0 0 /bin/busybox" \
-	-e ext/bin/mksquashfs bin/busybox scripts/build-kernel-docker.sh scripts/flash_budget.py scripts/generate_sounds.py scripts/pcm2alaw.py \
+	-e ext/bin/mksquashfs ext/lib/liblzma.so.5 bin/busybox scripts/build-kernel-docker.sh scripts/flash_budget.py scripts/generate_sounds.py scripts/pcm2alaw.py \
 	scripts/sbom.py scripts/cve-report.py scripts/cve-report.sh scripts/sign_update.py \
 	v3/install/envtool.c v3/install/RELEASE-NOTES.md v3/install/README-SD.txt \
 	v3/install/LISEZ-MOI.txt v3/install/LISEZ-MOI-INVENTAIRE.txt v3/install/stock-hook.sh \

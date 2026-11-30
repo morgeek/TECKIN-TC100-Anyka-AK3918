@@ -814,6 +814,14 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   any manual step.
 - **2026-11-30, TS100 of #18 (`DimaOv1972`, SD trial, 3.2.3-rc2): sensor part passed, no manual step.** `dmesg` shows `sensor reset pulsed`, `sensor id 0xf23`, `MIPI 2 lane(s), 768 Mbps, THS-SETTLE 0x89` at each of five video starts, and the picture works ("Thank you, it works"). His card already held the tuning file, so the stock-flash copy (`isp-from-stock.sh`, rc2) is not exercised by this run. Still to do: both TC100 on 3.2.3-rc2 (the pulse must change nothing there), the flash install of a TS100 (asked by the user, never tested on the 8-byte environment).
 
+### FLASH-F1 — `liblzma.so.5` left out of the flash image (`[flash-f1]`) — to check at the next update
+
+- **What:** `v3/build-stack.sh` leaves `ext/lib/liblzma.so.5` out of `stack.sqfs` with `ext/bin/mksquashfs` (its only
+  user); the SD package keeps both. 69,632 bytes less in `stack.sqfs` (rebuild of the rc2 tree, same options).
+- **Check:** after the update, the CI line `stack.sqfs: N bytes` is about 68 KB under 3.2.3-rc2 (2,379,776); on the
+  camera `ls /mnt/ext/lib` has no `liblzma`, and `check-needed.sh` of the build passed. An SD install still builds
+  `vendor` (`install66.log`: no "mksquashfs cannot run here").
+
 ### HW-COMPAT — compatibility report and guided check of the TC100 family (`[hw-compat]`) — to test
 
 - **What:** `v3/install/compat-check.sh` (read only, one line per function, verdict), run by the SD trial a minute after

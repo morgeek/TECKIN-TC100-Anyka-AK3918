@@ -17,6 +17,26 @@ The layout is described in [internals.md](internals.md) ("Flash layout of 3.0") 
 | `vendor` | 0x6ee000 | 1 MiB | install, made on the camera (sensor tuning `isp.conf`, about 12 KB) |
 | `cfga`, `cfgb` | 0x7ee000, 0x7f7000 | 36 KiB each | settings slots |
 
+## Measured on 3.2.3-rc2 (2026-11-30)
+
+From the files of `tc100-3.2.3-rc2-update.tar` (the release asset):
+
+| Partition | Size | Used | Free |
+|---|---|---|---|
+| `kernel` | 2,097,152 | 1,804,268 (`c66.img`) | 292,884; 88,084 under the 0x1ce000 warning |
+| `initrd` | 2,097,152 | 980,936 of xz stream; the file is padded with zeros to `INITRD_SIZE` = 2,012,654 | the padding cannot be used: U-Boot reads `INITRD_SIZE` bytes (set once in its environment) and the kernel unpacks everything into RAM |
+| `stack` | 2,830,336 | 2,379,776 (`stack.sqfs`) | 450,560; 520,192 without `liblzma.so.5` (3.2.3, item F1) |
+| `vendor` | 1,048,576 | under 100 KB (squashfs of one `isp.conf`, 68-70 KB before compression) | about 950 KB |
+
+Largest entries of `stack.sqfs` (bytes compressed alone with `xz -9`, close to their share of the image): `hostapd`
+245,168; `libcurl` 212,884; `libmbedcrypto` 199,284; `libasound` 174,672; `dropbear` 117,372; `libmbedtls` 107,156; CA
+bundle 102,740; `iw` 81,016; `liblzma` 68,520 (left out since 3.2.3); `curl` 63,364; `libz` 33,556;
+`mqtt-bridge.sh` 30,556. The free programs of `src/` total about 160 KB (table below). The plan to make room (F1 to
+F7) is in [a-faire-implementeur.md](a-faire-implementeur.md), "Alléger la flash".
+
+To measure again: download the update tar of a release, `unsquashfs stack.sqfs`, and for the initrd read the end of
+the xz stream (`python3 -c` with `lzma.LZMADecompressor`, the rest is `unused_data`).
+
 ## The check
 
 `scripts/flash_budget.py [--kernel FILE] [--initrd FILE] [--stack FILE] [--vendor FILE] [--json]` checks each file

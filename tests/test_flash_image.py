@@ -82,7 +82,7 @@ class FlashImage(unittest.TestCase):
 
     def test_left_out_files_are_not_used_on_the_camera(self):
         for name in excluded():
-            if name in ('bin/busybox', 'ext/bin/mksquashfs', 'v3/install/update-keys/README.txt'):
+            if name in ('bin/busybox', 'ext/bin/mksquashfs', 'ext/lib/liblzma.so.5', 'v3/install/update-keys/README.txt'):
                 continue
             base = Path(name).name
             for f, text in runtime_files():
@@ -90,6 +90,12 @@ class FlashImage(unittest.TestCase):
                     continue
                 code = '\n'.join(l for l in text.splitlines() if not l.lstrip().startswith('#'))
                 self.assertNotIn(base, code, (name, str(f.relative_to(ROOT))))
+
+    def test_mksquashfs_library_left_out_with_it(self):
+        """liblzma is in ext/lib only for mksquashfs (install, from the card): the flash image drops both (3.2.3)"""
+        exc = set(excluded())
+        self.assertIn('ext/bin/mksquashfs', exc)
+        self.assertIn('ext/lib/liblzma.so.5', exc)
 
     def test_host_and_dev_files_excluded_from_stack_and_sd_zip(self):
         exc = set(excluded())

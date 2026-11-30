@@ -42,3 +42,19 @@ sensor, another Wi-Fi chip or another Anyka processor is outside the TC100 famil
 
 Details of each board difference: [hardware-variants.md](hardware-variants.md). A camera is added here from its
 compatibility report; "Compatible" needs every line OK and, for the flash install, an install tested on one like it.
+
+## Other cameras: what is fixed for the TC100
+
+Assessed on 2026-11-30. The firmware is one build for the TC100 board; what another camera needs:
+
+| Camera | Outlook | Why |
+|---|---|---|
+| Same board (TC100 batches, TECKIN TS100) | ready | board profile, hardware check, SD trial, this report and the inventory |
+| Same SoC and Wi-Fi, another JX sensor (F22, F28, F35, F37) | possible, untested | the kernel driver has these sensors (4.4 sources); the tuning file comes from the stock firmware (`ISP_STOCK_GLOB`); the RTSP line rate is set for the F23 (`RTSP_LINE_RATE` for another sensor) |
+| Other wiring (LEDs, IR, IR-cut, button, sensor reset) | needs a device tree per board | the pins are in the TC100 device tree (kernel patch `0009`); the GPIO keys of `v3/board/*.conf` document them but no code reads them |
+| Other flash layout | needs work | five flash addresses are fixed in `v3/install/*.sh` |
+| Other Wi-Fi chip (ATBM, SSV) | hard | no Linux driver |
+| Other Anyka SoC (AK3918EV200, AK37D) | no | a new kernel port |
+
+The steps planned (A1 to A3) are in [a-faire-implementeur.md](linux-port/a-faire-implementeur.md). A camera that is not a
+TC100 clone helps most with its **hardware inventory** (`tc100-<version>-inventory.zip`, read only) in an issue.
