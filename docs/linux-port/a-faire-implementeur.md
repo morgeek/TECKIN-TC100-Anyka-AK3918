@@ -6,6 +6,12 @@
 
 - [x] **Faux négatif `cmp.b` dans `v3/install/inventory.sh` (corrigé le 29/11, `test_uboot_cmd_base_name_is_reported_as_cmp_b`) :** la recherche littérale `cmp.b` rate les U-Boot qui n'exposent que la commande de base `cmp` (vu dans #18 comment #3 : `uboot_cmds=fatload mmc sf bootm`) ; reconnaître `cmp` en plus de `cmp.b` et ajouter un cas dans `tests/test_hwinventory.py`.
 - [ ] **Validation terrain `HW-ANYKA8` (3.2.2, [hardware-variants.md](../hardware-variants.md) & [test-queue.md](test-queue.md)) :** retours `ESSAI.txt` (`tc100-trial-report.txt`) sur #17 et #18 ; confirmer sur la TS100 (#18) fixe vs PTZ, Wi-Fi `0bda:f179` sous 6.6 et GPIO (`system_state_led`, IR-cut `81`/`80`, LED IR, reset, HP) avant tout profil `ts100` ou ajout dans `v3/install/known-stock.txt`.
+- [x] **Tri de la file de tests (30/11) :** les entrées terminées sont dans `test-queue-archive.md` (section « From:
+  triage of 2026-11-30 ») ; le résumé en tête de [test-queue.md](test-queue.md) range ce qui reste par ce qui le ferme
+  (testeurs externes, un passage du banc `--disruptive --wifi` par caméra en 3.2.x, lectures dans le temps, un
+  interrupteur et une nuit, le propriétaire). Nouvelle entrée `WIFI-RESCUE-GW` (reste ouvert de UP32-SD-ESSAI).
+- [ ] **Politique de signature (décision du propriétaire) :** les deux caméras tournent avec `UPDATE_REQUIRE_SIG=1` et
+  la clé `b0b2065e` (livrée dans `v3/install/update-keys/`) ; `config/boot.conf.dist` reste à `0`.
 - [ ] **Modération / confidentialité issue #18 (propriétaire) :** demander à `DimaOv1972` de supprimer sa pièce jointe publique `anyka_spi_full.rar.txt` (dump SPI complet) et de changer son mot de passe Wi-Fi.
 
 **Décisions du 27/11 pour la finale 3.0.2 :** `readiness-3.0.2.md` section 3 (critères, ce qui se fait avant, ce qui est clos sans test, esbuild 0.25 et actions Node 24, publication par le propriétaire, après 3.0.2 le masque vie privée ISP seul).
