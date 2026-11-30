@@ -144,3 +144,20 @@ which is what a reset held low gives. To check on that camera: drive `gpio561` l
 server. Fix to make if it is confirmed: the kernel drives GPIO 49 itself (low 10 ms, then high) before the probe, as the
 stock firmware does, from a device-tree property of the video input, on every board (the TC100 gets the same pulse as
 under its stock firmware). `I2C 117 kHz` and `0-0040 dummy` in the TS100 log are normal: the TC100s print them too.
+
+**Confirmed on 2026-11-30 by the owner of #18:** `gpio561` was an input reading 0; driven low for 1 s, then high, and
+after a restart of the video server the kernel found `sensor id 0xf23` and set up MIPI (2 lanes, 768 Mbps, THS-SETTLE
+`0x89`). The next blocker on that camera was the missing sensor tuning file (below).
+
+### The sensor tuning file is required, not optional (issue #18)
+
+`isp.conf` (`/lib/firmware/anyka/isp.conf`, copied from the camera's own `isp_f23_mipi2lane.conf`) holds the sensor's
+register init list as well as the colour tuning: the 6.6 driver writes that list from it. Without it the JX-F23 is
+found but never initialised: no MIPI frames (`ak39-vi` interrupt count 0, `cap 0`, `cap_stall`, exit 3 after 30 s) and
+`Div ERROR 000!` from the sensor driver (the auto-exposure asks for a zero gain). The TS100 of #18 carries the same file
+as the TC100s (`/usr/local/isp_f23_mipi2lane.conf` in its stock `/usr`, md5 `926b0a2ab209074a9c8f1c6f44c74946`,
+69548 bytes, the md5 of `/vendor/isp.conf` on IPCAM2). Under 6.6 the stock `/usr` squashfs of these 8 MiB cameras
+starts at flash offset `0x438000`, 509 blocks of 4 KiB into `mtd4` (`initrd`, which starts at `0x23b000`) and runs into
+`mtd5`; the 6.6 kernel has no loop device, so it is copied out with `cat /dev/mtdblock4 /dev/mtdblock5 | dd bs=4096
+skip=509 count=829` and unpacked on a computer. A camera that was never installed to flash has no `vendor` squashfs
+(`mtd6` holds stock data there): that is expected.

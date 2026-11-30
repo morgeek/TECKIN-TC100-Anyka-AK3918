@@ -31,7 +31,7 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   jour/nuit). Aucun effet constaté. Voir côté pilote ISP s'il est sans conséquence, et le faire taire si c'est le cas.
 - [ ] **Signature des mises à jour : décision du propriétaire** (point ci-dessous dans « Suivi post-3.2.2 »).
   L'implémenteur applique la décision dans `config/boot.conf.dist` et la documentation.
-- [ ] **Reset du capteur sur le GPIO 49 (#18, TS100 : « no sensor answered on I2C »).** Les noyaux 3.4 d'origine de la
+- [ ] **Reset du capteur sur le GPIO 49 (#18) — confirmé le 30/11 par `DimaOv1972` (gpio561 lisait 0 ; bas puis haut → `sensor id 0xf23`).** Les noyaux 3.4 d'origine de la
   TC100 et de la TS100 déclarent le reset du capteur sur le GPIO 49 (actif bas, pas de broche de mise en veille), et le
   pilote d'origine le pulse avant la détection ; notre pilote 6.6 appelle la mise sous tension avec `-1, -1` et ne le
   pilote jamais (sur nos TC100 la broche lit 1 toute seule). Détails : [hardware-variants.md](../hardware-variants.md)
@@ -39,6 +39,14 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   serveur vidéo) ; s'il est confirmé : propriété device tree du nœud `video-input` (par ex. `reset-gpios = <&gpio1 17
   GPIO_ACTIVE_LOW>`), impulsion bas 10 ms puis haut avant `probe_sensor`, test hôte, entrée `test-queue.md` (les deux
   TC100 doivent toujours voir `sensor id 0xf23`).
+- [ ] **`isp.conf` absent = pas d'image (#18).** La liste d'initialisation du capteur vient de `isp.conf` : sans lui,
+  capteur détecté mais aucune image (`ak39-vi` 0 interruption, `Div ERROR 000!`). (1) Le message de
+  `rtsp-launch.sh` (« the colours will be off ») est faux : dire que la vidéo ne démarrera pas, et le mettre dans
+  `STATUS.txt` / le rapport d'essai. (2) Comprendre pourquoi `stock-hook.sh` (étape 3) n'a pas copié
+  `/usr/local/isp_f23_mipi2lane.conf` sur la carte de la TS100 (question posée sur #18 : `STATUS.txt`, ligne « sensor
+  tuning copied from »). (3) En essai SD, si le fichier manque, le récupérer de la flash d'origine (squashfs `/usr` à
+  `0x438000`, voir `hardware-variants.md`) : pas de loop dans le noyau 6.6, donc soit `CONFIG_BLK_DEV_LOOP`, soit un
+  petit extracteur.
 - [ ] **Profil `ts100` (#18) :** rien dans `known-stock.txt` tant que la vidéo ne marche pas (GPIO 49 ci-dessus, repli ci-dessous).
 - [ ] **TS100 (#18) : plan de repli si le GPIO 49 ne suffit pas.** Retour de `DimaOv1972` du 30/11 10:49 : la 3.2.2
   démarre depuis la carte SD sur sa TS100 (flash d'origine intacte, carte `tc100-f23-rtl8188fu`, Wi-Fi `0bda:f179`),
