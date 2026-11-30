@@ -813,6 +813,24 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Pass:** both TC100 unchanged (bench PASS as on 30/11, same picture), and the TS100 streams from the trial without
   any manual step.
 
+### HW-COMPAT — compatibility report and guided check of the TC100 family (`[hw-compat]`) — to test
+
+- **What:** `v3/install/compat-check.sh` (read only, one line per function, verdict), run by the SD trial a minute after
+  the trial report (`tc100-3/compat-report.txt`, appended to `tc100-trial-report.txt`) and by `cgi-bin/compat.cgi`;
+  *Hardware -> Compatibility check* (`www/hardware.html`) walks through the LEDs, IR LEDs, IR-cut, speaker, button and
+  microphone and saves the answers (`tc100-3/compat-manual.txt`). Docs: `docs/compatibility.md`.
+- **Switch off:** nothing runs in flash mode by itself; in the SD trial, remove the `compat-check.sh` call of step 12g
+  of `v3/autorun-linux66.sh` (the page and the CGI only run when clicked).
+- **Test (IPCAM1 or IPCAM2, flash mode is enough for the page):** open *Hardware*, *Start the guided check*: each step
+  switches its part (blue LED blinks, red LED 3 s, IR LEDs 5 s, IR-cut out/in with two clicks, startup sound, button
+  press seen by itself), the answers are saved, the report comes back with `flash-install OK running from the flash`
+  and every measured line OK (`tuning OK` with the known md5). *Run the automatic checks only* gives the same lines in
+  about 10 s. After the guided check, LEDs and IR-cut are back to how they were (automatic day/night decides again).
+  In an SD trial (IPCAM1 with `ESSAI.txt`): `tc100-3/compat-report.txt` appears about 2 min after the start and at the
+  end of `tc100-trial-report.txt`.
+- **Pass:** both TC100 give `verdict=compatible` after the guided check with every answer yes; no MAC, Wi-Fi name or
+  IP in the report; no write to the flash (`/mnt/config` md5 unchanged).
+
 ### HW-TS100-GPIO — which GPIOs the TS100 really uses besides the sensor (`[hw-ts100]`, issue #18) — to test
 
 - **What:** `v3/install/gpio-check.sh`, run by hand (`sh /mnt/v3/install/gpio-check.sh`), nothing at boot. `read`: the

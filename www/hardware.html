@@ -34,6 +34,7 @@
         #hw_container .hw-snap { width: 100%; border-radius: 10px; margin-top: .5rem; background: #000; min-height: 60px; }
         #hw_container .hw-kv { font-size: .85rem; margin-top: .4rem; }
         #hw_container .hw-kv span { display: inline-block; min-width: 9rem; color: var(--ui-muted, #6b7280); }
+        #hw_container .hw-report { white-space: pre-wrap; font-size: .78rem; max-height: 24rem; overflow: auto; }
         #hw_container .hw-msg { font-size: .85rem; margin-top: .6rem; min-height: 1.2em; }
     </style>
 
@@ -136,6 +137,32 @@
         </div>
     </div>
     <p class="help mt-3">A drawing after photographs of the camera. Forcing the IR LEDs or the IR-cut filter while the automatic day/night runs lasts until its next decision.</p>
+    <div class="box mt-4" id="compat_box">
+        <h3 class="title is-5">Compatibility check</h3>
+        <p>For a camera of the TC100 family (TECKIN TC100, TS100 and cameras with the same board): the camera checks what it
+            can measure (sensor, picture, Wi-Fi, microphone, card, U-Boot), then asks you about what it cannot see or hear.
+            Nothing is written to the flash. Send the report in a GitHub issue "Hardware compatibility report".</p>
+        <div class="buttons mt-3">
+            <button type="button" class="button is-info is-small" id="compat_start">Start the guided check</button>
+            <button type="button" class="button is-light is-small" id="compat_run">Run the automatic checks only</button>
+        </div>
+        <div id="compat_step" class="mt-3" hidden>
+            <p class="has-text-weight-semibold" id="compat_step_title"></p>
+            <p id="compat_step_desc"></p>
+            <div class="buttons mt-2" id="compat_step_do"></div>
+            <div class="buttons mt-2" id="compat_step_answer"></div>
+        </div>
+        <div id="compat_out" class="mt-3" hidden>
+            <p class="has-text-weight-semibold" id="compat_verdict"></p>
+            <pre id="compat_report" class="hw-report"></pre>
+            <div class="buttons mt-2">
+                <button type="button" class="button is-light is-small" id="compat_copy">Copy the report</button>
+                <a class="button is-light is-small" href="cgi-bin/compat.cgi" download="tc100-compat-report.txt">Download</a>
+                <a class="button is-link is-small" target="_blank" rel="noopener noreferrer" href="https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/new?template=hardware-compat.yml">Open a GitHub issue</a>
+            </div>
+        </div>
+        <p class="hw-msg" id="compat_msg" role="status"></p>
+    </div>
 </div>
 <script>
     (function () {
@@ -348,6 +375,91 @@
                 })
                 .catch(function () { msg('The card could not be read.', true); });
         }
+
+        // Compatibility check (v3/install/compat-check.sh, cgi-bin/compat.cgi): each step switches one output with the
+        // commands above, then asks what the person saw or heard; the answers go into the report.
+        (function () {
+            var steps = [
+                { key: 'blue_led', title: 'Blue LED', desc: 'The blue LED on the front blinks three times.', run: function () { blink(); } },
+                { key: 'red_led', title: 'Red LED', desc: 'The red LED on the front lights for 3 seconds.', run: function () { var was = st.red_led === true; cmd('red_led_on'); setTimeout(function () { cmd(was ? 'red_led_on' : 'red_led_off'); }, 3000); } },
+                { key: 'ir_leds', title: 'Infrared LEDs', desc: 'The IR LEDs light for 5 seconds. They are invisible to the eye: look at them through a phone camera (a faint purple glow).', run: function () { var was = st.ir_led === true; cmd('ir_led_on'); setTimeout(function () { cmd(was ? 'ir_led_on' : 'ir_led_off'); }, 5000); } },
+                { key: 'ir_cut', title: 'IR-cut filter', desc: 'The filter moves, then back where it was 2 seconds later: listen for two clicks near the lens.', run: function () { var day = st.ir_cut !== 0; cmd(day ? 'ir_cut_off' : 'ir_cut_on'); setTimeout(function () { cmd(day ? 'ir_cut_on' : 'ir_cut_off'); }, 2000); } },
+                { key: 'speaker', title: 'Speaker', desc: 'The camera plays its startup sound.', run: function () { play('startup'); } },
+                { key: 'button', title: 'Reset button', desc: 'Press the button briefly (less than 3 seconds) within 20 seconds: the answer is taken by itself when the press is seen.', run: function () { waitButton(); } },
+                { key: 'mic_live', title: 'Microphone', desc: 'Clap or speak near the camera, and watch the Microphone chip at the top of the page (it needs the sound detection: Settings, Detection).', run: null }
+            ];
+            var answers = {}, idx = -1, btnTimer = null;
+            function cmsg(text, bad) { var m = byId('compat_msg'); if (m) { m.textContent = T(text || ''); m.style.color = bad ? '#ef4444' : ''; } }
+            function showReport(text) {
+                byId('compat_out').hidden = false;
+                byId('compat_report').textContent = text;
+                var v = /^verdict=(.*)$/m.exec(text);
+                byId('compat_verdict').textContent = v ? T('Verdict:') + ' ' + v[1] : '';
+            }
+            function runChecks() {
+                cmsg('Checking (about 10 seconds)…');
+                return (E.csrfFetch || fetch)('cgi-bin/compat.cgi?cmd=run', { method: 'POST' })
+                    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+                    .then(function (t) { showReport(t); cmsg('Report ready.'); })
+                    .catch(function (e) { cmsg(T('Error:') + ' ' + e.message, true); });
+            }
+            function save() {
+                var q = Object.keys(answers).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(answers[k]); }).join('&');
+                return (E.csrfFetch || fetch)('cgi-bin/compat.cgi?cmd=save&' + q, { method: 'POST' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) { if (!d || d.ok === false) throw new Error((d && d.error) || 'refused'); });
+            }
+            function waitButton() {
+                clearTimeout(btnTimer);
+                pressedSeen = false;
+                var t0 = Date.now();
+                (function look() {
+                    if (st.button === true) pressedSeen = true;
+                    if (pressedSeen) { answer('yes'); return; }
+                    if (Date.now() - t0 > 20000) { cmsg('No press seen in 20 seconds: answer below.'); return; }
+                    btnTimer = setTimeout(look, 500);
+                })();
+                poll();
+            }
+            function answer(v) {
+                clearTimeout(btnTimer);
+                if (idx >= 0 && idx < steps.length) answers[steps[idx].key] = v;
+                next();
+            }
+            function next() {
+                idx++;
+                var box = byId('compat_step');
+                if (idx >= steps.length) {
+                    box.hidden = true;
+                    cmsg('Saving the answers…');
+                    save().then(runChecks).catch(function (e) { cmsg(T('Error:') + ' ' + e.message, true); });
+                    return;
+                }
+                var s = steps[idx];
+                box.hidden = false;
+                byId('compat_step_title').textContent = (idx + 1) + '/' + steps.length + ' · ' + T(s.title);
+                byId('compat_step_desc').textContent = T(s.desc);
+                var d = byId('compat_step_do'), a = byId('compat_step_answer');
+                d.textContent = ''; a.textContent = ''; cmsg('');
+                if (s.run) d.appendChild(button('Try it', function () { s.run(); }, 'is-info'));
+                a.appendChild(button('Yes, it works', function () { answer('yes'); }, 'is-success'));
+                a.appendChild(button('No', function () { answer('no'); }, 'is-danger'));
+                if (s.key !== 'button' && s.key !== 'speaker' && s.key !== 'mic_live') a.appendChild(button('This camera has none', function () { answer('none'); }));
+                a.appendChild(button('Skip', function () { answer('skip'); }));
+                if (s.run) s.run();
+            }
+            var start = byId('compat_start'), only = byId('compat_run'), copy = byId('compat_copy');
+            if (start) start.addEventListener('click', function () { answers = {}; idx = -1; byId('compat_out').hidden = true; next(); });
+            if (only) only.addEventListener('click', function () { runChecks(); });
+            if (copy) copy.addEventListener('click', function () {
+                var t = byId('compat_report').textContent;
+                if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { cmsg('Copied.'); }, function () { cmsg('Select the text and copy it.', true); });
+            });
+            fetch('cgi-bin/compat.cgi?_=' + Date.now(), { cache: 'no-store' })
+                .then(function (r) { return r.text(); })
+                .then(function (t) { if (/^verdict=/m.test(t)) showReport(t); })
+                .catch(function () {});
+        })();
 
         Array.prototype.forEach.call(root.querySelectorAll('.hw-hot'), function (n) {
             n.addEventListener('click', function () { select(n.dataset.part); });
