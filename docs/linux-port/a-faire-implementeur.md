@@ -58,6 +58,10 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
      les deux flux de la TS100, TC100 inchangée ».
   Sa TS100 n'a ni objectif motorisé, ni PTZ, ni LED à tester. Il reste en essai SD et ne flashera pas avant que la
   vidéo marche.
+- [ ] **Réponse à #18 du 30/11 (à poster, texte validé par le propriétaire) :**
+  [issue-18-reply-2026-11-30.md](issue-18-reply-2026-11-30.md). Elle dit que le démarrage est une bonne nouvelle, que
+  les GPIO du capteur diffèrent probablement, annonce les tests ci-dessus, demande le journal de démarrage du firmware
+  d'origine et rappelle la pièce jointe à supprimer. Une fois postée : cocher ici avec le lien du commentaire.
 
 ## Suivi post-3.2.2 — issues #17 et #18
 
