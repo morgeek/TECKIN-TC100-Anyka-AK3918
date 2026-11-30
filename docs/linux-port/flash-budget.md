@@ -54,7 +54,7 @@ The gates that run it or repeat its limits:
 Audit 2026-11-16: the C programs were built with `-fno-stack-protector -U_FORTIFY_SOURCE` (a reason of the uClibc
 stand-in era) and without `-z now`. Measured in Docker (`debian:bookworm`, `arm-linux-gnueabi-gcc` 12.2, musl 1.2.4 of
 `v3/musl/build-musl.sh`, the build commands of CI), stripped as shipped. Each cell is raw bytes / xz bytes (xz preset 6
-with the ARM branch filter, as `mksquashfs -comp xz -Xbcj arm`); the deltas are against the build of `768bce3`.
+with the ARM branch filter, as `mksquashfs -comp xz -Xbcj arm`); the deltas are against the build of `36042d9`.
 
 | Program | before | stack protector | `-z relro,-z now` | both (enabled) | PIE (not enabled) |
 |---|---|---|---|---|---|
