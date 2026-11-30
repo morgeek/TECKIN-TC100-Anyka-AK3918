@@ -7,13 +7,37 @@ set the status, and, when it passes, make the change the default in a follow-up 
 
 Status values: `to test`, `testing`, `passed`, `failed`, `blocked`.
 
-Finished entries (passed and made the default, superseded or abandoned) are moved to [test-queue-archive.md](test-queue-archive.md); this file keeps what is still open.
-Closed entries moved to test-queue-archive.md on 2026-11-06. Status labels in the older dated sections below are
-historical snapshots, not a second current backlog; use the owner-confirmed list above for current work.
+Finished entries (passed and made the default, superseded or abandoned) are moved to [test-queue-archive.md](test-queue-archive.md)
+(on 2026-11-06, 2026-11-14 and 2026-11-30); this file keeps what is still open. Results written under an entry are dated
+snapshots: the summary just below is the current state.
 
-**Current field summary (2026-11-14):** both cameras on **3.0.1-rc43** (build `495609d`, CI green), installed by web
-update and validated the same morning (see "State on 2026-11-14" just below and the dated results at the end). Both
-ran with 0 reboot, 0 oops, 0 3D-NR overflow, 0 Wi-Fi URB error. Older entries below remain as the audit trail.
+**Current state (2026-11-30, triage):** both cameras run 3.2.x from the flash (3.2.1 installed by signed web
+update on 28-29/11, the UP32 entries passed; 3.2.2 released on 29/11). The finished entries were moved to
+test-queue-archive.md on 2026-11-30 (section "From: triage of 2026-11-30"): the 14/11 snapshot, TOOLS-CLEANUP-1125,
+SUBSTREAM-LOOP, NIGHT-CEIL-AUTO, NIGHT-KBPS-DEFAULT, MQTT-ADMIN, UP321-HTTPS, UP32-KERNEL, UP32-SIGN, UP32-BASE,
+UP32-PRIVDROP, UP32-SD-ESSAI, UP32-FLASH, AUDIT-1116-BOOT, -RECOVERY, -FLASHBOOT, -FTP, MEMWATCH, T1-QP-BENCH, NATIVE-02,
+KRN-02, HRTIMER-01, WIFI-STALL-01, AWB-01, INST-01 and the dated readings of 25-28/11. Nothing was marked passed
+without a recorded result or an owner's decision.
+
+**What is left, by what closes it:**
+1. **Testers outside the project:** HW-ANYKA8 (issues #17 / #18), and UP32-ONBOARD, which the same SD trials exercise.
+2. **One bench run per camera on 3.2.x** with the web password and the MQTT host, `--disruptive --wifi`
+   (RECETTE-BENCH). It reads the scriptable parts of AUDIT-1116-KERNEL, -VENCIRQ, -USB (bench part), -RTSP, -NET,
+   CLEANUP-1124, SMALL-A-1124, SMALL-B-1124, WIFIQ-FORKS, W1-PRIVFILL, W3-ZERO, B1-ONVIF, B4-HUE, T1B5-PARITY, W5-AUDIT
+   and R3-MQTT. The safe runs of 29/11 (26 PASS / 0 FAIL on both) did not keep their `RESULT` lines: paste them under
+   the entries this time, then close what passed.
+3. **Time only (read, nothing to set):** FAILCOUNT and HARDEN (24 h on 3.2.x; the overnight readings of 29/11 are
+   clean), DN-FLAP (the .11 over two evenings), AWB-NIGHT.
+4. **One switch, then a night or an hour:** T1-QP-SKIP (`RTSP_QP_SKIP=1` on the .11), VBR-QP-01, WIFI-RESCUE-GW
+   (`WIFI_RESCUE=1` for an hour, then a real Wi-Fi cut).
+5. **The owner's hands, eye or password:** SECRET-MODES (the ONVIF login, steps 3-4), PRES-01 (reboot, Home
+   Assistant), MDNS-01 (iPhone, Windows, HA), RTSP-AUTH-01, ONVIF-02 (b), UPD-01 (b), WHEP-02, WHEP-ONDEMAND, WEB-01,
+   AEC-01, AWB-05-SAVED, R2-BUTTON (the reset button), UP32-FUZZ (ONVIF events).
+6. **The other `to test` entries** (each says what it needs): AUDIT-1116-UPDATE, -INSTALL, -WIFI, B2B3-CONF, R1-MDENC,
+   POLISH-01, ENC-01, ENC-02, IDLE-MIC-01, RTSP-UDP-NB, and the owner's list of 2026-11-10 near the end.
+7. **The owner, on GitHub or as a decision:** UP32-SBOM (read `cve-report.md` of a `main` run), CI-PIN (two runs of one
+   commit give the same SHA-256), and the signature policy: both cameras run with `UPDATE_REQUIRE_SIG=1` and the key
+   `b0b2065e` (shipped in `v3/install/update-keys/`), `config/boot.conf.dist` still says `0`.
 
 Rules that apply to every entry:
 - Test kernels boot from the SD card in RAM (`pack66/boot66b.sh`, `tc100test/c66.img`); nothing is written to the flash.
@@ -29,29 +53,7 @@ Rules that apply to every entry:
 - Memory of a process: **PSS** (`awk '/^Pss:/ {print $2}' /proc/<pid>/smaps_rollup`, KB), not RSS. RSS counts the busybox
   and C library pages shared by every shell once per process (the C MQTT bridge looked 5 MB lighter in RSS, 0.9 MB in PSS).
 
-## State on 2026-11-14 (rc43 on both cameras): closed subjects, do not rework
-Validated on the cameras and made the default where it applies; the entries are in test-queue-archive.md or marked here.
-- **3D-NR always on (`NR3D=1`, default since rc43):** NR3D-01 + NR3D-02 passed, 0 overflow on both cameras by day
-  (1080p / 720p, 25 / 20 fps) and by night (10 fps) over 18-21 h, and again on rc43 after boot and reboot. Archived.
-- **Day / night stock method (`DAYNIGHT_SOURCE=vendor`) with `AWB_DAY_CNT=200000` (default since rc43):** an evening
-  under a dim lamp in colour, night in the dark, dawn without bounce (.24, 13-14/11); on rc43 both cameras in day mode
-  with counts 0.4-1.0 M. IR-cut day 592 / night 593 is the board default. Night part on rc43: next dusk (routine check).
-- **Patch 0017 (3D-NR UV plane in the encoder pool)** and **KRN-01** (`awb_live` writable), **HOOK-01** (U-Boot built-in
-  environment): passed, archived.
-- **Web UI on busybox 1.37 and 1.36 (`json_escape` without awk gsub, Frigate `has_ip` literal match):** host tests on both
-  busybox versions + mawk/gawk; on the cameras 12 + 17 JSON answers valid, special characters valid. WEBUI-CACHE-01
-  camera side passed (browser tab check left to the owner).
-- **Reboot reason + day/night log saved before a reboot (`reboot-tracker.sh`, `daynight-last.log`):** passed on both.
-- **Wi-Fi / HCD read-only counters (patches 0020 / 0021, `wifi-stall-watch.sh`), merged into main for rc43:** passed on both
-  cameras (all counters present, coherent, no error). They did their job in WIFI-STALL-01 (USB/HCD path refuted).
-- **CI flakes fixed (supervisord, mqttd, wq_now / route, backchannel one-talker race):** CI green on `bf84a38` and `495609d`.
-- **Web update (UPD-01 part a):** rc41 -> rc42 -> rc43 by the web page on both cameras, config and host key kept.
-
-**Still open (in priority order):** WIFI-STALL-01 (next: `ampdu_tx` switch, owner's decision), AWB-01 step 3 (owner,
-white paper / tungsten), UPD-01 (b), WIFI-TRY-01 / WIFI-TXATTEN / WIFI-RXAGG on a camera, ENC-01 and AEC-01 measurements,
-HW-09 night part, the patch 0003 `finish_request_epx` fix (a-faire-implementeur.md, 13/11), HRTIMER-01, MQTT-HA-01, ENC-02
-(just below, 2026-11-15), and the
-older `to test` entries below.
+## Open entries (triage of 2026-11-30)
 
 ### HW-ANYKA8 SD install on the Anyka U-Boot forks with the 8-byte environment (`[hw-anyka8]`, issues #17/#18) — `to test` (an owner of such a camera)
 - **What:** `v3/install/envtool.c` recognises the Anyka 8-byte header (`ff ff ff ff` + CRC-32/BZIP2 little-endian over
@@ -69,261 +71,6 @@ older `to test` entries below.
   to be run on his camera and on the TS100 of #18.
 - **Pass:** all of the above; `tests/test_envtool.py` green.
 
-Test and diagnostic tools removed (`[cleanup]`) — `to test` (one camera, with the next rc)
-- **What was removed (owner, 2026-11-25; only tools whose problem is fixed):** `scripts/perf-baseline.sh`,
-  `scripts/wifi-diag.sh` (+ its test; `wifi-stall-watch.sh` stays), `v3/selftest66.sh` and steps 5 (`tc100test/selftest`)
-  and 6 (`tc100test/diag`) of `v3/S39tc100-linux66`, `README-TEST.txt`, the `jpegenc` and `srtp-bench` binaries of the CI
-  test pack, `src/ispfps/`, the free-encoder capture tools (`RTSP_SAVE_FRAMES(_N)` and the `/tmp/c2` override under
-  `RTSP_DEBUG` in tc100_rtsp, `AKUIO_CAPTURE*` in libakuio, `capture.py`, `venctrace/`, `vencreset.c`,
-  `v3/dev/h265-step2.sh`). Kept: `RTSP_DEBUG` (FRAME lines), `src/jpegenc/` (`jpeg_hw.h`), `srtp_bench.c` (RFC vectors, host
-  only), `h265live.c` / `h264live.c` / `h265enc.c`, `fetest`, `rctest`, `pstest`, `wttest`, `qpbench`. The kernel memory
-  guards (`ak39_vi.guard`, venc guard) are NOT touched: after 3.0.2, one kernel change alone, SD kernel first.
-- **Default behaviour:** unchanged (all removed code ran only with a variable, a file on the card or by hand).
-- **Switch:** none (nothing to turn off).
-- **Test (camera, next rc):** boots normally, `/proc/cmdline` as usual; S39 still runs the rescue check (`$RS check stack`
-  in the boot log, rescue mode off); video (RTSP main and sub) and JPEG snapshots (web UI, `getimage`) as before;
-  no `tc100test/selftest` or `tc100test/diag` file is needed or read.
-- **Pass:** same boot log as the previous rc minus the two removed steps; 0 oops; RTSP and snapshots work.
-- **Host tests:** `tests/test_recovery_initrd.py`, `tests/test_h265cmdlist.py` (the capture.py test was removed),
-  `tests/test_jpegenc.py`, `tests/test_whep_srtp.py`.
-
-### SUBSTREAM-LOOP Why an RTSP client leaves: one log line per close (`[sub-loop]`) — `closed 2026-11-27` (client side: the sub-stream client sends TEARDOWN itself; nothing to fix in the camera (owner's decision 2026-11-27))
-- **What:** `tc100_rtsp` logs ONE line each time it closes an RTSP client (logging only, nothing else changes):
-  `rtsp: client 2 (192.168.1.20 sub tcp) closed after 182 s, 5412 frames, 9120 KB: <reason>`. Reasons: `TEARDOWN received`;
-  `peer closed (recv 0, last request N s ago)`; `socket error on recv / send, errno=`; `send failed (queue limit if errno=0,
-  errno=N)` and `send stalled: N KB queued, no progress for N s (send-queue limit)`; `keepalive timeout (not playing: no RTSP
-  request for N s, limit 60 s, announced timeout=60)` and `keepalive timeout (UDP: no RTSP request for N s, limit 90 s ...;
-  RTCP is not counted)`; `auth timeout` (30 s without an authenticated request); `replaced by a new connection from the same
-  address (RTSP_PERIP=3, idle N s)` and `... table full`; `stream stopped (sub-stream off: ...)` / `(encoder gave no
-  pictures ... exit 3)`; `server shutdown (signal)`; `request larger than the buffer`, `malformed request`. At most 20
-  lines a minute, then `rtsp: N more client closes in the last minute not logged`. The start-up line states the
-  announced `Session: ...;timeout=60`, the keepalive rule and the limits. The old lines `rtsp: 3 connections from one
-  address, client N closed for a new one` and `client slot N expired ...` are replaced by the new ones.
-- **Rule the server applies (read before testing):** only an accepted RTSP request (any method, e.g. OPTIONS /
-  GET_PARAMETER) resets the idle clock; RTCP receiver reports do not. A playing TCP client is never timed out (a client
-  that stops sending keepalives stays as long as the socket lives); a playing UDP client is closed after 90 s without a
-  request; a client that does not play after 60 s. A 401 does not count.
-- **Switch:** none needed (a log line per close, no per-packet path).
-- **Test:** after a night, on each camera:
-  `grep 'rtsp: client .* closed' /tmp/logs/tc100_rtsp.log | sed 's/.*: //' | sed 's/[0-9]\+/N/g' | sort | uniq -c`
-  (or just `sort | uniq -c` on the lines) gives the dominant reason; compare the times with the
-  `free encoder: H.264 closed after ~1800 pictures` lines.
-- **Owner side:** the go2rtc / Frigate logs at the same times (their keepalive interval, "EOF", "timeout", ffmpeg
-  restarts of the detect stream); a `peer closed` with a short `last request` points at the client, a
-  `keepalive timeout` at a keepalive slower than 60 s, `replaced by` at the per-address limit.
-- **Pass:** every close of the night has a line with a reason; the cause of the ~3 min loop is named.
-- **Host tests:** `tests/test_tc100rtsp.py` class `CloseReasons`.
-
-### NIGHT-CEIL-AUTO The night bit rate measured by the camera itself: `nightceil.csv` (`[night-ceil]`) — `passed 2026-11-27` (IPCAM1 night at 900 kbit/s, owner accepted the picture; the default follows in NIGHT-KBPS-DEFAULT)
-- **Why:** the .24 sat at the ceiling (~1600 kbit/s: 10 fps night set, VBR quality QP 33, 20000 bytes a picture) for a
-  whole deep night (a-faire NIGHT-CEIL). The code analysis of 25/11 found no switch-only state; the most likely cause
-  is the night noise at ~26x total gain filling the R1 night budget. Checks A and B settle it; this entry makes the
-  camera write them, with no manual reading.
-- **What (measurement only, nothing changes):** `tc100_rtsp` writes `nightceil.csv` next to `stability.csv` /
-  `memory.csv`: `/mnt/sd/logs/` with a card mounted read-write, else `/mnt/log/` (RAM). Columns:
-  `timestamp,uptime_s,kind,bw,entered,gain,gain_min,gain_max,exp_lines,lumi,nr,sharp,contrast,nr3d,nr3d_overflow,
-  cap_fps,fps_now,budget,vbr,vbr_qp,kbps_set,night_qp_add,night_kbps,window_s,main_frames,main_bytes,main_kbps`.
-  - `kind=switch`: 5 s after the start and after each day <-> night change, once the parameter set is applied;
-    `entered=start` (the first mode of this process) or `switch` (a change of a running server); the window is the
-    last 5 s (all after the change). `kind=sample`: every 10 min of one mode (the window starts again at each change),
-    mean bit rate and min / max gain over the 10 min; `entered` says how the mode in use was entered. `kind=stop`: at the
-    end of the process, the window so far (at least 60 s): with the next start's `switch` row, the before / after of a
-    video restart.
-  - `bw` 1 = night; `gain` = total gain (`(isp_d_gain x ((a_gain x d_gain) >> 8)) >> 16`, as low light), `exp_lines`,
-    `lumi`: the AE read (every 2 s); `nr`, `sharp`, `contrast`: the DENOISE / SHARPNESS / CONTRAST offsets applied (as
-    `isp_tune.status`); `nr3d`, `nr3d_overflow`: `/sys/module/ak39_vi/parameters`; `cap_fps`: the sensor rate in use;
-    `fps_now`, `budget` (bytes a picture), `vbr`, `vbr_qp` (the quality QP in use), `kbps_set` (the rate in force):
-    the main free encoder; `night_qp_add`, `night_kbps`: the night setting below in force (0 = none);
-    `main_frames`, `main_bytes`, `main_kbps`: the main stream encoded in the window (0 while
-    nobody watches or records).
-  - Cost: one row per 10 min, rows kept in RAM and appended at most once an hour, at once after a switch row, and at
-    the stop; the file keeps its last 504 rows in RAM (3.5 days), 2016 on the card. Nothing on the per-picture path.
-- **Switch:** `RTSP_NIGHTCEIL_LOG=0` in `/mnt/config/rtsp.env`, then `controlscripts/rtsp-h26x restart` (on by default).
-- **Test:** nothing to do but let the nights pass (a card in the camera keeps two weeks). Once, in the middle of a deep
-  night at the ceiling, `controlscripts/rtsp-h26x restart` (check B: a `stop` row, then a `switch` row with
-  `entered=start` at the same light). Then copy `nightceil.csv`.
-- **Reading:** `column -s, -t < nightceil.csv | less -S`, or plot `main_kbps` and `gain` against `timestamp` for `bw=1`.
-  - **Noise cause confirmed (check A):** in the night `sample` rows `main_kbps` follows `gain` (the ceiling, ~1600, only
-    at high gain, ~26x; lower in a lit room and at dawn) whatever `entered` says.
-  - **Noise cause confirmed (check B):** the `switch` row of the restart (`entered=start`) and the samples after it show
-    the same `main_kbps` (~1600) at the same `gain` as the `stop` row and the samples before it.
-  - **A switch state instead:** after the restart, ~900 at the same gain, or `entered=switch` nights at the ceiling
-    and `entered=start` nights well under it at the same gain: compare the `nr`, `sharp`, `nr3d`, `vbr_qp`, `budget`
-    columns of the two blocks; only then look for a fix in the switch path.
-- **Pass:** two nights logged on both cameras with no missing row (a sample every 10 min, a switch row at each change),
-  and checks A and B read from the file.
-- **Candidate fix, off by default (second `[night-ceil]` commit), only once the noise cause is confirmed:** two keys of
-  `/mnt/config/rtsp.env`, read at the start and at each day / night change, then `controlscripts/rtsp-h26x restart`:
-  - `RTSP_NIGHT_VBR_QP_ADD=N` (0-6, default 0): at night the VBR quality QP is the configured one (`RTSP_VBR_QP`, 33)
-    + N; the configured value again by day. Free encoder in VBR only (CBR: logged, nothing done). Try `3`.
-  - `RTSP_NIGHT_KBPS=N` (0 = off, default; at least 100): at night the main bit rate is at most N kbit/s; the rate
-    without it again by day. Try `900`.
-  - **Precedence:** the rate in force is the lower of the night ceiling and ABR's current rate (the configured rate
-    when ABR is off or the encoder was just opened). ABR keeps regulating under the configured rate as before; a step
-    down under the ceiling still acts, a step up stops at the ceiling (`ABR: the night ceiling (RTSP_NIGHT_KBPS) keeps
-    the encoder at N kbit/s`). R1 divides the rate in force by the capture rate in use: at the 10 fps night set,
-    900 kbit/s = 11250 bytes a picture instead of 20000. A ceiling above the configured rate does nothing.
-  - Applied at the first picture after the change and again to a main encoder opened anew (after an idle period or a
-    reopen); each change restarts the encoder motion mean (`md_enc_restart`, no false motion from a QP step). One log
-    line: `night setting (night): VBR quality QP 33 -> 36 (RTSP_NIGHT_VBR_QP_ADD=3), main bit rate 1600 -> 900 kbit/s`,
-    `night setting (day): ...` on the way back. `nightceil.csv` shows them in force (`night_qp_add`, `night_kbps`,
-    `vbr_qp`, `kbps_set`, `budget`).
-  - **Switch:** both keys absent or 0 = exactly the behaviour before (host test: the same calls and log lines as a run
-    without the night setting).
-  - **Test:** one night with `RTSP_NIGHT_VBR_QP_ADD=3` (or `RTSP_NIGHT_KBPS=900`) on the .24: the night `sample` rows
-    under ~1000 kbit/s at the same `gain`, the log line at each change, no false motion events at the switch, the day
-    rows as before. **Risk:** a softer night picture (look at a night snapshot / recording before keeping it).
-- **Host tests:** `tests/test_nightceil.py` (`NightCeilLog`, `NightSetting`), `tests/test_abr.py`, `tests/test_md_enc.py`.
-- **2026-11-26, owner's decision (main session):** read B and the first full dark night settled the cause (night noise at
-  high gain: same ~1500-1660 kbit/s before and after a video restart at the same gain; IPCAM1 at its 1600 target all
-  night, IPCAM2 ~825). **Try `RTSP_NIGHT_KBPS=900` on IPCAM1 (.24) only, tonight** (not the QP add; IPCAM2 unchanged as
-  the control):
-  1. On IPCAM1: add the line `RTSP_NIGHT_KBPS=900` to `/mnt/config/rtsp.env` (note its md5 before), then
-     `controlscripts/rtsp-h26x restart` by day; check the start lines (no `night setting` line by day) and `kbps_set`
-     1600 in the first `nightceil.csv` switch row.
-  2. At the evening switch: the line `night setting (night): ... main bit rate 1600 -> 900 kbit/s`; the night `sample`
-     rows at or under ~900-950 kbit/s at gain ~14; `kbps_set` 900; no `md_enc` motion event right after the switch.
-  3. Morning: `night setting (day)` back to 1600, day rows as before; save a night snapshot / a minute of recording of
-     IPCAM1 for the owner to judge the picture (softer is expected).
-  - **Pass:** night rate ~900, no false motion, day unchanged, and the owner accepts the night picture. Then the owner
-    decides whether 900 becomes a default (`config/rtsp.env.dist` or the launcher) or stays per camera. **Revert:**
-    remove the line and restart the video server.
-- **2026-11-27, closed (main session):** steps 1-3 passed on IPCAM1 (dated readings at the end of this file: mean ~910
-  kbit/s over 50 samples, `kbps_set` 900 all night, day back to 1600, no `md_enc` event, owner accepted the picture at
-  08:15); IPCAM2 without the ceiling ran at ~945 by itself. The owner's go for the default (27/11): it is a C default
-  of `tc100_rtsp` (`NIGHT_KBPS_DEFAULT`), not a launcher line or a `.dist` file, so `rtsp.env` stays the one place to
-  change it. Camera check of that default: NIGHT-KBPS-DEFAULT below. `nightceil.csv` stays on (`RTSP_NIGHTCEIL_LOG`).
-
-### NIGHT-KBPS-DEFAULT 900 kbit/s night ceiling by default (`[night-ceil]`, 3.0.2-rc8) — `passed (2026-11-29)`
-- **What:** `RTSP_NIGHT_KBPS` absent or empty in `/mnt/config/rtsp.env` now means 900 (`NIGHT_KBPS_DEFAULT` in
-  `src/tc100rtsp/tc100_rtsp.c`); before rc8 it meant 0. The mechanism is the one IPCAM1 ran on 26-27/11 with the key
-  written in its file; nothing else changes (`RTSP_NIGHT_VBR_QP_ADD` stays 0). A configured main rate under 900 is
-  left alone (the ceiling is the lower of the two).
-- **Switch:** `RTSP_NIGHT_KBPS=0` in `/mnt/config/rtsp.env`, then `controlscripts/rtsp-h26x restart` (the night rate as
-  before rc8). Another value (at least 100) sets another ceiling.
-- **Test (IPCAM2, the camera without the key; IPCAM1 may keep its line, it is the same value):** after the rc8 update,
-  `grep RTSP_NIGHT /mnt/config/rtsp.env` prints nothing. By day the first `nightceil.csv` switch row shows `kbps_set`
-  1600 and `night_kbps` 0. At the evening switch: the line `night setting (night): main bit rate 1600 -> 900 kbit/s` in
-  `/tmp/logs/tc100_rtsp.log` (copy it within the hour: the 1 MB log rotates), the switch row `night_kbps` 900, the
-  night `sample` rows at or under ~950 kbit/s, no `md_enc` event right after the switch. Morning: `night setting
-  (day)` back to 1600, day rows as before.
-- **Pass:** one night on IPCAM2 as above with the key absent, counters 0, no false motion.
-- **2026-11-29 (IPCAM2 / `.11`, `3.2.1` flash, overnight without `RTSP_NIGHT_KBPS` in `/mnt/config/rtsp.env`): PASS.**
-  `/mnt/log/nightceil.csv` (50 rows): `46` night samples (`bw=1`) at min `861`, **avg `906`**, max `911` kbit/s
-  (`kbps_set=900`, `night_kbps=900`), clean dawn switch at `10:00 UTC` (`switch,0`, `cap_fps=25`, `kbps_set=1600`,
-  `night_kbps=0`), zero flapping (`daynight.log`: `09:58 night -> 10:03 day`), all failure counters `0`. On IPCAM1
-  (`.24`, same night): `50` night samples min `642` / **avg `872`** / max `911` kbit/s (`night_kbps=900`), `12` day
-  samples avg `247` kbit/s at `25 fps`.
-
-### MQTT-ADMIN The `telnet`, `ftp` and `reboot` commands over MQTT can be refused: `MQTT_ADMIN_CMDS` (`[mqtt-admin]`) — `to test`
-
-- **What:** owner decision of 2026-11-25. These three commands rest on trust in the broker alone (clear TCP).
-  `MQTT_ADMIN_CMDS` in `/mnt/config/mqtt.conf` (the only place): `1` or absent = unchanged (default); `0` = the three
-  commands are refused when they come over MQTT (command result `refused`, "admin command refused: MQTT_ADMIN_CMDS=0",
-  event `command.<cmd>` = `refused:admin_cmds`, line in `mqtt-bridge.log`). Every other command keeps working; the
-  web UI and local callers are not affected. With `0` the Home Assistant Reboot button is withdrawn (empty retained
-  discovery payload, in the shell and in the `tc100-mqttd` discovery; there is no HA switch for telnet/ftp).
-- **Switch:** `MQTT_ADMIN_CMDS=1` (default). Restart the MQTT bridge (or reboot) after changing it.
-- **Test:** (a) key absent: check that `{"cmd":"telnet","value":"off"}` is applied. (b) set `MQTT_ADMIN_CMDS=0`,
-  restart the bridge: publish `{"cmd":"reboot"}`, `{"cmd":"telnet","value":"on"}` and `{"cmd":"ftp","value":"on"}` on
-  the command topic; the camera does not reboot, `<root>/command/result` says `refused`, `mqtt-bridge.log` has the
-  refusal line. Publish `{"cmd":"snapshot"}`: still works. In Home Assistant the Reboot button is gone after the
-  bridge restart. (c) back to `1`: the button returns and `{"cmd":"reboot"}` reboots.
-- **Pass:** as above; no reboot with `0`. Host tests: `tests/test_mqttd.py` (`test_admin_cmds_off_*`, parity case
-  `admin commands off`).
-- **2026-11-29 (IPCAM2 / `.11`, `3.2.1` flash): PASS (on-camera verification).** With `MQTT_ADMIN_CMDS=0` in
-  `/mnt/config/mqtt.conf` and `mqtt-bridge restart`, `tc100-mqttd` started against `192.168.1.25:1883` and
-  `mqtt-bridge.sh print-config` reported `HA_ADMIN_CMDS=0`; `mqtt-bridge.sh command ... mqtt` refused `reboot`,
-  `telnet`, and `ftp` (`exit 1`, logged `MQTT admin command refused: MQTT_ADMIN_CMDS=0 (...)`) while `snapshot`
-  succeeded; original `mqtt.conf` (`HA_ADMIN_CMDS=1`) restored (`md5sum OK`). (Visual check of Home Assistant Reboot
-  button removal when `0` remains optional.)
-
-## 3.2 on branch `upgrade-3.2` (the major upgrade): SD-card tests only
-
-Branch `upgrade-3.2` (docs/linux-port/upgrade-3.2/README.md), not `main`. Every test below runs on the camera started
-**from the SD card in RAM** (`pack66/boot66b.sh` with `tc100test/c66.img` + `c66rd.gz` of the CI artifact
-`tc100-linux66-cma16-kernel` of a run on `upgrade-3.2`); nothing is written to the flash, U-Boot and its environment are
-not touched, the way back is a power cycle (the flash firmware boots). Flash writes of this branch wait for the owner.
-
-### UP321-HTTPS Native low-CPU HTTPS reverse proxy (`tc100-httpsd`, branch `upgrade-3.2.1`, `[up321-https]`, on by default: `HTTPS=1`) — `passed 2026-11-28` (IPCAM1 5-min soak; default switched to `HTTPS=1` on `main` for 3.2.2, owner confirmed 2026-11-29; the published 3.2.1 keeps `HTTPS=0`)
-- **What / notes:** [upgrade-3.2/https.md](upgrade-3.2/https.md): `tc100-httpsd` (`src/httpsd/tc100_httpsd.c`) on `:443 -> 127.0.0.1:80` using Mbed TLS 3.6.7 (ChaCha20-Poly1305 + X25519 preferred, TLS session tickets + 32-entry cache, HTTP/1.1 Keep-Alive + chunked CGI wrapping, `HTTPSD_MAX_HS=2`, `nice(+5)`, drops root to `tc100net` 1002:1002), persistent ECDSA P-256 cert (`/mnt/config/https-cert.pem`), `cgi-bin/httpscert.cgi` button in Diagnostics.
-- **Switch:** `HTTPS=0` in `/mnt/config/boot.conf` (and `sh /mnt/controlscripts/https-server stop`).
-- **Test:** Boot `3.2.1-rc1`, verify `ps` shows `tc100-httpsd` under `tc100net` (`1002`), open `https://<ip>/` for 5 min while RTSP H.265 streams, check `scripts/cpu-profile.sh 60`, verify `/tmp/logs/tc100_rtsp.log` shows 0 drops / 0 NR3D overflow, and download `HTTPS Cert (.pem)` from Diagnostics.
-- **Pass:** Web UI loads and polls smoothly over HTTPS on one reused TLS connection, CPU headroom stays healthy, RTSP uninterrupted, `https-key.pem` stays mode `0600`.
-- **2026-11-28 17:20 UTC, IPCAM1 (`.24`, `3.2.1-rc1`, Linux `6.6.163+`) 5-minute live soak — PASS (`HTTPS=1` made default):**
-  - `tc100-httpsd` (`PID 8528`, `tc100net` `1002:1002`, `nice=5`, `max=4`, `lockout=1`) vs live RTSP H.265 stream (`2 clients`):
-    `301.2 s`, `150` requests (1 req / 2 s), `0` errors, `ka_reuses=149`, `reconnects=0`, TLS session resumption `4/4`
-    (`full_hs 175.3 ms` -> `resume 12.5–27.8 ms`), latency `min 7.8 / median 11.6 / p95 86.1 / max 97.6 ms`, TLS 1.1 rejected,
-    SAN verified for `192.168.1.24`, cipher `ECDHE-ECDSA-CHACHA20-POLY1305`.
-  - Mid-soak `scripts/cpu-profile.sh 60`: `busy 19 % of one core` (`tc100_rtsp` `11.6 %`, **`tc100-httpsd` `0.2 %`**,
-    `httpfront` `0.1 %`); PSS `855 -> 1099 kB`; `MemAvailable` `16.3–17.0 MB`; `nr3d_overflow=0`, `dropped=0`, `pic_fail=0`,
-    `cap_stall=0`, `dmesg` unchanged (`169` lines, 0 errors); `httpscert.cgi` returns PEM cert (`https-key.pem` `0600`).
-  - Enabled permanently on IPCAM1 (`.24`) via `svc_set https-server 1` and switched to `HTTPS=1` by default on `main`.
-- **2026-11-28 17:19 UTC, IPCAM2 (`.11`, `3.2.1-rc1`, Linux `6.6.163+`) & IPCAM1 (`.24`) live checks — PASS:**
-  - IPCAM2 (`.11`) 60 s HTTPS Keep-Alive soak (`tc100-httpsd` `PID 2097`, `tc100net` `1002`, `916 -> 1046 kB` PSS): `30` req /
-    `60.2 s`, `0` errors, `ka_reuses=29`, TLS resumption `4/4`, TLS 1.1 rejected, `httpscert.cgi` PEM OK (`401` unauth),
-    RTSP `dropped=0 pic_fail=0 cap_stall=0 exit3=0`, `nr3d_overflow=0`, `dmesg` `169` lines (`0` errors).
-  - Ed25519 owner key `b0b2065e.pub` installed and verified on both `.24` and `.11` (`security_status` `sig_keys=1`, valid
-    signed tar `rc=0 signed b0b2065e`, tampered tar `rc=1 refused`).
-  - HTTPS Push-to-Talk & Audio on `.24`: unauth `POST upload_audio.cgi` = `401`; 8000-byte silent 8 kHz PCM = `200 OK`,
-    ALSA playback clean, locks freed cleanly afterward, `0` RTSP drop; RTSP backchannel `DESCRIBE` = `401` challenge;
-    `presence_info` valid JSON on both cameras.
-- **2026-11-28 16:30, IPCAM1 on 3.2.1-rc1 from the flash** (owner's browser update from 3.2.0-rc4; update tar md5
-  043e021b39980fe35b72d7754e64f1c0, build of fdaf6dc), uptime 23 min, counters 0:
-  - **Settings carry-over: PASS.** Against the 89-file record taken before the rc4 update: 82 identical, 6 runtime files
-    changed (`.boot-guard`, `awb.state`, the new `boot.conf.dist`, three `log/` files), none missing; `/vendor/isp.conf`
-    identical; modes as `secret-modes.sh` says. No `HTTPS` key in the 3.0-born `boot.conf`: HTTPS off, port 443 closed.
-  - **Running:** main and sub stream encoded (107-118 per 5 s), NVR connected (`clients 2`), no `ISP tuning not loaded`,
-    ONVIF answers (uid 1001), MQTT connected to the broker, `tc100-mdnsd`/`tc100-logfwd` uid 1002, `dmesg` clean,
-    Wi-Fi -64 dBm, day mode; `cpuprofile.cgi` gone as planned.
-  - **HTTPS switched on for the test only** (`HTTPS=1` appended, `https-server start`, then stopped and `boot.conf`
-    put back: md5 identical, the flash slots seq 235/236 without an `HTTPS` line): `tc100-httpsd -p 443 -b 80` as uid
-    1002 (`tc100net`); certificate made on first start (`https-cert.pem` 644, `https-key.pem` **600**); from the LAN:
-    `302` then Basic auth `401` through the proxy; TLS 1.2 `ECDHE-ECDSA-CHACHA20-POLY1305`, P-256 key; TLS 1.1 refused;
-    two requests on one connection (Keep-Alive); a fresh handshake ~0.27 s (5 new connections in 1.34 s).
-  - **CPU note:** 15 fresh TLS connections in a row took `tc100-httpsd` to 53 % CPU in `top`, and the capture dipped to
-    107 frames per 5 s (from 117) in that window, no failed picture, counters 0. A browser tab keeps one connection,
-    so this is the worst case (many new handshakes); a 5-min web UI session over HTTPS with the CPU profile is still
-    to read, as the entry says.
-  - **Safe recette bench on the same boot (16:29-16:41, bench of `upgrade-3.2`, no web password, no MQTT host):**
-    `PASS 19 FAIL 1 SKIP 56`, `GLOBAL config-unchanged` PASS, `dmesg-errors` PASS, `smash-illegal` 0,
-    `counters-stat` PASS, `onvif-no-auth` PASS (`NotAuthorized`), `web-431` PASS.
-    - `irq-sample` **PASS** with a viewer on both streams: irq +2952 for 2627 pictures (1.12). This settles the SD
-      trial's FAIL (1.31 with the main stream only) as the bench artefact suspected there.
-    - `ssh-netacl-maps` PASS (`1 of 1`: no ssh session open at that moment). The Dropbear re-exec note of the SD
-      trial stands: the bench should count the listener only.
-    - **The one FAIL, `B1-ONVIF pwd-file`: `user.pwd mode -rw-r-----`, a false failure of the bench.** 0640 root:1001
-      (`tc100svc`) is what `secret-modes.sh` gives it on purpose when the privilege drop is on (ONVIF reads it after
-      giving up root). **Bench to fix:** accept 0600, or 0640 with group 1001 when the drop is on.
-  - **2026-11-28 18:03-18:09, owner's web session over HTTPS (HTTPS switched on by the owner in Services at 17:48),
-    CPU sampled every 10 s on the camera for 5 min:** 8 windows with TLS clients (1-2 connections), `tc100-httpsd` at
-    0-3 % CPU (peak 3 %), RSS 1.8-1.9 MB, system idle 65 % on average, `tc100_rtsp` 10-15 %, capture steady at the
-    frame rate (50 per 5 s at 10 fps by day). **Light, as designed.** Chrome sent the owner back to `http://` from its
-    address history (the camera's redirect is relative `/index.html`): type the full `https://` address once.
-    During the session the owner saved `RTSP_SUBSTREAM=0` and `IDLE_FPS=0` on purpose (confirmed): the video server
-    restarted with `-s 0` (every RTSP path serves the main stream), counters `starts=2`, `exit3=0`.
-
-### UP32-KERNEL Kernel 6.6.0 -> 6.6.163, the 25 patches rebased (`[up-kernel]`) — `passed in 3.2.1 flash (2026-11-28/29)`
-- **What / notes:** [upgrade-3.2/kernel.md](upgrade-3.2/kernel.md) (patch by patch, config diff, `oipc.img` 1,814,552
-  bytes, 278,528 free in the 2 MiB slot). Reviewed: same patch content, only 0004 resolved by hand (6.6.0 behaviour).
-- **Switch:** none in the kernel; the way back is the flash kernel (power cycle).
-- **Test:** kernel.md "Camera test": `/proc/cmdline` with the full initrd size, `uname -r` = 6.6.163, video 1080p and 720p,
-  sub-stream, 3D-NR, audio in/out, Wi-Fi, USB, clean `dmesg`, encoder 24 h. **Also (review):** the Wi-Fi signal: compare
-  `iw dev wlan0 link` / `station dump` signal at the same place with the flash kernel (6.6.0) and this one: stable commit
-  0f6b8aed5d91 clamps the 8188F TX power index when the efuse is blank (0xFF), up to ~12 dB less on such a chip; and the
-  Wi-Fi start time (stable retries the firmware download up to 6 times; with patch 0004's retries a bad USB link is slow
-  and verbose rather than quick to fail).
-- **Pass:** all of the above, no oops, signal within a few dB of 6.6.0.
-
-### UP32-SIGN Signed update packages (Ed25519, `tc100-sigcheck`, `UPDATE_REQUIRE_SIG`) (`[up-sign]`) — `passed in 3.2.1 flash (2026-11-28/29)`
-- **What / notes:** [upgrade-3.2/sign.md](upgrade-3.2/sign.md). Reviewed: nothing reaches the flash before the checks;
-  review fixes in (a settings restore never adds keys nor changes the policy; usable-key count; no lock-out without
-  `sha256sum`).
-- **Switch:** `UPDATE_REQUIRE_SIG` in `boot.conf` (0 on this branch: unsigned accepted with a warning, bad signature
-  always refused).
-- **Test:** sign.md "Camera test" steps 1-5 with the read-only `update66.sh sigcheck DIR` on the SD-booted camera.
-- **Pass:** steps 1-5 as written. Before 3.2 final: the owner's public key in `v3/install/update-keys/`, default 1.
-
 ### UP32-FUZZ onvifd duration overflow fix, httpfront rebuilt (`[up-fuzz]`) — `to test` (SD, short)
 - **What / notes:** [upgrade-3.2/fuzz.md](upgrade-3.2/fuzz.md): 13 libFuzzer targets in CI; one bug found and fixed
   (`dur_s()` in `src/onvifd/onvifd.c`: `PT999999H` wrapped to a negative duration).
@@ -333,212 +80,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
 - **Pass:** each of these answers as on 3.0.2 (same profiles, stream plays, the subscription renews), no daemon restart
   in `/tmp/logs/onvif.log`.
 
-### UP32-BASE Base system: Buildroot 2025.02.20, Mbed TLS 3.6.7 (WebRTC port), musl 1.2.6 (`[up-base]`) — `passed in 3.2.1 flash (2026-11-28/29)`
-- **What / notes:** [upgrade-3.2/base.md](upgrade-3.2/base.md): BusyBox 1.37, Dropbear 2026.93, wpa_supplicant/hostapd
-  2.12, curl 8.23, the Bootlin toolchain of 2025.02; the WebRTC gateway ported to Mbed TLS 3.6 (aiortc interop green);
-  `stack.sqfs` 2,338,816 bytes (491,520 free). Reviewed: SRTP keys derived as before; a build-time check that every
-  program of the initramfs and the stack finds its libraries; BusyBox 1.37 `flashcp` always erases; an update cut after
-  the stack write keeps working (all 1,863 imported symbols exported by the old initramfs libraries).
-- **Switch:** none (one base system); the way back is a power cycle (flash firmware).
-- **Test:** base.md "Camera test": Wi-Fi join, rescue access point (hostapd), ssh (dropbear), web UI, live view WebRTC
-  in a browser and the HTML5 fallback, RTSP in Frigate, MQTT, ONVIF, two-way audio, the read-only update check, 48 h.
-- **Pass:** every step as on 3.0.2, no new error in `dmesg` or the logs.
-
-### UP32-PRIVDROP Network daemons without root (`[up-privdrop]`, `PRIVDROP`) — `passed in 3.2.1 flash (2026-11-28/29)`
-- **What / notes:** [upgrade-3.2/privdrop.md](upgrade-3.2/privdrop.md): `tc100-onvifd` and `tc100-whep` as `tc100svc`
-  (uid/gid 1001, may read `user.pwd` and `rtspserver.conf`, mode 640 group 1001 while PRIVDROP is on), `tc100-mdnsd`
-  and `tc100-logfwd` as `tc100net` (1002, no secret); `httpfront`, `tc100-mqttd`, `tc100_rtsp` keep root (CGIs, admin
-  commands, devices). Two review rounds: owner/group/mode kept by every writer (rwconf, rewrite_config, import,
-  all_password), onvifd keeps its last good config, `auth_closed` refuses every authenticated ONVIF call while
-  `user.pwd` cannot be read. Audits of 2026-11-27 (`[audit 3.2]`): with PRIVDROP on, `privdrop_harden`
-  (scripts/secret-modes.sh; autorun step 0c at boot, and every daemon start on the camera) makes `/tmp` and `/dev/shm`
-  root-only (0755) and turns on the kernel's link protection (`fs.protected_symlinks=1`, `protected_hardlinks=1`,
-  `protected_fifos=1`, `protected_regular=2`): a daemon that no longer runs as root can neither pre-create
-  `/tmp/upd66` / `/tmp/update66` (and swap what the web update runs or writes) nor plant `/tmp/update66.failed`,
-  `.staged`, `.sig` or `cfg-persist.lock`.
-- **Switch:** `PRIVDROP=0` in `boot.conf` (every daemon as root, secret files back to 600, `/tmp` left 1777 and the
-  link protection off), then a reboot.
-- **Test:** privdrop.md section 5: `ps -o user,comm` shows the four daemons under 1001/1002 (names only after an
-  initramfs with the users), and every function works: web UI incl. a settings save, backup and restore, live view
-  WebRTC, RTSP in Frigate, ONVIF discovery / stream / events, MQTT state and commands, mDNS name, log forwarding;
-  a volume or motion change from the web UI keeps ONVIF's profiles right (the rwconf owner fix); `PRIVDROP=0` brings root
-  back for all. `stat -c %a /tmp /dev/shm` gives `755 755` and `cat /proc/sys/fs/protected_symlinks
-  /proc/sys/fs/protected_regular` gives `1` and `2` (`1777`, `0 0` after a reboot with `PRIVDROP=0`); every service
-  starts and runs (nothing else needs to write `/tmp` as another user); a web update of the same package still goes
-  through (it uses `/tmp`); `grep step_0c /tmp/boot-trace.txt` finds the step.
-- **Pass:** all of the above.
-- **2026-11-28/29 (`3.2.1` flash on both `.24` and `.11`, Linux `6.6.163`, Buildroot `2025.02`, Mbed TLS `3.6.7`, `PRIVDROP=1`, Ed25519 key `b0b2065e` + `UPDATE_REQUIRE_SIG=1`):** both cameras flashed via signed web update and ran overnight (`IPCAM1` `11h25` continuous without reboot, `IPCAM2` `8h09` after one clean protective `net-guard` reboot at `02:17 UTC` following `902 s` LAN gateway loss, `boot-guard=0`); safe `recette.sh` `26 PASS / 0 FAIL` on both cameras (2026-11-29).
-
-### UP32-SD-ESSAI First SD gate attempt, 3.2.0-rc3 on IPCAM1 (one already running 3.0.2-rc8, trial mode) — 2026-11-28, `blocked`
-- **Setup:** `tc100-3.2.0-rc3-sd.zip` of the rc3 run, unzipped at the root of a blank FAT32 card plus an empty `ESSAI.txt`
-  (trial: nothing in the flash) and a `wifi.txt` (SSID/PASSWORD) since the card had no prior Wi-Fi state. Card put in
-  IPCAM1 (already on 3.0.2-rc8) while it was running, then a soft `reboot` over ssh to switch it to the SD kernel.
-- **Boot and Wi-Fi: PASS.** `uname -r` 6.6.163+, full `/proc/cmdline`, dropbear up (a one-off `config/authorized_keys`
-  with the tester's key was added to the card since the ESSAI card had none — no `RECETTE_PASS`, no stock-firmware
-  password involved), `httpfront` on :80, `wifi-applied.txt` on the card confirms the join. No oops/panic/stack-smashing
-  in `dmesg`. BusyBox 1.37.0, Buildroot 2025.02.20 as documented. USB host sees the Realtek Wi-Fi chip; ALSA sees the
-  `Ak AD/DA` card (not exercised further).
-- **PRIVDROP: as documented, partially exercised.** `PRIVDROP=1` by default. `tc100-mdnsd` runs as `tc100net` (1002),
-  `httpfront` and `tc100_rtsp` stay root, matching `boot.conf.dist`'s own comment (not a gap). `tc100-onvifd` and
-  `tc100-mqttd` are off by default (`onvif.conf`/`mqtt.conf` disabled): their own privilege drop was not exercised.
-- **Video: FAIL, blocks the SD gate.** `tc100_rtsp` runs but captures nothing (`STAT cap 0 enc 0 bytes 0` on every line;
-  `starts`/`cap_stall`/`exit3` climb together as the supervisor keeps restarting it, never recovering). `dmesg`:
-  `ak39-vi 8000000.video-input: Direct firmware load for anyka/isp.conf failed with error -2` / `ISP tuning not loaded
-  (-2), using defaults` on every open.
-  - **Root cause found:** this camera's own sensor tuning file (`isp.conf`, 69548 bytes, two 34774-byte day/night
-    sections as in `vendor-re-findings.md`) is real and intact — read-only mounted from the camera's own flash `vendor`
-    partition to check (`mount -t squashfs -o ro /dev/mtdblock6`, nothing written, unmounted after). The **SD ESSAI boot
-    never reads that flash partition**: it runs fully from the card, whose own `config/` only has the shipped `.dist`
-    defaults (no per-camera tuning file, nothing on an SD trial card can hold one since it isn't part of the zip).
-  - **Not a quick fix:** copying the camera's `isp.conf` straight into `/lib/firmware/anyka/isp.conf` on the running SD
-    system and restarting `tc100_rtsp` did **not** clear the error — the kernel still answered -2, so this build's
-    firmware loader has no direct-filesystem fallback active (or no mdev/udev firmware-request trigger in this
-    initramfs); dropping the file at the expected path is not enough on its own.
-  - **For the implementer:** either make the SD ESSAI boot mount the flash `vendor` partition read-only and point the
-    firmware search path at it (so a camera already on project firmware keeps its tuning on an SD trial, the way
-    `install66.sh` / `flashmode-prep.sh` already do for a flash boot), or carry the direct-fs firmware fallback /
-    mdev trigger so a file placed under `/lib/firmware/anyka/` is actually loaded. The `wifitest` stock-extraction
-    step (installed `isp_f23*mipi*.conf` to `config/`) does not apply here: a camera already on 3.0.x has no stock
-    firmware left to extract it from, so the SD ESSAI path needs its own way to carry an already-migrated camera's
-    tuning file.
-- **Network: two unexplained drops**, several minutes each, ping and ssh both unreachable, no reboot in between (uptime
-  kept counting across the first one: 21 min before, 35 min after). Not tied to a specific action on the tester's side;
-  may be the repeated capture-restart loop, may be the Wi-Fi chip under `ESSAI`/no-tuning conditions. Needs a serial
-  console capture to tell apart from a Wi-Fi driver issue.
-- **Not reached** (time cut short by the network drops and the video blocker): `UPDATE_REQUIRE_SIG` / signed-update
-  check, Wi-Fi signal dBm vs the flash 6.6.0 kernel, a 1 h soak, ONVIF/MQTT with their own user once enabled, rescue AP.
-- **State after the test:** nothing written to the flash (trial mode). The owner reverts by removing the card and power
-  cycling, back to 3.0.2-rc8. The card itself (config/, log/) now holds ESSAI-session artefacts (the tester's
-  `authorized_keys`, `wifi-applied.txt`) — harmless to reuse, best wiped before a stock-camera ESSAI run.
-- **Pass:** blocked until the ISP tuning / firmware-load gap above is fixed; nothing else here should gate it by itself.
-- **2026-11-28 follow-up (`[up32-sd-vendor]`, `to test`):** SD trial mode (`v3/autorun-linux66.sh` step 4a and
-  `v3/linux66-sd/rtsp-launch.sh`) now mounts the SPI flash `vendor` partition read-only at `/vendor` (controlled by
-  `SD_FLASH_VENDOR=1` in `config/boot.conf.dist`, `0` to disable), copies `/vendor/isp.conf` as a `0644` regular file
-  to `/lib/firmware/anyka/isp.conf` before `tc100_rtsp` starts, and logs the loaded size on `/dev/console`. Linux
-  6.6.163 has `CONFIG_FW_LOADER=y` direct filesystem loading (`fw_get_filesystem_firmware` -> `/lib/firmware/anyka/isp.conf`),
-  so if `-2` still appears on the next SD trial run, capture `ls -la /lib/firmware/anyka/isp.conf /vendor/isp.conf` and
-  `dmesg | grep -E 'ak39-vi|isp|firmware'` before concluding on firmware-loader fallback.
-- **2026-11-28 11:40, the network drops explained by the card's own logs (`log/important.log`, `log/reboot-history.log`,
-  `logs/boot-000N/`, copied on the tester's side before the card was rewritten) — `to fix` (owner asks the implementer):**
-  - **What happens:** from each SD boot, both `net-guard` and `wifi-rescue` decide the gateway is unreachable while the
-    camera is in fact on the LAN (ssh and ping from the LAN worked, and a `ping -c2 -W2 <gateway>` run by hand on the
-    camera at 09:07 got 0% loss). `net-guard` logs `gateway unreachable, reboot in 80 min if it stays so`, then
-    `no gateway for 9xx s: Wi-Fi reassociation`; `wifi-rescue` logs `access point TC100-CFDD up on channel 6 (no wifi
-    for 10 min)` about 10 min after boot or after the last return, takes `wlan0` for its access point (the station is
-    off: the camera leaves the LAN), then `access point down (station retry)` 15 min later, `Wi-Fi settings applied`,
-    `network back after 850-973 s`. Three full cycles on 28/11 (camera clock, UTC): AP up 09:16:51, 09:42:46, 10:08:40;
-    network back 09:33:39, 09:59:00, 10:25:19. That is the two "drops" of the SD gate entry above: not a Wi-Fi driver
-    fault, the rescue access point taking the radio on a false "no Wi-Fi" verdict. Left as is, `net-guard` would also
-    reboot the camera after 80 min.
-  - **Lead, not verified on the camera:** `scripts/wifi-rescue.sh` `_wr_gw` reads the gateway from `route -n` (BusyBox
-    `route` applet), `net-guard.sh` `_ng_gateway` from `/proc/net/route`; both then `ping -c 1 -W 3` it and check
-    `/sys/class/net/wlan0/carrier`. The scripts are the same as on `main`, where 3.0.2-rc8 never shows this, so the
-    difference is in the 3.2 base: BusyBox 1.37 applets/options (`route`, `ping -W`), the `carrier` value of rtl8xxxu on
-    6.6.163, or the rc3 "root-only `/tmp` with PRIVDROP" change touching the state files of these two watchers
-    (`/tmp/wifi-rescue/state`). To read on the next SD boot, within the first 10 min: `cat /sys/class/net/wlan0/carrier`,
-    `route -n`, `cat /proc/net/route`, `ping -c 1 -W 3 <gw>; echo $?`, `cat /tmp/wifi-rescue/state`, `ls -la /tmp/wifi-rescue`.
-  - **Workaround for a tester meanwhile:** none set by the tester (no setting changed on the card); the 10-min window
-    after each boot is enough for short checks.
-  - **Reboot history:** `reboot-history.log` lists two `UNEXPECTED (hardware watchdog, power loss or crash)` boots
-    (last alive at uptime 1256 s and 348 s, clock still 1970 = before NTP). Both match the owner's power cycles of the
-    session (adding `wifi.txt`, then the tester's key), so most likely power loss, not crashes; no oops in the kept `dmesg`.
-  - **Card rewritten with the `[up32-sd-vendor]` build (run 46133608677, sd.zip md5 06eee168e53de4e81fc55943614d0edf),**
-    301 files checked by md5 on the card, `ESSAI.txt`, the Wi-Fi settings and the tester's key kept. Note for testers:
-    `unzip -o` cannot replace files on a connected Mac folder where deleting is not allowed; copy in place (`cp -R`).
-- **2026-11-28 11:41, second SD trial boot with the `[up32-sd-vendor]` build (IPCAM1, uptime 1-2 min):**
-  - **`[up32-sd-vendor]`: PASS for the tuning load.** `/vendor/isp.conf` mounted from the flash (69548 bytes),
-    `/lib/firmware/anyka/isp.conf` 69548 bytes 0644, **no** `Direct firmware load ... failed` / `ISP tuning not loaded`
-    line in `dmesg` any more; sensor id 0xf23, MIPI 2 lanes, 3D-NR reference reserved. **Capture runs: `STAT cap 75-76`
-    per 5 s (15 fps), `cap_stall` 0, `exit3` 0, `starts` 1.** (So the earlier hand copy had failed for another reason;
-    the fix works as written.) `enc 0 bytes 0` only because no client plays: the LAN NVR is refused (`401` / `closed
-    after 2 s, 0 frames, no-transport`) since the SD card's `config/user.pwd` is not the flash one: expected in SD trial,
-    the encoder itself not yet seen running; to check with a client that has the card's password.
-  - **Network drops: cause confirmed on the camera (`to fix`).** All the ingredients work by hand: `carrier` 1,
-    `route -n` and `/proc/net/route` show the default route via the gateway on `wlan0`, `ping -c 1 -W 3 <gw>` returns 0.
-    But `/tmp/wifi-rescue/state` reads `ap=0 link_bad_s=120 link_good_s=0` (counting up from boot). In
-    `scripts/wifi-rescue.sh`, `STA` and `AP` both default to `wlan0` (line 31/33: rtl8xxxu has one interface), and
-    `_wr_gw` is `route -n | awk '$1 == "0.0.0.0" && $NF != "'"$AP"'" { print $2; exit }'`: the filter meant to skip the
-    access point's own route **drops the station's default route too** (same interface name), so `_wr_gw` is empty,
-    `wr_link_ok` fails every step, and after 10 min the rescue access point takes `wlan0`. Checked on the camera:
-    `AP=wlan0; route -n | awk ...` prints nothing. `net-guard`'s `gateway unreachable` lines then follow from the AP
-    holding the radio (its first one is ~40 s after each AP start). **Fix suggestion:** skip the AP filter when
-    `AP = STA` and the access point is not up (`wr_ap_up` false), or read the gateway like `net-guard` does
-    (`/proc/net/route`). Open question for the implementer: the script is the same on `main`, so why 3.0.2-rc8 on the
-    flash does not show it (is `wifi-rescue` started on a flash boot, or does `route -n` print a different last column
-    there?) — worth a `route -n` and `/tmp/wifi-rescue/state` read on a rc8 camera before fixing.
-- **Owner's requirement (2026-11-28): every fix found on the SD trial must work in BOTH boot modes, SD and flash.**
-  The SD trial only qualifies the build; the target is the flash. So each fix of this entry is done once for both
-  paths and checked on both:
-  - `[up32-sd-vendor]`: on a flash boot `/vendor` is already mounted by the flash user space, so the new SD step must
-    be a no-op there (no second mount, no error) and `/lib/firmware/anyka/isp.conf` must still come from `/vendor`.
-    Check after UP32-FLASH: `dmesg` without `ISP tuning not loaded`, `STAT cap` at the frame rate, the console line
-    `ISP tuning: /vendor/isp.conf (69548 bytes)`.
-  - `wifi-rescue` gateway filter (and `net-guard`): one fix for both modes, not an SD-only branch. Check on the SD
-    trial AND after UP32-FLASH: `/tmp/wifi-rescue/state` shows `link_good_s` counting up, no `access point ... up (no
-    wifi for 10 min)` and no `gateway unreachable` line in `important.log` over at least one hour on a working Wi-Fi;
-    and the rescue access point still comes up when the Wi-Fi is really gone (the feature must not be lost).
-  - Anything else changed for the SD path (autorun, rtsp-launch, card config handling) gets the same pair of checks.
-- **2026-11-28 follow-up (`[wifi-rescue-gw]`, `to test`):** fixed `scripts/wifi-rescue.sh` `_wr_gw()` once for both SD
-  and flash modes: when `AP == STA` (Linux 6.6 single `wlan0`), it returns empty while `wr_ap_up` and matches
-  `$NF == "$STA"` instead of filtering `$NF != "$AP"`. Switch: `WIFI_RESCUE=0` in `boot.conf` disables the rescue
-  watcher as before. Test & pass (SD trial and after UP32-FLASH): keep booted > 60 min with `WIFI_RESCUE=1`;
-  `/tmp/wifi-rescue/state` reads `ap=0 link_bad_s=0 link_good_s>=3600` with no rescue AP or `net-guard` outage, and
-  cutting Wi-Fi still brings up the rescue AP after 10 min. *(Same bug exists in `scripts/wifi-rescue.sh` on `main`
-  for any camera with `WIFI_RESCUE=1`.)*
-  - **2026-11-28 11:50, first reading on the SD trial (IPCAM1):** the fixed `scripts/wifi-rescue.sh` of `f49aaed`
-    (md5 62173ddf6963d9903efaf5f869745037) copied by hand onto the card over the rc3 one (kept as
-    `scripts/wifi-rescue.sh.rc3orig` on the card), the old watcher stopped at `link_bad_s=510`, 90 s before its
-    rescue access point, and restarted with `sh /mnt/scripts/wifi-rescue.sh run` (nothing restarted it by itself).
-    Right after: `ap=0 link_bad_s=0 link_good_s=30`; past the 10-min boot mark: `link_good_s=120`, no rescue AP line
-    and no `net-guard` line in `important.log`. **Early PASS on the SD**; still to do: the 60-min reading
-    (`link_good_s>=3600`), the real Wi-Fi cut (rescue AP after 10 min, by the owner), the CI build of `f49aaed` instead of
-    the hand copy, then the same on the flash (UP32-FLASH).
-  - **2026-11-28 12:46, the 60-min reading could not be taken:** the owner removed the card at 12:36 to update the flash
-    (state in RAM, gone). Evidence over the ~48 min the fixed script ran (11:48-12:36): the camera stayed reachable from
-    the LAN the whole time (ssh sessions at 11:50, 11:58, the safe bench 11:59-12:12, checks 12:15 and 12:18), where the
-    unfixed script had taken `wlan0` for its access point every ~26 min. Good sign, not the 60-min pass: on IPCAM1's flash
-    `WIFI_RESCUE=0`, so the pass is to be read on a camera with the rescue switched on (SD package default, or Services).
-    **Confirmed by the card's own logs** (read on the tester's Mac after the session): `log/important.log` has no
-    `wifi-rescue` and no `net-guard` line after the fix went in (10:48 UTC) until the card was removed (11:36 UTC), only
-    `Wi-Fi country: FR` at 10:57; before the fix it had an AP-up / net-guard pair every ~26 min. `logs/boot-0005/meta.txt`
-    (3.2.0-rc3, periodic save at 11:32 UTC, uptime 3162 s): about 43 min of the fixed watcher on record without an event.
-    `reboot-history.log`: the boot before ended `UNEXPECTED ... uptime 4844s` at 10:27 UTC = the owner's power cut to
-    swap the card's package (power loss, no crash).
-
-- **2026-11-28 12:15, recette bench (safe checks, the bench of this branch) on the SD trial of IPCAM1 (`[up32-sd-vendor]`
-  build, fixed `wifi-rescue.sh` copied by hand), no web password, no MQTT host:** `PASS 18 FAIL 3 SKIP 55`, 711 s.
-  `GLOBAL config-unchanged` PASS. The three FAIL read against `recette.log` and the rc8 runs:
-  - `AUDIT-1116-VENCIRQ irq-sample`: irq +1180 for 900 pictures in 60 s (ratio 1.31; rc8 on IPCAM1: +1448 for 1214, 1.19,
-    PASS). Same absolute surplus (~4-5 interrupts a second) on both: most likely the hardware JPEG pictures of the web
-    page (not in STAT, the bench says so), which weigh more when only the main stream is encoded (no client: `sub_enc +0`).
-    **Probable bench artefact**; to read again with a viewer on both streams before calling it a lost interrupt.
-  - `AUDIT-1116-NET ssh-netacl-maps`: `1 of 2 dropbear process(es)`. The listener (`dropbear -R -P ...`) maps
-    `libnetacl-musl.so`; the second process is a session started by the listener: **Dropbear 2026.93 re-executes
-    itself for each connection (`-2 8` on its command line)** and the preload is not carried into that re-exec. The LAN
-    filter acts at `accept` in the listener, so the camera still refuses outside addresses; **bench fixed in `3.2.0-rc5`
-    (`c_ssh_maps` skips `-2` session children)**, and worth one check that a refused address is still refused on 3.2.
-  - `B1-ONVIF pwd-file`: `user.pwd` mode `-rwxr-xr-x`. **SD only:** the card is FAT (`vfat ... fmask=0022`), it has no
-    Unix modes, so `secret-modes.sh` cannot make the secrets 600/640: on the SD trial every local user, the dropped
-    daemons included (`tc100net`, `tc100svc`), can read `user.pwd`, `wpa_supplicant.conf`, `mqtt.conf`. Note: `/mnt/sd`
-    cannot mount `fmask=0077` in SD mode because `/mnt` IS `/mnt/sd` and holds the executables/libs run by
-    `tc100svc`/`tc100net`; flash mode stores settings on tmpfs (`/mnt/config`) where `0600`/`0640` apply properly.
-    **Fixed in `3.2.0-rc5` (`c_pwd_file` checks `0640` group `1001` under `PRIVDROP=1`, `0600` under `PRIVDROP=0`, and
-    skips `vfat` SD trials).**
-  - SKIP: everything that needs the web password or an MQTT host; `onvif-no-auth` of the host part fails with no SOAP
-    answer on 8081 because ONVIF is off in the card's settings (on in the flash's: `autostart/onvif` in the slot).
-- **2026-11-28 12:18, update package check, read only (`[up-sign]`):** the `[up32-sd-vendor]` update tar unpacked in RAM,
-  `update66.sh sigcheck` -> `ok`, `/tmp/update66.sig` = `unsigned no signature (SHA256SUMS.sig) in the package`
-  (accepted: `UPDATE_REQUIRE_SIG=0`, no key in `v3/install/update-keys`), `SHA256SUMS` and md5 checked. The web upload
-  answers `sd_mode` on the SD trial, as designed; stale `"3.0"` wording updated in `update.cgi` and `update66.sh` for `3.2.0-rc5`.
-  Still to do with the owner: a package signed by his key, then a damaged one (refused), then `UPDATE_REQUIRE_SIG=1`.
-- **Other readings of the same boot (IPCAM1, SD trial, uptime 19-37 min):** load 1.0-1.3, ~17 MB available, `/tmp` 2 %;
-  `tc100_rtsp` 23 % CPU; main stream encoded at 15 fps (~570 kbit/s, `enc 75` per 5 s once a recording started),
-  recording to the card (`/mnt/DCIM`); picture right (colours, sharpness, 1080p, OSD with local time; a snapshot is on
-  the tester's side); Wi-Fi -59..-63 dBm, 0 % loss, 0 retries (`/tmp/wifi-roam`); `dmesg` clean (two harmless
-  warnings: `OF: reserved mem ... cma compatible matching fail`, wireless-extensions notice). Web server answers
-  (302 then Basic auth 401; `431` on a 5000-byte header); login itself left to the owner (`root` / `pass` on the SD).
-
-### UP32-ONBOARD The SD package must be plug and play for a new user (owner's request of 2026-11-28) — `to test (rc4)`
+### UP32-ONBOARD The SD package must be plug and play for a new user (owner's request of 2026-11-28) — `to test` (the 3.2.2 SD package; the trials of HW-ANYKA8 exercise it)
 - **Why:** on the SD trial of 28/11 the owner, who knows the camera, still needed several hand steps a new user would not
   find. The SD path must work out of the card, then the same on the flash (UP32-SD-ESSAI rule: SD and flash).
 - **Done in `3.2.0-rc4` (`[up32-rc4]`):**
@@ -560,87 +102,19 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
   rescue access point while the Wi-Fi works, the same ssh host key after a reboot.
 - **Pass:** the check above without any other hand step.
 
-### UP32-FLASH 3.2.0-rc5 written to the flash of ONE camera (owner's decision of 2026-11-27) — `to test` (ready from 3.0.2)
-- **What:** the web update `tc100-3.2.0-rc5-update.tar` of the CI artifact `tc100-3-release` of the rc5 run on
-  `upgrade-3.2` (same build as the SD test files). It writes `stack`, the kernel and the initramfs through `flashw`
-  (read back, md5); U-Boot, `boot`, `mac` and the U-Boot environment are not touched.
-- **Gate before flashing (a flashed kernel that does not boot never reaches the rescue initramfs, AGENTS.md):** the
-  same rc4/rc5 line booted from the SD card in RAM on that camera first (UP32-KERNEL boot checks `/proc/cmdline`
-  complete, `uname -r` 6.6.163, video 1080p and 720p, audio, Wi-Fi signal close to the flash kernel's, clean `dmesg`,
-  safe recette bench PASS, UP32-BASE + `UP32-ONBOARD`). Owner near the camera; the SD card in it
-  (the update saves each partition to the card first, `flashw -b`; no card = only with "install without a backup").
-- **Install:** web UI, Settings -> Update & backup, upload `tc100-3.2.0-rc5-update.tar`. The 3.0.2-rc8 updater of the camera installs it
-  (it ignores the new `SHA256SUMS`). Expected: version 3.2.0-rc5 after the reboot, settings kept.
-- **Switch:** none: the way back is a write of the previous package (below). Each partition is written only after the
-  owner confirms it at the time of the update (AGENTS.md: explicit agreement per partition write).
-- **Ways back:** (1) web update with `tc100-3.0.2-rc8-update.tar` (the 3.2 updater accepts an unsigned package at
-  `UPDATE_REQUIRE_SIG=0`, the default; 3.0.2 sets the secret files back to 600 at boot); (2) if the camera does not come
-  up: the 3.0.2-rc8 SD card with `tc100test/c66.img` (the SD kernel boots before the flash one), then Settings ->
-  Install to flash, or the partition backups of the card; (3) last resort, the full flash backup of the card.
-- **Pass:** the camera runs 48 h on the flash with the UP32 checks green, then the second camera.
-- **Settings carry-over on the browser update 3.0.2-rc8 -> 3.2 (owner, 2026-11-28: the flash version must get back ALL
-  the camera's settings):** read on IPCAM1 from the code of both branches and from the camera's own flash, nothing written.
-  - **Path:** the rc8 updater (`update66.sh` of `main`) writes `stack`, `kernel`, `initrd` only; `cfga`/`cfgb` (settings)
-    and `vendor` (sensor tuning) are not touched. 3.2 then restores the newest slot at boot. `cfg-persist` differs from
-    `main` by one line (`update-keys/` never removed by a slot's delete list): **same slot format**
-    (`TC1CFG <seq> <bytes> <md5>` + gzip'ed tar). The restore runs `gunzip | tar xf -`, which works with BusyBox 1.37
-    (its `tar` has **no `-z`**: checked on the camera, `tar: option: z`).
-  - **What IPCAM1's flash holds (slot `cfgb` seq 225, 19343 of 36864 bytes, `cfga` seq 224 the same 44 files):** Wi-Fi
-    (`wpa_supplicant.conf`), web password (`user.pwd`), `rtspserver.conf`, `rtsp.env` (with `RTSP_NIGHT_KBPS=900`),
-    `rtsp.codec`, `mqtt.conf`, `boot.conf`, `daynight.conf`, `motion.conf`, `sound_detection.conf`, `isp_tune.conf`,
-    `awb.state`, `dns.conf`, `hostname.conf`, `network.lease`, `authorized_keys`, `dropbear_ed25519_host_key`,
-    `whep-cert.pem`/`whep-key.pem`, `wifi_rescue.psk`, `autostart/onvif` (ONVIF switched on), the wizard/migration
-    markers, `log/*`. Every one of them except `overclock.state` has a reader in the 3.2 code; every `autostart/`
-    entry has its `controlscripts/` script except `cpu-scaler` (a leftover of the `overclock` branch test, missing on
-    `main` too: not a 3.2 regression, but it should be ignored quietly or cleaned by a migration).
-  - **PRIVDROP with 3.0 settings:** an absent `PRIVDROP` key = on (`privdrop_enabled`); `secret_modes_fix` runs after the
-    restore and gives `user.pwd`/`rtspserver.conf` mode 640 group `tc100svc`, the other secrets 600 root; `tc100-whep`
-    reads `whep-key.pem` before it drops root (`tc100_whep.c` line 912). So ONVIF and WebRTC should keep working with
-    the flash's 600 files. To confirm on the camera after UP32-FLASH (`ls -ln /mnt/config`, ONVIF and live view).
-  - **Manifest for the after-check:** md5, mode and path of the 44 files of the slot saved on the tester's side
-    (`ipcam1-flash-settings-manifest-rc8.txt`, not in the repo: it covers secret files). **Pass of the carry-over:** after
-    the browser update to 3.2 every file of the manifest is present in `/mnt/config` with the same md5 (modes may change
-    only as `secret-modes.sh` says), the camera on the same Wi-Fi, the same web password, Frigate (RTSP and its
-    credentials), MQTT, ONVIF, the night ceiling 900, the same ssh host key and authorized keys, the same WebRTC
-    certificate, and `/vendor/isp.conf` the same 69548 bytes.
-  - **Found on the way, fixed in `3.2.0-rc4` (`[up32-rc4]`):** `www/cgi-bin/supportbundle.cgi` ran `tar -czf`, which
-    BusyBox 1.37 refuses (`tar cf - . | gzip -9` used instead; audited runtime scripts — no other `tar` `-z` calls
-    outside host `v3/musl/build-musl.sh`). Still confirm the web UI's support bundle download on `3.2.0-rc4`.
-- **Also (owner, 2026-11-28):** the fixes qualified on the SD trial (UP32-SD-ESSAI: `[up32-sd-vendor]`, the
-  `wifi-rescue` gateway fix) are re-checked here on the flash, with the same commands as on the SD; a fix that works on
-  the SD only does not pass.
-
-- **2026-11-28 12:40, 3.2.0-rc4 written to the flash of IPCAM1 by the owner through the browser** (from 3.0.2-rc8 on the
-  flash, no SD card in the camera: "install without a backup"; update tar md5 a6708af528502caaa975b019e34eb8e5, build of
-  2d4e58d). Up again on its own in under 2 minutes, `/mnt/VERSION` 3.2.0-rc4, `uname -r` 6.6.163+, **same ssh host key**
-  (the tester's known_hosts of the rc8 flash accepted it).
-  - **Settings carry-over: PASS.** The 89 files of `/mnt/config` saved (md5 + mode) just before the update: 85 identical,
-    `boot.conf.dist` new (expected, it ships with the package), `log/boot-milestones.log` and `log/reboot-history.log`
-    grown (expected); none missing. `/vendor/isp.conf` md5 identical. Modes changed only as `secret-modes.sh` says:
-    `user.pwd` and `rtspserver.conf` 600 -> 640 group 1001 (`tc100svc`), `mqtt.conf`/`wpa_supplicant.conf` still 600
-    root. `rtsp.env` still has `RTSP_NIGHT_KBPS=900`.
-  - **Running, 2 min after boot:** `tc100_rtsp` counters 0, the LAN NVR connected again with the flash credentials
-    (`clients 2`), main and sub stream encoded (`cap/enc/sub_enc` 108-111 per 5 s); no `ISP tuning not loaded` in
-    `dmesg`, `/lib/firmware/anyka/isp.conf` 69548 bytes. PRIVDROP on (key absent from the 3.0 `boot.conf` = on):
-    `tc100-onvifd` uid 1001, `tc100-mdnsd` and `tc100-logfwd` uid 1002; `httpfront`, `tc100-mqttd`, `tc100_rtsp`,
-    `dropbear` root as designed; `/tmp` 0755. Wi-Fi -59 dBm, default route on `wlan0`. `dmesg` clean.
-  - **Answer to the `[wifi-rescue-gw]` open question:** this camera's flash `boot.conf` has `WIFI_RESCUE=0` (and no
-    `autostart` entry for it), while the SD package's default is on: that is why 3.0.2-rc8 on the flash never showed the
-    false rescue AP. The fix is therefore not exercised on this flash; to check it on the flash, switch the rescue on
-    (Services) and read `/tmp/wifi-rescue/state` for an hour.
-  - **Owner, 12:44: web login OK, Frigate OK, Home Assistant (MQTT) OK** on 3.2.0-rc4 from the flash.
-  - **Tester over ssh, 12:45 (no password used):** ONVIF answers on 8081 from the LAN (`GetSystemDateAndTime` returns
-    the camera time; the bench's `onvif-no-auth`: `GetDeviceInformation` without a token -> `NotAuthorized`, PASS),
-    served by `tc100-onvifd` as uid 1001; `tc100-mqttd` holds an ESTABLISHED connection to the broker on 1883;
-    `ntpd` running, clock right; `tc100-logfwd` forwards syslog to the LAN log host as uid 1002; `tc100_rtsp` (`-a 1`)
-    has the microphone open (`/dev/snd/pcmC0D0c` in its fds); day/night watcher running (day); `supportbundle.cgi` now
-    `tar cf - . | gzip -9` and that pipeline works on the camera's BusyBox; `httpfront` answers 431 to a 5000-byte
-    header. WebRTC (`tc100-whep`) starts on demand only (first offer from the page): to be seen by the owner's live view.
-    `/proc/asound/card0` shows only `id` on this kernel (no verbose procfs): the PCM state cannot be read there.
-  - **Safe recette bench on the flash** started 12:45 (camera folder `/tmp/recette-20261128-114518`): not read yet —
-    the tester's link to the Mac dropped before the reading; results stay in the camera's RAM until its next reboot.
-  - Still to do: ONVIF, WebRTC live view, a day/night
-    switch, 48 h on the flash (pass of UP32-FLASH), then IPCAM2.
+### WIFI-RESCUE-GW The rescue access point no longer takes `wlan0` on a working Wi-Fi (`[wifi-rescue-gw]`, from UP32-SD-ESSAI) — `to test` (one camera with `WIFI_RESCUE=1`)
+- **What:** `scripts/wifi-rescue.sh` `_wr_gw()`. With one `wlan0` for the station and the access point (rtl8xxxu on
+  6.6), the filter meant to skip the access point's route dropped the station's default route too: the watcher saw no
+  gateway, raised its rescue access point 10 min after each boot and took the camera off the LAN for ~15 min every
+  ~26 min (SD trial of 28/11; the same bug on any camera with `WIFI_RESCUE=1`). Fixed in every build since 3.2.0-rc4.
+  Early pass on the SD trial (28/11, ~48 min with the fixed script: no rescue access point, no `net-guard` line; the
+  details are in the archived UP32-SD-ESSAI entry). Not exercised on the flash: IPCAM1's settings have `WIFI_RESCUE=0`.
+- **Switch:** `WIFI_RESCUE=0` in `boot.conf` (the watcher off, as before).
+- **Test:** on a camera with the rescue on (Services, or `WIFI_RESCUE=1`), more than 60 min on a working Wi-Fi:
+  `cat /tmp/wifi-rescue/state` reads `ap=0 link_bad_s=0` and `link_good_s` of 3600 or more; no `access point ... up`
+  and no `gateway unreachable` line in `important.log`. Then the owner switches the Wi-Fi access point off: the rescue
+  access point comes up after 10 min, and the camera is back on the LAN once the Wi-Fi returns.
+- **Pass:** both parts.
 
 ### UP32-SBOM SBOM and CVE report in every build (`[up-sbom]`) — `CI only` (nothing on the camera)
 - **What / notes:** [upgrade-3.2/sbom.md](upgrade-3.2/sbom.md). `sbom.cdx.json`, `sbom.md`, `cve-report.md/.json` in the
@@ -652,7 +126,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
 
 ## Acceptance of the 3.0.2 final (`[recette]`)
 
-### RECETTE-BENCH Acceptance bench: the scriptable checks of the readiness, one command per camera (`[recette]`) — `to test` (tester, session 2, then each camera)
+### RECETTE-BENCH Acceptance bench: the scriptable checks of the readiness, one command per camera (`[recette]`) — `testing` (safe runs passed on both cameras on 3.2.1, 29/11; the run with the password, MQTT and `--disruptive --wifi` on 3.2.x is left)
 - **What:** `tests/camera/` is a test tool, never in a build (no squashfs, SD package, update tar or test pack takes it;
   `tests/test_recette.py` checks that). `recette.sh` runs on the camera (BusyBox ash, as root, detached, results in
   `/tmp/recette-<date>/`): one `RESULT <ID> <check> PASS|FAIL|SKIP <evidence>` line per check, for the scriptable steps
@@ -698,7 +172,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
     - `IPCAM1` (`.24`): **`PASS 26 / FAIL 0 / SKIP 50`** (`720 s`), `config-unchanged PASS`.
     - `IPCAM2` (`.11`, `RECETTE_FORK_WINDOW=60`): **`PASS 26 / FAIL 0 / SKIP 50`** (`184 s`), `config-unchanged PASS`.
 
-### SECRET-MODES The secret files of the settings folder are mode 600 (`[secmode]`, bench FAIL 1) — `testing` (steps 1-2 passed on both cameras on rc7 except ONVIF; steps 3-4 open)
+### SECRET-MODES The secret files of the settings folder are mode 600 (`[secmode]`, bench FAIL 1) — `testing` (steps 1-2 passed on both cameras on rc7 and on 3.2.1 (29/11) except the ONVIF login; steps 3-4 open)
 - **What:** `user.pwd`, `rtspserver.conf` (USERPASSWORD), `mqtt.conf` (MQTT_PASSWORD), `wpa_supplicant.conf` (Wi-Fi key),
   `telegram.conf` (bot token) and `notify.conf` (upload user:password) are written back by a restore or an old in-place
   write with the mode they had there (644, or 755 under umask 022). New writes were already 600 (`all_password`). Now one
@@ -729,8 +203,8 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
 ## Audit of 2026-11-16 (`[audit-1116]`): fixes waiting for the camera
 
 The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). Each fix was read by the reviewer agent
-(no blocker left). None of them ran on a camera yet. Test the kernel entry on the SD kernel first, one kernel change
-per flash write.
+(no blocker left). They are in every build since 3.0.2 (kernel patches 0024 and 0025 too) and run on both cameras,
+3.2.x from the flash since 28-29/11; what is left is the reading of each check. Closed entries: test-queue-archive.md.
 
 ### AUDIT-1116-KERNEL Kernel robustness fixes (patches 0001, 0005, 0006, 0007, 0008, 0014) — `to test`
 - **What:** the encoder IRQ arm/mask is balanced in every path (no IRQ masked for good after a SIGTERM during a wait),
@@ -854,65 +328,6 @@ per flash write.
   `irq_unlazy=1` that disappears with `=0` would mean a lost interrupt (the line is not the level it is taken for):
   fail, leave the switch at 0 and report.
 
-### AUDIT-1116-BOOT Boot counter saved at once after an unclean end — `closed 2026-11-27` (not tested: power pull and safe mode need the Mac + UART (owner's decision 2026-11-27); normal boots seen daily)
-- **What:** `boot-guard start` saves the counter synchronously when the previous run did not end with a requested
-  restart, or when the count is already >= 1. A crash at video start is now counted, and safe mode is reached on the
-  4th start. After a crash or power loss, the boot takes about 10 s longer.
-- **Switch:** `BOOT_GUARD=0` in `boot.conf` turns the whole guard off.
-- **Test:**
-  1. Pull the power, then check that the boot log shows the synchronous save and that `/mnt/config/.boot-guard` holds
-     the new count.
-  2. Make the video server crash at start 3 times in a row, for example with a broken `tc100_rtsp` from `try-rtsp.sh`.
-     The next start must be in safe mode (`/tmp/safemode`).
-  3. Reboot cleanly from the web UI. The boot time must be unchanged.
-- **Pass:** safe mode is reached after repeated early crashes, and a clean reboot is not slower.
-
-### AUDIT-1116-RECOVERY Rescue mode of the initramfs when `stack` is damaged (`[recovery]`) — `closed 2026-11-27` (steps 2-5 not tested: Mac + UART + SD session dropped (owner's decision 2026-11-27))
-- **What:** the initramfs boot script (`v3/S39tc100-linux66`, step 1a) checks the `stack` partition before using it:
-  squashfs magic, size against the partition, end of the image written (an update cut by a power loss leaves an
-  erased start or end), mount, start files readable, `flashmode-prep.sh`. When one fails:
-  1. an SD card that carries a user space (the 3.0 package) starts the camera in SD mode, as before;
-  2. else **rescue mode** (`v3/initrd-rescue`, `/etc/tc100/rescue` in the initramfs): Wi-Fi and password from the
-     settings slots `cfga`/`cfgb` (read-only; `wpa_supplicant.conf` of the card is tried in turn when the saved
-     network gives no link), and a telnet on port 23 for the private networks only (`tcpsvd` + address check, login
-     `root` with the camera password). No video, no web. `/etc/tc100/rescue help` and `images` give the command that
-     writes a user space back: `FLASHW_ALLOW=stack flashw -m <md5> stack <file>` (`flashw` is now in the initramfs).
-
-  Nothing is written to the flash by the initramfs; the write is the owner's. The same telnet opens when a user space
-  was started but neither the web interface (80), ssh nor telnet listens 5 minutes later (`rescue watch`); that one
-  writes no `/tmp/rescue-mode` and no login banner, and `web-guard.sh` closes it once the web interface is back.
-  Not done, and why: the backups of the web update (`tc100-3/backup/stack-*.bin`) cannot be started from the card
-  (the kernel has no loop device), they are images to write back by hand; no rescue access point (`hostapd` lives in
-  the `stack`, and `wpa_supplicant` is built without AP mode): with wrong saved Wi-Fi settings the way in is a
-  `wpa_supplicant.conf` on the SD card. No boot counter in the initramfs either (it would have to write the flash):
-  the watcher works within one boot, and a dead user space does not restart the camera.
-- **Switch:** `INITRD_RESCUE=0` in `boot.conf` (read from the settings slot when a check fails; a comment after the
-  value, quotes and leading blanks are accepted): the behaviour before this change. No rescue mode, no watcher, and
-  the two new checks do not count: a stack that mounts and whose `flashmode-prep.sh` succeeds is started. The way
-  back is then the 3.0 SD card.
-- **Needs:** the new initramfs (`c66rd.gz`). Its size limit (2,012,654 bytes) is checked by the build; two shell
-  scripts are added (15 KB of text, under 6 KB of xz), the headroom of the CI image is not measured yet.
-- **Test (nothing on the flash is damaged or written):** boot the SD kernel in RAM (`pack66/boot66b.sh`,
-  `tc100test/c66.img` + the new `c66rd.gz`), flash mode by `tc100test/flashmode` on the card.
-  1. Without any test file: normal start from the flash, no `[rescue]` line on the console, `/tmp/rescue-mode`
-     absent, boot time unchanged (the check reads three 4 KiB blocks), and 6 minutes later no `tcpsvd` in `ps`.
-  2. `tc100test/stackbad` holding the word `rescue`: the console shows `the user space of the flash cannot be used:
-     test file ...` then `[rescue] RESCUE MODE`; the camera joins the Wi-Fi with its usual address; `telnet <camera>`
-     from the LAN logs in as `root` with the camera password; `cat /tmp/rescue-mode`; `/etc/tc100/rescue images`
-     lists the backups of the card as `good` with the `flashw` line (do **not** run it); `ps` shows no `tc100_rtsp`
-     and no `httpfront`; `md5sum /dev/mtd*ro` before and after is the same for every partition.
-  3. `tc100test/stackbad` empty, card with the 3.0 package: the user space of the card starts (SD mode).
-  4. With `INITRD_RESCUE=0` saved in `boot.conf` (set it from a normal start, wait for the settings save), repeat 2:
-     `INITRD_RESCUE=0: no rescue mode` on the console, no `tcpsvd` on port 23.
-  5. Watcher: from a normal start, stop the web guard, the service watchdog, `httpfront` and `dropbear`, then run
-     `RS_WAIT=60 /etc/tc100/rescue watch /mnt/config/boot.conf`: the rescue telnet opens after a minute; a
-     connection from an address outside the private networks gets no prompt.
-  6. Remove `tc100test/stackbad` and `flashmode` afterwards.
-- **Pass:** 1 to 5 as described, and no partition changed. Only then flash the initramfs (owner's agreement).
-- **Owner's questions:** telnet (password in clear) as the rescue door, open as long as the rescue mode lasts, and
-  opened whatever `SECURITY_HARDENING_MODE` says, like the rescue telnet of `web-guard.sh`; a rescue access point in
-  the initramfs or not; a loop device in the kernel to start a backup from the card.
-
 ### AUDIT-1116-UPDATE Update safety: no restart during a write, atomic lock, backups — `to test`
 - **What:**
   - web reboot and shutdown, the button (3 s and longer) and the scheduled reboot are refused while a live update lock
@@ -946,20 +361,6 @@ per flash write.
      step with nothing written.
   3. A normal install must end with `c66.img.installed` and a boot from the flash.
 - **Pass:** all three.
-
-### AUDIT-1116-FLASHBOOT Does a camera installed by `stock-hook.sh` boot 3.0 from the flash? — `closed 2026-11-27` (no read: both cameras boot 3.0 from the flash every day (owner's decision 2026-11-27))
-- **Why:** the `flashboot` value written by `stock-hook.sh` is about 270 characters. AGENTS.md says this U-Boot reads
-  at most 256 characters per line. The hand-made camera uses the `flashargs` variable form instead. No test record
-  shows a hook-installed camera starting 3.0 from its flash.
-- **Test (read-only):**
-  1. On a camera installed by the hook, take the card out and power-cycle.
-  2. It must start 3.0 from the flash (hostname, `/proc/cmdline` with `flashroot=1`).
-- **If it fails:** the camera starts the stock firmware (`boot_normal`). The hook must then write `flashargs` and a
-  short `flashboot`. This is a U-Boot environment change, so it waits for the owner's agreement.
-- **2026-11-29 (owner's agreement):** read-only U-Boot `env` check confirmed `.24` (`flashboot=227`) and `.11`
-  (`flashargs=200`, `flashboot=61`) are both `< 256` chars; updated `v3/install/stock-hook.sh` to write `sdargs`,
-  `flashargs`, `flashload`, and short `sdboot`/`flashboot` (every raw and expanded command `< 256` chars, verified by
-  `tests/test_hwinventory.py::HWInventoryTest::test_stock_hook_uboot_vars_under_256`).
 
 ### AUDIT-1116-RTSP `tc100_rtsp`: monotonic timeouts, capture stall exit, UDP burst, audio gap, SETUP — `to test`
 - **What:**
@@ -1028,13 +429,6 @@ per flash write.
      `NET_LAN_ONLY=0` it must reach the prompt.
   8. `logread` must show no "WITHOUT the LAN filter".
 - **Pass:** all of the above. **Never lose ssh from the LAN:** if step 6 fails, set `NET_LAN_ONLY=0` and report.
-
-### AUDIT-1116-FTP Does the busybox `ftpd` of 3.0 check the password? — `owner`
-- **Why:** `controlscripts/ftp-server` runs `busybox ftpd -w /` under `tcpsvd`, with no chroot. The busybox fragment
-  does not name `FEATURE_FTPD_AUTHENTICATION`. FTP is off by default.
-- **Test:** turn FTP on and log in with a wrong password.
-- **Pass:** the login is refused. If it is accepted, keep FTP off and report: chroot it to the card and require the
-  password.
 
 ### B2B3-CONF Settings files read whole: buffers too small for boot.conf (`[b2b3-conf]`, audit 2026-11-24 B2/B3) — `to test`
 - **What:** `boot.conf.dist` is 23.7 KB. `tc100-supervisord` read it into 16 KB (`REC_WHEN` is at byte 16 461: a sound
@@ -1491,26 +885,6 @@ per flash write.
   restart; no blue gain near the cap (1536) at night; correct day colours next morning; `awb.state` has no night
   content.
 
-### MEMWATCH Memory watch: `memory.csv` to tell a kernel leak from benign growth (`[memwatch]`) — `closed 2026-11-27` (3-day criterion dropped (owner's decision 2026-11-27): flat over 9 h and 19 h, the files and the switch stay)
-
-- **What:** `scripts/memwatch.sh`, called by `health-snapshot.sh` every 5 minutes, writes `memory.csv` (26 columns from
-  `/proc/meminfo` and `/proc/vmstat`; kinds `boot` = baseline at 10 min of uptime, `sample`, `hourly`, `drop`) and, once
-  an hour, `memory-hourly.csv` (sockets, `df` of /tmp /mnt /var, open deleted files, threads, rtl8xxxu URBs, buddyinfo,
-  rtsp-h26x restarts). Next to `stability.csv`: `/mnt/sd/logs/` with a card (caps 2016 and 720 rows), else `/mnt/log/` in RAM
-  (caps 1008 rows, about 140 KB, and 168 rows, about 42 KB; lost at reboot). Reading guide and decision table:
-  `internals.md` "Memory watch". Measurement only, no kernel change.
-- **Switches:** `MEMWATCH=0` in `/mnt/config/boot.conf` = nothing new is read or written (default 1, read at every sample).
-  `MEMWATCH_DROP_HOUR=4` = a `drop` row, `sync; echo 3 > /proc/sys/vm/drop_caches; sleep 5`, a second `drop` row, once a day
-  at the first sample of 04:xx (default empty = off; re-reads files through the polled SPI driver, measurement runs only).
-- **Test:** 3 days or more on both cameras (one with a card, one without is the best mix; set `MEMWATCH_DROP_HOUR=4` on one
-  of them from day 2), then read `memory.csv` and apply the table. `top` (or `scripts/cpu-profile.sh 60`) before and after.
-- **Pass criteria:** both files exist, are written hourly and stay under their caps (`wc -l`, `ls -l`); no visible CPU cost
-  (`top` the same within noise, the script is a short burst every 5 min); the data is enough to apply the table
-  (`unaccounted` computable, `SUnreclaim`, `SReclaimable`, `Shmem`, `CmaFree` series without gaps). Verdict per camera:
-  slab leak, page leak, CMA leak, process leak or benign growth.
-- **Next step:** only if `SUnreclaim` grows linearly, an SD test kernel with `CONFIG_SLUB_DEBUG` (`/proc/slabinfo`,
-  `slabtop`) to name the cache. Otherwise close the item in a-faire B2.
-
 ### DN-FLAP Day held back after a quick day -> night round trip, vendor source (`[dn-flap]`) — `to test` (the .11 over 2+ evenings, the .24 at dawn and dusk)
 
 - **What:** `src/supervisord/supervisord.c` (`dn_flap_*`, `dn_switch`, `dn_step_vendor`) and, as the shell fallback,
@@ -1838,42 +1212,6 @@ per flash write.
   automatic white balance moves the colour every picture, and R1 now lets that rise to the 1600 kbit/s ceiling at
   10 fps); new binary with AWB-05 (default) 155 KB / 5 s (P 170 bytes, IDR 73 KB every 25).
 
-### T1-QP-BENCH Is the encoder's 0x4040 "tables" buffer its QP control buffer? Bench only (`[t1-qp]`) — `passed (2026-11-29)`
-- **What:** a bench program, `src/h265enc/qpbench.c` + `qpctl.h` (CI test pack `tc100test/qpbench`): `freeenc.h` at a
-  fixed QP from the ISP, three phases per run (vendor's values / one change / vendor's values), raw `.265` / `.264` files
-  and `run.csv` (size, QP and the core's status words per picture). `freeenc.h` gets a hook that only the bench defines
-  (`FE_BENCH_HOOK`). **Nothing is on by default and `tc100_rtsp` does not change** (same code without the hook).
-  Procedure, experiments E0-E6 and how to read them: [frontier/t1-qp-bench.md](frontier/t1-qp-bench.md).
-- **Switch / revert:** nothing to turn off: the bench only runs when started by hand, with `tc100_rtsp` stopped
-  (`controlscripts/rtsp-h26x stop`, then `start`). It stops at the first failed picture and writes the vendor's values back.
-- **Test:** E0 (`-x ctl`) first, then E1a `min=45`, E1b `max=28 -q 40`, E1c (`ctl` at QP 51 / 48 / 20 / 25), E2 `dq=0`,
-  E3 `map=+10`, E4 `map=intra` / `map=skip`, E5 `map=+15,top`; E6 (list bits) only if E3-E4 show nothing, one bit per run.
-  One experiment per run; note the exit status and `summary.txt` of each under this entry.
-- **Pass criteria (of the bench, not of the hypothesis):** E0 ends with exit 0 and `no change` on a still scene, its
-  three files decode without error (`ffmpeg -v error -i base1.265 -f null -`), and the video comes back after
-  `rtsp-h26x start`. The result wanted is the answer per experiment (`CHANGED` or not, the PNG pair for E5): a visible
-  top / bottom split in E5 confirms the per-block map; "no change" from E1 to E4 refutes it as things are (E6 or stop).
-- **Risk:** a hung core needs a reboot (exit 5); nothing touches the flash or the settings.
-- **Results (2026-11-29, build CI `46200296400` / `5cae85ca`, RAM-only `/tmp/qpbench` on `192.168.1.11` and `192.168.1.24`, all 28 runs `exit 0` with `0` failed pictures, both cameras restored cleanly via `rtsp-h26x start` -> `HEALTHY` and HTTPS `currentpic.cgi` `200 OK`):**
-  - **Bench & stream sanity:** `e0_ctl` returned `no change` on both cameras; `e0_freeze` (`-F -g 1 -n 15`) was bit-exact across all three phases (`test / baseline = 1.000`, `0.0 %` diff: `57839` B/IDR on `.11`, `61491` B/IDR on `.24`). Annex-B HEVC NAL check on `e0_ctl`, `e1a_min45`, `e1b_max28`, and `e2_dq0` matched exact frame counts (`VPS=2 SPS=2 PPS=2 IDR=2 TRAIL=48`, no unexpected NAL types).
-  - **Status words `0x40..0x6f` discovery (item T2):** word **`s4d` (`0x4d`)** is the exact sum of the 32,400 (`240x135`) 8x8 block QPs in 1920x1080 (`s4d / 32400` = exact mean block QP); word **`s47` (`0x47`)** counts skipped 8x8 blocks (`0` on IDR, reaching `32400` on high-QP P frames).
-  - **Summary (`mean IDR base1/test/base2` B | `mean P base1/test/base2` B | `s4d/32400` test):**
-    - `E0 ctl`: `.11` I `65454/69558/68899` (`x1.035`), P `11405/10314/12505` (`x0.863`) | `.24` I `64756/65491/67286` (`x0.992`), P `29848/12212/12130` (`x0.582`) — `no change` (Note: on `.24` the ISP AE settled during `base1`, making `base1` P frames larger across live-source runs; `s4d/32400` shows the exact hardware state).
-    - `E1a min=45`: `.11` I `53938/12275/57818` (`x0.220 CHANGED`), P `7587/875/10311` (`x0.098`) | `.24` I `63686/11898/59671` (`x0.193 CHANGED`), P `24476/482/13184` (`x0.026`). **`s4d = 1,458,000` (`45.00` exact) on every I and P of both cameras** (vs `~30.2` baseline). Byte 18 (`min`) is confirmed as the active block lower QP bound.
-    - `E1b max=28 -q 40`: `.11` I `33362/97176/34255` (`x2.874 CHANGED`), P `2074/12410/1292` (`x7.373 CHANGED`) | `.24` I `35782/110704/38282` (`x2.989 CHANGED`), P `3500/28511/1184` (`x12.174 CHANGED`). **`s4d = 907,200` (`28.00` exact) on every I and P of both cameras** (vs `~35.8` IDR / `~38.1` P baseline). Byte 19 (`max`) is confirmed as the active block upper QP bound.
-    - `E1c ctl` (`-n 25 -g 25` at QP `51 / 48 / 25 / 20`): **refutes a hard-coded `[25, 48]` core clamp — bytes 18–19 are what clamped it.** On both cameras: at `q51`, `s4d/32400 = 36.00` exact on IDR (vendor `max=36`) and `47.85–48.00` on P (vendor `max=48`), matching `q48` IDR (`36.00`) while `q48` P dropped slightly (`45.9`–`46.4`) via per-block adaptation; at `q20`, `s4d/32400 = 25.00` exact on every I and P (vendor `min=25`), vs `25.1` at `q25`.
-    - `E2 dq=0`: `.11` P `8116/10897/7149` (`x1.428 CHANGED`) | `.24` P `28376/10183/12591` (ISP settle in `base1`), **and on both `.11` and `.24`, `s4d/32400` locked to `32.00` exact on every I and P** (vs `29.9–30.7` in `base1`/`base2`). **Confirms the core's internal per-block QP adaptation (`QP_CTRL` bytes 0..19) is live and active.**
-    - `E3 map=+10`, `E4 map=intra` / `map=skip`, `E5 map=+15,top` / `map=skip,left`: all `no change` on `.11` and `.24` (`.24` `e4_skip` IDR triggered the `1.054` heuristic solely from `1.2 %` baseline closeness while `s4d/32400` stayed `30.55` vs `30.39/30.63` and P frames showed no skip collapse).
-  - **Conclusion (E0–E5):** `QP_CTRL` (bytes `0..19` of the `0x4040` buffer: `thr0..5`, `dq0..5`, `min`, `max`) is proven active and controls the core's per-block adaptation (`s4d` proves `[min, max]` and `dq` work down to exact 8x8 block QPs). Without a cmdlist enable bit, `QP_BY_MB` (`0x40..0x403f`) is not read.
-- **Results E6 (2026-11-29, `QP_BY_MB` activation via `libakv_encode.so` word `0x09` bits 24–27 on `192.168.1.11` and `192.168.1.24`, both cameras restored cleanly via `rtsp-h26x start` -> `HEALTHY` and HTTPS `200 OK`):**
-  - **List bits decoded from `libakv_encode.so` (`SliceParamToCmdRegsEnc1` / `AL_EncChannel_Encode`)**: word `0x09` mask `0x0f000000` (`sp_81..sp_84`, baseline `0x0c000000` with `sp_83=1, sp_84=1`): `sp_81` (`0x01000000`) = `RELATIVE_QP` (0=abs, 1=delta), `sp_82` (`0x02000000`) = `LOAD_QP` (enable map), `sp_83` (`0x04000000`) = `AUTO_QP`, `sp_84` (`0x08000000`) = cleared when `sp_82=1`. Hardware CTB map stride (`GetAllocSizeEP2`): **`32x32` CTBs (`60x34 = 2040`), `8` bytes per CTB (`unit=8`)**.
-  - `0x07000000` (`LOAD_QP | RELATIVE_QP | AUTO_QP`): overflowed (`> 518 KB` at frame 25/50, `exit 3`, self-recovered) — `AUTO_QP` (`sp_83=1`) conflicts with `LOAD_QP`.
-  - **`0x03000000` (`LOAD_QP | RELATIVE_QP`) + `map=+10`** (`exit 0`): `.11` I `61937/18206/62592` (`x0.292 CHANGED`), P `4154/575/4335` (`x0.135 CHANGED`) | `.24` I `60508/17661/58637` (`x0.296 CHANGED`), P `20626/626/8405` (`x0.043`). **`s4d/32400 = 42.00` exact** on every I and P of both cameras.
-  - **`0x02000000` (`LOAD_QP | ABSOLUTE_QP`) + `map=42`** (`exit 0`): `.11` I `61904/17900/63827` (`x0.285 CHANGED`), P `3322/691/3298` (`x0.209 CHANGED`) | `.24` I `60079/17715/59986` (`x0.295 CHANGED`), P `34060/995/10919`. **`s4d/32400 = 42.00` exact** on every I and P of both cameras (bypassing `QP_CTRL` IDR `max=36`).
-  - **`0x03000000` + `map=skip`** (`exit 0`): `.11` P `5156 -> 54.0 -> 5384` (`x0.010 CHANGED`), `.24` P `22783 -> 54.0 -> 13244`; **`s47 = 32,400` exact (100 % skipped 8x8 blocks)** and **54.0 B/frame** on all 48 test P frames of both cameras.
-  - **`0x03000000` + `map=intra`** (`exit 0`): `.11` P `3779 -> 59624 -> 4696` (`x14.07 CHANGED`), `.24` P `22060 -> 64607 -> 16064` (`x3.39 CHANGED`); **`s47 = 0` exact** on all test P frames, `s48` (~8.9–9.3k) matches IDR.
-  - **CTB geometry proof (`32x32` CTBs, `unit=8`):** `0x03000000` + `map=+15,top,unit=8` gave IDR `.11` `x0.412 CHANGED`, `.24` `x0.642 CHANGED`, and **`s4d/32400 = 39.56` exact** (`32 + 15 * 68 / 135 = 39.5556`) on every I and P of both cameras (vs `32.95` with `unit=1` covering only 1/8 of the buffer); frozen-source `map=+4,top,unit=8` (`-F -g 1 -n 10`) gave bit-exact IDR reduction (`58477 -> 42508 -> 58477` `x0.727` on `.11`, `59043 -> 42831 -> 59043` `x0.725` on `.24`) with **`s4d/32400 = 34.01` exact** (`32 + 4 * 68 / 135 = 34.0148`). `map=skip,left,unit=8` raised `s47` skip blocks from ~11–16k to `22,628` (`.11`) / `22,922` (`.24`) and cut P bytes by ~40–60 % cleanly. All completed `.265` streams passed Annex-B NAL count verification (`other={}`).
-
 ### T1-QP-SKIP Opt-in per-CTB static skip / +QP map in `tc100_rtsp` (`RTSP_QP_SKIP`, default `0`) — `to test`
 - **What:** wires the T1 E6 proof (`freeenc.h` word `0x09` `0x03000000` on HEVC P frames, `32x32` CTBs, `8`-byte stride)
   behind `RTSP_QP_SKIP=0` (off by default, documented in `v3/linux66-sd/rtsp-launch.sh`). When enabled (`1` = night
@@ -1890,24 +1228,6 @@ per flash write.
 - **Pass criteria:** no encoder errors, no ghosting or motion smearing on real motion or OSD clock, measurable night
   bitrate/quality headroom vs `RTSP_QP_SKIP=0`, host test `FreeEnc::test_qpmap_word9_and_ctb_layout` passing.
 
-### NATIVE-02 httpfront answers daynight, hw_state and health.cgi (`src/httpfront/poll.h`) — `passed (2026-11-29)`
-- **What:** with `HTTPFRONT_NATIVE=1` (the default since rc28), `httpfront` now also answers by itself, without httpd and `sh`, the polled reads: `GET /cgi-bin/state.cgi?cmd=daynight&format=json` (Settings -> Day/night, every 5 s), `GET /cgi-bin/action.cgi?cmd=hw_state&format=json` (Hardware page, every 2 s), and `GET /cgi-bin/health.cgi` (when `/tmp/health_snapshot.cache` is fresh within TTL). Same JSON as the CGI byte for byte, same Basic login (no or wrong login: httpd answers as before). Anything it cannot print exactly as the shell does goes to httpd and the CGI: no `format=json` in the query, a `%XX` / `+` in `cmd` or `format`, a number with a leading zero or too long in `/tmp/cam_ae`, a value ending in `=`; for `hw_state` also a missing `/tmp/csrf_token`, no `/tmp/log`, `/tmp/log/audit.log` over 64 KB (the CGI rotates it), a pid file that is not one number; for `health.cgi` also a missing, expired, or > 1536-byte `/tmp/health_snapshot.cache`. `daynight` reads the files at each request and writes nothing (the CGI keeps its answer 1 s in `/tmp/state-response-daynight-json.cache`). `hw_state` appends the same line as `audit_log` of `action.cgi` to `/tmp/log/audit.log` (`<epoch> cmd=hw_state ip=<client>`). Host tests: `tests/test_httpfront_poll.py` (CGI under busybox ash against the native route on twin trees).
-- **Switch / revert:** `HTTPFRONT_NATIVE=0` in `/mnt/config/boot.conf` (`TC100_NATIVE_STATUS=0` for `httpfront`), then restart the web server or reboot: every request goes to httpd and the CGIs again.
-- **Test (one camera, `U=root:PASSWORD`, `C=http://CAMERA`):**
-  1. Reference with `HTTPFRONT_NATIVE=0`: `time curl -s -u $U "$C/cgi-bin/state.cgi?cmd=daynight&format=json"` and `time curl -s -u $U "$C/cgi-bin/action.cgi?cmd=hw_state&format=json"`, 5 times each; note the times.
-  2. `HTTPFRONT_NATIVE=1`, web server restarted: the same 10 requests, note the times. `curl -si` once on each: `HTTP/1.0 200 OK`, `Content-Type: application/json`, a `Content-Length`.
-  3. Identical JSON: on the camera run the CGI itself, without httpfront, and compare with the native answer taken in the same second (repeat if the light or the sound level moved in between):
-     `REQUEST_METHOD=GET QUERY_STRING='cmd=daynight&format=json' STATE_RESPONSE_CACHE_BYPASS=1 sh /mnt/www/cgi-bin/state.cgi | sed '1,/^$/d' > /tmp/dn-cgi.json; curl -s -u $U "http://127.0.0.1/cgi-bin/state.cgi?cmd=daynight&format=json" > /tmp/dn-native.json; diff /tmp/dn-cgi.json /tmp/dn-native.json`
-     `REQUEST_METHOD=GET QUERY_STRING='cmd=hw_state&format=json' REMOTE_ADDR=127.0.0.1 sh /mnt/www/cgi-bin/action.cgi | sed '1,/^$/d' > /tmp/hw-cgi.json; curl -s -u $U "http://127.0.0.1/cgi-bin/action.cgi?cmd=hw_state&format=json" > /tmp/hw-native.json; diff /tmp/hw-cgi.json /tmp/hw-native.json`
-     By day and by night (IR-cut moved), with each `DAYNIGHT_SOURCE` the camera uses, with the sound detection on (a `sound_db` value) and off, button pressed and released.
-  4. 0 fork: `grep -E '^processes|^ctxt' /proc/stat` before and after 20 native requests of each kind sent from the Mac: `processes` rises by 1 per request (the child of `httpfront` for the connection), against about 10-30 per request with `HTTPFRONT_NATIVE=0`. `tail -3 /tmp/log/audit.log`: one `cmd=hw_state ip=<the Mac>` line per request, as before.
-  5. Fallback still works: `curl -si -u $U "$C/cgi-bin/state.cgi?cmd=daynight"` (answered by the CGI: `Content-type: text/plain`), `curl -s -u $U "$C/cgi-bin/state.cgi?cmd=fullconfig&format=json"` (the CGI's JSON), `curl -si "$C/cgi-bin/action.cgi?cmd=hw_state&format=json"` without login (`401`), Open Settings -> Day/night and the Hardware page for 2 min: live values move, no error in the browser console.
-- **Pass criteria:** native answers in < 50 ms each (reference: 0.5-2.5 s), 1 process per request (no `sh`, no httpd), `diff` empty in step 3 in every state tried, step 5 answers as before, pages unchanged. Any difference in step 3: note the two files and `HTTPFRONT_NATIVE=0`.
-- **2026-11-29 (`.24` and `.11`, `3.2.1` flash):**
-  - `.24`: `daynight` `200 OK` (`433 B`, `12.5 ms`, `Content-Type: application/json`, `diff=0 B`), `hw_state` `200 OK` (`123 B`, `20.0 ms`, `diff=0 B`), `health.cgi` `200 OK` (`943 B`, `13.0 ms`).
-  - `.11`: `daynight` `200 OK` (`431 B`, `13.6 ms`, `Content-Type: application/json`, `diff=0 B`), `hw_state` `200 OK` (`124 B`, `15.5 ms`, `diff=0 B`), `health.cgi` `200 OK` (`944 B`, `14.9 ms`).
-  - Both cameras also passed `T1B5-PARITY isp-tune-diff` (`400 B`, `0` diff) and `fullconfig-text` in `recette.sh`.
-
 ### VBR-QP-01 Configurable VBR quality QP (`RTSP_VBR_QP`, default 33) — `to test`
 - **What:** `src/h265enc/rc.h`, `freeenc.h`, and `src/tc100rtsp/tc100_rtsp.c` add `rc_set_vbr_qp()` / `RTSP_VBR_QP` (default `33` when VBR is enabled). Previously VBR used `qmin + 2 = 27`, keeping indoor scenes pinned near the 1600 kbit/s ceiling (acting like CBR).
 - **Switch / revert:** `RTSP_VBR_QP=0` in `/mnt/config/rtsp.env` followed by `controlscripts/rtsp-h26x restart` restores the previous `qmin + 2` (`27`) behaviour.
@@ -1915,18 +1235,6 @@ per flash write.
   1. Compare `RTSP_VBR_QP=30`, `33` (default), and `36` using `/tmp/logs/tc100_rtsp.log` (`STAT` kbit/s) and a snapshot/VLC check.
   2. Verify bitrate drops noticeably on a calm / covered-lens scene while staying crisp on motion under the configured ceiling.
 - **Pass criteria:** Calm scene bitrate drops below ceiling (~20-40%+ reduction) with acceptable visual quality at `33`.
-
-### KRN-02 Anyka OTG host: URB read after the giveback in `finish_request_epx` (`[kernel]`, kernel patch 0022) — `running 2026-11-14 on the .11 (build 4f43f3e): no oops / hang since boot; no specific trigger to test`
-- **What:** `0022-usb-host-anyka-do-not-read-the-URB-after-giveback.patch`: the pipe type is taken before `usb_hcd_giveback_urb()` (the completion runs inline and may free the URB), and the periodic deschedule is left when `ep->period` is 0 (the loop could spin with interrupts off). No other behaviour change; fixes the defect of patch 0003 listed in a-faire-implementeur.md (13/11, point 2).
-- **Switch / revert:** none at run time; revert = previous kernel (test from the SD card in RAM first, nothing in flash).
-- **Test:** boot the kernel from the SD card on one camera; Wi-Fi associates, RTSP stream for 30 min, `wifi-stall-watch.sh 60` shows the HCD counters moving as before (`bulk_out_nak`, `bulk_in_oldest_ms`), one `wpa_cli -i wlan0 reassociate` and one reboot test; `dmesg` without USB error, oops or soft lockup.
-- **Pass criteria:** same behaviour as rc43 (the fault itself is not reproducible on demand: review plus no regression).
-
-### HRTIMER-01 High-resolution timers and NO_HZ_IDLE (`[kernel]`) — `closed 2026-11-27` (passed by field: in every build since 14/11 without an incident (owner's decision 2026-11-27))
-
-- **What (`H4`/`H5`):** a kernel with `CONFIG_HIGH_RES_TIMERS=y` and `CONFIG_NO_HZ_IDLE=y` (the AK39 timer in patch 0001 declares `CLOCK_EVT_FEAT_ONESHOT`), and `src/tc100rtsp/tc100_rtsp.c` used `nanosleep()` in `pace_udp()` (works on both kernels; `pace_udp` and `RTSP_PACING_US` removed 2026-11-24, audit, CLEANUP-1124). Patch `0008` (`venc_soft_reset()`) was updated on 2026-11-14 from `usleep_range(100, 200)` to `usleep_range(1000, 2000)` so the hardware encoder soft-reset pulse stays 1–2 ms under `HIGH_RES_TIMERS=y` instead of shrinking to ~0.2 ms (and stays 1 jiffy under `HZ_PERIODIC`).
-- **Test kernel only (2026-11-13):** 9d37efe had put both options in the base `defconfig_cma`, so every CI kernel (the next RC too) carried a timer mode no camera had ever booted; the read-only review classed it brick-class for a flash (if the one-shot path of patch 0001 misbehaves, the tick dies before the initramfs: SD recovery only), with side effects to watch: exact `usleep_range` before `ispdrv_ae_work()` (exposure writes earlier in the frame; `venc_soft_reset` pulse fixed in 0008). The base config is back to `HZ_PERIODIC`; build the test kernel with the workflow input `test_hrtimers` (packages get `-testkernel` in their version, see the 2026-10 entry below).
-- **Test (SD kernel from a `test_hrtimers` run, nothing flashed):** Boot on SD (`boot66b.sh`), check `/proc/timer_list` shows `resolution: 1 nsecs` / `Event Handler: hrtimer_interrupt`, and run a 2 h H.265 soak (the `RTSP_PACING_US=200` step is void: the switch was removed 2026-11-24, audit); also check the picture for exposure flicker and the encoder after a reset (`vencreset`). Only after a pass, with the owner's agreement, move the two options into `defconfig_cma` as a change of its own.
 
 ### IDLE-MIC-01 Idle microphone DSP bypass & zero-fork MQTT/presence (`[opt]`) — `to test`
 
@@ -1937,99 +1245,6 @@ per flash write.
 - **Test:**
   1. With `sound-detection` active and no audio client listening, measure `tc100_rtsp` main-thread CPU (`scripts/cpu-profile.sh 30 threads`) vs baseline, verify sound alerts still trigger normally, then connect VLC audio / Web Listen / recording and confirm clean audio with no initial click or stale AGC gain.
   2. Check `/health` and `/diag` MQTT messages arrive normally with valid JSON and zero stale `sd_errors` / `presence_mode`.
-
-### WIFI-STALL-01 The ~8 s downstream stall of the .11: one evening to tell TX, RX, AP and scans apart (`[wifi]`) — `ROOT CAUSE FOUND 2026-11-14: TX A-MPDU (BlockAck) sessions; ampdu_tx=0 removes the stalls (results at the end)`
-
-- **Diagnosis (read-only Fable analysis of the rtl8xxxu / mac80211 sources of the CI kernel, 2026-11-13; key facts
-  checked):**
-  - **mac80211 power save is ruled out:** rtl8xxxu sets only `SIGNAL_DBM`, `HAS_RATE_CONTROL`, `SUPPORT_FAST_XMIT`,
-    `AMPDU_AGGREGATION` (no `SUPPORTS_PS`), no firmware LPS command is sent, `iw` shows `Power save: off`.
-  - **RX reorder buffer unlikely** (mac80211 timeout 100 ms; RX DMA aggregation of the 8188F is off); `ampdu_rx=0`
-    (WIFI-RXAGG below) stays a cheap control.
-  - **No user-space scan at -25 dBm:** `wifi-roam.sh` scans only below -75 dBm twice in a row; no bgscan / autoscan;
-    `wifi-quality.sh` = `iw station dump` + one ping a minute. Two stalls back to back (seq 54-69 then 71-80+) do not fit
-    a 60 s job.
-  - **Silent losses in the driver:** an RX URB that completes with an error is freed and never resubmitted (only a
-    `dev_dbg`, compiled out): the pool of 32 can shrink without a trace. The Anyka host controller (patch 0003) has a
-    bulk-OUT NAK limit of 16 and none on bulk-IN; a NAK timeout only counts and keeps the transfer pending, with no log.
-  - **No debug tools on the camera:** no debugfs, dynamic debug, usbmon, ftrace or tcpdump in the image.
-  - The "upstream has no stall" result (.11 -> gateway) was a separate 30 s run, not simultaneous with a stall: weak.
-- **Ranked hypotheses:** **H5 (new) the camera's TX side stalls** (8188F NAKs bulk-OUT, silent HCD retries, TX URBs run
-  out, mac80211 queues stop, echo replies released together: fits 0 % loss, the exact 0.5 s latency steps and the IRQ
-  collapse); **H3** USB RX stops (fits the IRQ drop, but the residual 14-35 IRQ/s and self-recovery argue against);
-  **H7 (new) receiver overload / CFO tracking at very strong signal** (the .11 read `level -13` dBm during a stall,
-  extremely strong for this chip; only the MCS 7 camera is affected); H1 AP buffering (needs the camera silent: back to
-  H5), H2 reorder buffer, H4 periodic job: unlikely.
-- **Evening plan (steps 1-3 read-only; 4-5 change a setting, RAM only, revert by reboot; `wifi-try.sh` does not exist
-  yet, so run 4-5 only with the owner able to power-cycle):**
-  1. **TX or RX (10 min):** on the camera, `ping -c 1200 192.168.1.1 > /tmp/up.txt &` and
-     `while :; do echo "$(date +%T) $(grep '^Icmp:' /proc/net/snmp | tail -1) rx=$(cat /sys/class/net/wlan0/statistics/rx_packets) irq=$(grep usb /proc/interrupts | awk '{print $2}')"; sleep 1; done > /tmp/s.txt`,
-     while the Mac runs `ping -i 0.5 192.168.1.11`. Take the positions of `InEchos` / `OutEchoReps` from the `Icmp:`
-     header line of `/proc/net/snmp`. During a stall: `InEchos` frozen = requests do not reach the camera (AP or RX:
-     H1/H3); `InEchos` and `OutEchoReps` still +2/s while the Mac sees nothing = **TX side (H5)**; `up.txt` stalling in the
-     same seconds = the whole link; `up.txt` clean = look at the AP.
-  2. **Is RX alive during the stall (same run):** add `timeout 2 iw dev wlan0 station dump | grep -E 'beacon rx|tx retries|tx failed'`
-     to the loop: `beacon rx` still rising ~10/s = radio and USB-IN alive (H3 out). Also `dmesg | grep -iE 'writeN retry|requeue urb|usb'`.
-  3. **Scans:** `iw event -t > /tmp/ev.txt &` during step 1; then one deliberate `wpa_cli -i wlan0 scan` while pinging,
-     to see what a scan looks like. No scan event at the stall times rules scans out.
-  4. `WIFI_QUALITY=0` for 30 min, repeat step 1 (stalls unchanged = H4 closed).
-  5. `echo 0 > /sys/module/rtl8xxxu/parameters/ampdu_rx && wpa_cli -i wlan0 reassociate` (drops the link a few seconds;
-     net-guard reassociates at 2 min, reboots at 15 min), repeat step 1 (WIFI-RXAGG).
-  6. Optional, decisive for the air side: macOS Wireless Diagnostics sniffer on channel 3 (2422 MHz) during a stall
-     (null-data PM=1 from the camera, AP retries without ACK, or no camera frames at all).
-  7. **H7:** move the .11 a few metres from the AP (or reduce its TX power with `tx_atten`, patch 0019) for 15 min and
-     repeat step 1.
-  - Also note whether the RTSP client was on TCP or UDP during the IRQ measurement of 2026-11-12: with UDP the IRQ drop
-    alone already shows that TX stopped.
-- **Step "counters" (test kernel, branch `wifi-counters`, `[wifi-counters]`; read-only, no behaviour change):** patches
-  `0020-wifi-rtl8xxxu-read-only-tx-rx-counters.patch` and `0021-usb-host-anyka-read-only-nak-counters.patch` merged to
-  main on 2026-11-14 (in rc43; read-only, `0444`): the regular rc kernel carries the counters, no separate test kernel needed.
-  - **Build:** GitHub Actions, workflow "Build Linux 6.6", Run workflow on branch `wifi-counters` (~12-19 min); artifact
-    `tc100-linux66-cma16-kernel`: `tc100test/c66.img` + `c66rd.gz`.
-  - **Boot (RAM only, nothing flashed):** copy both to the SD card (`tc100test/`), `pack66/boot66b.sh` as in the AGENTS.md
-    test loop; check `/proc/cmdline` has the full initrd size. A reboot without the card goes back to the flash firmware.
-  - **Run during stalls (on the .11):** `sh /mnt/sd/wifi-stall-watch.sh 600 > /tmp/stall.txt &` (copy
-    `scripts/wifi-stall-watch.sh` to the card; one line per second: `tx/s rx/s irq/s` and the counters; a missing counter
-    is skipped, so on another kernel only the first three show). Keep `ping -i 0.5 192.168.1.11` running from the Mac to
-    know the stall seconds; copy `/tmp/stall.txt` off afterwards.
-  - **Counters.** rtl8xxxu (`/sys/module/rtl8xxxu/parameters/`): `tx_urb_free` (free of 64 TX URBs now), `tx_urb_min`
-    (lowest since start), `txq_stops` / `txq_wakes` (all mac80211 queues stopped below 25 free / woken above 32),
-    `tx_urb_err` (TX URB completions with status != 0), `tx_last_ms` (ms since the last TX URB completion), `rx_urb_lost`
-    (RX URBs freed on error, never resubmitted; it also counts the URBs killed when the interface goes down),
-    `rx_urb_alive` (of 32, in flight or pending). Anyka HCD (`/sys/module/otg_hs/parameters/`): `bulk_out_nak`,
-    `bulk_in_nak` (NAK timeouts of bulk endpoints), `bulk_out_oldest_ms` / `bulk_in_oldest_ms` (age of the head pending bulk
-    transfer per direction, 0 = none; IN is only "time since the last received frame", since rtl8xxxu keeps RX URBs queued
-    permanently, so it is large on a quiet link and is not a fault; OUT is the one that shows a stuck transmit).
-    **Traps:** every interface down/up kills the anchored URBs, so `rx_urb_lost` rises by up to 32 and `tx_urb_err` by the
-    in-flight count: deltas across an interface restart are not stall evidence (also a reassociate that goes through
-    ifdown, or net-guard). `tx_last_ms` reads 0 until the first TX completion after the start; it keeps growing while
-    the interface is down (reset only at start), and a single sample taken exactly at an ifup can be huge or negative
-    (two reads of the stamp): ignore one odd sample, trust a value that grows second after second. A NAK timeout of an
-    interrupt endpoint (if the chip uses one) would also count in `bulk_*_nak`.
-    All `0444`; a value on the command line is refused (`-EPERM`), harmless.
-  - **Reading the patterns (compare a stall second with a normal second):**
-    - `tx_urb_free` near 0 (and `tx_urb_min` low), `txq_stops` rising, `tx_last_ms` growing = TX URBs stuck in the HCD
-      (submitted, never completed); then `bulk_out_oldest_ms` > 1000 says the HCD holds a transfer, and:
-    - `bulk_out_nak` rising in the same seconds = the 8188F NAKs bulk-OUT (adapter FIFO full or busy: the TX side of the
-      chip or its firmware is the one waiting; look at `irq/s` collapsing with it);
-    - `bulk_out_nak` flat with `bulk_out_oldest_ms` large = the HCD does not restart the transfer (IRQ / schedule problem in
-      patch 0003, no NAK timeout involved);
-    - `tx_urb_free` high (about 64, no `txq_stops` change) but `tx_last_ms` large and `tx/s` ~6 = mac80211 / the driver
-      does not submit (frames wait above the driver: queues, rate control, power-save-like holds); the HCD counters stay
-      quiet;
-    - `tx_urb_err` rising = URBs complete with an error (device or bus error), not a wait;
-    - `rx_urb_lost` rising or `rx_urb_alive` below 32 = RX pool shrinking (H3 side); `bulk_in_nak` rising with `rx/s` low
-      goes with it.
-    - `txq_stops` and `txq_wakes` both rising by the same amount, `tx_urb_free` back to ~64 right after = a short stall
-      the driver recovered from by itself; note the stall length in `tx_last_ms`.
-  - **Pass:** at least two stalls recorded with the counters; the pattern above tells where the transmit side waits (record
-    the lines around the stall under this entry). Nothing else is expected from this kernel; do not make it the default.
-- **Follow-up for the implementer (only after the evening, no fix is certain yet):** the read-only `0444` counters are
-  built (step "counters" above; still to add if wanted: the current crystal cap); a `rtl8xxxu.cfo_track` switch (0644, default on) for H7; requeue an RX URB on a
-  transient error instead of freeing it (default-off until soaked); `scripts/wifi-try.sh` as designed in
-  `audit-2026-11-06.md` before any remote parameter trial.
-- **Pass:** the evening separates H5 / H3 / H7 / H1 with one decisive observation; record the four lines of `s.txt`
-  around a stall and the step-1 verdict under this entry.
 
 ### MDNS-01 mDNS daemon: four correctness fixes after a read-only review (`[mdns]`) — `partly passed 2026-11-14 (rc43, Mac): names, browse and rate limit OK; iPhone / Windows / HA by the owner`
 - **Host update (2026-11-13 — three remaining limits resolved on host):**
@@ -2350,65 +1565,6 @@ per flash write.
   no extra 401 prompt.
 - **Pass:** (a)-(d) as above, `/tmp/log/httpfront.log` without new errors.
 
-### AWB-01 Why the ISP white balance goes blue on live statistics: live checks, then a fix (`[awb-fix]`) — `steps 1, 2, 4 done 2026-11-13 on both cameras; step 3 (paper, tungsten) not done, closed 2026-11-27` (the colours of today are accepted (owner's decision 2026-11-27); results at the end)
-
-- **Diagnosis (read-only Fable analysis of patch 0006 and the recorded data, 2026-11-13; key facts checked):**
-  - Every recorded `/tmp/cam_awb` line, on both cameras, by day and by night, fills **only bins 0 and 5** (bins 1-2
-    tiny, 3-4 zero): `1894122 1083 8 0 0 3502` (.24), `272604 30 1 0 0 233` (.11), `17306 8 8 0 0 4572`, ...
-    (`cam_awb` format: `cnt0..cnt9 ct rex=N bex=N u=N v=N`, field 11 = the kernel's colour-temperature index;
-    tc100_rtsp.c ~1143-1154). Colour temperatures: A=0, TL84=1, D50=2, D65=3, A_1=4, TL84_1=5, D50_1=6 (start: D65).
-  - With `awb_live=1` the arg-max picks bin 0 = illuminant **A** (tungsten): the A colour matrix and hue are applied in
-    daylight and the gains come from a small set of (probably warm, non-white) pixels: the "lavender walls" of R15-01.
-    Why bins 1-4 never fill is not established: region registers packed differently on the EV300 (`_set_awb_attr`),
-    overlapping regions with first-match priority, or statistics taken after the WB gains.
-  - The R12-09 dump means (203 / 183 / 80) show sums of 8-bit values in R, G, B order: a B/R swap is unlikely.
-  - Secondary: the compiled `_calc_awb_gain` (the second one; the first is under `#if 0`) truncates (`sum >> 8`, then
-    `max / (chan >> 8)`): blue over-driven by up to ~58 % on a small bin. Gains and the user-space extra gains
-    (`_awb_ex_ctrl`) are only updated when the current bin passes `total_cnt_thresh` (patch 0006 ~6956): otherwise both
-    freeze ("the software white balance changes little").
-  - With `awb_live=0` the algorithm reads words 1032-1071, which are not counts; if that block is leftover memory it can
-    differ per unit (possible reason for the .24 green). Nothing prints the ISP's r/g/b gains today.
-- **Switch:** `echo 0 > /sys/module/ak_isp/parameters/awb_live` (default) and `rm -f /mnt/config/awb.off`.
-- **Live checks (white paper or a white wall in view; one camera at a time, then the other):**
-  1. Baseline: `cat /sys/module/ak_isp/parameters/awb_live; cat /tmp/cam_awb; sleep 3; cat /tmp/cam_awb` (note
-     field 11).
-  2. **Statistics before or after the gains:** static scene, `awb_live=0`: note the bins, `touch /mnt/config/awb.off`,
-     wait ~10 s (rex / bex go back to 256), read `cam_awb` again, `rm /mnt/config/awb.off`. Bins changing by a large
-     factor = statistics after the gains; unchanged = before.
-  3. **A/B:** `echo 1 > /sys/module/ak_isp/parameters/awb_live`, read `cam_awb` every 2 s for 30 s in daylight, then
-     under a tungsten lamp; finish with `echo 0`. Field 11 going to 0 (or 5) under both lights with bins 1-4 near 0 =
-     the bin cause confirmed; rex / bex stuck at 128 or 1536 while u / v stay far from 0 = the frozen-gain cause; field
-     11 following the light with bins 2-3 filling by day = bin cause refuted (look at the gain arithmetic). Then
-     `dmesg | grep -i 'division by zero'` (the gain code divides by a bin count guarded only by the threshold).
-  4. **Fixed block per unit:** `dmesg | grep 'statistics DMA area'` on both cameras; if a dump of words 1032-1071 is
-     possible, compare .11 and .24 (different = leftover memory, the .24 green explained).
-  5. Paste the `cam_awb` lines of steps 1-3 under this entry (no secret in them) and say what the paper looked like.
-- **Fix (for the implementer, after these results; default off):** `ak_isp.awb_fix` (0644 bitmask, read per frame):
-  bit 0 exact gains (64-bit division on the un-shifted sums, zero-count guard); bit 1 keep the colour matrix / hue at
-  D65 and accept a bin only above N % of the frame; bit 2 apply `_awb_ex_ctrl` even below the threshold; bit 3 (only if
-  step 2 shows statistics after the gains) closed-loop gains. If bins 1-4 stay empty with sane regions, compare the
-  `_set_awb_attr` region packing with a stock register dump. For the .24, a mode with explicit fixed gains instead of
-  the 1032 block. tc100_rtsp: add the R/G/B sums and the kernel r/g/b gains to `/tmp/cam_awb` (already in the ioctl
-  struct). Test on both cameras (SD kernel): paper R/G/B within ±5 % under daylight and tungsten, field 11 follows the
-  light, no kernel message.
-
-### INST-01 SD install skips the per-partition backup only on a first install (`[fast-install-fix]`) — `closed 2026-11-27` (on the host tests; no real SD install (owner's decision 2026-11-27))
-
-- **What:** `v3/install/install66.sh` skipped the per-partition backup (`flashw -b`) whenever
-  `restore-stock.sh --check` passed. That check compares only the `boot` and `mac` areas, so reinstalling from the card
-  on a camera that already runs 3.0 from its flash overwrote its 3.0 vendor, stack, kernel and initrd with no copy
-  (found by the read-only Fable review of `8077ff1`, 2026-11-12). The skip now also requires no valid settings slot in
-  the flash (`cfg-persist saved` fails), i.e. a first install over the stock firmware. Not a brick path: every write is
-  still read back by `flashw`.
-- **Switch:** `INSTALL66_FORCE_PART_BACKUP=1` keeps forcing the backup in every case. To go back to the old behaviour,
-  revert the commit.
-- **Test:** (a) first install on a stock camera with a card holding a verified `flash-stock.bin`: the log shows
-  "skipping redundant per-partition read-back" and `tc100-3/backup/` gets no new partition files. (b) SD reinstall on a
-  camera already running 3.0 from its flash (`cfg-persist saved` prints a slot): no skip message, and
-  `tc100-3/backup/` holds the vendor, stack, kernel and initrd copies of the previous flash content. Both installs need
-  the owner's agreement per flash write.
-- **Pass:** (a) and (b) as above, both installs finish, the camera boots from its flash afterwards.
-
 ## Owner-confirmed current work (2026-11-10)
 
 These are the current owner-confirmed work items. The detailed switch-by-switch procedures stay in their existing entries.
@@ -2457,169 +1613,3 @@ These are the current owner-confirmed work items. The detailed switch-by-switch 
     restored (`md5sum OK`). (Reboot persistence & HA UI click stay optional.)
   - HTTPS Push-to-Talk (`upload_audio.cgi` with `X-CSRF-Token` and silent 3,200 B 8 kHz S16_LE mono PCM): `200 OK`
     (`OK`), `rtsp-h26x health` stayed `HEALTHY`.
-- **2026-11-25 12:15, day watch on both cameras in rc4 (09:35-11:15 UTC), tester:** `starts=1`, all other failure
-  counters 0, same video-server pid all the time, mode `day` (source `vendor`) without flap, MemAvailable flat
-  (17.3-17.9 MB). Details and the 30-minute table: [watch-2026-11-25-rc4-day.md](watch-2026-11-25-rc4-day.md). The
-  watch script's bit-rate columns were empty (wrong log), so no bit rate in this series. **For the implementer's
-  NIGHT-CEIL reads A and B** (see `a-faire-implementeur.md`): the tester runs B tonight on the camera that showed the
-  ceiling (IPCAM1) once the night bit rate has settled, and the sub-loop close line from `ced629f` is read in the
-  same pass once the rc5 build is installed (rc4 does not have it).
-- **2026-11-25 17:58, IPCAM1 (.24) updated to 3.0.2-rc6 by the tester at the owner's request (package md5
-  `5bae53d1bea38b45790e71d507a4791a`), same web update path run over ssh as for rc4** (`cmd=upload`: `{"ok":true,
-  "version":"3.0.2-rc6","current":"3.0.2-rc4"}`, then `cmd=install&nobackup=1`, no SD card). Clean boot after about
-  1 min 45 s: no `Failed power on`, `autorun_start` 14.2 s, `rtsp_launched` 27.0 s, `web_ready` 28.4 s,
-  `boot_complete` 54.4 s; counters 0; settings kept (`rtsp.env` md5 unchanged). `nightceil.csv` is written (in RAM,
-  no card) and shows the first day-to-night switch at 16:57 UTC: gain 11, 750 kbit/s main stream in the first 5 s.
-  IPCAM2 (.11) stays on rc4 tonight as the control. The night read B of the implementer is replaced by this file plus
-  `tc100_rtsp.log` (close reasons); both are read in the evening report.
-- **2026-11-25 18:30, evening report, first hour of the night (IPCAM1 on rc6, IPCAM2 on rc4), tester:**
-  - **Counters:** `starts=1`, all others 0 on both; IPCAM2 up 9 h 49 min without a video restart; MemAvailable flat
-    (17.2-18.1 MB on both). Day to night switch of IPCAM1 at about 16:57-17:02 UTC, no flap on either.
-  - **SUBSTREAM-LOOP, answered by the rc5 close line (IPCAM1):** the sub-stream client of a LAN host leaves five times
-    in 33 min after 187, 509, 356, 503 and 223 s, every time with `TEARDOWN received`: the **client** ends the
-    session itself, the camera does not drop it (no timeout, no send error on the sub stream). One earlier main-stream
-    client ended after 10 s with `send failed (errno=32)` (the peer vanished). The 127.0.0.1 `main no-transport`
-    lines are a local probe opening and closing at once. So the loop is on the client side (Frigate / go2rtc restart
-    of the ffmpeg input), not in `tc100_rtsp`; the owner reads the Frigate / go2rtc logs for the same minutes.
-  - **NIGHT-CEIL, too early to say:** IPCAM1 main stream 590-880 kbit/s in the first hour (STAT 5 s window, 10 fps,
-    7-11 KB per picture), well under the 1600 ceiling; gain still low (lumi 2274 line, exposure 2812). The ceiling began
-    at 22:28 yesterday, when the lights went out and the gain rose; the decisive part is after that hour tonight.
-    `nightceil.csv` held only the two switch rows at 18:30 (no periodic row yet): check at the next read that the
-    10-minute rows appear.
-- **2026-11-26 00:15, follow-up of the evening: no real night yet, NIGHT-CEIL not tested (IPCAM1 rc6, IPCAM2 rc4),
-  tester:** counters still 0 on both, MemAvailable flat (17.2-18.3 MB), no restart. `nightceil.csv` does write its
-  10-minute `sample` rows (the missing rows of the 18:30 note were only not due yet). IPCAM1 was in night mode only
-  from 16:57 to about 17:38 UTC (gain 9-11, main stream 780-1070 kbit/s, no ceiling); it then went back to day mode and
-  stayed there until 23:07 UTC with a dimly lit room, at maximum gain (exposure 2810 lines, gain index 75079, lumi
-  line 14389) and 80-130 kbit/s (still scene); brief peaks to 1.3-1.6 Mbit/s with motion. IPCAM2 stayed in day
-  mode too. The room was never dark, so the NIGHT-CEIL condition (dark room, gain rising, night mode entered by the
-  evening switch of a running server) did not occur. Next read: after the lights are off tonight, with the same two
-  files (`nightceil.csv`, STAT) plus the `daynight.log` lines of the switch.
-- **2026-11-26 00:20, NIGHT-CEIL read B, first dark night on rc6 (IPCAM1) with IPCAM2 on rc4 as control, tester
-  (lights off at about 00:10 Paris; the switch to night came at 23:12 UTC):**
-  - **IPCAM1 (rc6), as the implementer asked:** three reads of `cam_ae`, `cam_awb`, `isp_tune.status`, `nr3d`,
-    `nr3d_overflow` 15 s apart: exposure 2812 lines, gain term 3723 (stable), `nr3d=1`, `nr3d_overflow=0`, all tune
-    values 0. `nightceil.csv` row of the switch: main 1646 kbit/s in the first 5 s. STAT over 20 s before the
-    restart: 1850, 1650, 1630, 1510 kbit/s (mean about 1660, the 1600 ceiling again, at the very switch).
-  - **After `rtsp-h26x restart`** (same dark room, gain term 3691, same night parameter set lines, `starts=2`, other
-    counters 0): 1870, 1420, 1210, 1630, 1750, 1300, 1480, 1430 kbit/s (mean about 1500). So the rate is about the
-    same before and after the restart at the same gain: **no switch-only state; cause 1 of the implementer's analysis
-    (night noise at high gain fills the budget)** is what this read supports.
-  - **IPCAM2 (rc4) at the same time, same exposure but a lower gain term (2905):** 460-1050 kbit/s, mean about 800.
-    So the two cameras differ by gain (noise), not by the code path: the same build family, the same night entry.
-  - **Limits:** one night, one restart, a 90 s window per block, the light of the two scenes differs; the 1600 value is
-    also the configured main-stream rate (`kbps_set`), so a ceiling here means the rate control is at its target.
-  - **Next, for the implementer:** the rc6 night settings (`RTSP_NIGHT_VBR_QP_ADD`, `RTSP_NIGHT_KBPS`, both off by
-    default) are the candidate: the tester runs them on IPCAM1 only on the owner's word.
-- **2026-11-26 07:30, morning report, first full dark night (IPCAM1 on rc6, IPCAM2 on rc4), tester:** both cameras
-  entered night at 23:17 UTC and stayed there until about 06:05-07:00 UTC, no flap. Counters 0 on both
-  (`starts=2` on IPCAM1 only because of the tester's video restart of 00:15); IPCAM2 up 22 h 50 min on rc4. Memory
-  flat (17.0-17.4 MB) on both overnight.
-  - **IPCAM1 (rc6): ceiling the whole night.** 85 STAT readings between 23:20 and 06:30 UTC: mean 1552 kbit/s,
-    max 1878, and the 10-minute `nightceil.csv` samples sit flat at 1574-1609 kbit/s for hours at gain 14 (the
-    configured 1600): the rate control is saturated at its target all night, not drifting. At dawn the rate fell to
-    about 770-1250 kbit/s as gain dropped (11-13), with no restart.
-  - **IPCAM2 (rc4), same night:** mean 825 kbit/s, max 1276, never at 1600.
-  - So the night ceiling is a property of IPCAM1's scene and gain (noise filling the budget), present with and without
-    the evening switch of a running server (see the 00:20 read B), and it follows the light at dawn. The rc5/rc6 night
-    setting (`RTSP_NIGHT_VBR_QP_ADD`, `RTSP_NIGHT_KBPS`) is the candidate to try, on IPCAM1 only, on the owner's word.
-- **2026-11-26 07:50, IPCAM2 (.11) updated to 3.0.2-rc6 by the tester at the owner's request** (same package, md5
-  `5bae53d1bea38b45790e71d507a4791a`, same `update.cgi` path over ssh, `nobackup=1`, no SD card). Clean boot:
-  no `Failed power on`, `autorun_start` 11.6 s, `rtsp_launched` 24.7 s, `web_ready` 26.0 s, `boot_complete` 50.2 s;
-  counters 0; settings kept (`rtsp.env` md5 unchanged); `nightceil.csv` running. Basis for the decision: IPCAM1 had
-  run rc6 for 13 h with counters 0 (only the tester's restart), memory flat, one full night. Both cameras are on rc6
-  from here, so tonight's night is the first with the same build on both scenes.
-- **2026-11-26 10:10, NIGHT-CEIL-AUTO step 1 done on IPCAM1 (owner's go in chat): `RTSP_NIGHT_KBPS=900` added to
-  `rtsp.env`** (md5 before `94fb3ad3be4c`, after `181748783257`; copy of the old file kept in RAM on the camera), video
-  server restarted by day (`starts=3`, other counters 0). The running process holds `RTSP_NIGHT_KBPS=900`; no
-  `night setting` line by day, first switch row of `nightceil.csv` shows `kbps_set` 1600 and `night_kbps` 0 by day as
-  the protocol expects. IPCAM2 (rc6, unchanged) is the control. Steps 2 and 3 (evening switch, morning, snapshot) follow.
-- **2026-11-26 18:30, IPCAM2 (.11) on 3.0.2-rc7 (the owner installed it; the tester checked it, package md5
-  `4fe01132ee2234b8fd97aec3d1c7df06`):** clean boot, no `Failed power on`, `autorun_start` 12.3 s, `rtsp_launched`
-  25.6 s, `web_ready` 27.5 s, `boot_complete` 68.4 s (longer than the 50-54 s of the last boots, one reading);
-  counters 0; settings kept (`rtsp.env` md5 unchanged). **SECRET-MODES, first reading:** `user.pwd`,
-  `rtspserver.conf`, `mqtt.conf`, `wpa_supplicant.conf`, `telegram.conf`, `notify.conf` are `-rw-------`; the `.dist`
-  and `.bak-*` copies stay 644 (they hold no secret). **Owner, 18:29:** web login OK, MQTT OK, Frigate (RTSP) OK after the update
-  with the files at 600; ONVIF not read yet. IPCAM1 (.24) stays on rc6 until its NIGHT-CEIL night is read.
-
----
-Historical dated reports (2026-10-30 onward) were archived to [test-queue-archive.md](test-queue-archive.md).
-
-### 2026-11-26 23:45 NIGHT-CEIL-AUTO step 2 (IPCAM1 on rc6 with `RTSP_NIGHT_KBPS=900`, IPCAM2 on rc7 as control)
-- IPCAM1 switched to night at 21:29 (daynight.log `mode=night`), gain 14. `nightceil.csv`: switch row `kbps_set` 900, then 6 sample rows (10 min apart) with `main_kbps` 908-910 (mean 909.5), against 1552-1600 on previous nights at the same gain. STAT at 22:45: ~900 kbit/s (561045 bytes per 5 s window). So the 900 kbit/s ceiling is held.
-- No `md_enc` / motion line since the switch. Counters 0 (starts=3, unchanged by the night switch). `rtsp.env` unchanged (md5 prefix 181748783257).
-- The log line `night setting (night) ... 1600 -> 900` was not found in the files read (messages, daynight.log, tc100_rtsp.log): to look for in the morning in the log the other agent names; the CSV rows carry the proof.
-- IPCAM2 (control) stayed in day mode (room lit): 630-990 kbit/s, counters 0.
-- Step 3 (morning): back to 1600 by day, night snapshot for the owner to judge the picture.
-
-### 2026-11-27 07:30 NIGHT-CEIL-AUTO step 3 (first part: the night; the return to day is still to read)
-- IPCAM1 (rc6, `RTSP_NIGHT_KBPS=900`): night since 21:29, 50 `nightceil.csv` sample rows since the switch, `main_kbps` mean 909.9 (min 908, max 912), `kbps_set` 900 on every row, gain 12-14. IPCAM2 (rc7, control, `kbps_set` 1600, night since 22:55): mean 945, 226-1117 on the same period (its room is quieter). No `md_enc` line on either camera, counters 0 (IPCAM1 starts=3 as before the night).
-- At 07:30 both cameras were still in night mode: the return to day (`kbps_set` back to 1600 on IPCAM1) is not read yet, second reading planned later this morning.
-- Night snapshots of both cameras taken from the camera's JPEG cache (`currentpic.cache.jpg`), not from the H.264 stream: they show the sensor image, not the effect of the 900 kbit/s budget. To judge the softness of the picture at 900 the owner should look at a night recording of IPCAM1 in Frigate.
-- **2026-11-27 07:45, what the night settles for NIGHT-CEIL (reading of the main session, owner's go to conclude):**
-  - **Settled:** `RTSP_NIGHT_KBPS=900` is obeyed after a day -> night switch of a running server (`entered=switch`, the case that
-    sat at 1600 for a whole night before): 50 sample rows, `main_kbps` 908-912, `kbps_set` 900, gain 12-14, no `md_enc` event,
-    counters unchanged. The ceiling does what its comment says (budget a picture 11250 bytes at 10 fps).
-  - **Useful reference:** the control IPCAM2 (rc7, no ceiling, same night) ran at a mean 945 kbit/s (226-1117), so 900 on IPCAM1 is
-    about the rate a quiet camera uses by itself; the ceiling only cuts the noisy-room case.
-  - **Not settled (open):** (1) the picture at 900: the owner judges a night recording of IPCAM1 in Frigate (the JPEG snapshots do
-    not show the H.264 budget); (2) the return to 1600 by day (read at 09:15); (3) whether 900 becomes a default or stays an
-    opt-in: that follows (1); (4) the log line `night setting (night)` was not found, most likely lost to the 1 MB log rotation
-    (8-10 h kept), as on 25/11: the CSV rows carry the proof, a next night could copy the line out before the rotation.
-- **2026-11-27 08:15, OWNER'S VERDICT on NIGHT-CEIL (said in chat): 900 kbit/s at night is good (picture accepted).** IPCAM1 return to day read
-  at 08:10 Paris (07:10 camera clock): `nightceil.csv` switch row `bw=0`, `kbps_set` 1600, `night_kbps` 0, day rate 1122 kbit/s, no `md_enc`
-  line. So the NIGHT-CEIL-AUTO step 3 passes: ceiling held all night (mean ~910), day unchanged, no false motion, owner accepts the picture.
-  Left to the implementer: decide whether `RTSP_NIGHT_KBPS=900` becomes the default (the owner's picture verdict is for IPCAM1, whose
-  room fills the budget; IPCAM2 stays near 950 without it). The night files of IPCAM1 (csv, daynight.log, rtsp.env) are saved on the
-  tester's side before the rc7 flash.
-
-### 2026-11-27 08:50 RECETTE-BENCH Results, IPCAM1 (rc7, first boot of the day, `--disruptive --wifi`, `RECETTE_KILLS=10 RECETTE_WIFI_CYCLES=3`, no `RECETTE_PASS`, no MQTT)
-- Tester's machine, bench files of main (cb89be1 and after, no local patch). Summary: **PASS 29, FAIL 1, SKIP 46, runtime 1386 s.** The SKIPs are the manual
-  checks, the ones that need the web password / MQTT host, and the hourly ones (uptime under an hour after the rc7 flash).
-- Notable PASS: kill-loop 10/10 (first picture clean, exit3 unchanged), `counters-term` 10/10, `wlan-down-up` 3 cycles (each down under 1 s, association,
-  address and default route back), kernel dmesg clean, `smash-illegal` 0, GLOBAL `config-unchanged` PASS (rtsp.env md5 prefix 181748783257, the 900 ceiling kept).
-- **The one FAIL: W1-PRIVFILL pp-privacy** (cap 74 -> 49, enc 74 -> 49 per 5 s window, pp_ms 0 -> 1879). Read against recette.log: the "without privacy"
-  windows are 71 113 104 55 50 51, the first ones are the catch-up after the ten video restarts just before (113 and 104 are above the 10 fps of this
-  camera); the last three baseline windows (50-51), the windows under privacy (49 51 50 51 46 51) and after removal (50 51) are the same rate. **Bench
-  artefact of the baseline (catch-up after the kill loop), no frame lost**; the pp_ms cost (~1.9 s a window) is the known one (cb89be1).
-  Suggested bench fix for the implementer: wait for the cap to settle (or take the baseline's last 3 windows) after `kill-loop`.
-- State after the run: tc100_rtsp running (starts 31 counted by the bench, pic_fail 0, exit3 0), default route back on wlan0, no `/tmp/tc100_privacy`, day mode,
-  rtsp.env unchanged. Results files kept on the tester's side (res-24-disr).
-- **2026-11-27 08:55, IPCAM1 on rc7, owner's confirmation (in chat): "everything works" (web login, MQTT, Frigate with the secret files at 600).** Both
-  cameras are on 3.0.2-rc7 (version file read on each); no commit of the other agent after e1a5c28. ONVIF still not read on rc7 (owner does not report it).
-
-### 2026-11-27 11:40 3.0.2-rc8 installed on both cameras (build of 6785785, update tar md5 a8ae1b3bf9646dee3c7581a46683a8d8)
-- IPCAM1 (from rc7) and IPCAM2 (from rc7): update accepted (`version 3.0.2-rc8, current 3.0.2-rc7`), both rebooted, `/mnt/VERSION` 3.0.2-rc8, counters
-  `starts=1`, all 0, `user.pwd` mode 600, default route back. Settings kept: `rtsp.env` md5 prefixes unchanged (IPCAM1 181748783257 with its
-  `RTSP_NIGHT_KBPS=900` line, IPCAM2 bf72029f2d2f with **no** `RTSP_NIGHT_KBPS` line: NIGHT-KBPS-DEFAULT test condition met).
-- Plan for NIGHT-KBPS-DEFAULT: IPCAM2 evening switch (copy the `night setting (night)` line within the hour), night sample rows, morning return to 1600.
-
-### 2026-11-28 02:00 NIGHT-KBPS-DEFAULT evening/night reading (rc8 on both cameras, IPCAM2 without the key, IPCAM1 with its `RTSP_NIGHT_KBPS=900` line)
-- **IPCAM2 (key absent, the test):** night at 01:30 Paris (00:30 camera clock). The line **`night setting (night): main bit rate 1600 -> 900 kbit/s`** is in the log
-  (found in `tc100_rtsp.log.1`, the 1 MB log had rotated 15 min later: copied here). Switch row of `nightceil.csv`: `kbps_set` 900, `night_kbps` 900,
-  `main_kbps` 875 at gain 13. STAT after the switch: 668, 778, 695 kbit/s (quiet room, under the ceiling). No `md_enc` line, counters 0.
-- **IPCAM1 (key present):** night since 23:05 Paris. 12 `sample` rows since the switch: mean 898.8, 848-911, gain ~13 (as on 26-27/11). STAT 800-950. No `md_enc`, counters 0.
-  No `night setting` line found in its logs this time either (as on 26/11 with the key): the line seems tied to the default, to look at.
-- **Observation to read:** after the switch no new `sample` row was written in the 30-50 min that followed on either camera (IPCAM2 last row at the switch, IPCAM1 last
-  sample 00:04 camera clock, switch rows only on IPCAM2): the CSV may stop sampling at some point of the night (RAM file, no card); morning reading will tell.
-- Verdict at the morning reading (return to 1600 by day).
-
-### 2026-11-28 08:30 NIGHT-KBPS-DEFAULT morning reading (rc8)
-- **IPCAM2 (key absent, the test):** night 00:30-now (still night at 07:30 camera clock). 36 night `sample` rows: mean 784 kbit/s, 681-871, `kbps_set` 900, `night_kbps` 900,
-  gain 13; all under ~950. No `md_enc` line, counters 0. The default 900 is applied without the key. **Return to day not read yet** (its room is still dark): `night setting (day)` to read.
-- **IPCAM1 (key present):** night 22:05-07:25 (camera clock). 55 night `sample` rows: mean 902.6, 813-911. Return to day at 07:25: line `night setting (day): main bit rate 900 -> 1600 kbit/s`
-  in the log, switch row `kbps_set` 1600, `night_kbps` 0. No `md_enc`, counters 0. (First time the `(day)` line is read in a log.)
-- The sample cadence of `nightceil.csv` is irregular (IPCAM2: 36 rows in 7 h, gaps up to ~1 h), not a stop: noted for the implementer.
-- NIGHT-KBPS-DEFAULT: night part passes on IPCAM2; verdict once its return to 1600 by day is read.
-
-### 2026-11-28 09:35 NIGHT-KBPS-DEFAULT verdict (rc8)
-- **PASS.** IPCAM2 (key absent): night 00:30 -> 07:31 (camera clock), 36 night `sample` rows mean 784 kbit/s (681-871, ceiling 900 applied by default), the line
-  `night setting (night): main bit rate 1600 -> 900 kbit/s` copied at 02:00; return to day 07:31: switch row `kbps_set` 1600, `night_kbps` 0; no `md_enc`, counters 0.
-  The `night setting (day)` line was not found in the two log files (rotated again after ~1 h of STAT lines); the CSV carries it. IPCAM1 (key present) passed the same night
-  with the `(day)` line read. The rc8 default is validated on both cameras.
-
-### 2026-11-28 09:10 UP32 SD gate attempt, IPCAM1 (3.2.0-rc3 SD package, `ESSAI.txt` trial mode)
-- Card prepared on the tester's Mac (302 files, md5 identical to the zip, `c66.img` md5 c2607f51...). The card was inserted in IPCAM1 while it was running (card seen as
-  `mmcblk0`, not used, camera still on the flash kernel 6.6.0+, uptime 21 h), then a soft `reboot` over ssh. **Result: no answer to ping or ssh 20+ minutes after the
-  reboot** (the other camera answers). Owner informed: look at the LEDs, remove the card and power cycle to get back to the flash rc8. No flash write was possible
-  (trial mode). Cause not known yet: SD kernel hang, or no Wi-Fi association; a serial console log or the card's `tc100-3/STATUS.txt` would tell.
