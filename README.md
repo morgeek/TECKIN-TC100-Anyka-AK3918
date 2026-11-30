@@ -147,6 +147,11 @@ it does not know**: try such a camera in trial mode from the card, or send its h
 (3.2.2, [issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18)), after two manual steps that the
 3.2.3-rc2 test build does by itself. It is not yet accepted for an install to the flash.
 
+**Test your camera:** the trial from the card writes a compatibility report (one verdict per function), and the web
+page *Hardware -> Compatibility check* guides you through what it cannot see or hear (LEDs, IR-cut filter, speaker,
+button). Send it with the *Hardware compatibility report* form. Tested cameras and how to test:
+[docs/compatibility.md](docs/compatibility.md).
+
 ---
 
 ## Getting help

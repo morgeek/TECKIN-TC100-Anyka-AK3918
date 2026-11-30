@@ -8,6 +8,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Compatibility check of the TC100 family (TC100, TS100 and cameras with the same board):**
+  `v3/install/compat-check.sh` (read only) writes `tc100-3/compat-report.txt`, one line per function with `OK`,
+  `CHECK` or `FAIL` and a verdict: board profile, SoC, sensor (id, reset), sensor tuning (md5 of the tested file,
+  `ISP_MD5` in the board profile), picture (pictures per 5 s window), Wi-Fi, microphone, card, and whether the
+  installer knows the U-Boot. The SD trial runs it a minute after the trial report and appends it there. The web
+  page *Hardware -> Compatibility check* walks a person through the blue and red LEDs, the IR LEDs, the IR-cut filter,
+  the speaker, the button and the microphone (yes / no / none / skip), then makes the report again
+  (`cgi-bin/compat.cgi`, POSTs with the CSRF token). GitHub issue form *Hardware compatibility report*,
+  `docs/compatibility.md` (how to test, tested cameras), `tests/test_compat_check.py`; test-queue `HW-COMPAT`.
 - **`v3/install/gpio-check.sh` (issue #18, TS100):** run by hand, reports which GPIOs a camera of the TC100 family
   really uses: the GPIO and pin-share registers read from `/dev/mem` (read only), the pin of the reset button
   (pressed during 15 s), then each output of the TC100 map (LEDs, IR LEDs, IR-cut, speaker) off and on and put back,

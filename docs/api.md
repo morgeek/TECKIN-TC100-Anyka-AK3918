@@ -2446,6 +2446,14 @@ Raw counters for the dashboard graphs (polled every 5 s by the page, which turns
 (`application/json`): `{"up":s,"load":"x","cpu":[7 /proc/stat counters],"mem":[total_kB,available_kB],"iface":"wlan0","net":[rx_bytes,tx_bytes],"wifi":[quality,dBm],"rtsp_clients":N,"sd_health":"state"}`;
 the `wifi` entries are `null` when unknown. No parameters, no CSRF.
 
+### GET /cgi-bin/compat.cgi · POST ?cmd=save · POST ?cmd=run
+
+Compatibility report of a camera of the TC100 family (`v3/install/compat-check.sh`): `GET` returns the last report as
+`text/plain` (`verdict=...` then one line per function, `OK` / `CHECK` / `FAIL`). `POST ?cmd=save&blue_led=&red_led=&
+ir_leds=&ir_cut=&speaker=&button=&mic_live=` (each `yes`, `no`, `none` or `skip`) keeps the answers of the guided check
+(`tc100-3/compat-manual.txt` on the card, `/tmp` without one), JSON. `POST ?cmd=run` runs the checks again (about 10 s)
+and returns the new report. Both POSTs need the CSRF token. Nothing is written to the flash.
+
 ### GET /cgi-bin/inventory.cgi[?full=1]
 
 Read-only hardware inventory of the camera (made at each start by `v3/install/inventory.sh`) and the board profile it

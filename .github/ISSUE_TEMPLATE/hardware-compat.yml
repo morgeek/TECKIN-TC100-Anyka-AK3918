@@ -1,0 +1,53 @@
+name: Hardware compatibility report
+description: Send the compatibility report of a camera of the TC100 family (TECKIN TC100, TS100 or a camera with the same board), made by the SD trial.
+title: "Compatibility: <model> - <verdict>"
+labels: ["hardware-compat"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! The report says, function by function, what works on your camera with this firmware.
+        1. Copy `tc100-<version>-sd.zip` from the [releases](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases)
+           to the root of a FAT32 card, add an empty file `ESSAI.txt` (trial mode: the firmware runs from the card,
+           the original firmware stays in the flash), and fill in `wifi.txt` at the root of the card with your Wi-Fi.
+        2. Start the camera with the card, then open its web page (`root` / `pass`): **Hardware -> Compatibility check ->
+           Start the guided check**. Each step tries one part (LEDs, infrared LEDs, IR-cut filter, speaker, button,
+           microphone) and asks what you saw or heard.
+        3. Paste the report below (button *Copy the report*), or attach `tc100-3/compat-report.txt` from the card.
+        The report holds no MAC address, Wi-Fi name, password or IP address. Check it before posting anyway.
+  - type: textarea
+    id: report
+    attributes:
+      label: compat-report.txt
+      description: The whole report, starting with the verdict line.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: The label under the camera (brand, model, date or FCC ID). Fixed lens or pan/tilt?
+      placeholder: "TECKIN TS100, fixed lens, 2021"
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How the firmware ran
+      options:
+        - SD trial (ESSAI.txt), original firmware still in the flash
+        - Installed to the flash
+    validations:
+      required: true
+  - type: textarea
+    id: inventory
+    attributes:
+      label: tc100-inventory.txt (if the card has it)
+      description: Written at the root of the card when the original firmware first ran the card. It adds the U-Boot fingerprint.
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What did not work, any step you had to do by hand, the colours of the picture by day and at night.

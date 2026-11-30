@@ -52,8 +52,8 @@ cp "$S/stack.sqfs" "$S/stack.sqfs.md5" "$C/tc100-3/"
 cp "$REPO/v3/install/README-SD.txt" "$C/README-3.0.txt"
 cp "$REPO/v3/install/LISEZ-MOI.txt" "$C/00-LISEZ-MOI-READ-ME.txt"	# first in the listing: card layout, LEDs, address
 cp "$REPO/v3/install/wifi.txt.dist" "$C/wifi.txt"
-printf '%s\n' "Rename this file to ESSAI.txt to try 3.2 from the SD card without writing to flash." \
-	"Renommer en ESSAI.txt pour essayer 3.2 depuis la carte SD sans ecrire en flash." > "$C/ESSAI.txt.example"
+printf '%s\n' "Rename this file to ESSAI.txt to try 3.2 from the SD card without installing it: the original firmware stays in the flash, only the boot settings change (saved to tc100-3/backup first)." \
+	"Renommer en ESSAI.txt pour essayer 3.2 depuis la carte SD sans l'installer : le firmware d'origine reste en flash, seuls les reglages de demarrage changent (sauvegardes d'abord dans tc100-3/backup)." > "$C/ESSAI.txt.example"
 chmod 755 "$C/wifitest/wifi_test.sh" "$C/tc100-3/envtool"
 rm -f "$OUT/tc100-$VER-sd.zip"; mkzip "$C" "$OUT/tc100-$VER-sd.zip"
 
