@@ -1,4 +1,4 @@
-# TECKIN TC100 — free firmware
+# TECKIN TC100/TS100 (outdoor version) — free firmware
 
 Free, local-only firmware (Linux 6.6 LTS) for the **TECKIN TC100 / TECKIN Click / TS100 (in progress)** indoor camera. It replaces the cloud
 app with a camera that lives on your own network: a video stream for Frigate or any recorder, a live view in the browser,
