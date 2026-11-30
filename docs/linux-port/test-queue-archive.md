@@ -1962,7 +1962,7 @@ Clients RTSP principaux (hevc 1080p, TCP, `ffmpeg -c copy -f null`) depuis la VM
     Boot 0023 = first rc11 boot (kernel from the card), 0024 = rc11 flash boot (`why=shutdown: net-guard: no network for 903 s, reboot (#1)`: the guard rebooted it, which did not help),
     0025, 0026 rc11, 0027 = rc12 flash boot. The older boot logs are rotated (no `dmesg.log`), so the first bad boot is unknown; the soak log shows Wi-Fi fine (`wifi -30..-41` dBm) until 09:33 UTC on rc10, and
     the failure starts with the first reboot after it. All the reboots in between were warm (`reboot`, `update66.sh` restart, U-Boot-prompt boots).
-  - **Fix found: a power cut** (the owner unplugged the camera): `wlan0` associated at 15 s (`associate with xx:xx:xx:xx:xx:xx (try 1/3)`), 192.168.77.11 pings in 4-6 ms, HTTP 302, Frigate connected again
+  - **Fix found: a power cut** (the owner unplugged the camera): `wlan0` associated at 15 s (`associate with <access point> (try 1/3)`), 192.168.77.11 pings in 4-6 ms, HTTP 302, Frigate connected again
     (`clients 1`). So a warm reboot can leave the chip in a state where the driver cannot power it on, and it stays so across warm reboots.
   - Ideas for the implementer (not tested): power-cycle the Wi-Fi chip or its USB port by GPIO before the probe (and in `wifi-rescue`), re-probe on `-16` (unbind / bind of `1-1:1.0`, or `usb reset`),
     retry the probe a few times at boot, and make `net-guard` do this instead of only rebooting (a warm reboot proved useless here). Whether the chip's rail is under software control on the TC100 is for the
@@ -4521,7 +4521,7 @@ mélange des trames TCP. Points à observer pendant l'essai :
   nuits du 05/11 et du 06/11. **Réception jamais figée ≥ 3 s, hôte USB jamais figé ≥ 3 s** : les compteurs `rx_pkts` et
   `usb_irq` avancent pendant les pertes. Donc ni le pilote USB ni la réception de `wlan0` ne s'arrêtent : la réponse
   ICMP se perd entre la box et la caméra (radio, point d'accès, ou limitation ICMP de la box). Signal de la .11 :
-  -15 dBm (très près du point d'accès « morgeek6 » ; « morgeek7 » est vu à -40 dBm de la .24).
+  -15 dBm (très près du point d'accès « <SSID 1> » ; « <SSID 2> » est vu à -40 dBm de la .24).
 - **Défauts de l'outil** : (1) `gap_ms` vaut ~190 ms à chaque seconde (le coût de la boucle elle-même avec un noyau à
   HZ=100) ; le seuil « camera stalled > 300 ms » compte donc 1 293 « blocages », dont la plupart sont le délai d'attente
   de 1 s d'un ping perdu : soustraire le temps du ping, ou mesurer le ping hors de la boucle ; (2) `summary` affiche
@@ -5015,7 +5015,7 @@ NR3D line: appended), rtspserver.conf `[0] vbr=1 smart=1`, rtsp.env `RTSP_AUDIO_
 - **Simultaneous 30 s ping (60 pkts, 0.5 s) Mac -> `.11` and Mac -> `.24`:**
   - `.24`: 60/60 (0% loss), `min/avg/max = 3.1/13.6/91.3 ms`.
   - `.11`: 60/60 (0% loss), `min/avg/max = 3.1/2005.1/8918.6 ms` (another ~8.9 s stall, `seq 9..18+`).
-- **`.11` link state:** `Power save: off`, `xx:xx:xx:xx:xx:xx` (`morgeek6`, ch `2422`, `65/72.2 MBit/s MCS 7`, `dtim 1`),
+- **`.11` link state:** `Power save: off`, `<access point>` (`<SSID 1>`, ch `2422`, `65/72.2 MBit/s MCS 7`, `dtim 1`),
   `/proc/net/wireless` `link 70`, `level -13`, `retry 0`, `misc 354`, no scan/roam/disconnect in `dmesg`.
   Points to downstream buffering/RX stall between AP and `.11` rather than RF packet loss.
 
