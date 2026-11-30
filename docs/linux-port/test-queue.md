@@ -20,7 +20,8 @@ KRN-02, HRTIMER-01, WIFI-STALL-01, AWB-01, INST-01 and the dated readings of 25-
 without a recorded result or an owner's decision.
 
 **What is left, by what closes it:**
-1. **Testers outside the project:** HW-ANYKA8 (issues #17 / #18), and UP32-ONBOARD, which the same SD trials exercise.
+1. **Testers outside the project:** HW-ANYKA8 (issues #17 / #18), and UP32-ONBOARD, which the same SD trials exercise;
+   the TS100 of #18: HW-TS100-SENSOR (3.2.3-rc2), then HW-TS100-GPIO (after a control run on one TC100).
 2. **One bench run per camera on 3.2.x** with the web password and the MQTT host, `--disruptive --wifi`
    (RECETTE-BENCH). It reads the scriptable parts of AUDIT-1116-KERNEL, -VENCIRQ, -USB (bench part), -RTSP, -NET,
    CLEANUP-1124, SMALL-A-1124, SMALL-B-1124, WIFIQ-FORKS, W1-PRIVFILL, W3-ZERO, B1-ONVIF, B4-HUE, T1B5-PARITY, W5-AUDIT
@@ -811,6 +812,29 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   appears in `config/` on the card (md5 `926b0a2ab209074a9c8f1c6f44c74946`).
 - **Pass:** both TC100 unchanged (bench PASS as on 30/11, same picture), and the TS100 streams from the trial without
   any manual step.
+
+### HW-TS100-GPIO — which GPIOs the TS100 really uses besides the sensor (`[hw-ts100]`, issue #18) — to test
+
+- **What:** `v3/install/gpio-check.sh`, run by hand (`sh /mnt/v3/install/gpio-check.sh`), nothing at boot. `read`: the
+  GPIO direction and level registers and the pin-share registers, read from `/dev/mem` (read only: no pin requested,
+  no direction or pin function changed), with the TC100 function of each pin, the LEDs and the IR-cut state. `button`:
+  15 s of level samples while the reset button is pressed 3 times, the pins that moved. `outputs`: blue LED, red LED,
+  IR LEDs, IR-cut, speaker, each off/on and put back, through the controls the firmware already uses on a TC100
+  (`/sys/class/leds`, `setconf -k e`, `speaker-play.sh`): nothing the running firmware does not do already. Report in
+  `tc100-3/gpio-check.txt` on the card. `tests/test_gpio_check.py`.
+- **Switch off:** none needed (a script that only runs when typed; it writes nothing but its report and the LED
+  brightness files it restores).
+- **Test, one TC100 first (owner, after 01/12 08:30, control run):** the report lists pins 10 (input, level 1),
+  14, 15, 19, 47, 80, 81 as on the TC100 map; `button` finds pin 10 (6 changes for 3 presses); each `outputs` step does
+  what it says (blue LED off/on, red LED, IR glow seen through a phone camera, two clicks and the colour change,
+  the tone); everything as before afterwards (LEDs, day/night, video).
+- **Test, TS100 of #18 (owner of the issue, SD trial, after HW-TS100-SENSOR):** the same run; he posts
+  `gpio-check.txt` and, for each `outputs` step, what he saw or heard; and says what the stock firmware does with its
+  third LED (`system_state_led`), which the TC100 has not.
+- **Pass:** on the TS100 every step behaves as on the TC100 → the TS100 uses the TC100 map, it can be declared
+  supported (README, `hardware-variants.md` "Known variants", `known-stock.txt` for the flash install), owner's
+  decision. A step that differs → a `ts100` profile for that function only, chosen only on a TS100 (never a change of
+  `tc100-f23-rtl8188fu`), and the TC100 control run again.
 
 ### FAILCOUNT Failure totals of the video server over a day: STAT, /tmp file, memory-hourly.csv (`[failcount]`) — `to test` (both cameras, 24 h or more)
 

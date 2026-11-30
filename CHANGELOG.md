@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **`v3/install/gpio-check.sh` (issue #18, TS100):** run by hand, reports which GPIOs a camera of the TC100 family
+  really uses: the GPIO and pin-share registers read from `/dev/mem` (read only), the pin of the reset button
+  (pressed during 15 s), then each output of the TC100 map (LEDs, IR LEDs, IR-cut, speaker) off and on and put back,
+  through the controls the firmware already uses. Report in `tc100-3/gpio-check.txt`. Test-queue `HW-TS100-GPIO`;
+  `tests/test_gpio_check.py`.
+
 ## [3.2.3-rc2] - 2026-11-30
 
 The TS100 of issue #18 streams from the SD trial after the GPIO 49 pulse and the stock sensor tuning file

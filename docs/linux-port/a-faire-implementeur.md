@@ -56,6 +56,16 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   (après le 01/12 08:30) : rien ne change. Ensuite seulement : profil `ts100` (ou la TS100 acceptée sous
   `tc100-f23-rtl8188fu`), empreintes dans `known-stock.txt`, installation en flash. Le plan de repli du 30/11 (broches
   réglables, script de recherche) n'est plus nécessaire : le GPIO 49 suffit.
+- [ ] **TS100 (#18) : vérifier les autres GPIO sans toucher aux TC100 (`HW-TS100-GPIO`, demande du propriétaire du
+  30/11).** `v3/install/gpio-check.sh` (lancé à la main, rien au démarrage) lit les registres GPIO en lecture seule,
+  trouve la broche du bouton reset, puis essaie une à une les sorties de la carte TC100 (LED bleue 15, rouge 47, LED IR
+  19, IR-cut 80/81, ampli HP 14) par les commandes que le firmware utilise déjà, et remet tout comme avant. Ordre :
+  (1) passage de contrôle sur une TC100 après le 01/12 08:30 ; (2) `DimaOv1972` le lance sur sa TS100 et poste le
+  rapport et ce qu'il a vu ; (3) **si tout se comporte comme sur la TC100 et que le propriétaire valide**, annoncer le
+  support de la TS100 (README, tableau « Known variants », empreintes `known-stock.txt` pour l'installation en flash) ;
+  sinon un profil `ts100` limité aux fonctions qui diffèrent, choisi seulement sur une TS100, jamais une modification
+  du profil `tc100-f23-rtl8188fu`. Ne jamais piloter une broche hors de la carte TC100 sans la table d'origine de la
+  TS100 (si besoin, lui demander la seule partition noyau d'origine, sans données personnelles).
 - [x] **Réponse à #18 du 30/11 (postée le 30/11 à 12:29, heure de Paris) :**
   [commentaire](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18#issuecomment-7277097874). Démarrage
   salué, piste GPIO 49 et commandes de test, LED/PTZ notés. Elle ne rappelle pas la pièce jointe publique : voir le point
