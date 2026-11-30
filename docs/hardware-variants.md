@@ -17,7 +17,7 @@ Your camera is not in the table, or you do not know? Send its inventory (below):
 | Source | Hardware summary | U-Boot MD5 | Status |
 |---|---|---|---|
 | [Issue #17](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/17) (`alancharman`, Amazon UK Dec 2020) | TC100 (`2AQNX-TC100`): JX-F23 (`0xf23`), RTL8188FU, XM25QH64A 8 MiB | `7e8c99f0a2c07ea05ce572c54227d51e` (`AK_V3.0.05`, Jul 02 2020; 8-byte `ff ff ff ff` + CRC-32 `ENV` header; `mmc dev 0; mmc rescan; fatload mmc 0:1`) | SD trial verified 6h54+ on 3.0.1 (video, audio, Wi-Fi, UniFi Protect ONVIF). `envtool` `anyka8` + `sdload` `mmc` init landed in 3.2.2 (`07e56d07`); pending SD trial confirmation before adding to `known-stock.txt` |
-| [Issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18) (`DimaOv1972`) | TS100 (`CLOUD39EV3_AK3918EV300_MNBD`): JX-F23 (`0xf23`), `8188fu` / RTL8188FU (`0bda:f179`), Winbond `w25q64` (JEDEC `0x00ef4017`) 8 MiB, LEDs `blue_led`/`red_led`/`system_state_led` | `5dbe5c256780ffefbf41c71e77df47a7` (`AK_V3.0.05`, Jan 08 2021; `env_format=anyka8`; `stock_rootfs_md5=9a0dbea87266981ecf5c725314548a86`, `stock_usr_md5=e2258ef1381a6bbacc6f6307de7afa52`; `mmc dev`, `mmc rescan`, `fatload`, `mmcinfo`; `boot_normal`/`read_kernel` and partition table as on TC100; stock `V1.2.15`) | Passes board check (`tc100-f23-rtl8188fu`); Comment #4 also noted `rtsp=v4l2rtspserver` (likely an earlier 3.4 SD hack — test 3.2.2 on a clean FAT32 card with `ESSAI.txt`); `anyka8` landed in `07e56d07` (`HW-ANYKA8` in `test-queue.md`), to test; fixed vs PTZ, Wi-Fi `0bda:f179` under 6.6 and GPIOs still to confirm before a `ts100` profile |
+| [Issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18) (`DimaOv1972`) | TS100 (`CLOUD39EV3_AK3918EV300_MNBD`): JX-F23 (`0xf23`), `8188fu` / RTL8188FU (`0bda:f179`), Winbond `w25q64` (JEDEC `0x00ef4017`) 8 MiB, LEDs `blue_led`/`red_led`/`system_state_led` | `5dbe5c256780ffefbf41c71e77df47a7` (`AK_V3.0.05`, Jan 08 2021; `env_format=anyka8`; `stock_rootfs_md5=9a0dbea87266981ecf5c725314548a86`, `stock_usr_md5=e2258ef1381a6bbacc6f6307de7afa52`; `mmc dev`, `mmc rescan`, `fatload`, `mmcinfo`; `boot_normal`/`read_kernel` and partition table as on TC100; stock `V1.2.15`) | **Picture working from the SD trial (3.2.2, 2026-11-30)**: the `anyka8` environment is handled and the card boots Linux 6.6 with the stock firmware in the flash untouched; board check `tc100-f23-rtl8188fu`; Wi-Fi `0bda:f179` works under 6.6; fixed lens, no PTZ, no LEDs to drive on this unit. The video needed two manual steps (sensor reset on GPIO 49, stock sensor tuning file copied to the card, sections below), then gave H.265 1080p + H.264 640x360 and recording with no capture error. 3.2.3-rc2 does both steps by itself: to test (`HW-TS100-SENSOR`). Not installed to flash; no `ts100` profile and nothing in `known-stock.txt` until rc2 passes |
 
 ## FCC filings (photos of the inside)
 
@@ -147,7 +147,24 @@ pulse as under its stock firmware); `ak39_vi.sensor_reset=0` turns it off. `I2C 
 
 **Confirmed on 2026-11-30 by the owner of #18:** `gpio561` was an input reading 0; driven low for 1 s, then high, and
 after a restart of the video server the kernel found `sensor id 0xf23` and set up MIPI (2 lanes, 768 Mbps, THS-SETTLE
-`0x89`). The next blocker on that camera was the missing sensor tuning file (below).
+`0x89`). The next blocker on that camera was the missing sensor tuning file (below), solved the same day.
+
+### TS100 of issue #18: picture from the SD trial (2026-11-30)
+
+The owner of #18 got a working picture on his TS100 with the 3.2.2 SD package, the stock firmware left in the flash:
+
+1. the stock `isp_f23_mipi2lane.conf` taken out of the stock `/usr` in the flash (`mtdblock4` + `mtdblock5` +
+   `mtdblock6`, unpacked on a computer) and put on the card as `config/isp_f23_mipi_2lane.conf`; at boot the console
+   says `ISP tuning: /mnt/config/isp_f23_mipi_2lane.conf (69548 bytes) -> /lib/firmware/anyka/isp.conf`;
+2. after each boot, `gpio561` driven low for 1 s then high, and `sh /mnt/controlscripts/rtsp-h26x restart`.
+
+Result: `sensor id 0xf23`, MIPI 2 lanes, `power up: 0`; RTSP main stream H.265 1920x1080 and sub stream H.264
+640x360, recording to `/mnt/DCIM`; `STAT` with `pic_fail 0`, `cap_stall 0`, `dq_err 0`, `exit3 0` (`cap 51` per 5 s
+window: the 10 fps low-light mode, as on the TC100). Without step 2 the sensor still does not answer after a boot.
+
+**3.2.3-rc2** does both steps by itself on every board: the kernel pulses GPIO 49 before each sensor probe (patch
+`0026`), and `isp-from-stock.sh` copies the tuning file from the stock firmware when the card has none. To be confirmed
+on that TS100 and on both TC100s (test-queue `HW-TS100-SENSOR`) before a `ts100` profile and any flash install.
 
 ### The sensor tuning file is required, not optional (issue #18)
 

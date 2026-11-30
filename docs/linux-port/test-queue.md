@@ -68,7 +68,11 @@ Rules that apply to every entry:
   firmware as before (`bootcmd` falls through to `run boot_normal`).
 - **2026-11-29, issue #17 (`alancharman`):** CRC parameters confirmed on his original stock environment (stored
   `0e ca 7b f5` = computed `0xF57BCA0E`, CRC-32/BZIP2 over bytes 8..4095). The SD trial with the 3.2.2 package is still
-  to be run on his camera and on the TS100 of #18.
+  to be run on his camera.
+- **2026-11-30, issue #18 (`DimaOv1972`, TS100): SD trial passed for the `anyka8` part.** The 3.2.2 card boots
+  Linux 6.6 on his TS100 ("the stock firmware in SPI flash remains untouched"), board `tc100-f23-rtl8188fu`, Wi-Fi
+  `0bda:f179` working; with two manual steps the picture works too (`HW-TS100-SENSOR`). Not reported yet: the start
+  without the card (stock firmware as before) and the `STATUS.txt` / `env-3.0.txt` lines.
 - **Pass:** all of the above; `tests/test_envtool.py` green.
 
 ### UP32-FUZZ onvifd duration overflow fix, httpfront rebuilt (`[up-fuzz]`) — `to test` (SD, short)
