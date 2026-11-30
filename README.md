@@ -143,6 +143,10 @@ flash size or GPIOs. The installer checks the board profile (`v3/board/*.conf`) 
 it does not know**: try such a camera in trial mode from the card, or send its hardware inventory
 (`v3/install/inventory.sh`) to help add a profile. See [docs/hardware-variants.md](docs/hardware-variants.md).
 
+**TECKIN TS100:** it has the same board as the TC100. A user got a working picture on it in trial mode from the card
+(3.2.2, [issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18)), after two manual steps that the
+3.2.3-rc2 test build does by itself. It is not yet accepted for an install to the flash.
+
 ---
 
 ## Getting help

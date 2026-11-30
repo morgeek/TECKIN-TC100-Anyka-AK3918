@@ -31,41 +31,31 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   jour/nuit). Aucun effet constaté. Voir côté pilote ISP s'il est sans conséquence, et le faire taire si c'est le cas.
 - [ ] **Signature des mises à jour : décision du propriétaire** (point ci-dessous dans « Suivi post-3.2.2 »).
   L'implémenteur applique la décision dans `config/boot.conf.dist` et la documentation.
-- [x] **Reset du capteur sur le GPIO 49 (#18) — fait en 3.2.3-rc1 (patch `0026`, à tester : `HW-TS100-SENSOR`).** Confirmé le 30/11 par `DimaOv1972` (gpio561 lisait 0 ; bas puis haut → `sensor id 0xf23`). Les noyaux 3.4 d'origine de la
-  TC100 et de la TS100 déclarent le reset du capteur sur le GPIO 49 (actif bas, pas de broche de mise en veille), et le
-  pilote d'origine le pulse avant la détection ; notre pilote 6.6 appelle la mise sous tension avec `-1, -1` et ne le
-  pilote jamais (sur nos TC100 la broche lit 1 toute seule). Détails : [hardware-variants.md](../hardware-variants.md)
-  « Sensor reset GPIO 49 ». Attendre le test manuel demandé à `DimaOv1972` (gpio561 bas puis haut, puis relance du
-  serveur vidéo) ; s'il est confirmé : propriété device tree du nœud `video-input` (par ex. `reset-gpios = <&gpio1 17
-  GPIO_ACTIVE_LOW>`), impulsion bas 10 ms puis haut avant `probe_sensor`, test hôte, entrée `test-queue.md` (les deux
-  TC100 doivent toujours voir `sensor id 0xf23`).
-- [ ] **`isp.conf` absent = pas d'image (#18) — (1) et (3) faits en 3.2.3-rc1 (`isp-from-stock.sh`, loop dans le noyau, message corrigé) ; reste (2).** La liste d'initialisation du capteur vient de `isp.conf` : sans lui,
-  capteur détecté mais aucune image (`ak39-vi` 0 interruption, `Div ERROR 000!`). (1) Le message de
-  `rtsp-launch.sh` (« the colours will be off ») est faux : dire que la vidéo ne démarrera pas, et le mettre dans
-  `STATUS.txt` / le rapport d'essai. (2) Comprendre pourquoi `stock-hook.sh` (étape 3) n'a pas copié
+- [x] **TS100 (#18) : image obtenue en essai SD le 30/11 (`DimaOv1972`, 3.2.2, 14:20 UTC).** Deux gestes manuels :
+  (a) le fichier de réglage d'origine `isp_f23_mipi2lane.conf`, sorti de `mtdblock4` + `mtdblock5` + `mtdblock6` et
+  copié sur la carte en `config/isp_f23_mipi_2lane.conf` ; (b) après chaque démarrage, `gpio561` (GPIO 49) bas 1 s puis
+  haut, et relance du serveur vidéo. Résultat : `sensor id 0xf23`, MIPI 2 voies, H.265 1080p + H.264 640x360,
+  enregistrement, aucune erreur de capture. Wi-Fi `0bda:f179` correct, objectif fixe, pas de PTZ ni de LED à piloter.
+  Détails : [hardware-variants.md](../hardware-variants.md) « TS100 of issue #18 ».
+- [x] **Reset du capteur sur le GPIO 49 (#18) — fait en 3.2.3-rc1 (patch `0026`).** Les noyaux 3.4 d'origine de la
+  TC100 et de la TS100 déclarent le reset du capteur sur le GPIO 49 (actif bas, pas de broche de mise en veille) ;
+  notre pilote 6.6 ne le pilotait pas (sur nos TC100 la broche lit 1 toute seule, sur la TS100 elle lit 0). Le noyau
+  fait maintenant l'impulsion (bas 10 ms, haut, 20 ms) avant chaque détection, sur toutes les cartes ;
+  `ak39_vi.sensor_reset=0` la coupe. Confirmé à la main sur la TS100 ; la version automatique reste à tester
+  (`HW-TS100-SENSOR`).
+- [ ] **`isp.conf` absent = pas d'image (#18) — (1) et (3) faits (3.2.3-rc1, corrigé en rc2) ; reste (2).** La liste
+  d'initialisation du capteur vient de `isp.conf` : sans lui, capteur détecté mais aucune image (`ak39-vi` 0
+  interruption, `Div ERROR 000!`). (1) Message de `rtsp-launch.sh` corrigé (« no picture »). (3) En essai SD sans
+  fichier, `isp-from-stock.sh` le prend dans la flash d'origine ; la rc1 ne lisait que `initrd` + `stack` et
+  obtenait une image tronquée (le `/usr` d'origine finit dans `vendor`, constaté par `DimaOv1972`), la rc2 lit les
+  trois partitions. (2) Comprendre pourquoi `stock-hook.sh` (étape 3) n'a pas copié
   `/usr/local/isp_f23_mipi2lane.conf` sur la carte de la TS100 (question posée sur #18 : `STATUS.txt`, ligne « sensor
-  tuning copied from »). (3) En essai SD, si le fichier manque, le récupérer de la flash d'origine (squashfs `/usr` à
-  `0x438000`, voir `hardware-variants.md`) : pas de loop dans le noyau 6.6, donc soit `CONFIG_BLK_DEV_LOOP`, soit un
-  petit extracteur.
-- [ ] **Profil `ts100` (#18) :** rien dans `known-stock.txt` tant que la vidéo ne marche pas (GPIO 49 ci-dessus, repli ci-dessous).
-- [ ] **TS100 (#18) : plan de repli si le GPIO 49 ne suffit pas.** Retour de `DimaOv1972` du 30/11 10:49 : la 3.2.2
-  démarre depuis la carte SD sur sa TS100 (flash d'origine intacte, carte `tc100-f23-rtl8188fu`, Wi-Fi `0bda:f179`),
-  mais `ak39-vi` répond `no sensor answered on I2C` puis `power up: -19`. Le point « Reset du capteur sur le GPIO 49 »
-  ci-dessus est la piste principale ; le test manuel lui est demandé sur #18
-  ([commentaire du 30/11](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18#issuecomment-7277097874)).
-  Si `sensor id 0xf23` n'apparaît toujours pas après l'impulsion sur `gpio561`, chercher la séquence par des tests,
-  toujours en essai SD, sans écrire la flash :
-  1. **Rendre les broches réglables sans recompiler.** `ak39_vi.sensor_pwdn`, `ak39_vi.sensor_reset` et leurs niveaux
-     actifs, en `0644`, relus à chaque mise en route (règle « runtime-writable » d'AGENTS.md). Par défaut `-1` : la
-     TC100 ne change pas. Les fonctions `ak_sensor_set_pin_*` savent déjà piloter un vrai GPIO.
-  2. **Script de recherche pour l'essai SD** (`v3/install/` ou `tests/camera/`). Il essaie les broches candidates (celles
-     des données de plateforme du noyau 3.4 de la TS100, les deux niveaux, `mclk-mhz` 24 puis 27), relance la capture et
-     écrit une ligne par essai (broches, niveaux, résultat `sensor id 0x...` ou `-19`). Il ne touche qu'aux broches de
-     la liste, jamais au Wi-Fi ni à la flash.
-  3. **Une fois la séquence trouvée**, la mettre dans le profil `ts100`, puis seulement l'ajouter à `known-stock.txt`.
-     Entrée `test-queue.md` : « `sensor id 0xf23`, image sur les deux flux de la TS100, les deux TC100 inchangées ».
-  Sa TS100 n'a ni objectif motorisé, ni PTZ, ni LED à tester. Il reste en essai SD et ne flashera pas avant que la
-  vidéo marche.
+  tuning copied from », sans réponse le 30/11).
+- [ ] **TS100 (#18) : tester la 3.2.3-rc2 (`HW-TS100-SENSOR`), puis le profil `ts100`.** Sur la TS100 : image dès le
+  premier démarrage sans geste manuel, carte sans `config/isp_f23_mipi_2lane.conf` au départ. Sur les deux TC100
+  (après le 01/12 08:30) : rien ne change. Ensuite seulement : profil `ts100` (ou la TS100 acceptée sous
+  `tc100-f23-rtl8188fu`), empreintes dans `known-stock.txt`, installation en flash. Le plan de repli du 30/11 (broches
+  réglables, script de recherche) n'est plus nécessaire : le GPIO 49 suffit.
 - [x] **Réponse à #18 du 30/11 (postée le 30/11 à 12:29, heure de Paris) :**
   [commentaire](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18#issuecomment-7277097874). Démarrage
   salué, piste GPIO 49 et commandes de test, LED/PTZ notés. Elle ne rappelle pas la pièce jointe publique : voir le point
@@ -74,7 +64,7 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
 ## Suivi post-3.2.2 — issues #17 et #18
 
 - [x] **Faux négatif `cmp.b` dans `v3/install/inventory.sh` (corrigé le 29/11, `test_uboot_cmd_base_name_is_reported_as_cmp_b`) :** la recherche littérale `cmp.b` rate les U-Boot qui n'exposent que la commande de base `cmp` (vu dans #18 comment #3 : `uboot_cmds=fatload mmc sf bootm`) ; reconnaître `cmp` en plus de `cmp.b` et ajouter un cas dans `tests/test_hwinventory.py`.
-- [ ] **Validation terrain `HW-ANYKA8` (3.2.2, [hardware-variants.md](../hardware-variants.md) & [test-queue.md](test-queue.md)) :** retours `ESSAI.txt` (`tc100-trial-report.txt`) sur #17 et #18 ; confirmer sur la TS100 (#18) fixe vs PTZ, Wi-Fi `0bda:f179` sous 6.6 et GPIO (`system_state_led`, IR-cut `81`/`80`, LED IR, reset, HP) avant tout profil `ts100` ou ajout dans `v3/install/known-stock.txt`.
+- [ ] **Validation terrain `HW-ANYKA8` (3.2.2, [hardware-variants.md](../hardware-variants.md) & [test-queue.md](test-queue.md)) :** retours `ESSAI.txt` (`tc100-trial-report.txt`) sur #17 et #18. TS100 (#18), 30/11 : l'essai SD 3.2.2 démarre (environnement `anyka8` reconnu, flash d'origine intacte), Wi-Fi `0bda:f179` correct sous 6.6, objectif fixe, pas de PTZ, pas de LED à piloter, image obtenue (point TS100 ci-dessus). Restent à confirmer sur la TS100 : IR-cut `81`/`80`, LED IR, bouton reset, haut-parleur, et le démarrage sans carte ; puis #17.
 - [x] **Tri de la file de tests (30/11) :** les entrées terminées sont dans `test-queue-archive.md` (section « From:
   triage of 2026-11-30 ») ; le résumé en tête de [test-queue.md](test-queue.md) range ce qui reste par ce qui le ferme
   (testeurs externes, un passage du banc `--disruptive --wifi` par caméra en 3.2.x, lectures dans le temps, un
