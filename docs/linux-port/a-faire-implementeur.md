@@ -2,6 +2,38 @@
 
 **État 29/11 :** `main` porte 3.2.1 ainsi que les consolidations en vue d'une release unique `v3.2.2` : mode essai SD flexible + liste NOR 8 Mio étendue + rapport enrichi `sd-trial-report.txt` pour les issues #17/#18, `stock-hook.sh` raccourci sous 256 caractères (`AUDIT-1116-FLASHBOOT`), preuve T1 E6 vérifiée sur les deux caméras et câblée en opt-in (`RTSP_QP_SKIP=0`), plus les validations terrain (`recette.sh` 26 PASS / 0 FAIL, `NATIVE-02`, `SECRET-MODES`, `MQTT-ADMIN`, `PRES-01`, Push-to-Talk HTTPS). Le propriétaire a demandé de couper `v3.2.2` le 29/11 sans attendre les retours des issues #17 / #18 (support `anyka8` ajouté en `07e56d0`, essai SD seulement) ni l'essai nocturne de `RTSP_QP_SKIP=1` (resté désactivé par défaut) : ces deux points restent à suivre après la release.
 
+## Travail sans caméra, tests en cours (30/11, demande du propriétaire)
+
+**Tests sur caméra en cours jusqu'au 01/12 vers 08:30 (Paris) : ne pas toucher aux caméras d'ici là.** Pas de
+redémarrage, pas de mise à jour, pas de changement de réglages. Un relevé en RAM (`/tmp/awbwatch.sh`) tourne sur les deux
+caméras pour AWB-NIGHT et serait perdu au redémarrage. IPCAM1 a `WIFI_RESCUE=1` pour WIFI-RESCUE-GW jusqu'au relevé de
+12:20 (remis ensuite à `0`, son réglage habituel). Les deux caméras restent en 3.2.1 ; la mise à jour en 3.2.2 se fera
+après ces tests, puis T1-QP-SKIP (`RTSP_QP_SKIP=1` sur IPCAM2), qui demande le `tc100_rtsp` de 3.2.2. Les entrées
+WIFI-RESCUE-GW, AWB-NIGHT et T1-QP-SKIP de `test-queue.md` seront complétées par le testeur : `git pull --rebase` avant
+de pousser.
+
+Tout peut aller sur `main` dès maintenant (les caméras ne prennent rien de `main` sans mise à jour). Si des corrections
+sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
+
+- [ ] **W1-PRIVFILL, le mode privé divise la cadence par deux (priorité).** Banc du 30/11
+  ([recette-2026-11-30.md](recette-2026-11-30.md)) : avec `/tmp/tc100_privacy`, IPCAM1 passe de 118 à 58 images par
+  fenêtre de 5 s (`pp_ms` 2 → 2409), IPCAM2 de 115 à 56 (`pp_ms` 1 → 2156). Environ 40 ms de remplissage par image
+  1080p dans la mémoire de capture non cachée, plus que l'intervalle de 40 ms à 25 i/s. Pistes : donner à l'encodeur
+  une image noire préparée une fois dans un tampon caché tant que le mode privé est actif, ou un masque ISP plein
+  cadre (`AK_ISP_SET_MAIN_CHAN_MASK_AREA`, déjà utilisé pour les masques). Garder un interrupteur, un test hôte, et une
+  entrée `test-queue.md` (critère : `cap` avec mode privé à moins de 10 % de `cap` sans, image noire sur les deux flux
+  et la capture).
+- [ ] **Banc : `stream-cycles` sans détail.** Échec isolé 19/20 sur IPCAM1 le 30/11, non reproduit (20/20 sur IPCAM2 et
+  sur IPCAM1 30 min plus tard). `c_stream_cycles` dans `tests/camera/recette.sh` ne dit pas quel cycle a échoué :
+  écrire dans `recette.log` une ligne par cycle (numéro, pid, secondes attendues avant la ligne `STAT`).
+- [ ] **dmesg `ak_isp_set_isp_capturing:4603 warning: request irq set isp pause fail`.** 23 fois sur IPCAM1 et 26 sur
+  IPCAM2 depuis le démarrage, chaque fois à côté d'une ligne `stream stopped` (arrêt du serveur vidéo ou bascule
+  jour/nuit). Aucun effet constaté. Voir côté pilote ISP s'il est sans conséquence, et le faire taire si c'est le cas.
+- [ ] **Signature des mises à jour : décision du propriétaire** (point ci-dessous dans « Suivi post-3.2.2 »).
+  L'implémenteur applique la décision dans `config/boot.conf.dist` et la documentation.
+- [ ] **Profil `ts100` (#18) :** préparer ce qui ne dépend pas du rapport d'essai, rien dans `known-stock.txt` avant le
+  retour de `DimaOv1972` (voir « Suivi post-3.2.2 » ci-dessous).
+
 ## Suivi post-3.2.2 — issues #17 et #18
 
 - [x] **Faux négatif `cmp.b` dans `v3/install/inventory.sh` (corrigé le 29/11, `test_uboot_cmd_base_name_is_reported_as_cmp_b`) :** la recherche littérale `cmp.b` rate les U-Boot qui n'exposent que la commande de base `cmp` (vu dans #18 comment #3 : `uboot_cmds=fatload mmc sf bootm`) ; reconnaître `cmp` en plus de `cmp.b` et ajouter un cas dans `tests/test_hwinventory.py`.
@@ -12,7 +44,7 @@
   interrupteur et une nuit, le propriétaire). Nouvelle entrée `WIFI-RESCUE-GW` (reste ouvert de UP32-SD-ESSAI).
 - [ ] **Politique de signature (décision du propriétaire) :** les deux caméras tournent avec `UPDATE_REQUIRE_SIG=1` et
   la clé `b0b2065e` (livrée dans `v3/install/update-keys/`) ; `config/boot.conf.dist` reste à `0`.
-- [ ] **Modération / confidentialité issue #18 (propriétaire) :** demander à `DimaOv1972` de supprimer sa pièce jointe publique `anyka_spi_full.rar.txt` (dump SPI complet) et de changer son mot de passe Wi-Fi.
+- [x] **Modération / confidentialité issue #18 (fait le 30/11, réponse sur #18) :** demander à `DimaOv1972` de supprimer sa pièce jointe publique `anyka_spi_full.rar.txt` (dump SPI complet) et de changer son mot de passe Wi-Fi.
 
 **Décisions du 27/11 pour la finale 3.0.2 :** `readiness-3.0.2.md` section 3 (critères, ce qui se fait avant, ce qui est clos sans test, esbuild 0.25 et actions Node 24, publication par le propriétaire, après 3.0.2 le masque vie privée ISP seul).
 
