@@ -171,6 +171,7 @@ Rules that apply to every entry:
   - **2026-11-29 (`3.2.1` flash, safe mode without `--disruptive` / `--wifi`):**
     - `IPCAM1` (`.24`): **`PASS 26 / FAIL 0 / SKIP 50`** (`720 s`), `config-unchanged PASS`.
     - `IPCAM2` (`.11`, `RECETTE_FORK_WINDOW=60`): **`PASS 26 / FAIL 0 / SKIP 50`** (`184 s`), `config-unchanged PASS`.
+  - **2026-11-30 (`3.2.1` flash, `--disruptive --wifi`, `RECETTE_KILLS=10 RECETTE_WIFI_CYCLES=3`, no password and no MQTT: those checks SKIP):** IPCAM1 `PASS 30 / FAIL 2 / SKIP 44`, IPCAM2 `PASS 31 / FAIL 1 / SKIP 44`; `config-unchanged` PASS and `/mnt/config` md5 identical before and after on both, state restored. FAILs: `W1-PRIVFILL pp-privacy` on both (privacy halves the frame rate, a camera finding) and `AUDIT-1116-KERNEL stream-cycles` 19/20 on IPCAM1 only, not reproduced (20/20 in a second run). All `RESULT` lines: [recette-2026-11-30.md](recette-2026-11-30.md). Left: the run with the password and the MQTT host.
 
 ### SECRET-MODES The secret files of the settings folder are mode 600 (`[secmode]`, bench FAIL 1) — `testing` (steps 1-2 passed on both cameras on rc7 and on 3.2.1 (29/11) except the ONVIF login; steps 3-4 open)
 - **What:** `user.pwd`, `rtspserver.conf` (USERPASSWORD), `mqtt.conf` (MQTT_PASSWORD), `wpa_supplicant.conf` (Wi-Fi key),
@@ -226,6 +227,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   8. Reboot 5 times from the web UI and by `reboot`.
 - **Pass:** no oops or kernel error, the 3 h run is stable, the encoder IRQ is alive after every kill, and every reboot
   comes back.
+- **2026-11-30 (`3.2.1` flash, bench):** `dmesg-errors`, `kill-loop` (10/10 on both, then 50/50 on IPCAM1), `irq` checks PASS; `stream-cycles` 19/20 FAIL on IPCAM1 (one start without a `STAT` line within 45 s; the bench does not say which cycle), 20/20 on IPCAM2 and 20/20 on IPCAM1 in the second run. After 103 starts of the boot on IPCAM1: every failure total `0`. [recette-2026-11-30.md](recette-2026-11-30.md).
 
 ### AUDIT-1116-USB Anyka USB host: unlink of the active URB, locked `endpoint_disable`, ep0 dispatch (`[usb0003]`, kernel patch 0024) — `to test` (the bench part only: steps that need the Mac + UART, unbind / bind, closed without a test (owner's decision 2026-11-27))
 - **What:** `0024-usb-host-anyka-give-an-unlinked-active-URB-back-at-o.patch`, on top of 0003/0013/0021/0022. The
@@ -544,6 +546,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   window, with and without privacy, and fails only when frames are lost under privacy (`cap` or `enc` per window more
   than 10% below the no-privacy windows). The first window after the file appears and after its removal is skipped.
   The gain of this change (step 1 above) needs an old-build run with `v3/dev/try-rtsp.sh`, not the bench.
+- **2026-11-30 (`3.2.1` flash, bench, both cameras): `pp-privacy` FAIL, frames lost under privacy.** Steady baseline, six windows each way: IPCAM1 `cap` 118 -> 58 per window, `pp_ms` 2 -> 2409; IPCAM2 115 -> 56, `pp_ms` 1 -> 2156; back to 120 when the file goes. About 40 ms of fill per 1080p picture in the uncached capture memory, longer than one picture at 25 fps: every other picture is lost while privacy is on (picture black, clients kept). Details and two ideas for a fix (a cached black picture handed to the encoder, or one full-frame ISP mask): [recette-2026-11-30.md](recette-2026-11-30.md).
 
 ### W3-ZERO One zeroing of the encoder's pool block per open (`[video-fix]`, audit 2026-11-24 W3) — `to test`
 - **What:** each free encoder open zeroed its pool block twice: `akuio_alloc_pmem` (unless `AKUIO_NOZERO`) and
@@ -800,6 +803,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   when something changed (its mtime does not move every 5 s on a quiet camera); no change in frame rate, bit rate or CPU.
 - **Results:** (testers write here)
   - **2026-11-29 (`.24` `11h25` + `.11` `8h09` overnight on `3.2.1` flash, plus safe `recette.sh`):** `STAT` tail and `/tmp/tc100_rtsp.counters` agree on both (`pic_fail=0`, `enc_reopen=0`, `cap_stall=0`, `dq_err=0`, `sub_off=0`, `exit3=0`), `memory-hourly.csv` populated with all 7 failure columns (`0` errors). (24 h window still open.)
+  - **2026-11-30 (24 h window reached):** IPCAM1 up 33 h 49 min, `tc100_rtsp` 21 h 49 min without a restart; IPCAM2 up 30 h 33 min, 21 h 52 min; `starts=3` (the bench of 29/11) and every failure total `0` on both; counters file not rewritten since 29/11 11:01 / 10:59 UTC (quiet camera). Bench: `counters-stat`, `counters-term` 10/10, `MEMWATCH files` (seven columns, 34 and 31 rows) PASS on both. [recette-2026-11-30.md](recette-2026-11-30.md).
 
 ### HARDEN Stack protector and full RELRO in the free programs (`[harden]`) — `to test` (one camera, 24 h, then both)
 
@@ -845,6 +849,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   go back to the `0f827ec` build (or a `harden` = off build), and report the steps that led to it.
 - **Results:** (testers write here)
   - **2026-11-29 (`.24` `11h25` + `.11` `8h09` overnight on `3.2.1` flash, safe `recette.sh`):** `HARDEN smash-illegal PASS` on both cameras (`stack smashing` / `illegal instruction`: `0`), `health.cgi` shows `0` service restarts on both, `tc100_rtsp` PSS `717–803 kB` / `tc100-httpsd` PSS `1201–1218 kB`.
+- **2026-11-30 (24 h window reached on both, same uptimes as FAILCOUNT):** `stack smashing` / `illegal instruction`: 0 on both; no unasked restart (the one `tc100-mqttd` restart on IPCAM2, 29/11 11:42 UTC, was the MQTT admin-command check of that day); `top`: `tc100_rtsp` 14-21 %, the other services 0 %. Steps 5-10 (web UI, ONVIF client, Home Assistant, flip) were not exercised by hand. [recette-2026-11-30.md](recette-2026-11-30.md).
 
 ### AWB-05-SAVED Instant manual white balance from saved gains (`[awb]`) — `to test`
 
@@ -884,6 +889,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Pass:** night bit rate about 650-950 kbit/s instead of about 1600 on the .24 after an evening switch without a
   restart; no blue gain near the cap (1536) at night; correct day colours next morning; `awb.state` has no night
   content.
+- **2026-11-30 (morning):** `awb.state` mode field 0, `rex` / `bex` 275 / 426 (IPCAM1) and 214 / 341 (IPCAM2): no night content. The `AWB-05 paused` / `resumed` lines had rotated out of the video log; the evening reading (two lines, night bit rate) is still to do.
 
 ### DN-FLAP Day held back after a quick day -> night round trip, vendor source (`[dn-flap]`) — `to test` (the .11 over 2+ evenings, the .24 at dawn and dusk)
 
@@ -937,6 +943,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   that bounces inside `MIN_SWITCH`; leading zeros; cap; shell and C compared step by step),
   `tests/test_daynight_catalog.py` (the five keys everywhere).
 - **2026-11-29 (`.11` and `.24` overnight on `3.2.1` flash):** `daynight.log` showed zero evening/morning flapping on either camera (`.11` switched cleanly `09:58 night -> 10:03 day` UTC; `.24` switched cleanly `night -> day` at dawn with `145` total lines).
+- **2026-11-30:** one switch each way per night, no round trip, no `held back` line: IPCAM1 night 23:06 -> day 07:32 and 23:29 -> 06:54 (UTC); IPCAM2 night 02:22 -> day 10:03 and 00:44 -> 07:05. With 29/11, two clean evenings on IPCAM2.
 
 ### POLISH-01 Post-3.0.1 safe polish: cfg-persist single md5sum, AWB restart ignore, fe_hw_init guard, native fullconfig/isp_tune (`[polish]`) — `to test`
 
