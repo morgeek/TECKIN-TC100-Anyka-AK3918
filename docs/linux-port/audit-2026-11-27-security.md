@@ -3,7 +3,7 @@
 Read-only review written for the owner's decision on a major upgrade (3.1 or 4.0). Nothing in the firmware changes
 with this document; `SECURITY.md` at the root of the repository is added with it.
 
-**Method.** The repository at `main` after `6785785` (3.0.2-rc8), the camera results in `test-queue.md` and
+**Method.** The repository at `main` after `1099994` (3.0.2-rc8), the camera results in `test-queue.md` and
 `recette-2026-11-26.md`, and upstream facts checked on 2026-11-27: kernel.org `releases.json` and its release page,
 the package files of Buildroot at tag `2024.02.9`, the Buildroot tag list, and Mbed TLS `BRANCHES.md`. Reference
 frameworks: ETSI EN 303 645 (the European baseline for consumer IoT security; its 13 provisions) and the OWASP IoT

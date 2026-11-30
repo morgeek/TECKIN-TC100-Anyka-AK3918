@@ -42,15 +42,15 @@ BusyBox 1.37) plus `UP32-ONBOARD` (shipped `wifi.txt` template + `ESSAI.txt.exam
 `SD_FLASH_WIFI=1`, SD SSH host key persistence, updated `README-SD.txt` / `LISEZ-MOI.txt`) and replaces rc3 for the
 SD gate and `UP32-FLASH`.
 
-**3.2.0-rc3** (second audit: root-only `/tmp` with PRIVDROP, restore re-check, CI hardened; `65f0bc9`) replaces
+**3.2.0-rc3** (second audit: root-only `/tmp` with PRIVDROP, restore re-check, CI hardened; `ec73742`) replaces
 rc2 for the camera tests: build run 46073514675 and CI run 46073514679 green, no initramfs size warning; artifacts
-`tc100-3-release` (SD zip, `tc100-3.2.0-rc3-update.tar`) and `tc100-linux66-cma16-kernel`. Earlier: **3.2.0-rc2** (audit of the branch, `[audit 3.2]`: three read-only reviews, their fixes in `ee731ee`, see CHANGELOG)
-replaces rc1 for the camera tests: build run 46066002754 (`e9dc57b`, green; CI run 46066002560 green, the privdrop
+`tc100-3-release` (SD zip, `tc100-3.2.0-rc3-update.tar`) and `tc100-linux66-cma16-kernel`. Earlier: **3.2.0-rc2** (audit of the branch, `[audit 3.2]`: three read-only reviews, their fixes in `0cbdb68`, see CHANGELOG)
+replaces rc1 for the camera tests: build run 46066002754 (`6f4edec`, green; CI run 46066002560 green, the privdrop
 module now also runs as root there) gives `tc100-3-release` (SD zip, `tc100-3.2.0-rc2-update.tar`) and
-`tc100-linux66-cma16-kernel` (`tc100test/c66.img`, `c66rd.gz`). **3.2.0-rc1** (`df8fb95`) had all six streams merged, each reviewed by the reviewer agent (the
+`tc100-linux66-cma16-kernel` (`tc100test/c66.img`, `c66rd.gz`). **3.2.0-rc1** (`ee82af9`) had all six streams merged, each reviewed by the reviewer agent (the
 kernel, the signature, the base system / DTLS port and the privilege drop twice), local CI green (tests, cross, kernel,
-fuzz, whep). GitHub: build run 46024956529 (`df8fb95`) green, it gives the SD files and the update tar
-(`tc100-3-release`); CI run 46051058827 (`1ef1b20`, test and CI fixes only, no firmware change) green. Nothing has run on a
+fuzz, whep). GitHub: build run 46024956529 (`ee82af9`) green, it gives the SD files and the update tar
+(`tc100-3-release`); CI run 46051058827 (`7811bb7`, test and CI fixes only, no firmware change) green. Nothing has run on a
 camera yet. Entries: `test-queue.md` section "3.2 on branch `upgrade-3.2`" (UP32-KERNEL, UP32-BASE, UP32-SIGN,
 UP32-PRIVDROP, UP32-FUZZ, UP32-FLASH, UP32-SBOM). Owner's decision of 2026-11-27: after the SD gate, the rc2 may be
 written to ONE camera (UP32-FLASH, ways back written there).
@@ -74,6 +74,6 @@ Traps met on this branch:
 - The CVE step downloads the NVD data (about 20 minutes) once per ISO week (cached); it never fails the build.
 - The GitHub runner is an ordinary user with passwordless sudo, local CI runs as root: a test that starts a daemon
   through `sudo` must kill the daemon itself (SIGKILL to sudo leaves it running) and must not let it inherit stdout,
-  or the `unittest | tee` step never ends (run 46024956559 hung 6 h; fixed in `1ef1b20`, host tests now limited to
+  or the `unittest | tee` step never ends (run 46024956559 hung 6 h; fixed in `7811bb7`, host tests now limited to
   45 min). Reproduce with a `useradd` + NOPASSWD sudo user in a `python:3.12` container.
 - The stream worktrees were local to the main session (scratchpad); the branches `up-*` were merged and are not pushed.

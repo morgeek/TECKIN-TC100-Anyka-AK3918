@@ -11,7 +11,7 @@ on the latest 6.6.y, nothing else in the kernel is changed on purpose (no new op
 | Commit | `e2bb30811e063ce0db964484357973b855b06572` (the tag is annotated: object `a5587be2...`, peeled commit above) |
 | Pinned in | `.github/ci-pins.sh` (`LINUX_TAG`, `LINUX_COMMIT`) |
 | Sources | `LINUX_URLS`: `git.kernel.org/.../stable/linux.git`, then `github.com/gregkh/linux.git` (the torvalds mirror has no 6.6.y tags; both mirrors were checked to carry `v6.6.163` at the pinned commit) |
-| Switch back | none needed at run time; to go back, pin `v6.6` / `ffc253263a1375a65fa6c9f62a893e9767fbebfa` and use the patch files of commit `37474bb` |
+| Switch back | none needed at run time; to go back, pin `v6.6` / `ffc253263a1375a65fa6c9f62a893e9767fbebfa` and use the patch files of commit `985af6e` |
 
 The series had 25 patch files (the "26" counted `README.md`).
 
