@@ -197,7 +197,7 @@ class RateControl(unittest.TestCase):
         qp = [int(x) for x in out[1].split('qp ')[1].replace(' then ', '..').split('..')] if len(out) > 1 else None
         return mean, qp, out
 
-    # the output of rctest built from rc.h / rctest.c of 1abd9c4 (before VBR), same arguments: CBR is bit for bit unchanged
+    # the output of rctest built from rc.h / rctest.c of 7b1e33b (before VBR), same arguments: CBR is bit for bit unchanged
     CBR_GOLDEN = {
         (1600, 500, 20000): 'mean 1639 kbit/s, qp 40..50, max step 3, worst 1 s window off by 14 %',
         (1600, 500, 5000): 'mean 1608 kbit/s, qp 28..42, max step 3, worst 1 s window off by 14 %',

@@ -1,5 +1,5 @@
 """[wifiq] scripts/wifi-quality.sh with far fewer forks (audit 2026-11-24 section 7): the same files, byte for byte, as
-the script of bb778fd (kept in tests/fixtures/wifi-quality-before-wifiq.sh), over simulated minutes of fake /proc, iw
+the script of accb18a (kept in tests/fixtures/wifi-quality-before-wifiq.sh), over simulated minutes of fake /proc, iw
 and ping data, and a fork count (pid counter of busybox ash in the container) that went down.
 
 Not identical, on purpose: after a clock that goes BACK by more than an hour the old awk scan of the whole log counted

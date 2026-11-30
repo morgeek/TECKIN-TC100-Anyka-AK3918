@@ -19,6 +19,9 @@ hardware facts, test loop), then `docs/known-issues.md`.
 - Never put passwords, tokens or the MQTT/RTSP credentials in the repo, in docs or in chat. The owner enters them himself.
 - Deleting files in his connected Mac folders is disabled: rename instead. Do not delete `_archive_*` folders without his OK.
 - OpenIPC forum post #2639: update as a draft only, and do not mention 6.6.
+- Commit identity: author and committer are always `morgeek <morgeek@users.noreply.github.com>` (set `git config
+  user.name morgeek` and `user.email morgeek@users.noreply.github.com` in every clone, cloud sessions included); never
+  another name or address (the history was rewritten to this single author on 2026-11-30).
 - Commit trailers (required): `Co-Authored-By: <model> <noreply@anthropic.com>` and the `Claude-Session:` URL; push to `main`.
   A stop hook refuses to end a session with uncommitted changes.
 

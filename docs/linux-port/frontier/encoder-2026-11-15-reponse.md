@@ -1,6 +1,6 @@
 # Free encoder review (Fable 5.2, read-only, 2026-11-15)
 Asked by the owner. Inputs: the field facts of 2026-11-14 (1080p H.265 25 fps GOP 50, ceiling 1600 kbit/s, QP 25-48,
-`enc_ms` ~30 ms / frame, CPU 20-30 %, VBR at ~64 kbit per picture, `RTSP_VBR_QP` default 33 since b798b11). Nothing run.
+`enc_ms` ~30 ms / frame, CPU 20-30 %, VBR at ~64 kbit per picture, `RTSP_VBR_QP` default 33 since 58c177b). Nothing run.
 The project crash notes on claude.ai (`h265-crash-akmci`, `h265-repeat-runs`) were not readable from the reviewer's side.
 
 ## enc_ms

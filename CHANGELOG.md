@@ -20,15 +20,15 @@ User-facing summary in `v3/install/RELEASE-NOTES.md`.
 - **Flexible SD trial mode & expanded hardware compatibility (Issues #17 / #18):** relaxed flash gate barriers, expanded
   the standard 8 MiB SPI NOR allowlist, and added rich SD trial diagnostic output (`tc100-3/tc100-trial-report.txt`) in
   `v3/install/` and boot/inventory helpers.
-- **Anyka 8-byte U-Boot environment (`anyka8`, issues #17 / #18, `2b3a4de`):** `v3/install/envtool.c` reads and
+- **Anyka 8-byte U-Boot environment (`anyka8`, issues #17 / #18, `07e56d0`):** `v3/install/envtool.c` reads and
   writes it (`ff ff ff ff` + CRC-32/BZIP2 little-endian over bytes 8..4095) and always writes back the format it found;
   `v3/install/stock-hook.sh` loads the card with `mmc dev 0; mmc rescan; fatload mmc 0:1` on those U-Boots and stops
   before writing when they have no `mmc` command. Neither U-Boot is in `known-stock.txt`: SD trial only
   (`tests/test_envtool.py`, `docs/hardware-variants.md`, test-queue `HW-ANYKA8`).
-- **`v3/install/inventory.sh` (#18, `86b6a30`):** reports `cmp.b` when U-Boot only lists the base command `cmp`.
+- **`v3/install/inventory.sh` (#18, `aea4261`):** reports `cmp.b` when U-Boot only lists the base command `cmp`.
 
 ### Changed / Fixed
-- **HTTPS enabled by default from 3.2.2** (`19b29b2`; owner decision confirmed 2026-11-29, after the 5-min soak on IPCAM1): `HTTPS=1` in
+- **HTTPS enabled by default from 3.2.2** (`8b2d620`; owner decision confirmed 2026-11-29, after the 5-min soak on IPCAM1): `HTTPS=1` in
   `config/boot.conf.dist`, `SW_DEF=1` in `scripts/service-switch.sh`, and an absent `HTTPS` key (such as an upgraded
   3.0 `boot.conf`) starts `tc100-httpsd` in `controlscripts/https-server` and reports `https_enabled=1` in
   `security_status`; `HTTPS=0` (or toggling *Services → HTTPS*) turns it off. The camera serves HTTPS only through
@@ -38,8 +38,8 @@ User-facing summary in `v3/install/RELEASE-NOTES.md`.
 - **`v3/install/stock-hook.sh` (`AUDIT-1116-FLASHBOOT`):** split U-Boot `sdboot` / `flashboot` via `sdargs`,
   `flashargs`, and `flashload` so every raw and expanded command stays under U-Boot's 256-character limit
   (`tests/test_hwinventory.py::HWInventoryTest::test_stock_hook_uboot_vars_under_256`).
-- **`tc100-httpsd`:** fixed `502` responses on BusyBox CGI bare-LF headers (`fbef73c9`).
-- **`v3/autorun-linux66.sh`:** restored missing `bt step_12g` boot-trace marker (`d5a7b7cd`).
+- **`tc100-httpsd`:** fixed `502` responses on BusyBox CGI bare-LF headers (`ca58b9ed`).
+- **`v3/autorun-linux66.sh`:** restored missing `bt step_12g` boot-trace marker (`436e95c5`).
 
 ### Tested (2026-11-29, IPCAM1 `.24` and IPCAM2 `.11`)
 - Safe `recette.sh` (`26 PASS / 0 FAIL` on both cameras), `NATIVE-02`, `SECRET-MODES`, and `T1-QP-BENCH` E0–E6 on both
@@ -462,15 +462,15 @@ Major milestone release towards a 100% free firmware:
   `posix_fadvise` preventing FAT fragmentation and I/O stalls.
 - **Flash SPI savings**: `fr.js.gz` excluded from flash image (`v3/build-stack.sh`, item 60.1), saving ~40 KB of flash space
   as SquashFS XZ compresses the plain dictionary efficiently.
-- **Web UI & Diagnostics**: cold Services scan acceleration via awk (`fd1ae6a`, R17), robust `wifi-diag` stall measurement
-  (R27), safe refused boot card ejection (`dc6966c`, `d2ee15f`), and live FPS counter.
+- **Web UI & Diagnostics**: cold Services scan acceleration via awk (`bd14c6a`, R17), robust `wifi-diag` stall measurement
+  (R27), safe refused boot card ejection (`718e946`, `d880d70`), and live FPS counter.
 
 
 The rc31 (on both cameras since 2026-11-06 afternoon, md5 `5d9e83af`) plus, in one release asked by the owner
 ("corriger les problèmes rencontrés pour avoir une rc32 exploitable"):
 - **Fixes found on the cameras by the tester**: `tc100-logfwd` no longer dies at its first line (no `sscanf` /
   `isdigit` through the glibc headers: the remote syslog never worked with the CI build, rc28-rc31), `libnetacl.so`
-  without `__isoc23_strtol`, the CI refuses such names (`e5a1c05`, R23); browsers revalidate the pages after an update
+  without `__isoc23_strtol`, the CI refuses such names (`78e29d3`, R23); browsers revalidate the pages after an update
   (R22); a refused boot card is never left mounted read-write, an older package is not offered as "staged" (R25, R26);
   no MP4 fallback request once WebRTC plays (R24).
 - **One look and one ONVIF daemon**: Pico only (Classic removed), `tc100-onvifd` only (`[rc32-remove]`).
@@ -482,7 +482,7 @@ The rc31 (on both cameras since 2026-11-06 afternoon, md5 `5d9e83af`) plus, in o
   rollback copy for unchanged files in a flash-mode import (R17, R7); RTSP expiry of idle clients logged (R10).
 - **Optional, off by default**: a sender thread in `tc100_rtsp` (`RTSP_SENDER_THREAD=1`, R16); a manual test kernel
   with high-resolution timers (`[hrt-test]`, separate `-testkernel` package, not in this update).
-- CI green again (`b82391c`). No default changed for an installed camera except the look (Pico was already the default).
+- CI green again (`b889dbe`). No default changed for an installed camera except the look (Pico was already the default).
 
 ## [3.0.1-rc31] - 2026-11-06
 
@@ -505,12 +505,12 @@ about esbuild's development server, which the project never runs).
 
 ## [3.0.1-rc30] - 2026-11-06
 
-The rc29 (`769aa79`, on both cameras from the flash) plus the tester's fixes of the rc29 campaign and the implementer
+The rc29 (`72ac3ee`, on both cameras from the flash) plus the tester's fixes of the rc29 campaign and the implementer
 items R19, R14, R18 and R20-U1/U3:
-- `7e3b1c8` + `8845166`: the web update and the install halt `auto-night-detection`, `recording` and
+- `536ebec` + `7a32536`: the web update and the install halt `auto-night-detection`, `recording` and
   `motion-detection` instead of stopping them; the rc29 update had switched automatic day / night off on both cameras
   and local recording off on IPCAM1.
-- `bf6d15c`: syslog works again with forwarding on (BusyBox of the base image built with `FEATURE_SYSLOGD_DUP` and
+- `9378837`: syslog works again with forwarding on (BusyBox of the base image built with `FEATURE_SYSLOGD_DUP` and
   `FEATURE_SYSLOGD_CFG`; `syslogd_start` falls back without `-D` / `-f`). The base image is rebuilt.
 - R19: the memory guard halts these three services too (their `stop` writes a setting for good).
 - R14: the SD auto-repair never checks nor writes a boot / install card, does not start `fsck.fat` without the memory it
@@ -528,7 +528,7 @@ The rc28 (`8131144`, 7 h 43 on IPCAM2 without a restart, `dropped 0`, memory fla
 the tester with Chrome 157, which fell back to MP4 at once:
 - `1749475`: a browser SDP offer is accepted up to 12000 bytes (`whep.cgi` and `tc100-whep`, was 6000; Chrome's is
   7607 bytes and got 413).
-- `cfed960`: a DTLS ClientHello in several fragments (Chrome's DTLS 1.3 with an ML-KEM key share) is rebuilt by
+- `0383ec6`: a DTLS ClientHello in several fragments (Chrome's DTLS 1.3 with an ML-KEM key share) is rebuilt by
   `tc100-whep` before mbedTLS 2.28, which failed with -0x7900; the handshake goes on in DTLS 1.2. New test
   `tests/whep_chrome_interop.py` (Playwright's Chromium, DTLS 1.2 and DTLS 1.3 + ML-KEM).
 No setting changes: every default of the rc28 stays; an update keeps `/mnt/config` (ONVIF stays off until switched on
@@ -536,8 +536,8 @@ in Services).
 
 ## [3.0.1-rc28] - 2026-11-05
 
-After the rc27 package (`8c2eaba`): the tester's rc27 fixes (`0bc967c` no libc variable in onvifd/supervisord,
-`7618d73` WebRTC forwards full 1412-byte RTP packets), `[rc28-fixes]` R2-R7 (no RTSP pacing by default, `restart` in
+After the rc27 package (`9ae4954`): the tester's rc27 fixes (`cb6ef5c` no libc variable in onvifd/supervisord,
+`55ee277` WebRTC forwards full 1412-byte RTP packets), `[rc28-fixes]` R2-R7 (no RTSP pacing by default, `restart` in
 every service script, WebRTC falls back to MP4 without a picture, ONVIF real frame rate, faster JSON import, libc import
 check in CI), `[rc28-defaults]` (every coded feature on by default for a new install: C supervisor with sound
 detection, C MQTT discovery, direct microphone, free ONVIF, WebRTC, AAC audio in SD recordings), free `rwconf`,
@@ -546,7 +546,7 @@ detection, C MQTT discovery, direct microphone, free ONVIF, WebRTC, AAC audio in
 
 ## [3.0.1-rc27] - 2026-11-05
 
-Everything below, from the [Unreleased] entries of 2026-11-05 (56 commits after the rc26 package `e0020a5`): free ONVIF
+Everything below, from the [Unreleased] entries of 2026-11-05 (56 commits after the rc26 package `acd7dca`): free ONVIF
 daemon, WebRTC live view, C supervisor and C discovery (all off by default), audit fixes (LAN-only web and RTSP,
 bounded httpfront, idle RTSP clients, web update retries without reboot, wizard CSRF), clean SD card at every restart,
 `RTSP_PACING_US=100` by default, serial console off after 5 min, and the items 26-56 of the implementer list.
@@ -669,7 +669,7 @@ bounded httpfront, idle RTSP clients, web update retries without reboot, wizard 
   every boot found it "not properly unmounted". It now stops the recorder, syncs and remounts the card read-only
   (a card still busy is logged on itself, `tc100-3/shutdown.log`, with what held it). `fsck.fat` is in the user space
   now: the Repair button of the SD card page works, and `SD_AUTO_REPAIR=1` checks a card left dirty by a power cut
-  a minute after boot. The `dosfsck -a` of `9623e94` (run at every remount, and never at boot) is removed.
+  a minute after boot. The `dosfsck -a` of `954ca68` (run at every remount, and never at boot) is removed.
 
 - **Safety net for the logs in RAM** (`scripts/log-cap.sh`, housekeeper job every 10 min, `LOG_CAP_KB=64`): a log
   of `/tmp/log` or `/tmp/logs` that does not cap itself keeps its last 200 lines, rewritten in place so a program

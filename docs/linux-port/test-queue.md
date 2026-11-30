@@ -818,7 +818,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   `akuio_wait_irq`), so the CPU check below matters. `_FORTIFY_SOURCE` is not used (musl has no fortified headers).
 - **Switch to turn it off:** a build switch, not a camera setting: the CI input `harden` = off (Actions, "Run
   workflow" of `build-kernel-linux66.yml`), or `HARDEN=0` for `make` / `sh tests/docker/local-ci.sh cross`. The
-  build of `0f827ec` (the commit before) is the same firmware without it. Install either by web update.
+  build of `768bce3` (the commit before) is the same firmware without it. Install either by web update.
 - **How a hit shows:** a musl program prints nothing and dies of `SIGILL` (musl's `__stack_chk_fail`): "Illegal
   instruction" in the log of whoever started it (`/tmp/logs/tc100_rtsp.log`, the supervisor log, `logread`), then a
   restart by the watchdog or the supervisor (`starts` of `/tmp/tc100_rtsp.counters` goes up, FAILCOUNT). The
@@ -846,7 +846,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   every step 3-10 works as before; `top` shows the same CPU for `tc100_rtsp`, `tc100-onvifd`, `tc100-mqttd` and
   `httpfront` as before the update (within the usual spread of the three readings), same frame rate and bit rate.
 - **If it fails:** a canary hit is a real memory bug that the old build hid: keep the log line and the program name,
-  go back to the `0f827ec` build (or a `harden` = off build), and report the steps that led to it.
+  go back to the `768bce3` build (or a `harden` = off build), and report the steps that led to it.
 - **Results:** (testers write here)
   - **2026-11-29 (`.24` `11h25` + `.11` `8h09` overnight on `3.2.1` flash, safe `recette.sh`):** `HARDEN smash-illegal PASS` on both cameras (`stack smashing` / `illegal instruction`: `0`), `health.cgi` shows `0` service restarts on both, `tc100_rtsp` PSS `717–803 kB` / `tc100-httpsd` PSS `1201–1218 kB`.
 - **2026-11-30 (24 h window reached on both, same uptimes as FAILCOUNT):** `stack smashing` / `illegal instruction`: 0 on both; no unasked restart (the one `tc100-mqttd` restart on IPCAM2, 29/11 11:42 UTC, was the MQTT admin-command check of that day); `top`: `tc100_rtsp` 14-21 %, the other services 0 %. Steps 5-10 (web UI, ONVIF client, Home Assistant, flip) were not exercised by hand. [recette-2026-11-30.md](recette-2026-11-30.md).
@@ -1024,9 +1024,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   at 1600 kbit/s after the first, smart still picture not worse. 4: 0 failed pictures in 24 h on both cameras, no
   `status 3` exit. 5: recordings and live view as before. Host tests: `tests/test_h265cmdlist.py` (RateControl
   `test_enc02_*`, FreeEnc `test_enc02_*`, FreeEncEnc02Wiring).
-- **2026-11-15, .24 (main b2f734a, RAM binary with the stock environment, night set 10 fps, still indoor scene, 2
+- **2026-11-15, .24 (main 93e6f96, RAM binary with the stock environment, night set 10 fps, still indoor scene, 2
   clients):** start OK, `free encoder main: capture rate 10 fps (configured 25): 20000 bytes per picture` and
-  `sub: ... 3125` (R1 line as planned); sub-stream opened at the vendor's 57 KB (default since b2f734a), pool free
+  `sub: ... 3125` (R1 line as planned); sub-stream opened at the vendor's 57 KB (default since 93e6f96), pool free
   975616 bytes; IDR every 25 pictures (2.5 s) at 10 fps; IDR 71-74 KB (<= 85 KB); 0 failed pictures. Bit rate, same
   scene, back to back: `RTSP_FE_FPS=0` 280 KB / 5 s (P 2.47 KB, IDR 81 KB), R1 on 280 KB / 5 s (P 2.75 KB, IDR 73 KB):
   on a still scene in VBR the QP sits on `RTSP_VBR_QP` 33 and R1 changes nothing, as expected (an earlier run at 165
@@ -1052,7 +1052,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   `Failed power on`, `autorun_start` 11.9 s, `rtsp_launched` 24.8 s, `web_ready` 26.1 s, `boot_complete` 54.5 s;
   counters 0; Dropbear 2024.85 from the rebuilt base; Wi-Fi joined (ping 3.1 ms); settings kept (`rtsp.env` md5
   unchanged `94fb3ad3be4c`). Both cameras on rc4 from here.
-- **2026-11-25 09:05, .11 updated to 3.0.2-rc4 (web update by the owner, build f9d9c7a; the .24 stays on rc2) — CI-PIN
+- **2026-11-25 09:05, .11 updated to 3.0.2-rc4 (web update by the owner, build 5522a66; the .24 stays on rc2) — CI-PIN
   camera smoke test of the rebuilt base:**
   - Boot clean: no `Failed power on`, `autorun_start` 13.5 s, `rtsp_launched` 26.7 s, `web_ready` 28.0 s,
     `boot_complete` 69.9 s; counters all 0; video 24 fps by day.
@@ -1163,7 +1163,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   - **Wi-Fi:** .11 -36 dBm, 0 TX URB error, 0 RX URB lost, `txq_stops` 122, TCP retransmits 0.08 %, no
     `Failed power on` since the reboot. The .24: SSH timed out once at 08:04 (ping 75 % lost for a few seconds, then
     fine; -52 dBm instead of -43 on 18/11), 0 URB error, video up 111 h: a radio dip, not the firmware.
-- **2026-11-23 22:48, .11 updated to 3.0.2-rc2 (web update by the owner, build 1ede3c4; the .24 stays on 3.0.1 as
+- **2026-11-23 22:48, .11 updated to 3.0.2-rc2 (web update by the owner, build 609a10c; the .24 stays on 3.0.1 as
   the reference):** version 3.0.2-rc2, video up, new `STAT` tail and `/tmp/tc100_rtsp.counters` present
   (`starts=1 pic_fail=0 enc_reopen=0 cap_stall=0 dq_err=0 sub_off=0 exit3=0`), `memwatch.pending` written, A-MPDU TX
   off, AWB-05 in manual mode in day (room lit at 22:49, day correct). **First boot after the update:** two
@@ -1281,7 +1281,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   compare idle CPU of `tc100-mdnsd` (`top`) with the previous build.
 - **Pass:** all names resolve on all four systems, the browse lists the camera, the long hostname answers, no change in
   idle CPU, no crash or restart of the daemon (`/var/run/mdns.pid` stable) after the flood.
-- **Known limits (re-check of 3d6dd92, verdict safe; not fixed):** the legacy (port != 5353) **A** answer still writes
+- **Known limits (re-check of 4315c5f, verdict safe; not fixed):** the legacy (port != 5353) **A** answer still writes
   its own question (kernel-case host, type A) instead of echoing the query, so a strict resolver may discard a legacy
   ANY / mixed-case / multi-question answer (the DNS-SD path echoes since this fix); four bytes after `mdns_put_name` in
   that path are not bound-checked (unreachable today: ~172 bytes against `out[1500]`); the limiter is global, so one
@@ -1321,7 +1321,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Pass:** every legitimate client streams as before (no new 401 loops, no dropped connection), the reconnect storm and
   the wrong-password run do not disturb the NVR, a PC behind a NAT talks with `RTSP_TALK_NAT=1` and not without, no
   crash or restart of `tc100_rtsp`.
-- **Re-check of e7e2f9c (verdict safe), known limits not changed:** a Digest `uri=` of `/` (or empty, or
+- **Re-check of 28a41c0 (verdict safe), known limits not changed:** a Digest `uri=` of `/` (or empty, or
   `rtsp://host` alone) covers every path — still bound to the method and the per-connection nonce, and stricter than
   before (no uri check at all); there is no percent-decoding and no `?` boundary in the uri compare, so `uri=/video0`
   for a request `/video0?x` (or `%30`-style encoding) gets 401 and counts as a failure (fails closed; no known client
@@ -1465,7 +1465,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **If it fails:** keep 0 (the feature is off), write which step; the measurement files tell whether the ratio, the delay or
   the speaker's distortion (volume 100) is the cause.
 - **Result:** (to fill in)
-- **Known limitation (re-check of 735ef0e):** after the one allowed PREPARE the playback restarts without the
+- **Known limitation (re-check of ce75091):** after the one allowed PREPARE the playback restarts without the
   128 ms prefill, so a single underrun can end echo cancellation for the rest of the session (the talk goes on
   through the safe aplay + duck fallback). Count the "keeps underrunning" log lines during the test; if they
   appear, re-prefill after PREPARE in a follow-up.
