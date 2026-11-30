@@ -71,6 +71,68 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   salué, piste GPIO 49 et commandes de test, LED/PTZ notés. Elle ne rappelle pas la pièce jointe publique : voir le point
   « Modération / confidentialité » ci-dessous.
 
+## Alléger la flash et ouvrir à d'autres modèles (30/11 soir, demande du propriétaire)
+
+**Constat mesuré sur le paquet 3.2.3-rc2** (détail et méthode : [flash-budget.md](flash-budget.md), « Measured on
+3.2.3-rc2 ») : la place qui manque est dans **`stack`** seulement.
+
+| Partition | Taille | Occupé (rc2) | Libre |
+|---|---|---|---|
+| `kernel` | 2 097 152 | 1 804 268 | 292 884 (88 Ko sous l'alerte 0x1ce000) |
+| `initrd` | 2 097 152 | 980 936 de flux xz (fichier complété à 2 012 654 octets) | ~1,1 Mo, **non récupérable** (voir plus bas) |
+| `stack` | 2 830 336 | 2 379 776 | 450 560 (520 192 après F1) |
+| `vendor` | 1 048 576 | moins de 100 Ko (squashfs de `isp.conf`) | ~950 Ko |
+
+Pourquoi ne pas utiliser la place libre de `initrd` : U-Boot lit une longueur fixe (`INITRD_SIZE`, écrite une fois dans
+son environnement, que le système ne réécrit pas), et tout ce qui est dans l'initramfs vit en RAM (64 Mo, pool de
+l'encodeur compris). Ne rien déplacer de `stack` vers l'initramfs.
+
+Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
+
+- [x] **F1. `liblzma.so.5` hors de l'image flash (-68 Ko, fait le 30/11).** Seul `mksquashfs` en avait besoin, et il
+  est déjà exclu de l'image (il tourne depuis la carte à l'installation). `tests/test_flash_image.py` le vérifie.
+- [ ] **F2. Point d'accès de secours sans `hostapd` (-245 Ko).** `wpa_supplicant` (déjà dans l'initramfs) sait faire
+  point d'accès (`mode=2`) avec `BR2_PACKAGE_WPA_SUPPLICANT_AP_SUPPORT=y` (coût RAM à mesurer, quelques dizaines de Ko).
+  Appelants à adapter : `scripts/wifi-rescue.sh`, `wifi-try.sh`, `net-guard.sh`, `v3/linux66-sd/wifi-apply`,
+  `v3/autorun-linux66.sh`. Test : WIFI-RESCUE sur les deux caméras (le point d'accès doit fonctionner sur `rtl8xxxu`
+  comme avec `hostapd`).
+- [ ] **F3. Remplacer `curl` + `libcurl` + `libz` + `libatomic` (-310 Ko environ).** mbedTLS est déjà présent
+  (`tc100-httpsd`, `tc100-whep`). Un petit client `tc100-fetch` (GET/POST HTTP et HTTPS, fichier envoyé, délai,
+  vérification du certificat avec le bundle) couvre `notify.sh`, `telegram-bot-daemon.sh`, `update-check.sh`,
+  `time-fallback.sh`, `config_exchange.cgi`, `stream.sh`. Vérifier d'abord ce que `mqtt-bridge.sh` fait encore avec
+  `curl` (MQTT) alors que `tc100-mqttd` existe en C : si `curl` y sert encore, faire passer ces appels par
+  `tc100-mqttd`. Garder le wrapper `/mnt/bin/curl` tant qu'un script l'appelle, ou le supprimer avec le dernier appel.
+- [ ] **F4. Remplacer `libasound` + `aplay` / `arecord` / `amixer` et `ext/share/alsa` (-230 Ko environ).**
+  `tc100_rtsp` capture déjà le son sans `libasound`. Un outil `tc100-pcm` (lecture, enregistrement, volume, par les
+  ioctl ALSA bruts) remplace les trois. Appelants : `audio_stream.cgi`, `upload_audio.cgi`, `v3/S39tc100-linux66`,
+  `v3/dev/aec-measure.sh`, la page *Settings*. Tests : haut-parleur, son téléversé, push-to-talk, niveau micro.
+- [ ] **F5. Bundle de certificats (-100 Ko au plus) : décision du propriétaire.** Le bundle Mozilla complet sert les
+  webhooks et serveurs choisis par l'utilisateur. Option : un bundle réduit (Telegram, GitHub, ntfy, Let's Encrypt,
+  grandes AC) plus un bundle personnel dans `/mnt/config`. Ne rien faire sans accord.
+- [ ] **F6. Agrandir `stack` aux dépens de `vendor` (+896 Kio, structurel, dernier recours).** `vendor` (1 Mio) ne
+  contient qu'un squashfs de `isp.conf`. U-Boot ne lit que `kernel` et `initrd` : déplacer la limite `stack`/`vendor`
+  (patch `0010`, `scripts/flash_budget.py`, `install66.sh`, la mise à jour web) ne touche ni U-Boot ni son
+  environnement. Mais la mise à jour qui agrandit `stack` écrase l'ancien `vendor` : elle doit réécrire `vendor` à sa
+  nouvelle place dans la même opération (depuis la copie en RAM de `isp.conf`), et le noyau de la même version doit
+  porter la nouvelle table. Écriture de partitions : accord explicite du propriétaire, et tests de coupure de courant
+  pendant la mise à jour. À ne faire que si F2 à F4 ne suffisent pas.
+- [ ] **F7. Noyau (88 Ko sous l'alerte 0x1ce000).** Relire `defconfig_cma` pour les options inutiles sur cette carte
+  avant d'ajouter des pilotes (par exemple pour un autre capteur).
+
+Ouverture à d'autres modèles (détail : [compatibility.md](../compatibility.md), « Other cameras: what is fixed for the
+TC100 ») :
+
+- [ ] **A1. Adresses de la flash dans le profil de carte.** Cinq adresses (`0x23b000`, `0x43b000`, `0x438000`...) sont
+  écrites en dur dans `v3/install/*.sh` ; les lire du profil (`v3/board/*.conf`), avec un test qui compare le profil au
+  patch `0010`.
+- [ ] **A2. Une description de carte (DTB) par modèle.** Les broches (LED, IR, IR-cut, bouton, reset capteur) sont
+  dans le patch `0009` (TC100). Les clés GPIO du profil de carte ne sont lues par aucun code : soit elles servent à
+  vérifier le DTB choisi, soit on les retire. Un DTB pèse environ 10 Ko : le noyau peut en porter plusieurs (voir F7).
+- [ ] **A3. Deuxième capteur.** Le pilote contient F22, F28, F35 et F37 (sources 4.4) sans test. À la première caméra
+  équipée d'un de ces capteurs (rapport d'inventaire), valider : `ISP_STOCK_GLOB` du profil, réglage MIPI, et
+  `RTSP_LINE_RATE` (débit de lignes, réglé pour le F23 par défaut dans `tc100_rtsp`).
+- Hors de portée : une autre puce Wi-Fi sans pilote Linux (ATBM, SSV) ou une autre puce Anyka (EV200, AK37D).
+
 ## Suivi post-3.2.2 — issues #17 et #18
 
 - [x] **Faux négatif `cmp.b` dans `v3/install/inventory.sh` (corrigé le 29/11, `test_uboot_cmd_base_name_is_reported_as_cmp_b`) :** la recherche littérale `cmp.b` rate les U-Boot qui n'exposent que la commande de base `cmp` (vu dans #18 comment #3 : `uboot_cmds=fatload mmc sf bootm`) ; reconnaître `cmp` en plus de `cmp.b` et ajouter un cas dans `tests/test_hwinventory.py`.
