@@ -812,6 +812,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   appears in `config/` on the card (md5 `926b0a2ab209074a9c8f1c6f44c74946`).
 - **Pass:** both TC100 unchanged (bench PASS as on 30/11, same picture), and the TS100 streams from the trial without
   any manual step.
+- **2026-11-30, TS100 of #18 (`DimaOv1972`, SD trial, 3.2.3-rc2): sensor part passed, no manual step.** `dmesg` shows `sensor reset pulsed`, `sensor id 0xf23`, `MIPI 2 lane(s), 768 Mbps, THS-SETTLE 0x89` at each of five video starts, and the picture works ("Thank you, it works"). His card already held the tuning file, so the stock-flash copy (`isp-from-stock.sh`, rc2) is not exercised by this run. Still to do: both TC100 on 3.2.3-rc2 (the pulse must change nothing there), the flash install of a TS100 (asked by the user, never tested on the 8-byte environment).
 
 ### HW-COMPAT — compatibility report and guided check of the TC100 family (`[hw-compat]`) — to test
 
