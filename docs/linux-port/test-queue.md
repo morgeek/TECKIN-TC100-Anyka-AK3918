@@ -782,15 +782,22 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Pass:** (1) values plausible and unchanged in format; (2) lower; (3) not higher; no error in `/tmp/logs`.
   Host test: `tests/test_wifiq_forks.py` (identical files over 132 simulated minutes against the old script, fork count).
 
-### HW-TS100-SENSOR — sensor reset pulse and tuning from the stock flash (3.2.3-rc1) — to test
+### HW-TS100-SENSOR — sensor reset pulse and tuning from the stock flash (3.2.3-rc2) — to test
 
+- **Manual proof (TS100 of #18, 3.2.2 SD trial, `DimaOv1972`, 30/11 14:20 UTC):** `gpio561` (GPIO 49) read 0 as an
+  input; driven low 1 s then high, plus the stock `isp_f23_mipi2lane.conf` copied by hand to `config/` (extracted from
+  `mtdblock4` + `mtdblock5` + `mtdblock6`: without `mtdblock6` the stock `/usr` image stops after 694 of 829 blocks):
+  `sensor id 0xf23`, MIPI 2 lanes, `power up: 0`, H.265 1080p + H.264 640x360, recording, `pic_fail 0`,
+  `cap_stall 0` (`STAT cap 51`: the 10 fps low-light mode, as on the TC100). Without the manual pulse after a boot:
+  `no sensor answered on I2C`, `power up: -19`. rc2 must give the same without any manual step.
 - **What:** kernel patch `0026` pulses the video input's `reset-gpios` (GPIO 49, active low: low 10 ms, high, 20 ms)
   before the sensor probe, at every power-up; `CONFIG_BLK_DEV_LOOP=y`; `v3/install/isp-from-stock.sh` copies the
   stock `isp_f23*mipi*.conf` out of the stock `/usr` squashfs in the flash when no tuning file is found
-  (`rtsp-launch.sh`, once per boot, copy kept in `config/` on the card; `install66.sh` before the `vendor` write).
+  (`rtsp-launch.sh`, once per boot, copy kept in `config/` on the card; `install66.sh` before the `vendor` write). It
+  reads `initrd` + `stack` + `vendor` since rc2 (rc1 read only the first two: truncated image, no copy).
 - **Switch off:** `echo 0 > /sys/module/ak39_vi/parameters/sensor_reset` (read at each video start); the stock-flash
   copy runs only when no tuning file exists (delete `/tmp/isp-from-stock.tried` to retry by hand).
-- **Test, both TC100 (IPCAM1, IPCAM2, after the update to 3.2.3-rc1):** `dmesg | grep -E "sensor reset pulsed|sensor
+- **Test, both TC100 (IPCAM1, IPCAM2, after the update to 3.2.3-rc2):** `dmesg | grep -E "sensor reset pulsed|sensor
   id|MIPI"`: the pulse line, `sensor id 0xf23`, MIPI 2 lanes; video as before (STAT `cap` ~120 per window, no
   `pic_fail`); the bench `--only AUDIT-1116-KERNEL --disruptive` (kill loop and stream cycles: each start pulses);
   `/vendor/isp.conf` still used (no `isp-from-stock` line on the console).

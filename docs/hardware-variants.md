@@ -157,8 +157,12 @@ found but never initialised: no MIPI frames (`ak39-vi` interrupt count 0, `cap 0
 `Div ERROR 000!` from the sensor driver (the auto-exposure asks for a zero gain). The TS100 of #18 carries the same file
 as the TC100s (`/usr/local/isp_f23_mipi2lane.conf` in its stock `/usr`, md5 `926b0a2ab209074a9c8f1c6f44c74946`,
 69548 bytes, the md5 of `/vendor/isp.conf` on IPCAM2). Under 6.6 the stock `/usr` squashfs of these 8 MiB cameras
-starts at flash offset `0x438000`, 509 blocks of 4 KiB into `mtd4` (`initrd`, which starts at `0x23b000`) and runs into
-`mtd5`; before 3.2.3-rc1 the 6.6 kernel had no loop device, so it was copied out with `cat /dev/mtdblock4 /dev/mtdblock5 | dd bs=4096
-skip=509 count=829` and unpacked on a computer; since 3.2.3-rc1 `v3/install/isp-from-stock.sh` does it on the camera (loop device), from
-`rtsp-launch.sh` and `install66.sh`, when no tuning file is found. A camera that was never installed to flash has no `vendor` squashfs
+starts at flash offset `0x438000`, 509 blocks of 4 KiB into `mtd4` (`initrd`, which starts at `0x23b000`), runs
+through `mtd5` (`stack`) and ends in `mtd6` (`vendor`): 829 blocks (3395584 bytes on the TS100 of #18), up to
+`0x775000`, while `stack` ends at `0x6ee000`. By hand it is copied out with
+`cat /dev/mtdblock4 /dev/mtdblock5 /dev/mtdblock6 | dd bs=4096 skip=509 count=829` and unpacked on a computer
+(`DimaOv1972` found on 30/11 that without `mtdblock6` the image stops after 694 blocks). Since 3.2.3-rc2
+`v3/install/isp-from-stock.sh` does it on the camera (loop device, the three partitions), from `rtsp-launch.sh` and
+`install66.sh`, when no tuning file is found; the script of 3.2.3-rc1 read only `mtd4` + `mtd5` and could not mount
+the truncated image. A camera that was never installed to flash has no `vendor` squashfs
 (`mtd6` holds stock data there): that is expected.

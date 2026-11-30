@@ -7,6 +7,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.2.3-rc2] - 2026-11-30
+
+The TS100 of issue #18 streams from the SD trial after the GPIO 49 pulse and the stock sensor tuning file
+(`DimaOv1972`, 30/11); rc2 makes both automatic on the TS100 and on the TC100. Kernel unchanged from rc1.
+
+### Fixed
+- **`isp-from-stock.sh` read a truncated stock `/usr`:** the stock squashfs (829 blocks from flash `0x438000`) ends
+  in `vendor` (`0x6ee000`-`0x775000`), but rc1 read only `initrd` + `stack` (694 blocks): the image did not mount and no
+  tuning file was copied. It now reads `initrd`, `stack` and `vendor` (when present). The test flash of
+  `tests/test_isp_from_stock.py` has the real partition sizes and a full-size stock `/usr`.
+- **CI ran none of those tests:** `squashfs-tools` was missing from the host test jobs (GitHub and
+  `tests/docker/local-ci.sh`), so `IspFromStock` was skipped; it is installed now.
+- `docs/hardware-variants.md`: the manual extraction command includes `mtdblock6`.
+
 ## [3.2.3-rc1] - 2026-11-30
 
 TECKIN TS100 (issue #18) next to the TC100: sensor reset and sensor tuning from the stock flash. To be tested on both

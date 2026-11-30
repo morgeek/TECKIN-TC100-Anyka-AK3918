@@ -7,9 +7,11 @@
 #                                   1 when the flash holds no stock /usr (a camera installed to the flash), 2 on misuse.
 #
 # Read only: the flash is read through /dev/mtdblock*, never written. The stock /usr of the 8 MiB TC100 and TS100 is
-# an xz squashfs at flash offset 0x438000, 509 blocks of 4 KiB into the 6.6 'initrd' partition (0x23b000), running into
-# 'stack'; it is tried first, then every 4 KiB block of the two partitions. The 6.6 kernel mounts it through a loop
-# device (CONFIG_BLK_DEV_LOOP since 3.2.3). Uses about 5 MB of RAM in /tmp for a few seconds.
+# an xz squashfs at flash offset 0x438000, 509 blocks of 4 KiB into the 6.6 'initrd' partition (0x23b000), 829 blocks
+# long (3395584 bytes on the TS100 of issue #18): it runs through 'stack' and ends in 'vendor' (0x6ee000-0x775000), so
+# the three partitions are read one after the other ('vendor' when it exists). Block 509 is tried first, then every
+# 4 KiB block. The 6.6 kernel mounts it through a loop device (CONFIG_BLK_DEV_LOOP since 3.2.3). Uses about 6 MB of
+# RAM in /tmp for a few seconds.
 DEST=$1
 [ -n "$DEST" ] || { echo "usage: $0 DEST" >&2; exit 2; }
 GLOB=${ISP_STOCK_GLOB:-isp_f23*mipi*.conf}
@@ -25,6 +27,7 @@ mtdnum() {
 	return 1
 }
 A=$(mtdnum initrd) && B=$(mtdnum stack) || { echo "isp-from-stock: no initrd/stack partition" >&2; exit 1; }
+C=$(mtdnum vendor) || C=	# the end of the stock /usr (3.2.3-rc1 read only the first two: truncated, issue #18)
 
 IMG=$TMP/isp-stock.$$.img
 MNT=$TMP/isp-stock.$$.mnt
@@ -37,7 +40,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-cat "$MTD_DEV$A" "$MTD_DEV$B" > "$IMG" 2>/dev/null || { echo "isp-from-stock: cannot read the flash" >&2; exit 1; }
+cat "$MTD_DEV$A" "$MTD_DEV$B" ${C:+"$MTD_DEV$C"} > "$IMG" 2>/dev/null || { echo "isp-from-stock: cannot read the flash" >&2; exit 1; }
 blocks=$(( $(wc -c < "$IMG") / 4096 ))
 
 magic_at() { dd if="$IMG" bs=4096 skip="$1" count=1 2>/dev/null | head -c 4; }
