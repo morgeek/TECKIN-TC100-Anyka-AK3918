@@ -73,6 +73,12 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
 
 ## Alléger la flash et ouvrir à d'autres modèles (30/11 soir, demande du propriétaire)
 
+**Règle du propriétaire (01/12) : optimiser au maximum chaque aspect du projet, SANS RIEN CASSER** : aucune fonction
+perdue, et toute caméra déjà installée doit pouvoir se mettre à jour par le web comme aujourd'hui, réglages gardés.
+Chaque point ci-dessous a donc : un interrupteur ou un chemin de retour, des tests hôte, une entrée `test-queue.md`, et
+un essai sur caméra avant release. Un remplacement (F2 à F4) n'est fait que si l'ancien et le nouveau donnent le même
+résultat sur les deux caméras ; sinon on garde l'ancien.
+
 **Constat mesuré sur le paquet 3.2.3-rc2** (détail et méthode : [flash-budget.md](flash-budget.md), « Measured on
 3.2.3-rc2 ») : la place qui manque est dans **`stack`** seulement.
 
@@ -109,13 +115,61 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
 - [ ] **F5. Bundle de certificats (-100 Ko au plus) : décision du propriétaire.** Le bundle Mozilla complet sert les
   webhooks et serveurs choisis par l'utilisateur. Option : un bundle réduit (Telegram, GitHub, ntfy, Let's Encrypt,
   grandes AC) plus un bundle personnel dans `/mnt/config`. Ne rien faire sans accord.
-- [ ] **F6. Agrandir `stack` aux dépens de `vendor` (+896 Kio, structurel, dernier recours).** `vendor` (1 Mio) ne
-  contient qu'un squashfs de `isp.conf`. U-Boot ne lit que `kernel` et `initrd` : déplacer la limite `stack`/`vendor`
-  (patch `0010`, `scripts/flash_budget.py`, `install66.sh`, la mise à jour web) ne touche ni U-Boot ni son
-  environnement. Mais la mise à jour qui agrandit `stack` écrase l'ancien `vendor` : elle doit réécrire `vendor` à sa
-  nouvelle place dans la même opération (depuis la copie en RAM de `isp.conf`), et le noyau de la même version doit
-  porter la nouvelle table. Écriture de partitions : accord explicite du propriétaire, et tests de coupure de courant
-  pendant la mise à jour. À ne faire que si F2 à F4 ne suffisent pas.
+- [ ] **F6. Nouveau découpage : `stack` 3,75 Mo, `vendor` 128 Kio (+896 Kio pour `stack`, +32 %).** Conçu le
+  01/12 avec le propriétaire. Écriture de partitions : **accord explicite du propriétaire avant tout essai sur caméra.**
+  - **Ce qui ne bouge pas, et pourquoi.** U-Boot lit, d'après son environnement écrit une seule fois à la première
+    installation (`stock-hook.sh`) : le noyau, `0x200000` octets à `0x39000` (`flashload`), et l'initrd, `0x1ec000`
+    octets à `0x23b000` (`flashcheck`). Changer `kernel` ou `initrd` imposerait de réécrire cet environnement sur chaque
+    caméra : exclu (une erreur = caméra qui ne démarre plus qu'avec la console série). Les 80 Kio de `0x427000` à
+    `0x43b000`, que U-Boot ne lit pas, restent aussi dans `initrd` : le gain ne vaut pas une migration de plus.
+  - **Nouveau découpage** (patch `0010`, `scripts/flash_budget.py`, `VENDOR_MAX` de `install66.sh`,
+    `STACK_MAX` de `build-stack.sh`, `tests/test_flash_budget.py`, `internals.md`, `install-3.0.md`) :
+
+    | Partition | Avant | Après |
+    |---|---|---|
+    | `stack` | `0x43b000`, `0x2b3000` (2 830 336) | `0x43b000`, `0x393000` (3 747 840) |
+    | `vendor` | `0x6ee000`, `0x100000` | `0x7ce000`, `0x020000` (128 Kio) |
+    | `cfga`, `cfgb`, `boot`, `kernel`, `mac`, `env`, `initrd` | inchangées | inchangées |
+
+    128 Kio : le `vendor.sqfs` mesuré tient en moins de 100 Ko, et le pire cas de la CI (`tests/ci-vendor-budget.sh`,
+    `isp.conf` de 64 Kio incompressible) doit tenir aussi ; ajuster ce pire cas à 128 Kio pour couvrir un capteur à
+    fichier de réglage plus gros.
+  - **Pourquoi rien ne casse.** L'ordre et le nombre de partitions restent les mêmes (`mtd5` = `stack`, `mtd6` =
+    `vendor`), et les scripts les trouvent par leur nom (`part_size`, `find_mtd`). `stack` + `vendor` couvrent toujours
+    `0x43b000`-`0x7ee000` d'un seul tenant : `isp-from-stock.sh` (mode essai, `/usr` d'origine à cheval sur `initrd`,
+    `stack` et `vendor`) lit les mêmes octets. Les réglages (`cfga`, `cfgb`) ne bougent pas.
+  - **Migration en deux versions** (c'est l'ancien noyau, avec l'ancienne table, qui exécute la mise à jour web) :
+    1. **Version N, la migration.** Le noyau porte la nouvelle table ; `stack.sqfs` doit encore tenir dans l'ancienne
+       taille (garde dans `build-stack.sh` pour cette version). `update66.sh` écrit **dans cet ordre** : (a) le nouveau
+       `vendor.sqfs`, construit sur la caméra depuis `/vendor/isp.conf` en cours d'usage (copie en RAM, md5 vérifié),
+       au décalage `0xE0000` de l'ancienne partition `vendor`, qui correspond à `0x7ce000` (zone vide : l'ancien
+       squashfs n'occupe que le début) ; relecture et md5 ; (b) `stack` ; (c) `initrd` ; (d) le noyau en dernier.
+       À chaque coupure de courant possible, la caméra démarre : avant (d), ancien noyau + ancien `vendor` intact ;
+       après (d), nouveau noyau, `stack` (petit) monté dans la grande partition, `vendor` à sa nouvelle place.
+       `mksquashfs` ne tourne pas sur la caméra (RAM) : le paquet de mise à jour N embarque donc un petit outil, ou
+       l'image `vendor` est écrite en squashfs « fait main » de un fichier (à décider, avec test hôte). Sans carte SD
+       pour sauvegarder les partitions, demander la même confirmation qu'aujourd'hui.
+    2. **Versions N+1 et suivantes.** `STACK_MAX` passe à 3 747 840. Une caméra encore sur l'ancienne table refuse
+       proprement (le test de taille de `update66.sh` existe déjà) avec un message qui dit d'installer N d'abord.
+  - **Garde-fous à ajouter.**
+    - **Pas de retour en arrière par le web vers une version d'avant N** : l'ancien noyau chercherait `vendor` à
+      `0x6ee000`, que le grand `stack` a peut-être écrasé (perte de l'image). `update66.sh` est celui de la caméra
+      (copié en RAM) : il refuse un paquet dont le noyau porte l'ancienne table (lire la table dans le DTB de `c66.img`,
+      plus sûr que comparer des numéros de version). Message : « installez cette version depuis la carte SD ».
+      Précédent : le refus de la première table de 2026-10 (`update66.sh`, ligne « first flash layout »).
+    - **Installation depuis la carte** (`install66.sh`) : elle démarre le noyau de la carte et réécrit toutes les
+      partitions, `vendor` compris, avec la table de ce noyau. Sûre dans les deux sens ; à vérifier par un test.
+    - **Restauration** (`restore-stock.sh`) : elle réécrit chaque partition par son nom depuis `flash-stock.bin` ; la
+      zone totale couverte est la même dans les deux tables. Test hôte avec les deux tables.
+    - **Rapport d'essai, inventaire, `hwcheck`** : relire tout ce qui affiche ou compare les tailles de partitions.
+  - **Tests.** Hôte : les deux tables, chaque ordre d'écriture interrompu à chaque étape (états intermédiaires
+    démarrables), refus du retour en arrière, refus de N+1 sur l'ancienne table, installation SD ancienne et nouvelle,
+    restauration. Caméra (accord du propriétaire, une seule caméra d'abord) : mise à jour N avec coupure de courant
+    pendant (a), (b) et après (d) ; image et `/vendor/isp.conf` après chaque redémarrage ; mise à jour N+1 avec un
+    `stack` de plus de 2,83 Mo ; essai SD sur une caméra d'origine (lecture du réglage capteur). Entrée `test-queue.md`
+    `FLASH-F6` avec interrupteur de retour : réinstallation depuis la carte SD.
+  - **Ordre conseillé :** faire F2 à F4 d'abord. Si `stack` a assez de place ensuite, F6 peut attendre ; il reste le
+    levier le plus gros mais le seul qui touche au découpage.
 - [ ] **F7. Noyau (88 Ko sous l'alerte 0x1ce000).** Relire `defconfig_cma` pour les options inutiles sur cette carte
   avant d'ajouter des pilotes (par exemple pour un autre capteur).
 
