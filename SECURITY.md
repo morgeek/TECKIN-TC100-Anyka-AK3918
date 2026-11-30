@@ -7,7 +7,8 @@ on a best-effort basis.
 
 | Version | Security fixes |
 |---|---|
-| Latest 3.0.x release | yes |
+| Latest 3.2.x release | yes |
+| 3.0.x | no: update to 3.2 from the web page (settings are kept) |
 | `main` (release candidates) | yes, fixed in the next release candidate |
 | 2.x (branch `2.x`, vendor kernel 3.4) | no |
 | The camera's original (stock) firmware | out of scope |
@@ -39,11 +40,13 @@ In scope: everything built from this repository (kernel patches, initramfs, user
 programs in `src/`, the install and update scripts).
 
 Known limits, documented and not treated as new vulnerabilities on their own:
-- the web interface uses plain HTTP and RTSP uses Digest authentication: never forward the camera's ports from the
-  internet; for HTTPS use a reverse proxy;
+- RTSP uses Digest authentication and plain HTTP on port 80 stays available next to the built-in HTTPS (on by default
+  since 3.2.2, self-signed certificate): never forward the camera's ports from the internet;
 - the default password is public until you change it (the setup wizard asks for a new one);
-- the bootloader (U-Boot) is never modified, so there is no verified boot;
-- update packages are checked for integrity (MD5), not yet signed.
+- the bootloader (U-Boot) itself is never written, so there is no verified boot; its environment gets the start
+  commands of this firmware once, at the first install, after a backup;
+- update packages are checked for integrity (MD5) and can be signed (Ed25519): by default an unsigned package is
+  accepted with a warning; `UPDATE_REQUIRE_SIG=1` in `boot.conf` refuses it.
 
 The current assessment and the planned improvements are in
 [docs/linux-port/audit-2026-11-27-security.md](docs/linux-port/audit-2026-11-27-security.md).

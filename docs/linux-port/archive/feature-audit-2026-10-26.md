@@ -1,4 +1,4 @@
-> Historical (state of 2026-10-26); current: [a-faire-implementeur.md](a-faire-implementeur.md), [audit-2026-11-06.md](audit-2026-11-06.md), [internals.md](internals.md) (flash layout).
+> Historical (state of 2026-10-26); current: [a-faire-implementeur.md](../a-faire-implementeur.md), [audit-2026-11-06.md](../audit-2026-11-06.md), [internals.md](../internals.md) (flash layout).
 
 # 3.0 feature audit (2026-10-26)
 

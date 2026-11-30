@@ -71,7 +71,8 @@ each step, in the **[installation guide](docs/install.md)** ([en français](docs
    `tc100-3`... must be visible directly on the card). Edit the shipped `wifi.txt` at the root if needed (left untouched
    with empty values, it is ignored). Always eject the card cleanly before removing it.
 3. **Try it first (recommended):** rename `ESSAI.txt.example` to `ESSAI.txt` (or create an empty `TRIAL.txt`) at the root of the card. The firmware
-   then runs from the card only; take the card out and the camera is as before.
+   then runs from the card only (only the boot settings are changed, after a backup to the card); take the card out and
+   the camera starts its original firmware.
 4. **Card in the switched-off camera, power on, wait.** Blue LED blinking = working; red LED on = stopped, the reason is
    in `tc100-3/STATUS.txt` on the card.
 5. **Open https://tc100/** (or `http://tc100/`, or the address written to `tc100-3/ADRESSE.txt` / shown by your router; accept the self-signed certificate once) and follow the **setup wizard**. It asks you to choose a new
@@ -91,7 +92,8 @@ settings kept. On a trial card (`ESSAI.txt`) the web login is `root` / `pass`.
 - The bootloader (U-Boot), the radio data (`mac`) and the camera's identity are **never written**. Before anything is
   written, the whole original flash is saved to the card and checked; every partition written is read back.
 - **The way back:** keep the card. Rename `tc100test/c66.img.installed` to `c66.img`, add an empty `RESTAURER.txt` at
-  the root, power on: the camera writes its original firmware back (about 10 minutes). See the
+  the root, power on: the camera writes its original firmware back (about 10 minutes). This restore has not been run on a
+  camera yet: keep your own copy of `flash-stock.bin` as well. See the
   [installation guide](docs/install.md#7-the-way-back-to-the-original-firmware).
 - **Safe mode:** after 3 short runs in a row (crash, watchdog), the camera starts only the Wi-Fi, the web page, ssh and
   the reset button so you can update or fix it without a serial console.
@@ -143,9 +145,9 @@ flash size or GPIOs. The installer checks the board profile (`v3/board/*.conf`) 
 it does not know**: try such a camera in trial mode from the card, or send its hardware inventory
 (`v3/install/inventory.sh`) to help add a profile. See [docs/hardware-variants.md](docs/hardware-variants.md).
 
-**TECKIN TS100:** it has the same board as the TC100. A user got a working picture on it in trial mode from the card
-(3.2.2, [issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18)), after two manual steps that the
-3.2.3-rc2 test build does by itself. It is not yet accepted for an install to the flash.
+**TECKIN TS100:** it has the same board as the TC100. With the 3.2.3-rc2 test build it gives its picture in trial mode
+from the card with no manual step ([issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18)). No
+TS100 has been installed to the flash yet: its U-Boot is not one the automatic install knows, so stay in trial mode.
 
 **Test your camera:** the trial from the card writes a compatibility report (one verdict per function), and the web
 page *Hardware -> Compatibility check* guides you through what it cannot see or hear (LEDs, IR-cut filter, speaker,

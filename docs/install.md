@@ -7,7 +7,7 @@ Known problems: [known-issues.md](known-issues.md). Technical details of the ins
 Each step says **what to do**, **what you should see**, and **what to do if not**.
 
 Contents: [1. What you need](#1-what-you-need) · [2. Download and prepare the card](#2-download-and-prepare-the-card) ·
-[3. First start (trial mode)](#3-first-start-trial-mode-nothing-written-to-the-flash) ·
+[3. First start (trial mode)](#3-first-start-trial-mode-only-the-boot-settings-are-changed-after-a-backup) ·
 [4. Setup wizard and password](#4-setup-wizard-and-password) · [5. Check that it works](#5-check-that-it-works) ·
 [6. Install into the camera, update later](#6-install-into-the-camera-update-later) ·
 [7. The way back](#7-the-way-back-to-the-original-firmware) · [8. Troubleshooting](#8-troubleshooting) ·
@@ -20,8 +20,8 @@ Contents: [1. What you need](#1-what-you-need) · [2. Download and prepare the c
 - **Step 0 (recommended if unsure of your camera variant):** run `tc100-<version>-inventory.zip` first (about 2 minutes,
   100 % read-only: writes `tc100-inventory.txt` to the card without modifying the camera) and open a *Hardware inventory*
   issue if it is not yet supported.
-- A **TECKIN TC100** (TECKIN Click) camera. Only one hardware variant is known so far
-  ([hardware variants](hardware-variants.md)). The card checks the camera first and writes nothing to a camera it does not
+- A **TECKIN TC100** (TECKIN Click) camera. The tested cameras (TC100, and the TECKIN TS100 in trial mode) are listed in
+  [compatibility.md](compatibility.md) ([hardware variants](hardware-variants.md) for the board details). The card checks the camera first and writes nothing to a camera it does not
   recognise.
 - A **microSD card of 32 GB or less**, formatted **FAT32**. Cards larger than 32 GB usually come as exFAT: format them
   FAT32 first (Rufus or `guiformat` on Windows, Disk Utility with "MS-DOS (FAT)" on macOS).
@@ -41,7 +41,7 @@ Contents: [1. What you need](#1-what-you-need) · [2. Download and prepare the c
 4. **Set up Wi-Fi (if needed):** `wifi.txt` is already shipped at the root of the card. Fill in `SSID=` and `PASSWORD=`
    if the camera has never joined your Wi-Fi or to switch networks (left untouched with empty values, it is ignored).
    A camera that already knows your Wi-Fi (TECKIN app, or a previous version) keeps its network (in SD trial mode on a
-   camera already running 3.0.x, the card falls back read-only to the flash Wi-Fi when `wifi.txt` is left empty).
+   camera already running 3.x, the card falls back read-only to the flash Wi-Fi when `wifi.txt` is left empty).
 5. **Trial mode (recommended for the first time):** rename `ESSAI.txt.example` to `ESSAI.txt` (or create an empty file
    named `TRIAL.txt`) at the root of the card. **Always safely eject the card** before removing it from your computer.
 
@@ -62,7 +62,8 @@ Not sure the camera is supported? Use `tc100-<version>-inventory.zip` instead (s
   (`tc100-3/backup/flash-stock.bin`: this is your way back), then restarts on the new firmware **from the card**.
 - About a minute later, a **short chime**. In trial mode the firmware runs from the card only (and writes a privacy-safe
   hardware summary to `tc100-3/tc100-trial-report.txt` on the card after ~35 s, useful when testing a new camera
-  revision). The firmware itself is not written to the camera's memory: take the card out and restart, and the camera starts its previous firmware.
+  revision; from 3.2.3, a compatibility report `tc100-3/compat-report.txt` follows about two minutes after the start,
+  see [compatibility.md](compatibility.md)). The firmware itself is not written to the camera's memory: take the card out and restart, and the camera starts its previous firmware.
   (At the very start, one small entry is added once to the camera's boot settings so that it looks at the card first; the
   bootloader itself is never written.)
 - Trial mode (`ESSAI.txt` / `TRIAL.txt`) is also more permissive for safe testing on unlisted U-Boot or 8 MiB flash chips
@@ -82,7 +83,7 @@ Not sure the camera is supported? Use `tc100-<version>-inventory.zip` instead (s
    once, or use plain `http://tc100/`). If that does not work, use the camera's address from your router's device list;
    it is also written in `tc100-3/ADRESSE.txt` on the card.
 2. Sign in as user `root`. The **default password is public and is given in the first file of the zip**
-   (`00-LISEZ-MOI-READ-ME.txt`) and in the release notes (in SD trial mode on a camera already running 3.0.x, the
+   (`00-LISEZ-MOI-READ-ME.txt`) and in the release notes (in SD trial mode on a camera already running 3.x, the
    card uses this default password until changed, not the flash password).
 3. The **setup wizard** starts. Its steps:
    - **Language and Wi-Fi**: keep the current Wi-Fi or give another network.
@@ -129,7 +130,7 @@ not possible**. Installing writes it into the camera's own memory: the camera th
 only for recordings) and updates from the web page.
 
 **What is written, and what never is.** Written: the kernel, the free system, this camera's small sensor tuning file
-(`isp.conf`, ~12 KB, taken from your camera; no proprietary vendor libraries are copied or needed), and the settings area. **Never written:** the bootloader (U-Boot), the radio
+(`isp.conf`, about 68 KB, taken from your camera; no proprietary vendor libraries are copied or needed), and the settings area. **Never written:** the bootloader (U-Boot), the radio
 data (`mac`). Each part is saved to the card first and read back after writing.
 
 **How to install:**
@@ -173,7 +174,8 @@ Keep the card and its `tc100-3/backup/flash-stock.bin` (never share it: it is a 
 5. Take the card out.
 
 If you only tried the firmware in trial mode, just take the card out and restart. The restore refuses a copy that does not
-match your camera, and the bootloader is never touched.
+match your camera, and the bootloader is never touched. **This restore has not been run on a camera yet:** keep your own
+copy of `flash-stock.bin` on a computer as well.
 
 ## 8. Troubleshooting
 
@@ -187,7 +189,7 @@ match your camera, and the bootloader is never touched.
 | **Red banner "Security: default password"** | Change the password: Settings → System → Password. |
 | **Slow first start or slow pages** | The first start takes 15 minutes in all with the install. In normal use, some pages take a few seconds on this single-core camera. In the first minute after a boot the network may not answer yet. |
 | **Safe mode** | After 3 runs in a row that ended within 5 minutes (crash, watchdog), the next start only brings up Wi-Fi, the web page, ssh and the reset button; no video or MQTT. The Information page says "SAFE MODE". Use the web page to update or fix the cause, then restart once the camera has run 5 minutes. Restarts from the web page or the reset button do not count. |
-| **Camera does not come back after an update** | Start it with the 3.0 card (without `ESSAI.txt` if you want to reinstall) and use *Install to flash*. |
+| **Camera does not come back after an update** | Start it with the install card (without `ESSAI.txt` if you want to reinstall) and use *Install to flash*. |
 | **Something else** | See [known-issues.md](known-issues.md), then ask (next section). |
 
 ## 9. Where to ask for help

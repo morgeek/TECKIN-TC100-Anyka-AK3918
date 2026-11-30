@@ -155,7 +155,7 @@ settings kept), normal flash start (no card kernel): "Page block order: 7", 2 hi
 
 | Work | Before | Now (switch) | Test |
 |---|---|---|---|
-| Copy of the pictures in the encoder pool | 3.4 MB of the pool always taken | only in copy mode | [HW-01](test-queue.md#hw-01-no-picture-copy-in-the-encoder-pool-with-direct-capture--to-test) |
+| Copy of the pictures in the encoder pool | 3.4 MB of the pool always taken | only in copy mode | [HW-01](test-queue-archive.md#hw-01-no-picture-copy-in-the-encoder-pool-with-direct-capture--failed) |
 | Encoder pool | 12 MiB no-map, lost to the kernel | CMA area, 9600K by default since rc9 (`ak39_venc.pool=12M` = before), the rest serves the kernel | HW-02 / R8-02 passed |
 | Wi-Fi USB FIFO | one bus access per byte | 32-bit words (`otg_hs.fifo32=1`, off: no gain measured in rc7) | HW-03 |
 | Privacy masks | painted by the CPU in each frame | ISP mask areas (default since rc8, `RTSP_ISPMASK=0` = CPU) | HW-04 passed |

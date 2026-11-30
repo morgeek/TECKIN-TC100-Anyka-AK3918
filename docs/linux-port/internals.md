@@ -312,7 +312,7 @@ gets a Let's Encrypt certificate):
 ```
 camera.home.lan {
     tls internal
-    reverse_proxy 192.168.77.11:80 {
+    reverse_proxy 192.168.1.50:80 {
         flush_interval -1
     }
 }
@@ -326,7 +326,7 @@ server {
     ssl_certificate     /etc/ssl/camera.crt;
     ssl_certificate_key /etc/ssl/camera.key;
     location / {
-        proxy_pass http://192.168.77.11:80;
+        proxy_pass http://192.168.1.50:80;
         proxy_buffering off;
         proxy_read_timeout 1h;
     }

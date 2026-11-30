@@ -7,7 +7,7 @@
    (`ampdu_tx` + compteurs BlockAck) sont sur `main` (ffc5544), compilés par la CI ; à essayer sur la .11 avec une nouvelle
    build (`wifi-try.sh ampdu_tx=0 600`). **Décision du propriétaire :** `ampdu_rx=0` par défaut sur la .11 (ou pour
    toutes) en attendant ? Historique : les compteurs montrent le chemin USB au repos pendant les blocages (hypothèse « URB coincées
-   dans le contrôleur » réfutée). Analyse Fable du 14/11 ([réponse](frontier/wifi-stall-2026-11-14-reponse.md)) : trou dans
+   dans le contrôleur » réfutée). Analyse Fable du 14/11 ([réponse](../frontier/wifi-stall-2026-11-14-reponse.md)) : trou dans
    le tampon de réordonnancement de la box après une perte silencieuse en A-MPDU, ou poignée de main ADDBA. **Proposé,
    en attente de l'accord du propriétaire :** patch 0022 = interrupteur `ampdu_tx` (0644, défaut Y, coupe
    `ieee80211_start_tx_ba_session()` dans `rtl8xxxu_tx()`) + compteurs 0444 `ba_tx_start/oper/stop`,
@@ -240,7 +240,7 @@ fonction ou scénario de charge a été validé :
 ## Chantiers confirmés par le propriétaire — 2026-11-10
 
 - **Qualification RTSP (point 2 confirmé) — propriétaire / testeur :** quatre clients, mélange TCP/UDP, enregistrement
-  SD, push-to-talk du navigateur et conversation audio aller-retour. Les mesures et critères sont dans [la file de tests](test-queue.md#owner-confirmed-current-work-2026-11-10).
+  SD, push-to-talk du navigateur et conversation audio aller-retour. Les mesures et critères sont dans [la file de tests](../test-queue.md#owner-confirmed-current-work-2026-11-10).
   L'implémenteur intervient sur les défauts révélés par ces essais.
 - **#64, schéma des paramètres (point 3 confirmé) — implémenteur + propriétaire / testeur :** le pilote du catalogue
   RTSP VBR/Smart et son contrôle de cohérence sont implémentés. Reste l'essai caméra R12-07; après ce résultat, le
@@ -249,7 +249,7 @@ fonction ou scénario de charge a été validé :
   *2026-11-11 (suite) : famille image ajoutée (13 clés de `isp_tune.conf`, test `tests/test_image_catalog.py` : `tc100_rtsp`, `isp-tune.sh`, page, formulaire, export, validation, `.dist`, les deux ponts MQTT). Corrigé : « Réduction du bruit » absente de MQTT / Home Assistant et du `.dist` ; `tc100_rtsp` ne bornait pas luminosité, contraste, saturation et teinte (un fichier modifié à la main passait des valeurs hors -50..50 au matériel). Revue des autres fichiers : `tc100_rtsp` activait la détection de mouvement sans ligne `mdenabled` (la page, `service-switch.sh` et le `.dist` disent désactivée) et gardait `REC_KEEP_EVENTS` à 0 sans ligne (le `.dist` et `migrate-rc28-defaults.sh` disent 1) : alignés, avec l'accord du propriétaire.*
 - **WHEP (point 4 confirmé) — propriétaire / testeur :** vérifier l'activation quand `WHEP` manque, la désactivation
   explicite avec `WHEP=0`, le repli navigateur, la latence et la charge à un puis deux spectateurs. La procédure est
-  dans [l'entrée WHEP](test-queue.md#2026-11-05--vue-en-direct-webrtc--whep-passerelle-tc100-whep-whep-item-35-étapes-2-à-5).
+  dans [l'entrée WHEP](../test-queue-archive.md#2026-11-05--vue-en-direct-webrtc--whep-passerelle-tc100-whep-whep-item-35-étapes-2-à-5).
   L'implémenteur corrige les écarts constatés.
 - **#65 — Modes de présence — implémentation faite, essai caméra restant :** profils Présent, Absent et Nuit
   configurables depuis Réglages → Système, appliqués par l'interface ou par un sélecteur Home Assistant. Le mode de
@@ -258,7 +258,7 @@ fonction ou scénario de charge a été validé :
   l'envoi Webhook/Ntfy/Telegram ; les événements MQTT continuent d'être publiés. Une modification manuelle de la
   confidentialité, de la détection, de l'enregistrement ou des canaux d'alerte fait passer le mode à Personnalisé sans
   annuler les réglages modifiés.
-  Détails et critères : [entrée PRES-01](test-queue.md#pres-01-modes-de-présence-configurables).
+  Détails et critères : [entrée PRES-01](../test-queue.md).
 
 Ces quatre chantiers confirmés ne demandent pas une réécriture générale du firmware. Les essais caméra ne
 modifient aucune partition flash.
@@ -294,14 +294,14 @@ le fichier dans une nouvelle conversation, sans autre consigne que « réponds �
 
 | Dossier | Sujet | Taille | Prérequis | Statut |
 |---|---|---|---|---|
-| `daynight` | Bascule jour / nuit sans oscillation (item 21) : la méthode d'origine est-elle sûre, quelle règle par défaut, que devient `luma` | ~3 800 tokens | Nuits du 10/11 (`luma`, 44 bascules) et du 11/12 (`vendor`, 2 bascules ; filtre inversé de la .11) ([résumé](frontier/data/daynight-2026-11-12.md)) | **Sans objet (14/11)** : tranché par la mesure, `vendor` + `AWB_DAY_CNT=200000` par défaut en rc43 |
-| `nr` | Réduction du bruit (`DENOISE`) : structures NR1 / NR2, GET / SET, étirement des courbes, copie de base périmée | ~3 500 tokens | Aucun ; utile avant le test HW-09 | **Répondu le 11/11, vérifié** : 1 défaut corrigé (queue de courbe à +50), 5 hypothèses écartées par le code, échelle à décider ([bilan](frontier/nr-2026-11-11.md)) |
-| `talk` | Retour audio : courses et verrou du haut-parleur dans `talk.c`, le test instable seulement contourné | ~5 200 tokens | Aucun | **Répondu le 11/11, vérifié** : cause du test instable trouvée et corrigée, 5 défauts corrigés (dont aplay lancé sans verrou après SIGTERM), 2 notés ([bilan](frontier/talk-2026-11-11.md)) |
-| `cgi` | Entrées des formulaires : analyse en `F_*`, CSRF, limite de débit, import de configuration | ~6 000 tokens | Aucun | **Répondu le 11/11, vérifié** : 5 défauts corrigés dont un GET qui redémarrait la caméra, plus un trou trouvé en vérifiant (code shell possible dans `notify.conf` par l'import) ([bilan](frontier/cgi-2026-11-11.md)) |
-| `rtsp` | Programme vidéo : 6,5 % de CPU du fil principal qui ne suit pas le nombre d'images (micro, réveils, tâches à la seconde), coût système par paquet RTP, défauts de page par image | ~7 300 tokens | Relevé du 11/11 ([résumé](frontier/data/rtsp-2026-11-11.md)) ; mieux après une ligne `PROF` (relance de `tc100_rtsp` avec `RTSP_PROFILE=1`, accord du propriétaire) | **Répondu le 11/11, vérifié** : micro traité sans utilisateur (confirmé, correctif après mesure), 2 copies par paquet RTP (confirmé), attente par paquet écartée ; 4 mesures à faire avec accord ([bilan](frontier/rtsp-2026-11-11.md)) |
-| `background` | Scripts de fond : 78 à 100 nouveaux processus par minute, ~3-4 % de CPU invisible ; compter les forks par tâche et les retirer sans changer les sorties | ~9 000 tokens | Relevé du 11/11 ([résumé](frontier/data/background-2026-11-11.md)) | **Répondu le 11/11, vérifié** : ~13 forks par minute retirés de `wifi-quality.sh` et `wifi-roam.sh` (sorties identiques, testées) ; `health-snapshot.sh` et le pont MQTT à reprendre ([bilan](frontier/background-2026-11-11.md)) |
-| `wifi-stall` (hors `brief.py`) | Blocage d'émission Wi-Fi de 4-5 s de la .11 : où les trames attendent-elles, avec les compteurs 0020 / 0021 | sources v6.6 + [données](frontier/data/wifi-stall-counters-2026-11-14.md) | Compteurs de la rc43 | **Répondu le 14/11** (Fable 5.2, lecture seule) : tampon de réordonnancement de la box ou ADDBA, interrupteur `ampdu_tx` proposé ([réponse](frontier/wifi-stall-2026-11-14-reponse.md)) ; à tester |
-| `encoder` (hors `brief.py`) | Revue de l'encodeur libre H.264 / H.265 (`src/h265enc/`, `freeenc.h`, `rc.h`) | code + mesures du 14/11 | rc44 | **Répondu le 15/11** (Fable 5.2, lecture seule) : 5 corrections classées ([réponse](frontier/encoder-2026-11-15-reponse.md)) |
+| `daynight` | Bascule jour / nuit sans oscillation (item 21) : la méthode d'origine est-elle sûre, quelle règle par défaut, que devient `luma` | ~3 800 tokens | Nuits du 10/11 (`luma`, 44 bascules) et du 11/12 (`vendor`, 2 bascules ; filtre inversé de la .11) ([résumé](../frontier/data/daynight-2026-11-12.md)) | **Sans objet (14/11)** : tranché par la mesure, `vendor` + `AWB_DAY_CNT=200000` par défaut en rc43 |
+| `nr` | Réduction du bruit (`DENOISE`) : structures NR1 / NR2, GET / SET, étirement des courbes, copie de base périmée | ~3 500 tokens | Aucun ; utile avant le test HW-09 | **Répondu le 11/11, vérifié** : 1 défaut corrigé (queue de courbe à +50), 5 hypothèses écartées par le code, échelle à décider ([bilan](../frontier/nr-2026-11-11.md)) |
+| `talk` | Retour audio : courses et verrou du haut-parleur dans `talk.c`, le test instable seulement contourné | ~5 200 tokens | Aucun | **Répondu le 11/11, vérifié** : cause du test instable trouvée et corrigée, 5 défauts corrigés (dont aplay lancé sans verrou après SIGTERM), 2 notés ([bilan](../frontier/talk-2026-11-11.md)) |
+| `cgi` | Entrées des formulaires : analyse en `F_*`, CSRF, limite de débit, import de configuration | ~6 000 tokens | Aucun | **Répondu le 11/11, vérifié** : 5 défauts corrigés dont un GET qui redémarrait la caméra, plus un trou trouvé en vérifiant (code shell possible dans `notify.conf` par l'import) ([bilan](../frontier/cgi-2026-11-11.md)) |
+| `rtsp` | Programme vidéo : 6,5 % de CPU du fil principal qui ne suit pas le nombre d'images (micro, réveils, tâches à la seconde), coût système par paquet RTP, défauts de page par image | ~7 300 tokens | Relevé du 11/11 ([résumé](../frontier/data/rtsp-2026-11-11.md)) ; mieux après une ligne `PROF` (relance de `tc100_rtsp` avec `RTSP_PROFILE=1`, accord du propriétaire) | **Répondu le 11/11, vérifié** : micro traité sans utilisateur (confirmé, correctif après mesure), 2 copies par paquet RTP (confirmé), attente par paquet écartée ; 4 mesures à faire avec accord ([bilan](../frontier/rtsp-2026-11-11.md)) |
+| `background` | Scripts de fond : 78 à 100 nouveaux processus par minute, ~3-4 % de CPU invisible ; compter les forks par tâche et les retirer sans changer les sorties | ~9 000 tokens | Relevé du 11/11 ([résumé](../frontier/data/background-2026-11-11.md)) | **Répondu le 11/11, vérifié** : ~13 forks par minute retirés de `wifi-quality.sh` et `wifi-roam.sh` (sorties identiques, testées) ; `health-snapshot.sh` et le pont MQTT à reprendre ([bilan](../frontier/background-2026-11-11.md)) |
+| `wifi-stall` (hors `brief.py`) | Blocage d'émission Wi-Fi de 4-5 s de la .11 : où les trames attendent-elles, avec les compteurs 0020 / 0021 | sources v6.6 + [données](../frontier/data/wifi-stall-counters-2026-11-14.md) | Compteurs de la rc43 | **Répondu le 14/11** (Fable 5.2, lecture seule) : tampon de réordonnancement de la box ou ADDBA, interrupteur `ampdu_tx` proposé ([réponse](../frontier/wifi-stall-2026-11-14-reponse.md)) ; à tester |
+| `encoder` (hors `brief.py`) | Revue de l'encodeur libre H.264 / H.265 (`src/h265enc/`, `freeenc.h`, `rc.h`) | code + mesures du 14/11 | rc44 | **Répondu le 15/11** (Fable 5.2, lecture seule) : 5 corrections classées ([réponse](../frontier/encoder-2026-11-15-reponse.md)) |
 
 **Ce qu'on ne confie pas à ce modèle :** le câblage d'un réglage dans plusieurs fichiers, la doc, les tests, la CI,
 l'exploration du dépôt, les sessions caméra. Ce travail est mécanique et l'implémenteur le fait pour bien moins cher.
@@ -461,7 +461,7 @@ priorités en tête du document et les entrées encore ouvertes de `test-queue.m
 
 Demande du propriétaire : réduire la place en flash **sans perte de fonction ni casse**, lister ce qui reste à gagner en
 fonctions et en matériel, et régler les pertes Wi-Fi **sans jamais perdre la caméra** (plus de console série). Détail,
-mesures, risques et premier pas de chaque piste : [`audit-2026-11-06.md`](audit-2026-11-06.md) (en anglais).
+mesures, risques et premier pas de chaque piste : [`audit-2026-11-06.md`](../audit-2026-11-06.md) (en anglais).
 Rappel des règles : U-Boot jamais ; un seul changement de noyau par écriture flash, propriétaire présent, noyau d'abord
 démarré depuis la carte SD ; interrupteur `boot.conf` par défaut = comportement actuel ; entrée `test-queue.md`.
 
