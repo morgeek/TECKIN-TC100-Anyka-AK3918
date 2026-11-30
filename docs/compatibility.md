@@ -37,7 +37,7 @@ sensor, another Wi-Fi chip or another Anyka processor is outside the TC100 famil
 | Camera | Board, U-Boot | Status | Notes |
 |---|---|---|---|
 | TECKIN TC100 (vendor firmware V1.1.41) | JX-F23, RTL8188FU, XM25QH64A; U-Boot 2013.10.0-AK_V3.0.05, 4-byte environment | **Compatible**, flash install | The two test cameras of the project, since 3.0. |
-| TECKIN TC100 (2020 batch, issue #17) | Same board; U-Boot of July 2020 with the Anyka 8-byte environment (`anyka8`) | SD trial started; report awaited | The 8-byte environment is read and written since 3.2.2; its U-Boot is not in `known-stock.txt`, so SD trial only. |
+| TECKIN TC100 (2020 batch, issue #17) | Same board; U-Boot of July 2020 with the Anyka 8-byte environment (`anyka8`) | SD trial ran 6 h 54 min on 3.0.1 (video, audio, Wi-Fi, ONVIF) with a hand-made boot; trial with 3.2.2 or later awaited | The 8-byte environment is read and written since 3.2.2; its U-Boot is not in `known-stock.txt`, so no automatic flash install. |
 | TECKIN TS100 (issue #18) | Same board as the TC100 (JX-F23, RTL8188FU, W25Q64, same partitions); U-Boot with the 8-byte environment | **Picture works** in the SD trial, with no manual step since 3.2.3-rc2 (2026-11-30); report awaited | Needs the sensor reset on GPIO 49 (automatic since 3.2.3-rc1) and the stock sensor tuning file (taken from the flash since 3.2.3-rc2). Fixed lens, no status LEDs. LEDs, IR-cut, speaker and button to check. SD trial only. |
 
 Details of each board difference: [hardware-variants.md](hardware-variants.md). A camera is added here from its

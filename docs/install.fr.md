@@ -8,7 +8,7 @@ Chaque étape dit **quoi faire**, **ce que vous devez voir**, et **quoi faire si
 l'interface en français (Réglages, etc.).
 
 Sommaire : [1. Ce qu'il faut](#1-ce-quil-faut) · [2. Télécharger et préparer la carte](#2-télécharger-et-préparer-la-carte) ·
-[3. Premier démarrage (mode essai)](#3-premier-démarrage-mode-essai-rien-décrit-dans-la-mémoire-flash) ·
+[3. Premier démarrage (mode essai)](#3-premier-démarrage-mode-essai--seuls-les-réglages-de-démarrage-changent-après-une-sauvegarde) ·
 [4. Assistant de configuration et mot de passe](#4-assistant-de-configuration-et-mot-de-passe) ·
 [5. Vérifier que ça marche](#5-vérifier-que-ça-marche) · [6. Installer dans la caméra, mettre à jour](#6-installer-dans-la-caméra-mettre-à-jour-plus-tard) ·
 [7. Le retour arrière](#7-le-retour-arrière-vers-le-firmware-dorigine) · [8. Dépannage](#8-dépannage) ·
@@ -21,8 +21,8 @@ Sommaire : [1. Ce qu'il faut](#1-ce-quil-faut) · [2. Télécharger et préparer
 - **Étape 0 (conseillée en cas de doute sur votre variante) :** lancez d'abord `tc100-<version>-inventory.zip` (environ
   2 minutes, 100 % en lecture seule : écrit `tc100-inventory.txt` sur la carte sans modifier la caméra) et ouvrez un
   ticket *Hardware inventory* si votre modèle n'est pas encore pris en charge.
-- Une caméra **TECKIN TC100** (TECKIN Click). Une seule variante matérielle est connue pour l'instant
-  ([variantes matérielles](hardware-variants.md), en anglais). La carte contrôle d'abord la caméra et n'écrit rien dans
+- Une caméra **TECKIN TC100** (TECKIN Click). Les caméras testées (TC100, et la TECKIN TS100 en mode essai) sont listées dans
+  [compatibility.md](compatibility.md) (en anglais ; détails des cartes : [variantes matérielles](hardware-variants.md)). La carte contrôle d'abord la caméra et n'écrit rien dans
   une caméra qu'elle ne reconnaît pas.
 - Une **carte microSD de 32 Go maximum**, formatée en **FAT32**. Les cartes de plus de 32 Go sont en général en exFAT :
   reformatez-les d'abord en FAT32 (Rufus ou `guiformat` sous Windows, Utilitaire de disque avec « MS-DOS (FAT) » sur Mac).
@@ -42,7 +42,7 @@ Sommaire : [1. Ce qu'il faut](#1-ce-quil-faut) · [2. Télécharger et préparer
 4. **Configurer le Wi-Fi (si besoin) :** le fichier `wifi.txt` est déjà présent à la racine de la carte. Remplissez-y
    `SSID=` et `PASSWORD=` si la caméra n'a jamais connu votre Wi-Fi ou pour changer de réseau (laissé vide, il est ignoré).
    Une caméra qui connaît déjà votre Wi-Fi (application TECKIN, ou version précédente) garde son réseau (en mode essai SD sur
-   une caméra déjà en 3.0.x, la carte relit le Wi-Fi de la flash en lecture seule si `wifi.txt` est laissé vide).
+   une caméra déjà en 3.x, la carte relit le Wi-Fi de la flash en lecture seule si `wifi.txt` est laissé vide).
 5. **Mode essai (conseillé la première fois) :** renommez `ESSAI.txt.example` en `ESSAI.txt` (ou créez un fichier vide
    `TRIAL.txt`) à la racine de la carte. **Éjectez toujours la carte proprement** avant de la retirer de l'ordinateur.
 
@@ -63,7 +63,8 @@ il n'écrit que `tc100-inventory.txt` sur la carte) et envoyez ce fichier dans u
   (`tc100-3/backup/flash-stock.bin` : c'est votre retour arrière), puis redémarre sur le nouveau firmware **depuis la carte**.
 - Environ une minute plus tard, un **petit son**. En mode essai, le firmware ne tourne que depuis la carte (et écrit
   au bout d'environ 35 s un bilan matériel anonymisé dans `tc100-3/tc100-trial-report.txt` sur la carte, très utile
-  pour tester une nouvelle révision). Il n'est pas écrit dans la mémoire de la caméra : retirez la carte et redémarrez, la caméra relance son firmware précédent.
+  pour tester une nouvelle révision ; à partir de la 3.2.3, un rapport de compatibilité `tc100-3/compat-report.txt` suit
+  environ deux minutes après le démarrage, voir [compatibility.md](compatibility.md)). Il n'est pas écrit dans la mémoire de la caméra : retirez la carte et redémarrez, la caméra relance son firmware précédent.
   (Tout au début, une petite entrée est ajoutée une seule fois aux réglages de démarrage de la caméra pour qu'elle regarde
   la carte en premier ; le chargeur de démarrage lui-même n'est jamais écrit.)
 - Le mode essai (`ESSAI.txt` / `TRIAL.txt`) est aussi plus souple pour tester sans risque une révision U-Boot ou une
@@ -85,7 +86,7 @@ il n'écrit que `tc100-inventory.txt` sur la carte) et envoyez ce fichier dans u
    certificat auto-signé dans votre navigateur, ou utilisez `http://tc100/`). Si ça ne marche pas, prenez l'adresse de la
    caméra dans la liste des appareils de votre box ; elle est aussi écrite dans `tc100-3/ADRESSE.txt` sur la carte.
 2. Connectez-vous avec l'utilisateur `root`. Le **mot de passe par défaut est public ; il figure dans le premier fichier du
-   zip** (`00-LISEZ-MOI-READ-ME.txt`) et dans les notes de version (en mode essai SD sur une caméra déjà en 3.0.x, la
+   zip** (`00-LISEZ-MOI-READ-ME.txt`) et dans les notes de version (en mode essai SD sur une caméra déjà en 3.x, la
    carte garde ce mot de passe par défaut tant qu'il n'est pas changé, et non celui de la mémoire flash).
 3. L'**assistant de configuration** démarre. Ses étapes :
    - **Langue et Wi-Fi** : garder le Wi-Fi actuel ou en indiquer un autre.
@@ -137,7 +138,7 @@ jour par la page web sont impossibles**. L'installation l'écrit dans la mémoir
 la carte (qui ne sert plus qu'aux enregistrements) et se met à jour depuis la page web.
 
 **Ce qui est écrit, et ce qui ne l'est jamais.** Écrits : le noyau, le système libre, le petit fichier de réglage du
-capteur (`isp.conf`, ~12 Ko, pris sur votre caméra ; aucune bibliothèque propriétaire du fabricant n'est copiée ni
+capteur (`isp.conf`, environ 68 Ko, pris sur votre caméra ; aucune bibliothèque propriétaire du fabricant n'est copiée ni
 nécessaire) et la zone des réglages. **Jamais écrits :** le chargeur de démarrage
 (U-Boot) et les données radio (`mac`). Chaque partie est d'abord sauvegardée sur la carte puis relue après écriture.
 
@@ -186,7 +187,8 @@ votre caméra).
 5. Retirez la carte.
 
 Si vous n'avez fait qu'essayer en mode essai, retirez simplement la carte et redémarrez. La restauration refuse une copie
-qui ne correspond pas à votre caméra, et le chargeur de démarrage n'est jamais touché.
+qui ne correspond pas à votre caméra, et le chargeur de démarrage n'est jamais touché. **Cette restauration n'a encore
+jamais été faite sur une caméra :** gardez aussi votre propre copie de `flash-stock.bin` sur un ordinateur.
 
 ## 8. Dépannage
 
@@ -200,7 +202,7 @@ qui ne correspond pas à votre caméra, et le chargeur de démarrage n'est jamai
 | **Bandeau rouge « Sécurité : mot de passe par défaut »** | Changez le mot de passe : Réglages → Système → Mot de passe. |
 | **Premier démarrage ou pages lents** | Avec l'installation, le premier démarrage prend 15 minutes en tout. En usage normal, certaines pages prennent quelques secondes sur cette caméra à un seul coeur. Dans la première minute après un démarrage, le réseau peut ne pas répondre encore. |
 | **Mode sans échec (safe mode)** | Après 3 démarrages de suite terminés en moins de 5 minutes (plantage, watchdog), le démarrage suivant ne lance que le Wi-Fi, la page web, ssh et le bouton reset ; ni vidéo ni MQTT. La page Information indique « SAFE MODE ». Utilisez la page web pour mettre à jour ou corriger la cause, puis redémarrez une fois la caméra restée allumée 5 minutes. Les redémarrages depuis la page web ou le bouton reset ne comptent pas. |
-| **La caméra ne revient pas après une mise à jour** | Démarrez-la avec la carte 3.0 (sans `ESSAI.txt` si vous voulez réinstaller) et utilisez *Installer en flash*. |
+| **La caméra ne revient pas après une mise à jour** | Démarrez-la avec la carte d'installation (sans `ESSAI.txt` si vous voulez réinstaller) et utilisez *Installer en flash*. |
 | **Autre chose** | Voyez [known-issues.md](known-issues.md), puis demandez (section suivante). |
 
 ## 9. Où demander de l'aide

@@ -17,7 +17,7 @@ and the owner's go. Before that, it was prepared as 3.0.1 = rc16 + the alert sou
 R15-04 (the owner's checks) were still open.
 
 The owner's target: at most one or two more release candidates, then the release. This page is the plan; the test
-results live in [test-queue.md](test-queue.md).
+results live in [test-queue.md](../test-queue.md).
 
 ## Path (historical, 2026-10-31)
 1. **rc13** was skipped on the camera; **rc14** = rc13 + the W-NET Wi-Fi recovery + the night parameter set fix.

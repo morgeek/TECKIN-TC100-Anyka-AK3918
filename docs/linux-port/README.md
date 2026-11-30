@@ -13,8 +13,10 @@ Contents: [Status](#status) · [Hardware facts](#hardware-facts-verified-on-the-
 
 ## Status
 
-**Field status (2026-11-15):** V3.0 has been qualified across both TC100 cameras, and **`v3.0.1`** (`VERSION` = `3.0.1`) is
-released. See [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and the latest reports in [test-queue.md](test-queue.md).
+**Field status (2026-11-30):** **`v3.2.2`** is the current release and **`v3.2.3-rc2`** a test build (`VERSION` on `main`);
+both TC100 test cameras run 3.2.1 from the flash, and the TECKIN TS100 of issue #18 runs 3.2.3-rc2 in trial mode
+([compatibility.md](../compatibility.md)). See [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and the latest
+reports in [test-queue.md](test-queue.md).
 
 | Area | State |
 |---|---|
@@ -47,7 +49,7 @@ released. See [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and the late
 - **SD card:** with SDXC cards at 50 MHz, `CMD18 -84` (CRC) errors were seen on the OpenIPC 4.4 kernel; capping the clock to 25 MHz is the expected fix (not tried here).
 - **Memory (6.6):** kernel at 0x80008000, initrd at 0x81000000, encoder pool 12 MiB at 0x81800000 (a reusable CMA area of its own since patch 15, pool 9600K by default; it was `no-map` before; the 1 MiB guard zones at 0x81700000 and 0x82400000 were removed on 2026-10-29: they never caught a write, +2 MiB of RAM), CMA capture pool from `cma=18M` on the command line (U-Boot's argument; the region is about 20 MiB at 0x82c00000 once rounded up to the 4 MiB pageblock; the 28 MiB of the device tree do not fit). The 3D-NR reference frame never fitted at video start; since rc9 `ak39_vi.nr3d=1` reserves it at boot. The kernel default of `ak39_vi.nr3d` is 0 (off, nothing allocated), but `NR3D=1` in `config/boot.conf.dist` (the default since 3.0.1-rc43, owner's decision of 2026-11-14) makes `autorun-linux66.sh` write it before the video starts, and `NR3D=0` or `auto` change that. `ak39_vi.nr3d` is writable (0644) since the `[nr3d]` change; the reference is programmed at the 1080p crop size; the memory map is unchanged (test queue NR3D-01). Encoder pool 9600K by default since rc9 (`ak39_venc.pool`).
 - **SPI NOR layout (6.6, 8 MiB, 4 KiB erase):** `boot` 0x0 (228 KiB, RO), `kernel` 0x39000 (2 MiB), `mac` 0x239000 (4 KiB, RO), `env` 0x23a000 (4 KiB, RO), `initrd` 0x23b000 (2 MiB), `stack` 0x43b000 (2.7 MiB squashfs), `vendor` 0x6ee000 (1 MiB squashfs of the sensor tuning), `cfga` 0x7ee000 and `cfgb` 0x7f7000 (36 KiB each, settings). `CONFIG_MTD_SPI_NOR_USE_4K_SECTORS=y` is required, otherwise the unaligned partitions are forced read-only.
-- **Do not trust the first OpenIPC 4.4 report for pin numbers.** It lists IR LED 5, speaker enable 79, sensor reset 49, reset button 10, taken from the generic device tree; the table above is the verified one. The generic Anyka DTS maps `gpiokeys` to GPIO 84: on the TC100 that freezes the boot (IRQ storm), use `initcall_blacklist=gpio_keys_init`.
+- **Do not trust the first OpenIPC 4.4 report for pin numbers.** It lists IR LED 5, speaker enable 79, sensor reset 49, reset button 10, taken from the generic device tree; the table above is the verified one. Sensor reset 49 turned out right: the stock kernels of the TC100 and of the TS100 declare it (active low), and the 6.6 kernel pulses it since 3.2.3-rc1 (patch 0026, issue #18; [hardware-variants.md](../hardware-variants.md)). The generic Anyka DTS maps `gpiokeys` to GPIO 84: on the TC100 that freezes the boot (IRQ storm), use `initcall_blacklist=gpio_keys_init`.
 
 ## Building the 6.6 kernel
 
