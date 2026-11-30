@@ -26,6 +26,11 @@ class HardwarePage(unittest.TestCase):
         cmds = set(re.findall(r"cmd\('([a-z_]+)", page)) | set(re.findall(r"cmd=([a-z_]+)", page))
         cmds |= {'front_led_on', 'front_led_off'}                    # the blink builds them
         cmds -= {'daynight'}                                          # state.cgi
+        cmds -= {'save', 'run'}                                       # compat.cgi (compatibility check)
+        compat = text('www/cgi-bin/compat.cgi')
+        for c in ('save', 'run'):
+            self.assertIn('compat.cgi?cmd=' + c, page)
+            self.assertRegex(compat, r'\n\t%s\)' % c)
         self.assertTrue({'hw_state', 'ir_cut_on', 'ir_cut_off', 'play_sound', 'sd_card_info', 'red_led_on'} <= cmds, cmds)
         handlers = ''.join(p.read_text(encoding='utf-8') for p in (ROOT / 'scripts/action.d').glob('*.sh'))
         for c in cmds:
