@@ -58,6 +58,33 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### FETCH-01 `tc100-fetch` replaces `curl` in the scripts (`[flash-f3]`, item F3) — `to test` (SD card, both cameras)
+- **What changed:** new small client `src/fetch` (`tc100-fetch`, Mbed TLS, IPv4, no heap allocation) shipped next to `curl`.
+  `/mnt/bin/curl` is now a wrapper (`v3/curl-wrapper.sh`): it runs `tc100-fetch` by default and the real curl when
+  `/tmp/fetch_curl` exists. `tc100-fetch` implements the options the scripts use (GET, POST, PUT upload, `-d`,
+  `--data-binary @file`, `-H -o -s -S -f -m --connect-timeout -w %{http_code} -D -I -X -u -k -L --cacert`, redirects
+  bounded to 20, chunked answers, header block limited to 16 KB, certificate and host name checked against
+  `/mnt/ext/etc/ssl/certs/ca-certificates.crt`, SNI). Anything else (`rtsp://` DESCRIBE of `action.cgi`, the legacy
+  `mqtt://` subscription, `-F`...) runs the real curl and logs the reason once in `/tmp/logs/tc100-fetch.log`.
+  `whep.cgi` and `time-fallback.sh` now call the wrapper like the others.
+- **Switch to turn it off:** `FETCH_CURL=1` in `/mnt/config/boot.conf` (applied at boot); at once without a reboot:
+  `touch /tmp/fetch_curl` (curl) / `rm /tmp/fetch_curl` (tc100-fetch).
+- **Test (SD card package of the CI run titled `[flash-f3]`; do each with `FETCH_CURL=1` first, then `0`):**
+  1. Notify: a webhook (`WEBHOOK_ENABLE=1`), ntfy with a picture (`-T`), the off-site upload (`NOTIFY_UPLOAD_URL`): same
+     requests received.
+  2. Telegram: `/shot`, `/on`, `/off` through the bot (HTTPS to api.telegram.org, long poll).
+  3. Update check: `UPDATE_CHECK=1`, `sh /mnt/scripts/update-check.sh`, same result (HTTPS to api.github.com).
+  4. Time fallback: `sh /mnt/scripts/time-fallback.sh once` with the clock set wrong (`date -s`): the clock is set from
+     the router's `Date` header (`-I`).
+  5. Configuration copy: Settings, export and import to the other camera (`config_exchange.cgi`: `-u`, CSRF header,
+     `--data-binary @file`), and a wrong password (`401` message).
+  6. WHEP: start and stop a viewer (`whep.cgi`: `-D`, `-w`, `-X DELETE`).
+  7. Also: the ONVIF health check; `cat /tmp/logs/tc100-fetch.log` (only `rtsp://` / `mqtt://` lines expected); free RAM
+     during an HTTPS call (the CA bundle is parsed in memory).
+- **Pass criterion:** the same results as with curl, on both cameras, and no unexpected line in `tc100-fetch.log`. Then,
+  in a follow-up: make it final and remove `curl`, `libcurl`, `libz`, `libatomic` from the image (about 310 KB).
+- Host tests: `tests/test_fetch.py` (local HTTP and TLS servers compared with curl; wrapper; fallback).
+
 ### HW-ANYKA8 SD install on the Anyka U-Boot forks with the 8-byte environment (`[hw-anyka8]`, issues #17/#18) — `to test` (an owner of such a camera)
 - **What:** `v3/install/envtool.c` recognises the Anyka 8-byte header (`ff ff ff ff` + CRC-32/BZIP2 little-endian over
   bytes 8..end) besides the mainline 4-byte one, and writes back the format it found (never converts). `stock-hook.sh`

@@ -13,6 +13,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   mask per channel in the ISP; the CPU paints only the first pictures after the switch; the luma and white balance
   samples are frozen meanwhile. `RTSP_PRIVISP=0` (rtsp.env) keeps the CPU fill.
 
+### Added
+- **`tc100-fetch`, a small free HTTP/HTTPS client (flash item F3, branch `f3-fetch`):** `src/fetch` (Mbed TLS, no heap
+  allocation) implements the curl options the scripts use. `/mnt/bin/curl` is now a wrapper that runs it, or the real
+  curl with `FETCH_CURL=1` in `boot.conf`; unsupported things (`rtsp://`, `mqtt://`, `-F`...) run curl and are logged
+  once. Both tools ship in this release so they can be compared on the cameras; removing `curl`, `libcurl`, `libz` and
+  `libatomic` (about 310 KB) is the next release. Test-queue `FETCH-01`; `tests/test_fetch.py`.
+
 ### Changed
 - **Flash layout F6 (branch `DEV`, migration release):** `stack` grows from 2.7 MiB to 3.57 MiB (`0x43b000` +
   `0x393000`) and `vendor` shrinks to 128 KiB at `0x7ce000` (patch `0010`); the regions U-Boot reads (kernel, initrd)

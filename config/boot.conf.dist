@@ -379,6 +379,14 @@ RED_LED=0
 # internet access; updates are installed from Settings → Firmware update.
 UPDATE_CHECK=0
 
+# FETCH_CURL: which HTTP client /mnt/bin/curl runs (flash item F3). 0 (default): tc100-fetch, the small free client
+# (GET/POST/PUT, file upload, chunked, redirects, time limits, HTTPS checked against the CA bundle; it hands over to
+# the real curl for rtsp://, mqtt:// and every option it does not implement, and logs why once in
+# /tmp/logs/tc100-fetch.log). 1: always the real curl, as before this change: the way back if a webhook, Telegram, the update
+# check, the clock fallback, the configuration copy or WHEP behaves differently. Read once at boot (/tmp/fetch_curl);
+# at once: `touch /tmp/fetch_curl` (curl) or `rm /tmp/fetch_curl` (tc100-fetch). Test status: test-queue.md FETCH-01.
+FETCH_CURL=0
+
 # UPDATE_REQUIRE_SIG: policy of the web update (Settings -> Firmware update) for the authenticity of the package.
 # The package carries SHA256SUMS; the owner signs it (SHA256SUMS.sig, Ed25519, docs/linux-port/upgrade-3.2/sign.md).
 #   0 (default on the 3.2 branch): a package without signature, or signed by a key this camera does not know, is

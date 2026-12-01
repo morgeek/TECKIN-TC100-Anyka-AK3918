@@ -30,6 +30,7 @@ on:
       - 'src/ssp-freestanding.h'
       - 'src/whep/**'
       - 'src/httpsd/**'
+      - 'src/fetch/**'
       - 'bin/**'
       - 'lib/**'
       - 'src/jpegenc/**'
