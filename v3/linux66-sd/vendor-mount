@@ -16,6 +16,7 @@ MOUNTS=${VENDOR_MOUNT_MOUNTS:-/proc/mounts}
 OLD_STACK=2830336		# 0x2b3000: the stack partition before F6, and where the old vendor image starts inside it
 NEW_STACK=3747840		# 0x393000: the stack partition of F6
 OLD_VENDOR_MAX=1048576		# the old vendor partition
+TIME_SET=1735689600		# 2025-01-01: an image time before it was made with the clock not set (no NTP yet)
 
 mtdnum() {
 	for d in "$SYS"/mtd[0-9]*; do
@@ -56,7 +57,10 @@ try_legacy() {
 # both present: the newer one (mkfs_time) first. The moved copy has the time of the image it copies (equal: the
 # partition); an SD install on F6 makes a newer one; a stale image left at 0x7ce000 by an SD downgrade (the old table's
 # vendor partition covers it, flashcp erases only what it writes) is older than the one the downgrade wrote.
-if [ -n "$lt" ] && [ -n "$vt" ] && [ "$lt" -gt "$vt" ]; then try_legacy; try_vendor
+# DEV audit 01/12: the time is the camera's clock when install66.sh made the image; an install before the clock was
+# set (1970) would lose against an older image. The old place wins only when both times come from a set clock
+# (TIME_SET); otherwise the vendor partition wins.
+if [ -n "$lt" ] && [ -n "$vt" ] && [ "$vt" -ge $TIME_SET ] && [ "$lt" -gt "$vt" ]; then try_legacy; try_vendor
 else try_vendor; try_legacy
 fi
 exit 1

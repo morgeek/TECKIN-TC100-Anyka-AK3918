@@ -7,29 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Added
-- **`tc100-pcm` (flash item F4, branch `f4-pcm`):** one small musl program (`src/pcm`) does what the scripts use of `aplay`,
-  `arecord` and `amixer` through the kernel's ALSA ioctls. `ext/bin/aplay` etc. are now copies of it (callers
-  unchanged); the real alsa-utils stay in `ext/bin/alsa/` for this release: `PCM_ALSA_UTILS=1` in `boot.conf` runs them,
-  as does any option `tc100-pcm` does not implement. `libasound` and `ext/share/alsa` (about 230 KB) go in the next release,
-  after the camera test (`FLASH-F4`).
-
 ### Fixed
 - **Privacy mode no longer halves the frame rate (W1-PRIVFILL, branch `DEV`):** the bench of 2026-11-30 measured 118 ->
   58 pictures per 5 s with privacy on (about 40 ms of CPU fill per 1080p picture). The black is now one full-frame
   mask per channel in the ISP; the CPU paints only the first pictures after the switch; the luma and white balance
   samples are frozen meanwhile. `RTSP_PRIVISP=0` (rtsp.env) keeps the CPU fill.
-
-### Added
-- **`tc100-fetch`, a small free HTTP/HTTPS client (flash item F3, branch `f3-fetch`):** `src/fetch` (Mbed TLS, no heap
-  allocation) implements the curl options the scripts use. `/mnt/bin/curl` is now a wrapper that runs it, or the real
-  curl with `FETCH_CURL=1` in `boot.conf`; unsupported things (`rtsp://`, `mqtt://`, `-F`...) run curl and are logged
-  once. Both tools ship in this release so they can be compared on the cameras; removing `curl`, `libcurl`, `libz` and
-  `libatomic` (about 310 KB) is the next release. Test-queue `FETCH-01`; `tests/test_fetch.py`.
-
-- **First install, sensor tuning (issue #18):** `stock-hook.sh` no longer takes an empty `config/isp_f23_mipi_2lane.conf`
-  on the card as present, skips empty matches, prefers the board's known file (`ISP_MD5`), checks the copy and lists
-  the candidates in `tc100-3/STATUS.txt`.
 
 ### Changed
 - **Flash layout F6 (branch `DEV`, migration release):** `stack` grows from 2.7 MiB to 3.57 MiB (`0x43b000` +
@@ -51,6 +33,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   message (audit 2026-11-16); `i2c_ak39.reset_on_timeout=0` turns it off (I2C-RESET).
 
 ### Added
+- **`tc100-pcm` (flash item F4, branch `DEV`):** one small musl program (`src/pcm`) does what the scripts use of `aplay`,
+  `arecord` and `amixer` through the kernel's ALSA ioctls. `ext/bin/aplay` etc. are now copies of it (callers
+  unchanged); the real alsa-utils stay in `ext/bin/alsa/` for this release: `PCM_ALSA_UTILS=1` in `boot.conf` runs them,
+  as does any option `tc100-pcm` does not implement. `libasound` and `ext/share/alsa` (about 230 KB) go in the next release,
+  after the camera test (`FLASH-F4`).
+- **`tc100-fetch`, a small free HTTP/HTTPS client (flash item F3, branch `DEV`):** `src/fetch` (Mbed TLS, no heap
+  allocation) implements the curl options the scripts use. `/mnt/bin/curl` is now a wrapper that runs it, or the real
+  curl with `FETCH_CURL=1` in `boot.conf`; unsupported things (`rtsp://`, `mqtt://`, `-F`...) run curl and are logged
+  once. Both tools ship in this release so they can be compared on the cameras; removing `curl`, `libcurl`, `libz` and
+  `libatomic` (about 310 KB) is the next release. Test-queue `FETCH-01`; `tests/test_fetch.py`.
+
+- **First install, sensor tuning (issue #18):** `stock-hook.sh` no longer takes an empty `config/isp_f23_mipi_2lane.conf`
+  on the card as present, skips empty matches, prefers the board's known file (`ISP_MD5`), checks the copy and lists
+  the candidates in `tc100-3/STATUS.txt`.
 - **Compatibility check of the TC100 family (TC100, TS100 and cameras with the same board):**
   `v3/install/compat-check.sh` (read only) writes `tc100-3/compat-report.txt`, one line per function with `OK`,
   `CHECK` or `FAIL` and a verdict: board profile, SoC, sensor (id, reset), sensor tuning (md5 of the tested file,

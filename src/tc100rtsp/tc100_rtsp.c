@@ -1041,12 +1041,23 @@ static const char *priv_path = "/tmp/tc100_privacy";	/* TC100_PRIV_FILE: tests *
  * that refuses the masks, or ISP masks off (RTSP_ISPMASK=0): the CPU fill as before. While the ISP blacks the picture,
  * the luma mean of the day / night service and the white balance samples are not taken from it (they would read
  * black): the last values stay. */
-#define PRIV_CPU_FRAMES 3
+/* DEV audit 01/12: up to slots (3) pictures already captured when the switch is read, plus the frame the ISP takes the
+ * new mask registers at: 6 CPU-painted pictures cover them (6 fills of ~40 ms, once per switch) */
+#define PRIV_CPU_FRAMES 6
 static int priv_isp, priv_cpu;
 
-/* the full-frame masks of the main (w x h) and sub (sw x sh) channels: area 0 over the whole picture, the others off */
+/* the full-frame masks of the main (w x h) and sub (sw x sh) channels: area 0 over the whole picture, the others off.
+ * DEV audit 01/12: at least the whole sensor window (1920x1080), so that the mask covers the picture whether the ISP takes
+ * the coordinates of the output picture (720p and the sub picture are scaled from the whole window, patch 0016) or of
+ * the window itself; the coordinates are 11 bits (at most 2047). */
+#define PRIV_WIN_W 1920
+#define PRIV_WIN_H 1080
 static void priv_masks(struct isp_masks *mm, struct isp_masks *ms, int w, int h, int sw, int sh)
 {
+	if (w < PRIV_WIN_W) w = PRIV_WIN_W;
+	if (h < PRIV_WIN_H) h = PRIV_WIN_H;
+	if (sw < PRIV_WIN_W) sw = PRIV_WIN_W;
+	if (sh < PRIV_WIN_H) sh = PRIV_WIN_H;
 	memset(mm, 0, sizeof *mm); memset(ms, 0, sizeof *ms);
 	mm->m[0].x1 = 0; mm->m[0].x2 = (unsigned short)w; mm->m[0].y1 = 0; mm->m[0].y2 = (unsigned short)h; mm->m[0].en = 1;
 	ms->m[0].x1 = 0; ms->m[0].x2 = (unsigned short)sw; ms->m[0].y1 = 0; ms->m[0].y2 = (unsigned short)sh; ms->m[0].en = 1;
@@ -1192,11 +1203,14 @@ static int priv_isp_set(int on)
 		struct isp_masks mm, ms;
 		struct isp_mask_color mc;
 
-		if ((e && e[0] == '0') || mask_hw == 0 || fd < 0) return 0;
+		const char *im = getenv("RTSP_ISPMASK");
+
+		if ((e && e[0] == '0') || (im && im[0] == '0') || mask_hw == 0 || fd < 0) return 0;
 		priv_masks(&mm, &ms, W, H, SW, SH);
 		memset(&mc, 0, sizeof mc); mc.y = 16; mc.u = mc.v = 128;	/* opaque black */
 		if (ioctl(fd, ISP_SET_MASK_COLOR, &mc) < 0 || ioctl(fd, ISP_SET_MAIN_MASK, &mm) < 0 || ioctl(fd, ISP_SET_SUB_MASK, &ms) < 0) {
 			LOG("privacy mode: the ISP refused the full-frame masks (%s): the CPU paints the pictures\n", strerror(errno));
+			priv_isp_set(0);	/* a colour or a main mask already taken: the user's masks and colour back */
 			return 0;
 		}
 		LOG("privacy mode: black made by the ISP (full-frame masks)\n");
@@ -4930,6 +4944,10 @@ int main(int argc, char **argv)
 
 			sec_last = nowt;
 			{ int p = !access(priv_path, F_OK);
+			  static int priv_first = 1;
+			  /* DEV audit 01/12: a previous tc100_rtsp stopped with privacy on leaves the full-frame masks in the ISP;
+			   * starting with privacy off, the user's masks (or none) are put back once */
+			  if (priv_first) { priv_first = 0; if (!p && mask_hw != 0) priv_isp_set(0); }
 			  if (p != priv_on) {
 				LOG("privacy mode %s\n", p ? "on: black picture, no sound, no motion detection" : "off");
 				priv_on = p;
