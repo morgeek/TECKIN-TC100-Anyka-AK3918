@@ -23,7 +23,7 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   cadre (`AK_ISP_SET_MAIN_CHAN_MASK_AREA`, déjà utilisé pour les masques). Garder un interrupteur, un test hôte, et une
   entrée `test-queue.md` (critère : `cap` avec mode privé à moins de 10 % de `cap` sans, image noire sur les deux flux
   et la capture).
-- [ ] **Banc : `stream-cycles` sans détail.** Échec isolé 19/20 sur IPCAM1 le 30/11, non reproduit (20/20 sur IPCAM2 et
+- [x] **Banc : `stream-cycles` sans détail — fait sur `DEV` le 01/12 (`stream-cycles.stats`, une ligne par cycle ; un cycle raté écrit la fin du journal vidéo et de `dmesg` dans `recette.log`).** Échec isolé 19/20 sur IPCAM1 le 30/11, non reproduit (20/20 sur IPCAM2 et
   sur IPCAM1 30 min plus tard). `c_stream_cycles` dans `tests/camera/recette.sh` ne dit pas quel cycle a échoué :
   écrire dans `recette.log` une ligne par cycle (numéro, pid, secondes attendues avant la ligne `STAT`).
 - [ ] **dmesg `ak_isp_set_isp_capturing:4603 warning: request irq set isp pause fail`.** 23 fois sur IPCAM1 et 26 sur
@@ -206,7 +206,7 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
 Ouverture à d'autres modèles (détail : [compatibility.md](../compatibility.md), « Other cameras: what is fixed for the
 TC100 ») :
 
-- [ ] **A1. Adresses de la flash dans le profil de carte.** Cinq adresses (`0x23b000`, `0x43b000`, `0x438000`...) sont
+- [ ] **A1. Adresses de la flash dans le profil de carte — garde-fou fait sur `DEV` le 01/12, déplacement reporté.** `tests/test_flash_addresses.py` vérifie que les adresses des scripts (`restore-stock.sh`, `isp-from-stock.sh`, `imgcheck.sh`, les commandes U-Boot de `stock-hook.sh`, les constantes F6) concordent avec la table du patch `0010`. Le déplacement dans `v3/board/*.conf` attend une carte qui ait un autre découpage : il faudrait d'abord son DTB (A2), et `stock-hook.sh` ne doit pas grossir. Texte d'origine : Cinq adresses (`0x23b000`, `0x43b000`, `0x438000`...) sont
   écrites en dur dans `v3/install/*.sh` ; les lire du profil (`v3/board/*.conf`), avec un test qui compare le profil au
   patch `0010`.
 - [ ] **A2. Une description de carte (DTB) par modèle.** Les broches (LED, IR, IR-cut, bouton, reset capteur) sont
