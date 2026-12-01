@@ -123,6 +123,8 @@ class RescueApTool(unittest.TestCase):
         mk = (ROOT / 'v3/buildroot/external.mk').read_text(encoding='utf-8')
         self.assertIn('WPA_SUPPLICANT_CONFIG_ENABLE := $(filter-out CONFIG_P2P,$(WPA_SUPPLICANT_CONFIG_ENABLE))', mk)
         self.assertIn('WPA_SUPPLICANT_CONFIG_DISABLE += CONFIG_P2P', mk)
+        # wpa_cli is not in the initramfs: found on PATH or in the flash image (DEV audit 01/12)
+        self.assertIn('WPA_CLI=/mnt/ext/bin/wpa_cli', (ROOT / 'scripts/wifi-rescue.sh').read_text(encoding='utf-8'))
         # the pid file name the other scripts read is the same for both programs
         for p in ('scripts/net-guard.sh', 'scripts/wifi-try.sh'):
             self.assertIn('hostapd.pid', (ROOT / p).read_text(encoding='utf-8'))

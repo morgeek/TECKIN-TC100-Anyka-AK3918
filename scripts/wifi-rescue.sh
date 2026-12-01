@@ -42,7 +42,11 @@ if [ -z "$HOSTAPD" ]; then
 fi
 # wpa_supplicant (initramfs) and wpa_cli (flash image) for the access point of item F2
 WPAS="${WR_WPAS:-wpa_supplicant}"
-WPA_CLI="${WR_WPA_CLI:-wpa_cli}"
+WPA_CLI="${WR_WPA_CLI:-}"
+if [ -z "$WPA_CLI" ]; then
+    WPA_CLI="$(command -v wpa_cli 2>/dev/null)"
+    [ -n "$WPA_CLI" ] || WPA_CLI=/mnt/ext/bin/wpa_cli	# not in the initramfs: the flash image has it
+fi
 WEB_URL="http://$AP_IP"
 SYS_NET="${WR_SYS_NET:-/sys/class/net}"
 PROC_ARP="${WR_PROC_ARP:-/proc/net/arp}"
@@ -161,9 +165,13 @@ _wr_wpas_ap()
         sleep 1; _n=$((_n + 1))
     done
     _wr_log "wpa_supplicant did not bring the access point up (state: $(echo "$_st" | sed -n 's/^wpa_state=//p'))"
-    [ -f "$RUN/hostapd.pid" ] && kill "$(cat "$RUN/hostapd.pid")" 2>/dev/null
+    # stop it and wait for its exit (up to 3 s): hostapd cannot take wlan0 while it still holds it
+    _p="$(cat "$RUN/hostapd.pid" 2>/dev/null)"
     rm -f "$RUN/hostapd.pid"
-    sleep 1
+    if [ -n "$_p" ] && kill "$_p" 2>/dev/null; then
+        _n=0
+        while [ "$_n" -lt 6 ] && kill -0 "$_p" 2>/dev/null; do sleep 0.5 2>/dev/null || sleep 1; _n=$((_n + 1)); done
+    fi
     return 1
 }
 
