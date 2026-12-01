@@ -29,6 +29,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the release after the camera test (WIFI-RESCUE-F2).
 - **Kernel patch 0027 (branch `DEV`):** a stream stop no longer waits 100 ms for an interrupt it has just disabled, and
   no longer logs `request irq set isp pause fail`; `ak39_vi.pause_wait=1` brings the old wait back (ISP-PAUSE).
+- **Kernel patch 0028 (branch `DEV`):** the I2C controller is re-initialised after a transfer timeout, before the next
+  message (audit 2026-11-16); `i2c_ak39.reset_on_timeout=0` turns it off (I2C-RESET).
 
 ### Added
 - **Compatibility check of the TC100 family (TC100, TS100 and cameras with the same board):**

@@ -37,7 +37,7 @@ without a recorded result or an owner's decision.
 6. **The other `to test` entries** (each says what it needs): AUDIT-1116-UPDATE, -INSTALL, -WIFI, B2B3-CONF, R1-MDENC,
    POLISH-01, ENC-01, ENC-02, IDLE-MIC-01, RTSP-UDP-NB, and the owner's list of 2026-11-10 near the end.
 7. **Branch `DEV`, SD card first (owner, 01/12: everything is tried from the SD card):** W1-PRIVFILL, ISP-PAUSE,
-   WIFI-RESCUE-F2, FLASH-F6 (its partition writes only with the owner's agreement).
+   WIFI-RESCUE-F2, I2C-RESET, FLASH-F6 (its partition writes only with the owner's agreement).
 8. **The owner, on GitHub or as a decision:** UP32-SBOM (read `cve-report.md` of a `main` run), CI-PIN (two runs of one
    commit give the same SHA-256), and the signature policy: both cameras run with `UPDATE_REQUIRE_SIG=1` and the key
    `b0b2065e` (shipped in `v3/install/update-keys/`), `config/boot.conf.dist` still says `0`.
@@ -923,6 +923,22 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      each start, the 3D-NR still on (`cat /sys/module/ak39_vi/parameters/nr3d_overflow` does not grow).
   4. Control: `echo 1 > .../pause_wait`, 3 restarts of the video server: the warning comes back once per stop; `echo 0`.
 - **Pass:** no warning, 20/20 cycles, picture and 3D-NR normal, no oops; the switch brings the old behaviour back.
+
+### I2C-RESET — the I2C controller is re-initialised after a transfer timeout (`[i2c-reset]`, kernel patch 0028, branch `DEV`) — to test (SD kernel)
+
+- **What:** audit 2026-11-16 of patch 0005. A transfer that timed out (10 ms poll) left START and the byte count of
+  the stopped message in the control register, and the next message started from there. `ak39_i2c_xfer` now calls
+  `ak39_i2c_init` (control register and clock divisor, as at probe and resume) after `-ETIMEDOUT`, before the bus is
+  released, and logs `transfer timeout: controller re-initialised` (rate-limited). Nothing changes while no transfer
+  times out, which is the normal case: the sensor answers. Compiled only.
+- **Switch:** `echo 0 > /sys/module/i2c_ak39/parameters/reset_on_timeout` (0644, read at every transfer).
+- **Test (SD kernel):**
+  1. Boot; `cat /sys/module/i2c_ak39/parameters/reset_on_timeout` = `Y`; picture, day/night switch, 1 h stream:
+     no `transfer timeout` line in `dmesg`.
+  2. Provoke timeouts on an address with no device, with `i2cget` if the image has it (`i2cget -y 0 0x50 0` ten
+     times): each fails, `dmesg` shows the warning (rate-limited); then the sensor still answers: the picture goes on,
+     a day/night switch works (ISP writes over I2C), `stream-cycles` of the bench 20/20.
+- **Pass:** step 1 without any warning; step 2 picture and sensor control unaffected after the timeouts.
 
 ### HW-COMPAT — compatibility report and guided check of the TC100 family (`[hw-compat]`) — to test
 
