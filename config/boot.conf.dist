@@ -240,6 +240,9 @@ WIFI_RESCUE_MAX_MIN=30
 WIFI_RESCUE_SSID=
 WIFI_RESCUE_PSK=tc100rescue
 WIFI_RESCUE_CHANNEL=6
+# The access point runs on wpa_supplicant (item F2, smaller image than hostapd). 1 = hostapd, as before;
+# hostapd is also used by itself when wpa_supplicant does not bring the access point up.
+WIFI_RESCUE_HOSTAPD=0
 # Local backup recording (REC_LOCAL=1), made by tc100_rtsp: the frames the
 # encoder already produces for RTSP are copied into fragmented MP4 files on the
 # SD card, with no re-encoding: DCIM/YYYY-MM-DD_HH-MM-SS.mp4 and a .jpg

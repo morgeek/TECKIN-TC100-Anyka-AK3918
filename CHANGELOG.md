@@ -23,6 +23,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `stack.sqfs` keeps the old maximum in this release; the next one raises it. Test-queue `FLASH-F6`;
   `tests/test_flash_f6.py`.
 
+- **Rescue access point on `wpa_supplicant` (item F2, branch `DEV`):** `scripts/wifi-rescue.sh` runs the access point
+  with the initramfs `wpa_supplicant` (`mode=2`, Buildroot `WPA_SUPPLICANT_AP_SUPPORT`); `hostapd` takes over when the
+  access point does not come up, and `WIFI_RESCUE_HOSTAPD=1` keeps `hostapd`. `hostapd` (245 KB) leaves the image in
+  the release after the camera test (WIFI-RESCUE-F2).
+- **Kernel patch 0027 (branch `DEV`):** a stream stop no longer waits 100 ms for an interrupt it has just disabled, and
+  no longer logs `request irq set isp pause fail`; `ak39_vi.pause_wait=1` brings the old wait back (ISP-PAUSE).
+
 ### Added
 - **Compatibility check of the TC100 family (TC100, TS100 and cameras with the same board):**
   `v3/install/compat-check.sh` (read only) writes `tc100-3/compat-report.txt`, one line per function with `OK`,
