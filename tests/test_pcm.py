@@ -217,6 +217,13 @@ class Aplay(Base):
         p.send_signal(signal.SIGTERM)
         self.assertEqual(p.wait(timeout=5), 128 + signal.SIGTERM)
         p.stdin.close()
+        self.assertTrue((self.snd / 'dropped').exists())          # DROP, not DRAIN, after the signal
+        self.assertFalse((self.snd / 'drained').exists())
+
+    def test_normal_end_drains(self):
+        self.run_tool('aplay', '-q', '-D', 'hw:0,0', '-t', 'raw', '-f', 'S16_LE', '-c', '1', self.clip(s16([1, 2])))
+        self.assertTrue((self.snd / 'drained').exists())
+        self.assertFalse((self.snd / 'dropped').exists())
 
 
 class WavHeader(Base):
@@ -245,6 +252,21 @@ class WavHeader(Base):
 
     def test_wavinfo_streamed_data_size(self):
         self.assertIn('length=0', self.info(wav(s16([1, 2]), datasize=0xffffffff)))
+
+    def test_play_wav_with_an_empty_data_chunk_plays_nothing(self):
+        """data size 0 is an empty clip: the chunks after it (LIST...) are not sound"""
+        f = self.clip(wav(b'') + lst(b'INFOjunkjunk'), 'e.wav')
+        r = self.run_tool('aplay', '-q', '-D', 'hw:0,0', f)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.playback(), b'')
+
+    def test_play_wav_with_streamed_sizes_plays_to_the_end(self):
+        for size in (0xffffffff, 0x7fffffff):
+            with self.subTest(size):
+                f = self.clip(wav(s16([1, 2, 3]), datasize=size), 's.wav')
+                r = self.run_tool('aplay', '-q', '-D', 'hw:0,0', f)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(self.playback(), s16([1, 2, 3]))
 
     def test_wavinfo_truncated(self):
         good = wav(s16([1, 2, 3, 4]))
@@ -420,6 +442,12 @@ class Arecord(Base):
         self.assertEqual(r.stdout.decode().strip(), 'REAL arecord -q -D hw:0,0 -f U8 -d 1')
         self.assertIn('arecord: format U8 not supported', self.log_text())
 
+    def test_no_format_means_u8_like_alsa_utils_so_the_real_arecord(self):
+        self.fake_real('arecord')
+        r = self.run_tool('arecord', '-q', '-D', 'hw:0,0', '-d', '1')
+        self.assertTrue(r.stdout.startswith(b'REAL arecord'), r)
+        self.assertIn('default without -f', self.log_text())
+
     def test_reader_that_goes_away_ends_the_capture_normally(self):
         """SIGPIPE: the reader closes after 10 bytes (a browser leaving audio_stream.cgi)"""
         (self.snd / 'pcmC0D0c').write_bytes(s16([1] * 2_000_000))
@@ -511,6 +539,14 @@ class Amixer(Base):
         self.run_tool('amixer', '-q', 'cset', 'numid=3', '1,2,3')   # more values than channels: the extra ones are dropped
         self.assertEqual(self.values(3), '1,2')
 
+    def test_huge_percentage_is_capped_not_wrapped(self):
+        for v in ('9223372036854775807%', '2000000000%', '101%', '4294967297%'):
+            with self.subTest(v):
+                self.run_tool('amixer', '-q', 'cset', 'numid=3', '10')
+                r = self.run_tool('amixer', '-q', 'cset', 'numid=3', v)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(self.values(3), '100,100')
+
     def test_boolean(self):
         r = self.run_tool('amixer', 'cset', 'numid=9', 'on')
         self.assertIn('  ; type=BOOLEAN,access=rw------,values=1\n  : values=on\n', r.stdout.decode())
@@ -593,6 +629,22 @@ class Switch(Base):
         self.assertEqual(r.returncode, 1)
         self.assertIn(b'no real aplay is installed', r.stderr)
         self.assertIn('aplay: option --device=x not supported', self.log_text())
+
+    def test_a_copy_of_tc100_pcm_in_the_real_directory_cannot_loop(self):
+        shutil.copy(BIN / 'tc100-pcm', self.real / 'aplay')
+        self.flag.write_text('')
+        f = self.clip(s16([1, 2]))
+        r = self.run_tool('aplay', '-q', '-D', 'hw:0,0', '-t', 'raw', '-f', 'S16_LE', '-c', '1', f, timeout=10)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.playback(), s16([1, 2]))
+        r = self.run_tool('aplay', '-q', '-v', f, timeout=10)              # a fallback too: an error, not a loop
+        self.assertEqual(r.returncode, 1)
+
+    def test_the_log_is_bounded(self):
+        self.log.write_text('x' * 17000 + '\n')
+        r = self.run_tool('aplay', '-q', '-v', self.clip(b'1'))
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(self.log.stat().st_size, 17001)
 
     def test_fallback_is_logged_once(self):
         self.fake_real('aplay')
