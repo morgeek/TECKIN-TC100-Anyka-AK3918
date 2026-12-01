@@ -87,6 +87,19 @@ class H(BaseHTTPRequestHandler):
             self.reply(301, b'moved', [('Location', '/echo')])
         elif p == '/redir307':
             self.reply(307, b'moved', [('Location', '/echo')])
+        elif p == '/redir-other':
+            self.reply(302, b'moved', [('Location', 'http://localhost:%d/get' % SRV.port)])
+        elif p == '/redir-http':
+            self.reply(302, b'moved', [('Location', 'http://localhost:%d/get' % SRV.port)])
+        elif p == '/q':
+            if 'a=b' in self.path:
+                self.reply(200, b'q-ok')
+            else:
+                self.reply(302, b'q', [('Location', '?a=b')])
+        elif p == '/redir-ui':
+            self.reply(302, b'moved', [('Location', 'http://u:p@127.0.0.1:%d/get' % SRV.port)])
+        elif p == '/redir-long':
+            self.reply(302, b'long body', [('Location', '/' + 'a' * 4200)])
         elif p == '/loop':
             self.reply(302, b'again', [('Location', '/loop')])
         elif p == '/chunked':
@@ -376,6 +389,55 @@ class Http(Same):
         finally:
             httpd.shutdown()
 
+    def test_redirect_to_another_host_drops_authorization_and_cookie(self):
+        h = ['-H', 'Authorization: Bearer secret', '-H', 'cookie: a=b', '-H', 'X-Keep: 1']
+        del LOG[:]
+        fetch('-s', '-L', '-u', 'me:pw', *h, SRV.url('/redir-other'))
+        self.assertEqual([e['path'] for e in LOG], ['/redir-other', '/get'])
+        self.assertIn('authorization', LOG[0]['h'])
+        self.assertIn('cookie', LOG[0]['h'])
+        self.assertNotIn('authorization', LOG[1]['h'])
+        self.assertNotIn('cookie', LOG[1]['h'])
+        self.assertEqual(LOG[1]['h']['x-keep'], '1')
+        del LOG[:]
+        fetch('-s', '-L', *h, SRV.url('/redir'))          # same host: kept
+        self.assertEqual(LOG[1]['h']['authorization'], 'Bearer secret')
+
+    def test_redirect_with_only_a_query(self):
+        a, _ = self.assertSame(['-s', '-L', SRV.url('/q')])
+        self.assertEqual(a.stdout, b'q-ok')
+        self.assertEqual(LOG[-1]['path'], '/q?a=b')
+
+    def test_redirect_with_userinfo_is_followed_without_it(self):
+        del LOG[:]
+        a = fetch('-s', '-L', SRV.url('/redir-ui'))
+        self.assertEqual((a.returncode, a.stdout), (0, b'hello'))
+        self.assertNotIn('authorization', LOG[-1]['h'])
+
+    def test_redirect_location_too_long_is_an_error(self):
+        a = fetch('-sS', '-L', SRV.url('/redir-long'))
+        self.assertEqual((a.returncode, a.stdout), (47, b''))
+        self.assertIn(b'curl: (47)', a.stderr)
+
+    def test_user_without_password_sends_an_empty_one(self):
+        import base64
+        fetch('-s', '-u', 'user', SRV.url('/get'))
+        self.assertEqual(LOG[-1]['h']['authorization'], 'Basic ' + base64.b64encode(b'user:').decode())
+        if CURL:
+            run(CURL, ['-s', '-u', 'user', SRV.url('/get')], env={})
+            self.assertEqual(LOG[-1]['h']['authorization'], LOG[-2]['h']['authorization'])
+
+    def test_timeout_prints_the_write_out_and_the_handler_is_signal_safe(self):
+        a = fetch('-s', '-m', '1', '-w', 'code=%{http_code}' + chr(92) + 'n', SRV.url('/slow'))
+        self.assertEqual((a.returncode, a.stdout), (28, b'code=000\n'))
+        src = SRC.read_text()
+        body = src[src.index('static void on_alarm'):src.index('/* the timer:')]
+        for bad in ('printf', 'print_w', 'die(', 'malloc', 'exit(28)'):
+            if bad == 'exit(28)':
+                self.assertIn('_exit(28)', body)
+            else:
+                self.assertNotIn(bad, body)
+
     def test_timeouts_and_connection_errors(self):
         a, b = both('-s', '-m', '1', SRV.url('/slow'))
         self.assertEqual(a.returncode, 28)
@@ -461,6 +523,15 @@ class Fallback(unittest.TestCase):
         self.assertEqual(len(lines), 5)   # rtsp:// and the IPv6 literal share one reason
         self.assertTrue(any('--compressed' in l for l in lines))
 
+    def test_fallback_notice_never_reaches_stderr_with_s(self):
+        env = {'TC100_FETCH_CURL': self.stub(), 'TC100_FETCH_LOG': os.path.join(TMP, 'fb2.log'), 'FETCH_MARK': 'x'}
+        for args in (['-s', '--compressed', SRV.url('/get')], ['--compressed', '-sS', SRV.url('/get')],
+                     ['--compressed', '--silent', SRV.url('/get')]):
+            self.assertEqual(fetch(*args, env=env).stderr, b'', args)
+        self.assertIn(b'running curl', fetch('--compressed', SRV.url('/get'), env=env).stderr)
+        with open(os.path.join(TMP, 'fb2.log')) as fh:
+            self.assertIn('--compressed', fh.read())      # the log line stays
+
     def test_no_curl_to_fall_back_to_is_an_error_not_silence(self):
         a = fetch('-s', '--compressed', SRV.url('/get'), env={'TC100_FETCH_CURL': '/nonexistent/curl'})
         self.assertNotEqual(a.returncode, 0)
@@ -516,6 +587,13 @@ class Tls(Same):
     def test_name_mismatch_is_refused(self):
         a, b = self.assertSame(['-s', '--cacert', self.crt, self.u('/get', '127.0.0.1')], out=False)
         self.assertEqual(a.returncode, 60)
+
+    def test_https_to_http_redirect_on_the_same_host_drops_credentials(self):
+        del LOG[:]
+        a = fetch('-s', '-L', '--cacert', self.crt, '-u', 'me:pw', '-H', 'Authorization: Bearer x', self.u('/redir-http'))
+        self.assertEqual(a.stdout, b'hello')
+        self.assertIn('authorization', LOG[0]['h'])
+        self.assertNotIn('authorization', LOG[-1]['h'])
 
     def test_insecure_accepts_anything(self):
         a, _ = self.assertSame(['-s', '-k', self.u('/get', '127.0.0.1')])

@@ -71,6 +71,7 @@ static struct {
 } O;
 
 static char **g_argv;
+static int g_loc_overflow;	/* a Location header that did not fit */
 static int g_httpcode;	/* last status, 0 = none: -w prints 000 */
 static unsigned long long g_got;
 static struct timespec g_t0;
@@ -107,7 +108,7 @@ static void fallback(const char *why)
 		exit(2);
 	}
 	log_once(why);
-	if (!O.silent || O.showerr)
+	if (!O.silent)	/* with -s nothing may reach stderr: config_exchange.cgi reads it with 2>&1 */
 		fprintf(stderr, "tc100-fetch: %s: running curl\n", why);
 	setenv("TC100_FETCH_FALLBACK", "1", 1);
 	g_argv[0] = (char *)"curl";
@@ -127,29 +128,41 @@ static void wr1(const char *p, size_t n)
 	if (write(1, p, n) < 0) { /* nothing more to do */ }
 }
 
-static void print_w(void)
+/* the -w text with the status filled in; no libc call, so the timer handler can use it too */
+static size_t render_w(char *o, size_t max)
 {
 	const char *f = O.wfmt;
-	char b[16];
+	size_t n = 0;
 	if (!f)
-		return;
-	for (; *f; f++) {
+		return 0;
+	for (; *f && n + 4 < max; f++) {
 		if (*f == '%' && f[1] == '{') {
-			snprintf(b, sizeof b, "%03d", g_httpcode);
-			wr1(b, strlen(b));
-			f = strchr(f, '}');
-			if (!f)
-				return;
+			int c = g_httpcode;
+			o[n++] = (char)('0' + (c / 100) % 10);
+			o[n++] = (char)('0' + (c / 10) % 10);
+			o[n++] = (char)('0' + c % 10);
+			while (*f && *f != '}')
+				f++;
+			if (!*f)
+				break;
 		} else if (*f == '%' && f[1] == '%') {
-			wr1("%", 1);
+			o[n++] = '%';
 			f++;
 		} else if (*f == '\\' && f[1]) {
-			char c = f[1] == 'n' ? '\n' : f[1] == 'r' ? '\r' : f[1] == 't' ? '\t' : f[1];
-			wr1(&c, 1);
+			o[n++] = f[1] == 'n' ? '\n' : f[1] == 'r' ? '\r' : f[1] == 't' ? '\t' : f[1];
 			f++;
 		} else
-			wr1(f, 1);
+			o[n++] = *f;
 	}
+	return n;
+}
+
+static void print_w(void)
+{
+	char b[512];
+	size_t n = render_w(b, sizeof b);
+	if (n)
+		wr1(b, n);
 }
 
 static void die(int code, const char *fmt, ...)
@@ -176,11 +189,15 @@ static long elapsed_ms(void)
 static void on_alarm(int s)
 {
 	static const char m[] = "curl: (28) Operation timed out\n";
+	char b[512];
+	size_t n;
 	(void)s;
 	if (!O.silent || O.showerr) {
 		if (write(2, m, sizeof m - 1) < 0) { }
 	}
-	print_w();
+	n = render_w(b, sizeof b);	/* only write(), no stdio: safe in a signal handler */
+	if (n)
+		wr1(b, n);
 	_exit(28);
 }
 
@@ -482,6 +499,15 @@ static int has_hdr(const char *name)
 	return 0;
 }
 
+static int g_strip;	/* after a redirect to another host, port or scheme: no Authorization, no Cookie */
+
+static int sensitive(const char *h)
+{
+	if (!strncasecmp(h, "Authorization", 13) && (h[13] == ':' || h[13] == ';'))
+		return 1;
+	return !strncasecmp(h, "Cookie", 6) && (h[6] == ':' || h[6] == ';');
+}
+
 static void build_request(const struct url *u, const char *method, int body, unsigned long long blen, const char *user)
 {
 	int i, defport = u->tls ? 443 : 80;
@@ -498,10 +524,12 @@ static void build_request(const struct url *u, const char *method, int body, uns
 	if (!has_hdr("Accept"))
 		rq("Accept: */*\r\n");
 	if (user && !has_hdr("Authorization")) {
-		char tok[400];
+		char tok[400], cred[260];
 		if (strlen(user) > 250)
 			fallback("a user name and password over 250 bytes");
-		b64(user, strlen(user), tok);
+		/* curl without a terminal sends an empty password for "-u user" */
+		snprintf(cred, sizeof cred, "%s%s", user, strchr(user, ':') ? "" : ":");
+		b64(cred, strlen(cred), tok);
 		rq("Authorization: Basic %s\r\n", tok);
 	}
 	for (i = 0; i < O.nh; i++) {
@@ -511,6 +539,8 @@ static void build_request(const struct url *u, const char *method, int body, uns
 		size_t k, j;
 		if (!s)
 			continue;	/* curl ignores a header without a colon too */
+		if (g_strip && sensitive(h))
+			continue;
 		v = s + 1;
 		while (*v == ' ' || *v == '\t')
 			v++;
@@ -812,6 +842,7 @@ static int transact(const struct url *u, const char *method, int body, const cha
 		unsigned long long clen = 0;
 		size_t ls;
 		loc[0] = 0;
+		g_loc_overflow = 0;
 		if (r == 0)
 			die(52, "Empty reply from server");
 		if (r == -2)
@@ -863,7 +894,8 @@ static int transact(const struct url *u, const char *method, int body, const cha
 							if (vl < locmax) {
 								memcpy(loc, v, vl);
 								loc[vl] = 0;
-							}
+							} else
+								g_loc_overflow = 1;
 						}
 					}
 				}
@@ -878,7 +910,7 @@ static int transact(const struct url *u, const char *method, int body, const cha
 		g_httpcode = st;
 		dump_headers(ib, hl);
 		ib_pos = hl;
-		sink = !(O.fail && st >= 400) && !(may_follow && is_redirect(st) && loc[0]);
+		sink = !(O.fail && st >= 400) && !(may_follow && is_redirect(st) && (loc[0] || g_loc_overflow));
 		if (O.head || st == 101 || st == 204 || st == 304)
 			break;
 		if (chunked)
@@ -900,6 +932,12 @@ static int resolve(const struct url *cur, const char *loc, struct url *nu)
 	int n;
 	if (!strncasecmp(loc, "http://", 7) || !strncasecmp(loc, "https://", 8))
 		n = snprintf(abs, sizeof abs, "%s", loc);
+	else if (loc[0] == '?') {	/* only a new query: the current path */
+		char pa[URL_MAX];
+		snprintf(pa, sizeof pa, "%s", cur->path);
+		pa[strcspn(pa, "?")] = 0;
+		n = snprintf(abs, sizeof abs, "%s://%s:%d%s%s", cur->tls ? "https" : "http", cur->host, cur->port, pa, loc);
+	}
 	else if (loc[0] == '/' && loc[1] == '/')
 		n = snprintf(abs, sizeof abs, "%s:%s", cur->tls ? "https" : "http", loc);
 	else if (loc[0] == '/')
@@ -918,6 +956,14 @@ static int resolve(const struct url *cur, const char *loc, struct url *nu)
 	}
 	if (n < 0 || n >= URL_MAX)
 		return 1;
+	{	/* user:pass@ in the target is dropped, not turned into a Basic header */
+		char *a = strstr(abs, "://") + 3, *e = a + strcspn(a, "/?#"), *at = NULL, *c;
+		for (c = a; c < e; c++)
+			if (*c == '@')
+				at = c;
+		if (at)
+			memmove(a, at + 1, strlen(at + 1) + 1);
+	}
 	return parse_url(abs, nu) ? 1 : 0;
 }
 
@@ -1042,6 +1088,17 @@ static void set_opt(int code, const char *a)
 static void parse_args(int argc, char **argv)
 {
 	int i, endopts = 0;
+	for (i = 1; i < argc; i++) {	/* -s first: a fallback on a later option must stay quiet too */
+		const char *a = argv[i], *q;
+		if (!strcmp(a, "--silent"))
+			O.silent = 1;
+		else if (a[0] == '-' && a[1] && a[1] != '-') {
+			for (q = a + 1; isalpha((unsigned char)*q); q++)
+				;
+			if (!*q && strchr(a, 's'))
+				O.silent = 1;
+		}
+	}
 	for (i = 1; i < argc; i++) {
 		const char *a = argv[i];
 		if (endopts || a[0] != '-' || !a[1]) {
@@ -1104,7 +1161,7 @@ int main(int argc, char **argv)
 	char loc[URL_MAX];
 	int rc, st, hop, body = 0;
 	char firsthost[256];
-	int firstport;
+	int firstport, firsttls;
 
 	g_argv = argv;
 	O.maxredir = DEF_REDIR;
@@ -1139,16 +1196,20 @@ int main(int argc, char **argv)
 	user = O.user;
 	snprintf(firsthost, sizeof firsthost, "%s", u.host);
 	firstport = u.port;
+	firsttls = u.tls;
 
 	for (hop = 0;; hop++) {
 		st = transact(&u, method, body, user, O.follow, loc, sizeof loc);
-		if (O.follow && is_redirect(st) && loc[0]) {
+		if (O.follow && is_redirect(st) && (loc[0] || g_loc_overflow)) {
+			if (g_loc_overflow)
+				die(47, "Redirect location too long");
 			if (hop >= O.maxredir)
 				die(47, "Maximum (%d) redirects followed", O.maxredir);
 			if (resolve(&u, loc, &nu))
 				die(3, "URL rejected: Malformed input to a URL function");
-			if (strcasecmp(nu.host, firsthost) || nu.port != firstport)
-				user = NULL;	/* credentials stay with the host that asked for them */
+			/* credentials stay with the host, port and scheme that asked for them (curl without --location-trusted) */
+			g_strip = strcasecmp(nu.host, firsthost) || nu.port != firstport || nu.tls != firsttls;
+			user = g_strip ? NULL : O.user;
 			if (!O.method && ((st == 303 && strcmp(method, "HEAD")) ||
 					  ((st == 301 || st == 302) && !strcmp(method, "POST")))) {
 				method = O.head ? "HEAD" : "GET";
