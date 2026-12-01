@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Privacy mode no longer halves the frame rate (W1-PRIVFILL, branch `DEV`):** the bench of 2026-11-30 measured 118 ->
+  58 pictures per 5 s with privacy on (about 40 ms of CPU fill per 1080p picture). The black is now one full-frame
+  mask per channel in the ISP; the CPU paints only the first pictures after the switch; the luma and white balance
+  samples are frozen meanwhile. `RTSP_PRIVISP=0` (rtsp.env) keeps the CPU fill.
+
 ### Changed
 - **Flash layout F6 (branch `DEV`, migration release):** `stack` grows from 2.7 MiB to 3.57 MiB (`0x43b000` +
   `0x393000`) and `vendor` shrinks to 128 KiB at `0x7ce000` (patch `0010`); the regions U-Boot reads (kernel, initrd)
