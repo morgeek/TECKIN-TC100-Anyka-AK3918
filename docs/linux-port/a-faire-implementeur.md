@@ -138,6 +138,30 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
     `vendor`), et les scripts les trouvent par leur nom (`part_size`, `find_mtd`). `stack` + `vendor` couvrent toujours
     `0x43b000`-`0x7ee000` d'un seul tenant : `isp-from-stock.sh` (mode essai, `/usr` d'origine à cheval sur `initrd`,
     `stack` et `vendor`) lit les mêmes octets. Les réglages (`cfga`, `cfgb`) ne bougent pas.
+  - **Relecture du 01/12 (branche `DEV`) : ce qui est vérifié, et une correction du plan ci-dessous.**
+    - Vérifié : la table des partitions vient du seul DTB ajouté au noyau (`CONFIG_MTD_CMDLINE_PARTS` désactivé,
+      `CONFIG_MTD_OF_PARTS=y`, aucun `mtdparts=` dans les `bootargs` de `stock-hook.sh`) ; U-Boot ne lit que
+      `kernel` et `initrd` (`flashload`, `flashcheck`) ; le DTB est en clair à la fin de `c66.img`
+      (`CONFIG_ARM_APPENDED_DTB=y`, `cat zImage dtb`), donc la table d'un paquet se lit par `grep -a partition@7ce000` ;
+      `flashw` passe par `flashcp`, qui n'efface que les blocs couverts par le fichier (un petit `stack` écrit dans
+      la grande partition laisse intact l'ancien `vendor` à `0x6ee000`) ; `/vendor` est monté par son nom à trois
+      endroits (`autorun-linux66.sh`, `rtsp-launch.sh`, `flashmode-prep.sh`).
+    - **Correction :** la mise à jour web est exécutée par le `update66.sh` **de la caméra**
+      (`update.cgi` : `U=/mnt/v3/install/update66.sh`), pas par celui du paquet. La mise à jour vers N est donc faite
+      par l'ancien script (3.2.x), qui écrit seulement `stack`, `kernel`, `initrd` : l'étape (a) ci-dessous ne peut pas
+      avoir lieu pendant cette mise à jour. Après le redémarrage sur le noyau N, la nouvelle partition `vendor`
+      (`0x7ce000`) est vide, et l'ancien `vendor` se trouve à l'intérieur du nouveau `stack`, au décalage `0x2b3000`.
+    - **Plan corrigé :** (1) N lit `/vendor` dans la nouvelle partition, sinon, en lecture seule, l'ancien
+      emplacement (`stack` + `0x2b3000`, image squashfs dont la taille `bytes_used` tient dans 1 Mio) par un
+      périphérique loop (déjà dans le noyau depuis 3.2.3) : l'image reste là sans aucune écriture au démarrage ;
+      un seul assistant de montage pour les trois endroits. (2) Le `update66.sh` de N, avant d'écrire quoi que ce soit,
+      déplace l'ancien `vendor` dans la nouvelle partition (copie en RAM, taille <= 128 Kio, `flashw` avec sauvegarde
+      sur la carte, relecture, montage d'essai) s'il n'y est pas encore : cela se fait donc à la première mise à jour
+      web lancée depuis N, que l'utilisateur déclenche, et jamais seul. (3) Il refuse un paquet dont `c66.img` porte
+      l'ancienne table. (4) L'ordre d'écriture actuel (`stack`, `kernel`, `initrd`) peut rester : le système N
+      fonctionne avec les deux tables. (5) N+1 seulement agrandit `STACK_MAX` ; une caméra restée avant N la refuse par
+      le contrôle de taille existant de son `update66.sh` (message générique : le dire dans les notes de version).
+      Le texte d'origine est gardé ci-dessous pour mémoire.
   - **Migration en deux versions** (c'est l'ancien noyau, avec l'ancienne table, qui exécute la mise à jour web) :
     1. **Version N, la migration.** Le noyau porte la nouvelle table ; `stack.sqfs` doit encore tenir dans l'ancienne
        taille (garde dans `build-stack.sh` pour cette version). `update66.sh` écrit **dans cet ordre** : (a) le nouveau
