@@ -102,12 +102,26 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
   Appelants à adapter : `scripts/wifi-rescue.sh`, `wifi-try.sh`, `net-guard.sh`, `v3/linux66-sd/wifi-apply`,
   `v3/autorun-linux66.sh`. Test : WIFI-RESCUE sur les deux caméras (le point d'accès doit fonctionner sur `rtl8xxxu`
   comme avec `hostapd`).
-- [ ] **F3. Remplacer `curl` + `libcurl` + `libz` + `libatomic` (-310 Ko environ).** mbedTLS est déjà présent
+- [ ] **F3 (code livré le 01/12 sur la branche `f3-fetch`, `curl` encore dans l'image ; essai caméra `FETCH-01` à faire). Remplacer `curl` + `libcurl` + `libz` + `libatomic` (-310 Ko environ).** mbedTLS est déjà présent
   (`tc100-httpsd`, `tc100-whep`). Un petit client `tc100-fetch` (GET/POST HTTP et HTTPS, fichier envoyé, délai,
   vérification du certificat avec le bundle) couvre `notify.sh`, `telegram-bot-daemon.sh`, `update-check.sh`,
   `time-fallback.sh`, `config_exchange.cgi`, `stream.sh`. Vérifier d'abord ce que `mqtt-bridge.sh` fait encore avec
   `curl` (MQTT) alors que `tc100-mqttd` existe en C : si `curl` y sert encore, faire passer ces appels par
   `tc100-mqttd`. Garder le wrapper `/mnt/bin/curl` tant qu'un script l'appelle, ou le supprimer avec le dernier appel.
+  - **Fait :** `src/fetch/tc100_fetch.c` (mbedTLS, sans allocation dynamique, IPv4) livré **à côté de `curl`** : le wrapper
+    `/mnt/bin/curl` (`v3/curl-wrapper.sh`) lance `tc100-fetch`, ou le vrai `curl` si `boot.conf` a `FETCH_CURL=1`
+    (drapeau `/tmp/fetch_curl` écrit par `autorun`). Options mises en œuvre : exactement celles des appelants
+    (`-s -S -f -m --connect-timeout -o -w %{http_code} -D -I -X -H -d --data-binary @fichier -T -u -k -L --cacert`) ; tout
+    le reste (`rtsp://` de `action.cgi`, `mqtt://` du mode hérité de `mqtt-bridge.sh`, `-F`, `-d @fichier`, IPv6...) passe
+    au vrai `curl`, avec une ligne dans `/tmp/logs/tc100-fetch.log`. `mqtt-bridge.sh` n'appelle plus `curl` que pour cet
+    abonnement hérité (`MQTT_PERSISTENT_SUBSCRIBE=0`, sans `tc100-mqttd`) : rien à porter. `whep.cgi` et
+    `time-fallback.sh` appelaient `curl` sans passer par le wrapper : ils y passent maintenant.
+  - **Reste (version suivante, après `FETCH-01` sur les deux caméras) :** retirer `usr/bin/curl`, `libcurl`, `libz` et
+    `libatomic` de `build-stack.sh` (et `BR2_PACKAGE_LIBCURL*`) ; le `DESCRIBE` `rtsp://` de `action.cgi` peut passer par
+    `nc`, comme `state.cgi`. Gain : `curl` 63 364 + `libcurl` 212 884 + `libz` 33 556 octets (xz seul, `flash-budget.md`)
+    + `libatomic`, soit environ 310 Ko, moins `tc100-fetch` (à mesurer sur l'image de CI : pas de build ARM de Buildroot
+    en local). La version-ci **augmente** `stack` de la taille de `tc100-fetch` : vérifier `flash_budget.py` sur
+    l'artefact de CI (`STACK_MAX` de la version de migration F6).
 - [ ] **F4. Remplacer `libasound` + `aplay` / `arecord` / `amixer` et `ext/share/alsa` (-230 Ko environ).**
   `tc100_rtsp` capture déjà le son sans `libasound`. Un outil `tc100-pcm` (lecture, enregistrement, volume, par les
   ioctl ALSA bruts) remplace les trois. Appelants : `audio_stream.cgi`, `upload_audio.cgi`, `v3/S39tc100-linux66`,

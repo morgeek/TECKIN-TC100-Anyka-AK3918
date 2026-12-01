@@ -10,7 +10,9 @@
 # The Location header is /cgi-bin/whep.cgi?stop=ID, so a client that sends DELETE to it works whichever way it is reached.
 PORT=8889
 BASE="http://127.0.0.1:$PORT"
-CURL=/mnt/ext/bin/curl
+# the wrapper of the stack: tc100-fetch, or the real curl when boot.conf FETCH_CURL=1 (flash item F3)
+CURL=/mnt/bin/curl
+[ -x "$CURL" ] || CURL=/mnt/ext/bin/curl
 [ -x "$CURL" ] || CURL=curl
 T=/tmp/whep-cgi.$$
 trap 'rm -f "$T".*' EXIT
