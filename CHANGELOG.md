@@ -7,6 +7,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- **Flash layout F6 (branch `DEV`, migration release):** `stack` grows from 2.7 MiB to 3.57 MiB (`0x43b000` +
+  `0x393000`) and `vendor` shrinks to 128 KiB at `0x7ce000` (patch `0010`); the regions U-Boot reads (kernel, initrd)
+  and the settings slots do not move. A camera updated by the web keeps its sensor tuning: until the next web update
+  moves it, the old vendor image is read in place (`v3/linux66-sd/vendor-mount`, read-only loop); `update66.sh` moves it
+  before its first write, refuses a package with the old table (install it from the SD card) and a stack image that
+  would overwrite an image that cannot move. `install66.sh` and `restore-stock.sh` follow the running kernel's table.
+  `stack.sqfs` keeps the old maximum in this release; the next one raises it. Test-queue `FLASH-F6`;
+  `tests/test_flash_f6.py`.
+
 ### Added
 - **Compatibility check of the TC100 family (TC100, TS100 and cameras with the same board):**
   `v3/install/compat-check.sh` (read only) writes `tc100-3/compat-report.txt`, one line per function with `OK`,

@@ -822,6 +822,43 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   camera `ls /mnt/ext/lib` has no `liblzma`, and `check-needed.sh` of the build passed. An SD install still builds
   `vendor` (`install66.log`: no "mksquashfs cannot run here").
 
+### FLASH-F6 — new flash layout: `stack` 3.57 MiB, `vendor` 128 KiB at 0x7ce000 (`[flash-f6]`, branch `DEV`) — to test (owner's agreement for each partition write, one camera first)
+
+- **What:** patch `0010`: `stack` `0x43b000` + `0x393000` (was `0x2b3000`), `vendor` `0x7ce000` + `0x20000` (was 1 MiB
+  at `0x6ee000`); `kernel`, `initrd` (the two regions U-Boot reads), `cfga`, `cfgb` unchanged. This is the migration
+  release: `stack.sqfs` still fits the old size (`STACK_MAX` unchanged), so the cameras on the old layout install it
+  by the web with their own `update66.sh`, which does not move the vendor image. On the new layout:
+  `v3/linux66-sd/vendor-mount` (the three `/vendor` mounts) takes the `vendor` partition, else the old image still at
+  offset `0x2b3000` of the grown `stack` partition (read-only loop, nothing written at boot). The `update66.sh` of this
+  release, at the next web update, moves the old image to `vendor` before anything else (RAM copy, test mount,
+  `flashw` with backup on the card, read-back, md5 against the old place), refuses a package whose `c66.img` carries
+  the old table (web downgrade: SD card only), and refuses a `stack.sqfs` that would overwrite an image that cannot
+  move (an image of an install before 3.0.1-rc35, larger than 128 KiB). `install66.sh` checks `vendor.sqfs` against
+  the running kernel's partition; `restore-stock.sh` cuts `stack` / `vendor` by the running table (both cover
+  `0x43b000`-`0x7ee000`). Tests: `tests/test_flash_f6.py`, `test_flash_budget.py`, `test_isp_from_stock.py` (F6).
+- **Which image wins** when both places hold one (review of 01/12): the newer `mkfs_time` (an SD install on F6 makes
+  a newer one, never overwritten by the move; a stale image left at `0x7ce000` by an SD downgrade is older and gets
+  replaced); equal times = a copy, which must be byte-identical (a half-written copy does not count). The move also
+  saves the image itself to `tc100-3/backup/vendor-image-*.sqfs`; `vendor-*.bin` backups are never pruned. The
+  squashfs header is read with `od -d` (16-bit words), the one `od` form busybox accepts with and without
+  `CONFIG_DESKTOP` (`-t` and `-D` are not in both: checked on 01/12).
+- **Limit:** on an F6 camera whose image was not moved yet, an *older* SD package (trial, rescue user space) or an old
+  `stack` written back by hand mounts only the `vendor` partition, empty there: no flash `isp.conf`, it falls back to
+  the card's copies. A web update from this build (step 3) ends that state.
+- **Way back:** install from the SD card (writes every partition with the card kernel's table, in both directions).
+- **Test, one camera (owner present, his agreement before the update):**
+  1. Before: note `cat /proc/mtd`, `md5sum /vendor/isp.conf`, a picture.
+  2. Web update to this build (by the camera's 3.2.x `update66.sh`). After the restart: `cat /proc/mtd` shows
+     `stack 00393000`, `vendor 00020000`; the console / `dmesg` line "vendor image mounted (legacy)"; same
+     `md5sum /vendor/isp.conf`; picture on both streams; day / night switch.
+  3. A second web update (the same package again is enough): the log has "sensor tuning moved to the vendor
+     partition" (and a `vendor-*.bin` backup on the card); after the restart "vendor image mounted (vendor)", same
+     md5, picture.
+  4. A web update with a package of before F6 (3.2.3-rc2): refused, "flash layout of before F6", nothing written.
+  5. SD trial with this card on a camera still on its stock firmware: the sensor tuning is found (`isp-from-stock`).
+- **Pass:** picture after every restart with the same `isp.conf` md5, no step writes anything outside the four
+  partitions it names, the downgrade refused. Then the next release raises `STACK_MAX` to 3747840.
+
 ### HW-COMPAT — compatibility report and guided check of the TC100 family (`[hw-compat]`) — to test
 
 - **What:** `v3/install/compat-check.sh` (read only, one line per function, verdict), run by the SD trial a minute after

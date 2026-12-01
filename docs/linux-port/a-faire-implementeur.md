@@ -162,6 +162,12 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
       fonctionne avec les deux tables. (5) N+1 seulement agrandit `STACK_MAX` ; une caméra restée avant N la refuse par
       le contrôle de taille existant de son `update66.sh` (message générique : le dire dans les notes de version).
       Le texte d'origine est gardé ci-dessous pour mémoire.
+    - **Implémenté sur `DEV` le 01/12** (relu par l'agent `reviewer` : aucune brique, aucune écriture hors des
+      partitions nommées). Corrections de la relecture : l'image la plus récente (`mkfs_time`) gagne entre les deux
+      emplacements, à temps égal la copie doit être identique ; copie de l'image sur la carte avant le déplacement ;
+      sauvegardes `vendor-*.bin` jamais supprimées ; lecture de l'en-tête par `od -d` (seule forme commune aux
+      busybox avec et sans `CONFIG_DESKTOP`). Reste : l'essai sur une caméra (`FLASH-F6`, accord du propriétaire), puis
+      la version suivante qui porte `STACK_MAX` à 3 747 840.
   - **Migration en deux versions** (c'est l'ancien noyau, avec l'ancienne table, qui exécute la mise à jour web) :
     1. **Version N, la migration.** Le noyau porte la nouvelle table ; `stack.sqfs` doit encore tenir dans l'ancienne
        taille (garde dans `build-stack.sh` pour cette version). `update66.sh` écrit **dans cet ordre** : (a) le nouveau
