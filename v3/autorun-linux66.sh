@@ -177,6 +177,9 @@ if [ -r /mnt/config/boot.conf ]; then
   done < /mnt/config/boot.conf
 fi
 on() { case "$1" in 1|true|yes|on|enabled) return 0 ;; esac; return 1; }
+# F3: /mnt/bin/curl runs the small free client tc100-fetch; boot.conf FETCH_CURL=1 makes it run the real curl instead
+# (the wrapper tests this flag file, so it does not read boot.conf at every call)
+if on "$BC_FETCH_CURL"; then : > /tmp/fetch_curl; else rm -f /tmp/fetch_curl; fi
 # item 42: BOOT_STEALTH=1 (a baby's room, a bedroom): no startup chime, no LED aiming blinks, LEDs off while booting;
 # FRONT_LED / RED_LED apply at the end of the boot as usual
 if on "$BC_BOOT_STEALTH"; then

@@ -108,6 +108,11 @@ echo usr/bin/tc100-whep >> "$W/todo"
 [ -f usr/bin/tc100-httpsd ] || { echo "build-stack: usr/bin/tc100-httpsd missing from base (rebuild with BR2_PACKAGE_TC100_HTTPSD=y)" >&2; exit 1; }
 cp -L usr/bin/tc100-httpsd "$T/ext/bin/"
 echo usr/bin/tc100-httpsd >> "$W/todo"
+# tc100-fetch (flash item F3): the small curl-compatible client; shipped NEXT TO curl in this release (the wrapper below
+# runs it unless boot.conf FETCH_CURL=1, and it hands over to curl for what it does not implement)
+[ -f usr/bin/tc100-fetch ] || { echo "build-stack: usr/bin/tc100-fetch missing from base (rebuild with BR2_PACKAGE_TC100_FETCH=y)" >&2; exit 1; }
+cp -L usr/bin/tc100-fetch "$T/ext/bin/"
+echo usr/bin/tc100-fetch >> "$W/todo"
 while [ -s "$W/todo" ]; do
 	f=$(head -n 1 "$W/todo"); sed -i 1d "$W/todo"
 	for n in $($READELF -d "$f" 2>/dev/null | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
@@ -158,9 +163,10 @@ for d in lib usr/lib; do
 done
 CHECK_SKIP="bin/busybox" READELF="$READELF" sh "$REPO/v3/check-needed.sh" "$T" "$T/ext/lib:$T/lib:$W/rdlib"
 cd "$REPO"
-# scripts call /mnt/bin/curl: a wrapper (a FAT card cannot hold links). No jq any more (audit 2026-11-06 S1: the two
+# scripts call /mnt/bin/curl: a wrapper (a FAT card cannot hold links) that runs tc100-fetch, or curl with FETCH_CURL=1
+# (v3/curl-wrapper.sh, flash item F3). No jq any more (audit 2026-11-06 S1: the two
 # scripts that used it read JSON with scripts/jsonflat.awk; jq, libjq and oniguruma were ~110-240 KB of the image)
-for b in curl; do printf '#!/bin/sh\nexec /mnt/ext/bin/%s "$@"\n' $b > "$T/bin/$b"; done
+for b in curl; do cp "$REPO/v3/curl-wrapper.sh" "$T/bin/$b"; done
 chmod -R a+rX "$T"; chmod 755 "$T"/bin/* "$T"/ext/bin/* "$T"/tc100test/tc100_rtsp "$T"/tc100test/httpfront "$T"/tc100test/tc100-mdnsd "$T"/tc100test/tc100-mqttd "$T"/tc100test/tc100-onvifd; [ -f "$T/tc100test/tc100-supervisord" ] && chmod 755 "$T/tc100test/tc100-supervisord"
 
 # 3. The flash image. Left out of it (they stay in the tree, which is the SD card package):
