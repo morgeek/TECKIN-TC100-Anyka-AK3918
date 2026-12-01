@@ -1031,6 +1031,39 @@ struct isp_osd { unsigned int channel, width, height; unsigned short x, y, alpha
 typedef char isp_layout_check[(sizeof(struct isp_masks) == 40 && sizeof(struct isp_mask_color) == 5 &&
 	sizeof(struct isp_sharp) == 11062 && sizeof(struct isp_nr1) == 1782 && sizeof(struct isp_nr2) == 482 && sizeof(struct isp_ae_run) == 36 && sizeof(struct isp_awb_stat) == 196) ? 1 : -1];
 
+/* ---- privacy mode: state and the pure helpers of the ISP black (the switch and priv_black are further down) ---- */
+static int priv_on;
+static const char *priv_path = "/tmp/tc100_privacy";	/* TC100_PRIV_FILE: tests */
+/* W1-PRIVFILL (bench of 2026-11-30: the CPU fill of every 1080p picture took ~40 ms, the capture rate fell from 118 to
+ * 58 pictures per 5 s): the privacy black is one full-frame mask per channel in the ISP (the mask hardware of the privacy
+ * masks, black colour), so no picture is painted by the CPU any more. priv_isp: 1 = the ISP masks are on; the CPU still
+ * paints PRIV_CPU_FRAMES pictures after the switch (the ISP takes the masks at its next frame). RTSP_PRIVISP=0, an ISP
+ * that refuses the masks, or ISP masks off (RTSP_ISPMASK=0): the CPU fill as before. While the ISP blacks the picture,
+ * the luma mean of the day / night service and the white balance samples are not taken from it (they would read
+ * black): the last values stay. */
+#define PRIV_CPU_FRAMES 3
+static int priv_isp, priv_cpu;
+
+/* the full-frame masks of the main (w x h) and sub (sw x sh) channels: area 0 over the whole picture, the others off */
+static void priv_masks(struct isp_masks *mm, struct isp_masks *ms, int w, int h, int sw, int sh)
+{
+	memset(mm, 0, sizeof *mm); memset(ms, 0, sizeof *ms);
+	mm->m[0].x1 = 0; mm->m[0].x2 = (unsigned short)w; mm->m[0].y1 = 0; mm->m[0].y2 = (unsigned short)h; mm->m[0].en = 1;
+	ms->m[0].x1 = 0; ms->m[0].x2 = (unsigned short)sw; ms->m[0].y1 = 0; ms->m[0].y2 = (unsigned short)sh; ms->m[0].en = 1;
+}
+
+/* this picture painted black by the CPU? (privacy on and the ISP not doing it yet); counts the frames after a switch */
+static int priv_cpu_paint(void)
+{
+	if (!priv_on) return 0;
+	if (!priv_isp) return 1;
+	if (priv_cpu > 0) { priv_cpu--; return 1; }
+	return 0;
+}
+
+/* the stats the CPU reads from the picture (luma mean, white balance samples) stay as they were while the ISP blacks it */
+static int priv_stats_frozen(void) { return priv_on && priv_isp; }
+
 static int ispx_fd = -1, mask_hw = -1, mask_n, mask_rc, sharp_base = -1, sharp_now, ae_base = -1, exp_now_pct, hz_now;
 static int osd_hw = -1;
 static unsigned int ae0[AE_WORDS], exp_now, exp_step_now;
@@ -1147,6 +1180,43 @@ static void nr_log(int fd)	/* item 37: what the driver does with noise reduction
 	} else LOG("noise reduction: NR2 not readable (%s)\n", strerror(errno));
 }
 
+static void ispx_apply(void);
+/* privacy on: the full-frame black masks in the ISP (returns 1 when the ISP took them); off: the user's masks (or none)
+ * and their colour back */
+static int priv_isp_set(int on)
+{
+	const char *e = getenv("RTSP_PRIVISP");
+	int fd = ispx_open();
+
+	if (on) {
+		struct isp_masks mm, ms;
+		struct isp_mask_color mc;
+
+		if ((e && e[0] == '0') || mask_hw == 0 || fd < 0) return 0;
+		priv_masks(&mm, &ms, W, H, SW, SH);
+		memset(&mc, 0, sizeof mc); mc.y = 16; mc.u = mc.v = 128;	/* opaque black */
+		if (ioctl(fd, ISP_SET_MASK_COLOR, &mc) < 0 || ioctl(fd, ISP_SET_MAIN_MASK, &mm) < 0 || ioctl(fd, ISP_SET_SUB_MASK, &ms) < 0) {
+			LOG("privacy mode: the ISP refused the full-frame masks (%s): the CPU paints the pictures\n", strerror(errno));
+			return 0;
+		}
+		LOG("privacy mode: black made by the ISP (full-frame masks)\n");
+		return 1;
+	}
+	if (fd >= 0) {	/* the user's masks back (all four, the unused ones off) and their colour, then the usual apply */
+		struct isp_masks mm, ms;
+		struct isp_mask_color mc;
+		int i;
+
+		memset(&mm, 0, sizeof mm); memset(&ms, 0, sizeof ms); memset(&mc, 0, sizeof mc);
+		for (i = 0; i < 4; i++)
+			if (p_mask[i][2] > p_mask[i][0] && p_mask[i][3] > p_mask[i][1]) { mask_px(&mm.m[i], p_mask[i], W, H); mask_px(&ms.m[i], p_mask[i], SW, SH); }
+		mc.y = (unsigned char)p_mcol; mc.u = mc.v = 128;
+		if (ioctl(fd, ISP_SET_MASK_COLOR, &mc) < 0 || ioctl(fd, ISP_SET_MAIN_MASK, &mm) < 0 || ioctl(fd, ISP_SET_SUB_MASK, &ms) < 0)
+			LOG("privacy mode off: the ISP refused the masks back (%s)\n", strerror(errno));
+	}
+	return 0;
+}
+
 static void ispx_apply(void)
 {
 	const char *e = getenv("RTSP_ISPMASK");
@@ -1155,6 +1225,7 @@ static void ispx_apply(void)
 	if (fd < 0) return;
 	if (mask_hw < 0) mask_hw = !(e && e[0] == '0');
 	for (i = 0; i < 4; i++) n += p_mask[i][2] > p_mask[i][0] && p_mask[i][3] > p_mask[i][1];
+	if (priv_isp) { mask_n = n; goto masks_done; }	/* privacy: the full-frame masks stay; priv_isp_set(0) puts these back */
 	if (mask_hw == 1 && (n || mask_n)) {
 		struct isp_masks mm, ms;
 		struct isp_mask_color mc;
@@ -1172,6 +1243,7 @@ static void ispx_apply(void)
 		} else LOG("privacy masks: %d in the ISP\n", n);
 	}
 	mask_n = n;
+masks_done:
 	if (p_sharp != sharp_now) {
 		if (sharp_base < 0) sharp_base = ioctl(fd, ISP_GET_SHARP, &sharp0) == 0;
 		if (sharp_base == 1) {
@@ -1661,8 +1733,6 @@ static void fill(unsigned char *y, int w, int h, int x1, int y1, int x2, int y2,
  * MQTT, boot.conf PRIVACY_SCREEN), both pictures are made black before the encoder, the snapshots and the recorder see
  * them (fill(): the rows are marked for the cache clean of the direct capture), the motion detection pauses and the
  * microphone sends silence (and no sound level). Read once a second. ---- */
-static int priv_on;
-static const char *priv_path = "/tmp/tc100_privacy";	/* TC100_PRIV_FILE: tests */
 
 static void fill(unsigned char *y, int w, int h, int x1, int y1, int x2, int y2, int col);
 
@@ -4859,7 +4929,13 @@ int main(int argc, char **argv)
 			int snd = 0;
 
 			sec_last = nowt;
-			{ int p = !access(priv_path, F_OK); if (p != priv_on) LOG("privacy mode %s\n", p ? "on: black picture, no sound, no motion detection" : "off"); priv_on = p; }
+			{ int p = !access(priv_path, F_OK);
+			  if (p != priv_on) {
+				LOG("privacy mode %s\n", p ? "on: black picture, no sound, no motion detection" : "off");
+				priv_on = p;
+				if (p) { priv_isp = priv_isp_set(1); priv_cpu = PRIV_CPU_FRAMES; }	/* W1-PRIVFILL: the ISP blacks the picture */
+				else if (priv_isp) { priv_isp = 0; priv_isp_set(0); }
+			  } }
 			{	/* the stream of the browser live view (live.cgi): the sub-stream when it is H.264, else the main one */
 				int lsi = S[1].on && !S[1].hevc ? 1 : !S[0].hevc ? 0 : -1;
 
@@ -5041,7 +5117,7 @@ int main(int argc, char **argv)
 			/* Only make sub picture on frames where it is actually needed: active sub-stream, thumbnail due, or due stream.jpg snapshot */
 			int sub_made = S[1].active || d_str || thumb_due;
 
-			if (d_luma) {	/* mean of the sub-stream luma samples, like tc100_streamer */
+			if (d_luma && !priv_stats_frozen()) {	/* mean of the sub-stream luma samples, like tc100_streamer */
 				const unsigned char *sy = vb[b.index];	/* main luma at sub-stream coordinates x (W / SW) */
 				unsigned sum = 0, ns = 0;
 				char lb[16];
@@ -5056,8 +5132,9 @@ int main(int argc, char **argv)
 			md_frame(vb[b.index], tn);
 			cfg_reload(tn);
 			osd_tick(); ispx_ae_report(tn);
-			{ static double t_awb; if (tn - t_awb >= 0.5) { t_awb = tn; post_awb_sample((const unsigned char *)vb[b.index] + W * H, bw); } }
+			{ static double t_awb; if (tn - t_awb >= 0.5 && !priv_stats_frozen()) { t_awb = tn; post_awb_sample((const unsigned char *)vb[b.index] + W * H, bw); } }
 			double t_pp0 = now_s(), t_pp1;
+			int priv_paint = priv_cpu_paint();	/* privacy: painted by the CPU only until the ISP masks are on */
 			/* direct capture: the sub picture is made first, from the raw picture; the corrections of the main one then
 			 * happen in place. With the copy, the raw picture is untouched and the order does not matter. */
 			if (sub_made) {
@@ -5066,7 +5143,7 @@ int main(int argc, char **argv)
 				else if (hwsub) post_sub_copy(sp, (unsigned char *)vb[b.index] + flen);
 				else { sub_scale(vb[b.index], sp); post_sub(sp); }
 				post_overlay(sp, SW, SH, 0); if (bw && !bw_isp) memset(sp + SW * SH, 128, SW * SH / 2);
-				if (priv_on) priv_black(sp, SW, SH);
+				if (priv_paint) priv_black(sp, SW, SH);
 				if (dm && hwsub) dm_clean(sp, SW, SH, bw && !bw_isp);	/* the encoder reads memory, not the cache */
 			}
 			t_pp1 = now_s();
@@ -5077,7 +5154,7 @@ int main(int argc, char **argv)
 				if (qp_skip_mode > 0 && free_enc && S[0].active && S[0].enc)
 					qp_skip_update((struct fe_enc *)S[0].enc, cur, W, H, !priv_on && (qp_skip_mode == 2 || bw_want != 0));
 				if (bw && !bw_isp) memset(cur + W * H, 128, W * H / 2);
-				if (priv_on) priv_black(cur, W, H);
+				if (priv_paint) priv_black(cur, W, H);
 				if (dm) dm_clean(cur, W, H, bw && !bw_isp);
 			}
 			sub_us += (long)((t_pp1 - t_pp0) * 1e6); pp_us += (long)((now_s() - t_pp1) * 1e6);

@@ -39,11 +39,12 @@ class Wiring(unittest.TestCase):
     def test_server_blackens_before_use(self):
         src = text('src/tc100rtsp/tc100_rtsp.c')
         self.assertIn('fill(p, w, h, 0, 0, w, h, 16);', src)                     # fill marks the rows for dm_clean
+        # W1-PRIVFILL: the CPU paints only while the ISP masks are not on (tests/test_tc100rtsp.py PrivacyInTheIsp)
         sub = src[src.index('post_overlay(sp, SW, SH, 0);'):]
-        self.assertLess(sub.index('if (priv_on) priv_black(sp, SW, SH);'), sub.index('dm_clean(sp, SW, SH'))
+        self.assertLess(sub.index('if (priv_paint) priv_black(sp, SW, SH);'), sub.index('dm_clean(sp, SW, SH'))
         main = src[src.index('post_overlay(cur, W, H, 1);'):]
-        self.assertLess(main.index('if (priv_on) priv_black(cur, W, H);'), main.index('dm_clean(cur, W, H'))
-        self.assertLess(src.index('if (priv_on) priv_black(cur, W, H);'), src.index('if ((n = jpeg_run(py, py + W * H, W, H, 35)))'))
+        self.assertLess(main.index('if (priv_paint) priv_black(cur, W, H);'), main.index('dm_clean(cur, W, H'))
+        self.assertLess(src.index('if (priv_paint) priv_black(cur, W, H);'), src.index('if ((n = jpeg_run(py, py + W * H, W, H, 35)))'))
         self.assertIn('if (!md_on || priv_on) {', src)
         self.assertIn('if (priv_on) s = 0;', src)
 
