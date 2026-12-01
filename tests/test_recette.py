@@ -350,7 +350,7 @@ venc_irq() { _vn=$(cat "$VF"); echo $((_vn + 10)) > "$VF"; echo $((_vn + 10)); }
         paths = {k: os.path.join(tmp, v) for k, v in {
             'LOG': 'tc100_rtsp.log', 'RESFILE': 'results.txt', 'LOGF': 'recette.log', 'SHLOG': 'sh.log',
             'KLOG': 'kill.log', 'VF': 'vf', 'PIDF': 'pid'}.items()}
-        env = dict(paths, T=tmp)
+        env = dict(paths, T=tmp, OUT=tmp)   # OUT: the run folder (per-cycle files)
         with open(paths['VF'], 'w', encoding='utf-8', newline='\n') as f:
             f.write('100\n')
         with open(paths['PIDF'], 'w', encoding='utf-8', newline='\n') as f:
@@ -404,6 +404,20 @@ venc_irq() { _vn=$(cat "$VF"); echo $((_vn + 10)) > "$VF"; echo $((_vn + 10)); }
         self.assertEqual(sum(1 for l in self.lines(env['SHLOG']) if 'stop' in l), 4)
         self.assertEqual(sum(1 for l in self.lines(env['SHLOG']) if 'start' in l), 4)
         self.assertIn('4/4 stop + start cycles', Path(env['RESFILE']).read_text(encoding='utf-8'))
+        st = self.lines(os.path.join(env['T'], 'stream-cycles.stats'))
+        self.assertEqual(len(st), 4, st)
+        self.assertTrue(all(' ok pid ' in l and 'STAT after 0s' in l for l in st), st)
+
+    def test_stream_cycles_record_a_failed_cycle(self):
+        body = 'CUR_ID=CLEANUP-1124; CUR_CHECK=stream-cycles; CUR=x; RESN=0\nc_stream_cycles\n'
+        r, env = self.harness(['ev', 'res', 'rtsp_pid', 'wait_stat', 'c_stream_cycles'], body, stat_line=False,
+                              extra_env={'RECETTE_STREAM_CYCLES': '2', 'MAX_WAIT_S': '3'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('FAIL 0/2 stop + start cycles', Path(env['RESFILE']).read_text(encoding='utf-8'))
+        st = self.lines(os.path.join(env['T'], 'stream-cycles.stats'))
+        self.assertEqual(len(st), 2, st)
+        self.assertTrue(all(' BAD pid ' in l and 'no STAT within' in l for l in st), st)
+        self.assertEqual(Path(env['LOGF']).read_text(encoding='utf-8').count('stream-cycles: cycle '), 2)
 
     def test_reassociate_runs_five_and_passes_without_a_drop(self):
         tmp = tempfile.mkdtemp()
