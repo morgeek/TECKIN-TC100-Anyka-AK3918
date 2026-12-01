@@ -72,6 +72,10 @@ dist/
 /src/rwconf/rwconf
 /src/rwconf/rwconf-host
 /bin/rwconf
+/bin/tc100-pcm
+/src/pcm/tc100-pcm
+/src/pcm/tc100-pcm.dbg
+/src/pcm/tc100-pcm-host
 # tc100-supervisord build products
 /src/supervisord/*.o
 /src/supervisord/*.dbg

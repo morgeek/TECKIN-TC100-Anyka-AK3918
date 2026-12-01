@@ -149,6 +149,19 @@ for f in ext/bin/aplay ext/bin/arecord ext/bin/amixer ext/bin/dropbear ext/lib/l
 	ext/share/alsa/pcm/dmix.conf ext/share/alsa/pcm/dsnoop.conf; do
 	[ -s "$T/$f" ] || { echo "build-stack: $f missing from the tree" >&2; exit 1; }
 done
+# [flash-f4] tc100-pcm (src/pcm, ~20 KB): aplay, arecord and amixer by the kernel's ALSA ioctls, without libasound. This
+# release ships BOTH: the callers find ext/bin/aplay, arecord and amixer (the initramfs links /usr/bin/* to them) and get
+# tc100-pcm (copies, not links: a FAT card cannot hold links; the squashfs stores identical files once); the real
+# alsa-utils moved to ext/bin/alsa/ and run when boot.conf has PCM_ALSA_UTILS=1 (autorun-linux66.sh makes
+# /tmp/pcm-alsa-utils) or for an option tc100-pcm does not do. The release after the camera test drops ext/bin/alsa,
+# ext/lib/libasound.so.2 and ext/share/alsa.
+[ -s "$REPO/bin/tc100-pcm" ] || { echo "build-stack: bin/tc100-pcm missing (make -C src/pcm, see build-kernel-linux66.yml)" >&2; exit 1; }
+grep -q 'ld-musl-arm' "$REPO/bin/tc100-pcm" || { echo "build-stack: bin/tc100-pcm is not a musl program" >&2; exit 1; }
+mkdir -p "$T/ext/bin/alsa"
+for b in aplay arecord amixer; do
+	mv "$T/ext/bin/$b" "$T/ext/bin/alsa/$b"
+	cp "$REPO/bin/tc100-pcm" "$T/ext/bin/$b"
+done
 # the LAN-only filter of ssh is an LD_PRELOAD (netacl_exec): a static dropbear would silently ignore it
 grep -q 'ld-musl-arm' "$T/ext/bin/dropbear" || { echo "build-stack: ext/bin/dropbear is not a dynamic musl program: NET_LAN_ONLY cannot filter ssh" >&2; exit 1; }
 # every dynamically linked program of the user space must find its libraries: in ext/lib or lib of this tree, or in
