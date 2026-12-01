@@ -41,5 +41,22 @@ class IspPauseAtStop(unittest.TestCase):
         self.assertIn('+\t}\n \n+\tif (resume <= 0) {\n \t\t/*3.if none irq coming, pause now*/', p)
 
 
+class I2cResetOnTimeout(unittest.TestCase):
+    """patch 0028 (audit 2026-11-16, patch 0005): after -ETIMEDOUT the controller is put back as probe leaves it"""
+    P = os.path.join(ROOT, 'patches/kernel-6.6/series/0028-i2c-ak39-re-initialise-the-controller-after-a-transf.patch')
+
+    def test_reset_after_timeout_with_a_switch(self):
+        with open(self.P, encoding='utf-8') as f:
+            p = f.read()
+        self.assertIn('From: morgeek <morgeek@users.noreply.github.com>', p)
+        self.assertIn('+module_param(reset_on_timeout, bool, 0644);', p)
+        self.assertIn('+static bool reset_on_timeout = true;', p)
+        i = p.index(' \t\tret = ak39_i2c_doxfer(i2c, msgs, num);')
+        j = p.index('+\t\tif (ret == -ETIMEDOUT && reset_on_timeout) {\n+\t\t\tak39_i2c_init(i2c);')
+        self.assertLess(i, j)
+        # before the retry loop returns (and releases the semaphore) on any result but -EAGAIN
+        self.assertLess(j, p.index(' \t\tif (ret != -EAGAIN)'))
+
+
 if __name__ == '__main__':
     unittest.main()
