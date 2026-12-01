@@ -2,7 +2,7 @@ name: Build Linux 6.6 LTS Kernel with CMA 16MB for TECKIN TC100
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, DEV ]   # DEV: the flash layout F6 work (artifacts only; releases come from v3* tags)
     # a tag v3... also publishes the GitHub release (path filters do not apply to tags)
     tags: [ 'v3*' ]
     paths:
