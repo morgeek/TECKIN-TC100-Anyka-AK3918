@@ -79,6 +79,9 @@ static void log_once(const char *name, const char *why)
 	snprintf(line, sizeof line, "%s: %s\n", name, why);
 	fd = open(lf, O_RDONLY | O_CLOEXEC);
 	if (fd >= 0) {
+		struct stat st;
+
+		if (!fstat(fd, &st) && st.st_size >= 16384) { close(fd); return; }	/* bounded: no more lines */
 		n = read(fd, buf, sizeof buf - 1);
 		close(fd);
 		if (n > 0) { buf[n] = 0; if (strstr(buf, line)) return; }
@@ -95,6 +98,8 @@ static void exec_real(const char *name, char **argv)
 	const char *dirs = getenv("TC100_PCM_REAL_DIR");
 	char list[300], path[320], *d, *save = NULL;
 
+	if (getenv("TC100_PCM_NOEXEC")) return;	/* already one exec deep: a copy of tc100-pcm in the real directory must not loop */
+	setenv("TC100_PCM_NOEXEC", "1", 1);
 	snprintf(list, sizeof list, "%s", dirs && *dirs ? dirs : "/mnt/ext/bin/alsa:/mnt/sd/ext/bin/alsa");
 	for (d = strtok_r(list, ":", &save); d; d = strtok_r(NULL, ":", &save)) {
 		snprintf(path, sizeof path, "%s/%s", d, name);
@@ -181,7 +186,7 @@ static void convert(const uint8_t *in, size_t frames, int k, unsigned sch, unsig
 
 enum { WAV_OK, WAV_NOT_WAV, WAV_TRUNC, WAV_UNSUP, WAV_BIG };
 
-struct wavinfo { int kind; unsigned rate, ch; size_t off; uint64_t len; };	/* len 0: until the end of the input */
+struct wavinfo { int kind; unsigned rate, ch; size_t off; uint64_t len; int streamed; };	/* streamed: until the end of the input; else len bytes (0 = empty) */
 
 static unsigned le16(const uint8_t *p) { return p[0] | (unsigned)p[1] << 8; }
 static uint32_t le32(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -226,7 +231,8 @@ static int wav_parse(const uint8_t *b, size_t n, size_t cap, struct wavinfo *w)
 		} else if (!memcmp(b + p, "data", 4)) {
 			if (!have_fmt) return WAV_UNSUP;
 			w->off = p + 8;
-			w->len = (sz == 0xffffffffu) ? 0 : sz;		/* streamed header: until the end */
+			w->streamed = (sz == 0xffffffffu || sz == 0x7fffffffu);	/* streamed header: until the end; size 0 is an empty clip */
+			w->len = w->streamed ? 0 : sz;
 			return WAV_OK;
 		}
 		next = (uint64_t)p + 8 + sz + (sz & 1);
@@ -292,8 +298,17 @@ static long hw_read(int fd, int16_t *buf, long frames, unsigned ch)
 		return -errno;
 	}
 }
-static void hw_drain(int fd) { (void)fd; }
-static void hw_drop(int fd) { (void)fd; }
+static void mark(const char *n)
+{
+	char p[320];
+	int f;
+
+	snprintf(p, sizeof p, "%s/%s", snddir(), n);
+	f = open(p, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+	if (f >= 0) close(f);
+}
+static void hw_drain(int fd) { (void)fd; mark("drained"); }
+static void hw_drop(int fd) { (void)fd; mark("dropped"); }
 #else
 static struct snd_mask *mask(struct snd_pcm_hw_params *p, int k) { return &p->masks[k - SNDRV_PCM_HW_PARAM_FIRST_MASK]; }
 static struct snd_interval *iv(struct snd_pcm_hw_params *p, int k) { return &p->intervals[k - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL]; }
@@ -548,7 +563,7 @@ static int do_aplay(int argc, char **argv)
 			wavin = 1; kind = w.kind; rate = w.rate; ch = w.ch;
 			have = hn - w.off;
 			memcpy(buf, hdr + w.off, have);
-			if (w.len) { bounded = 1; left = w.len; if (have > left) have = (size_t)left; left -= have; }
+			if (!w.streamed) { bounded = 1; left = w.len; if (have > left) have = (size_t)left; left -= have; }
 		} else if (st == WAV_NOT_WAV && o.type == 0) {
 			have = hn;			/* raw data with the defaults of aplay: what was read is the start of it */
 			memcpy(buf, hdr, have);
@@ -603,7 +618,11 @@ static int do_aplay(int argc, char **argv)
 		memmove(buf, buf + frames * fsz, have);
 		if (maxframes && played >= maxframes) break;
 	}
-	if (stop_sig || rc) hw_drop(fd); else hw_drain(fd);
+	if (stop_sig || rc) hw_drop(fd);
+	else {
+		hw_drain(fd);
+		if (stop_sig) hw_drop(fd);		/* SIGTERM during the drain: drop what is left */
+	}
 	close(fd);
 	if (o.file) close(in);
 	(void)wavin;
@@ -622,6 +641,7 @@ static int do_arecord(int argc, char **argv)
 
 	if (parse_pcm(argc, argv, 1, &o, why, sizeof why)) return fallback("arecord", argv, why);
 	parse_dev(o.dev, &card, &dev, &plug);
+	if (o.kind != K_S16) return fallback("arecord", argv, "format U8 (the default without -f) not supported");
 	wav = o.type == 2;
 	install_signals();
 	fd = hw_open(card, dev, 0, o.rate, o.ch);
@@ -978,6 +998,8 @@ static int parse_values(const char *s, struct elem *e)
 			if (neg) v = -v;
 			if (*end == '%') {
 				if (e->type != T_INT || end[1]) return -1;
+				if (v > 100) v = 100;		/* before the multiplication: no overflow */
+				if (v < 0) v = 0;
 				v = e->min + (v * (e->max - e->min) + 50) / 100;
 			} else if (*end) return -1;
 			if (e->type == T_INT) { if (v < e->min) v = e->min; if (v > e->max) v = e->max; }
