@@ -879,6 +879,12 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Pass:** both TC100 unchanged (bench PASS as on 30/11, same picture), and the TS100 streams from the trial without
   any manual step.
 - **2026-11-30, TS100 of #18 (`DimaOv1972`, SD trial, 3.2.3-rc2): sensor part passed, no manual step.** `dmesg` shows `sensor reset pulsed`, `sensor id 0xf23`, `MIPI 2 lane(s), 768 Mbps, THS-SETTLE 0x89` at each of five video starts, and the picture works ("Thank you, it works"). His card already held the tuning file, so the stock-flash copy (`isp-from-stock.sh`, rc2) is not exercised by this run. Still to do: both TC100 on 3.2.3-rc2 (the pulse must change nothing there), the flash install of a TS100 (asked by the user, never tested on the 8-byte environment).
+- **2026-12-01 (`DEV`), the first-install hook (`stock-hook.sh` step 3):** an empty `config/isp_f23_mipi_2lane.conf`
+  on the card no longer counts as present, empty matches are skipped, the board's known file (`ISP_MD5`) wins, the
+  copy is checked, and `tc100-3/STATUS.txt` lists every candidate (`sensor tuning candidate ...: N bytes, md5 ...`).
+  Test with the next SD package on a card without the tuning file: `STATUS.txt` names
+  `/usr/local/isp_f23_mipi2lane.conf` (69548 bytes, md5 `926b0a2a...`) and `config/isp_f23_mipi_2lane.conf` is that
+  file; on the TC100s nothing changes (same file).
 
 ### FLASH-F1 — `liblzma.so.5` left out of the flash image (`[flash-f1]`) — to check at the next update
 
