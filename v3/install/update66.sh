@@ -44,9 +44,14 @@ vendor_moved() {
 	n=$(legacy_blocks) || return 0
 	s=$(mtd_of stack)
 	vt=$(sq_u32 $MTDBLK$v 0 8); lt=$(sq_u32 $MTDBLK$s $((OLD_STACK / 4096)) 8)
+	# different times: the newer image wins, but only when both come from a set clock (after 2025-01-01, as
+	# vendor-mount); an image made before the clock was set (1970) leaves the vendor partition as it is (DEV audit 01/12)
 	case "$vt$lt" in ''|*[!0-9]*) ;; *)
-		[ "$vt" -gt "$lt" ] && return 0
-		[ "$vt" -lt "$lt" ] && return 1 ;;
+		if [ "$vt" -ne "$lt" ]; then
+			[ "$vt" -lt 1735689600 ] || [ "$lt" -lt 1735689600 ] && return 0
+			[ "$vt" -gt "$lt" ] && return 0
+			return 1
+		fi ;;
 	esac
 	[ "$(dd if=$MTDBLK$v bs=4096 count=$n 2>/dev/null | md5sum | cut -d' ' -f1)" = 	  "$(dd if=$MTDBLK$s bs=4096 skip=$((OLD_STACK / 4096)) count=$n 2>/dev/null | md5sum | cut -d' ' -f1)" ]
 }

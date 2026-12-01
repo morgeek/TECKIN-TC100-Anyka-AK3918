@@ -156,8 +156,9 @@ Rules that apply to every entry:
 - **What:** item F2 (flash budget). `scripts/wifi-rescue.sh` starts the access point with the `wpa_supplicant` of the
   initramfs in access point mode (`mode=2`, nl80211; Buildroot `BR2_PACKAGE_WPA_SUPPLICANT_AP_SUPPORT=y`), with the
   same SSID, password, channel, country, WPA2-PSK/CCMP and 4 stations as before; `wpa_cli -p /tmp/wifi-rescue/ctrl
-  status` must read `mode=AP` and `wpa_state=COMPLETED` within 8 s, otherwise it is stopped and `hostapd` starts as
-  before (both are still in the image). The pid stays in `/tmp/wifi-rescue/hostapd.pid` (read by `net-guard.sh`,
+  status` must read `mode=AP` and `wpa_state=COMPLETED` within 8 s, otherwise it is stopped (its exit awaited up to
+  3 s) and `hostapd` starts as before (both are still in the image); `wpa_cli` is taken from PATH or
+  `/mnt/ext/bin` (DEV audit of 01/12). The pid stays in `/tmp/wifi-rescue/hostapd.pid` (read by `net-guard.sh`,
   `wifi-try.sh`, `wifi-apply`); `/tmp/wifi-rescue/ap.tool` names the program. When this passes on both cameras the
   next release removes `hostapd` from the stack image (-245 KB). Cost to measure: the size of `wpa_supplicant` in the
   initramfs (RAM) with `CONFIG_AP`.
@@ -618,6 +619,15 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   near 0 with privacy; picture black on both streams, the snapshot and a recording; the log says "privacy mode: black
   made by the ISP"; the masks and the clock as before once privacy is off; day / night and the white balance not
   disturbed during a privacy period of 10 minutes (`daynight.log`, colours right when it ends).
+- **DEV audit of 01/12, fixed before any camera test:** the full-frame masks cover at least the whole sensor window
+  (1920x1080) on both channels, whether the ISP counts mask coordinates on the output picture or on the window (720p
+  and the sub picture are scaled from the whole window, patch 0016); the CPU paints 6 pictures after the switch, not 3
+  (up to 3 pictures already captured, plus the frame that takes the new registers); a mask set the ISP took only in
+  part is undone; `RTSP_ISPMASK=0` keeps the CPU fill; a start with privacy off puts the user's masks back once
+  (masks left by an instance stopped with privacy on). **Add to the test:** privacy on at 720p (`RTSP_WIDTH=1280`):
+  the whole main picture, the sub picture and `stream.jpg` black; four clients while privacy is switched on: no
+  frame of the scene after the switch (record the streams and step through them); `kill -9` of `tc100_rtsp` with
+  privacy on, `rm /tmp/tc100_privacy`, restart: the picture comes back.
 - **2026-11-30 (`3.2.1` flash, bench, both cameras): `pp-privacy` FAIL, frames lost under privacy.** Steady baseline, six windows each way: IPCAM1 `cap` 118 -> 58 per window, `pp_ms` 2 -> 2409; IPCAM2 115 -> 56, `pp_ms` 1 -> 2156; back to 120 when the file goes. About 40 ms of fill per 1080p picture in the uncached capture memory, longer than one picture at 25 fps: every other picture is lost while privacy is on (picture black, clients kept). Details and two ideas for a fix (a cached black picture handed to the encoder, or one full-frame ISP mask): [recette-2026-11-30.md](recette-2026-11-30.md).
 
 ### W3-ZERO One zeroing of the encoder's pool block per open (`[video-fix]`, audit 2026-11-24 W3) — `to test`
@@ -949,7 +959,10 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   `0x43b000`-`0x7ee000`). Tests: `tests/test_flash_f6.py`, `test_flash_budget.py`, `test_isp_from_stock.py` (F6).
 - **Which image wins** when both places hold one (review of 01/12): the newer `mkfs_time` (an SD install on F6 makes
   a newer one, never overwritten by the move; a stale image left at `0x7ce000` by an SD downgrade is older and gets
-  replaced); equal times = a copy, which must be byte-identical (a half-written copy does not count). The move also
+  replaced); equal times = a copy, which must be byte-identical (a half-written copy does not count). DEV audit of
+  01/12: the time is the camera's clock when `install66.sh` made the image, so it counts only when both times are
+  after 2025-01-01 (a set clock); an SD install made before NTP (1970) keeps the vendor partition, never replaced by
+  the old image (`vendor-mount` TIME_SET, `update66.sh` `vendor_moved`, `tests/test_flash_f6.py`). The move also
   saves the image itself to `tc100-3/backup/vendor-image-*.sqfs`; `vendor-*.bin` backups are never pruned. The
   squashfs header is read with `od -d` (16-bit words), the one `od` form busybox accepts with and without
   `CONFIG_DESKTOP` (`-t` and `-D` are not in both: checked on 01/12).
@@ -1001,7 +1014,8 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **What:** audit 2026-11-16 of patch 0005. A transfer that timed out (10 ms poll) left START and the byte count of
   the stopped message in the control register, and the next message started from there. `ak39_i2c_xfer` now calls
   `ak39_i2c_init` (control register and clock divisor, as at probe and resume) after `-ETIMEDOUT`, before the bus is
-  released, and logs `transfer timeout: controller re-initialised` (rate-limited). Nothing changes while no transfer
+  released; CMD1 is cleared first (DEV audit of 01/12: it still holds the start and the address of the stopped
+  message, and the init can write START in the control register), and logs `transfer timeout: controller re-initialised` (rate-limited). Nothing changes while no transfer
   times out, which is the normal case: the sensor answers. Compiled only.
 - **Switch:** `echo 0 > /sys/module/i2c_ak39/parameters/reset_on_timeout` (0644, read at every transfer).
 - **Test (SD kernel):**

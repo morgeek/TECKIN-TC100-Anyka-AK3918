@@ -52,8 +52,12 @@ class I2cResetOnTimeout(unittest.TestCase):
         self.assertIn('+module_param(reset_on_timeout, bool, 0644);', p)
         self.assertIn('+static bool reset_on_timeout = true;', p)
         i = p.index(' \t\tret = ak39_i2c_doxfer(i2c, msgs, num);')
-        j = p.index('+\t\tif (ret == -ETIMEDOUT && reset_on_timeout) {\n+\t\t\tak39_i2c_init(i2c);')
+        j = p.index('+\t\tif (ret == -ETIMEDOUT && reset_on_timeout) {')
         self.assertLess(i, j)
+        # DEV audit 01/12: CMD1 (start and address of the stopped message) cleared before the re-initialisation, which
+        # can write START in the control register: no transfer to the device that did not answer
+        c = p.index('+\t\t\twritel(0, i2c->regs + AK39_I2C_CMD1_OFF);', j)
+        self.assertLess(c, p.index('+\t\t\tak39_i2c_init(i2c);', j))
         # before the retry loop returns (and releases the semaphore) on any result but -EAGAIN
         self.assertLess(j, p.index(' \t\tif (ret != -EAGAIN)'))
 

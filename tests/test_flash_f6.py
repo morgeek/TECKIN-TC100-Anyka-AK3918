@@ -31,6 +31,9 @@ def text(p):
     return (ROOT / p).read_text(encoding='utf-8')
 
 
+TSET = 1735689600	# 2025-01-01: image times from a set clock (vendor-mount TIME_SET, update66.sh)
+
+
 def sqfs(used, fill=None, mkfs_time=1000):
     """a stand-in squashfs image: the magic, mkfs_time at 8, bytes_used at 40, padded to whole 4 KiB blocks"""
     n = (used + B - 1) // B * B
@@ -163,14 +166,19 @@ class VendorMount(Base):
     def test_f6_newer_image_wins(self):
         # an SD install on F6 wrote a newer image to the partition: it wins over the old place
         f = Flash(self.t, NEW_STACK, NEW_VENDOR)
-        f.put('vendor', 0, sqfs(40000, mkfs_time=2000))
-        f.put('stack', OLD_STACK, sqfs(40000, mkfs_time=1000))
+        f.put('vendor', 0, sqfs(40000, mkfs_time=TSET + 2000))
+        f.put('stack', OLD_STACK, sqfs(40000, mkfs_time=TSET + 1000))
         self.assertEqual(self.run_vm(f).stdout.strip(), 'vendor')
         # a stale image at 0x7ce000 (left by an SD downgrade) is older than the one at the old place: the old place wins
         g = Flash(self.t / 'g', NEW_STACK, NEW_VENDOR) if (self.t / 'g').mkdir() is None else None
-        g.put('vendor', 0, sqfs(40000, mkfs_time=1000))
-        g.put('stack', OLD_STACK, sqfs(40000, mkfs_time=3000))
+        g.put('vendor', 0, sqfs(40000, mkfs_time=TSET + 1000))
+        g.put('stack', OLD_STACK, sqfs(40000, mkfs_time=TSET + 3000))
         self.assertEqual(self.run_vm(g).stdout.strip(), 'legacy')
+        # DEV audit 01/12: an SD install made before the clock was set (1970) still wins over an older image
+        h = Flash(self.t / 'h', NEW_STACK, NEW_VENDOR) if (self.t / 'h').mkdir() is None else None
+        h.put('vendor', 0, sqfs(40000, mkfs_time=1000))
+        h.put('stack', OLD_STACK, sqfs(40000, mkfs_time=TSET + 3000))
+        self.assertEqual(self.run_vm(h).stdout.strip(), 'vendor')
 
     def test_f6_nothing_anywhere(self):
         f = Flash(self.t, NEW_STACK, NEW_VENDOR)
@@ -256,9 +264,19 @@ class VendorMove(Base):
     def test_newer_sd_install_is_moved_and_never_overwritten(self):
         """an SD install on F6 wrote a newer image (other bytes, later mkfs_time): it counts as moved, nothing is copied"""
         f = Flash(self.t, NEW_STACK, NEW_VENDOR)
-        new = sqfs(30000, mkfs_time=2000)
+        new = sqfs(30000, mkfs_time=TSET + 2000)
         f.put('vendor', 0, new)
-        f.put('stack', OLD_STACK, sqfs(70000, mkfs_time=1000))
+        f.put('stack', OLD_STACK, sqfs(70000, mkfs_time=TSET + 1000))
+        self.assertIn('rc=0', self.run_move(f, 'moved').stdout)
+        self.assertEqual(f.read('vendor', 0, len(new)), new)
+
+    def test_sd_install_before_the_clock_was_set_is_never_overwritten(self):
+        """DEV audit 01/12: an SD install on F6 before NTP (mkfs_time in 1970) against an older image made with a set
+        clock: the vendor partition stays, nothing is copied over it"""
+        f = Flash(self.t, NEW_STACK, NEW_VENDOR)
+        new = sqfs(30000, mkfs_time=500)
+        f.put('vendor', 0, new)
+        f.put('stack', OLD_STACK, sqfs(70000, mkfs_time=TSET + 1000))
         self.assertIn('rc=0', self.run_move(f, 'moved').stdout)
         self.assertEqual(f.read('vendor', 0, len(new)), new)
 
@@ -266,8 +284,8 @@ class VendorMove(Base):
         """after an SD downgrade and a web update back to F6, 0x7ce000 still holds an older image: the move copies the
         newer one from the old place over it"""
         f = Flash(self.t, NEW_STACK, NEW_VENDOR)
-        f.put('vendor', 0, sqfs(30000, mkfs_time=1000))
-        img = sqfs(70000, mkfs_time=5000)
+        f.put('vendor', 0, sqfs(30000, mkfs_time=TSET + 1000))
+        img = sqfs(70000, mkfs_time=TSET + 5000)
         f.put('stack', OLD_STACK, img)
         self.assertIn('rc=1', self.run_move(f, 'moved').stdout)
         self.assertIn('rc=0', self.run_move(f, 'move').stdout)

@@ -110,7 +110,7 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
   Appelants à adapter : `scripts/wifi-rescue.sh`, `wifi-try.sh`, `net-guard.sh`, `v3/linux66-sd/wifi-apply`,
   `v3/autorun-linux66.sh`. Test : WIFI-RESCUE sur les deux caméras (le point d'accès doit fonctionner sur `rtl8xxxu`
   comme avec `hostapd`).
-- [ ] **F3 (code livré le 01/12 sur la branche `f3-fetch`, `curl` encore dans l'image ; essai caméra `FETCH-01` à faire). Remplacer `curl` + `libcurl` + `libz` + `libatomic` (-310 Ko environ).** mbedTLS est déjà présent
+- [ ] **F3 (code livré le 01/12 sur `DEV`, `curl` encore dans l'image ; essai caméra `FETCH-01` à faire). Remplacer `curl` + `libcurl` + `libz` + `libatomic` (-310 Ko environ).** mbedTLS est déjà présent
   (`tc100-httpsd`, `tc100-whep`). Un petit client `tc100-fetch` (GET/POST HTTP et HTTPS, fichier envoyé, délai,
   vérification du certificat avec le bundle) couvre `notify.sh`, `telegram-bot-daemon.sh`, `update-check.sh`,
   `time-fallback.sh`, `config_exchange.cgi`, `stream.sh`. Vérifier d'abord ce que `mqtt-bridge.sh` fait encore avec
@@ -134,7 +134,7 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
   `tc100_rtsp` capture déjà le son sans `libasound`. Un outil `tc100-pcm` (lecture, enregistrement, volume, par les
   ioctl ALSA bruts) remplace les trois. Appelants : `audio_stream.cgi`, `upload_audio.cgi`, `v3/S39tc100-linux66`,
   `v3/dev/aec-measure.sh`, la page *Settings*. Tests : haut-parleur, son téléversé, push-to-talk, niveau micro.
-  **Fait en code le 01/12 (branche `f4-pcm`, `[flash-f4]`), pas encore retiré :** `src/pcm/pcm.c` (`tc100-pcm`, ~20 Ko)
+  **Fait en code le 01/12 (`DEV`, `[flash-f4]`), pas encore retiré :** `src/pcm/pcm.c` (`tc100-pcm`, ~20 Ko)
   fait le sous-ensemble utilisé (`aplay`/`arecord` : `-q -D -t raw|wav -f -r -c -d`, fichier ou stdin ; `amixer` :
   `cset`, `cget`, `controls`, `contents`). `ext/bin/aplay|arecord|amixer` sont des copies de `tc100-pcm` (appelants
   inchangés) ; les vrais outils sont dans `ext/bin/alsa/` et tournent avec `PCM_ALSA_UTILS=1` (`boot.conf`, drapeau
