@@ -258,15 +258,9 @@ elif [ -x $TB/tc100_rtsp ] && [ -c /dev/uio0 ]; then
     case "${BC_SD_FLASH_VENDOR:-1}" in
       0|no|off|false) ;;
       *)
-        mkdir -p /vendor 2>/dev/null
-        for _vd in /sys/class/mtd/mtd[0-9]*; do
-          case $_vd in *ro) continue ;; esac
-          [ "$(cat "$_vd/name" 2>/dev/null)" = vendor ] && {
-            mount -t squashfs -o ro "/dev/mtdblock${_vd##*/mtd}" /vendor 2>/dev/null &&
-              echo "[tc100-v3] mounted flash vendor partition read-only at /vendor (SD trial)" > /dev/console
-            break
-          }
-        done ;;
+        # the vendor partition, or the old place of the image on a camera of the F6 layout not moved yet (vendor-mount)
+        _vm=$(sh /mnt/v3/linux66-sd/vendor-mount /vendor 2>/dev/null) &&
+          echo "[tc100-v3] mounted the flash vendor image read-only at /vendor ($_vm, SD trial)" > /dev/console ;;
     esac
   fi
   mkdir -p /lib/firmware/anyka

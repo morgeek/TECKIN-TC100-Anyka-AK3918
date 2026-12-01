@@ -43,7 +43,9 @@ SHARE=0x08000074				# SYSCTRL pin-share registers 0x74, 0x78, 0x7c, 0x80
 NGPIO="32 32 22"
 
 rd32() {	# $1: physical address; prints the 32-bit word in hex (little endian, as the CPU reads it)
-	_v=$(dd if="$MEM" bs=4 count=1 skip=$(( ($1 - MEMOFF) / 4 )) 2>/dev/null | od -An -tx4 | tr -d ' \n')
+	# od -x: two 16-bit hex words after the offset, low one first; the form busybox od accepts with and without
+	# CONFIG_DESKTOP (-t, -X are not in both)
+	_v=$(dd if="$MEM" bs=4 count=1 skip=$(( ($1 - MEMOFF) / 4 )) 2>/dev/null | od -x | awk 'NR == 1 && $3 != "" { print $3 $2 }')
 	[ -n "$_v" ] && echo "$_v" || echo "--------"
 }
 

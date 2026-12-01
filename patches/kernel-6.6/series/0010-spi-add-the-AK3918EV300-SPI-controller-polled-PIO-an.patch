@@ -64,12 +64,12 @@ index 6af1fc4b8dcf..876559630f0b 100644
 +					reg = <0x23b000 0x200000>;
 +				};
 +				partition@43b000 {
-+					label = "stack";	/* stock C: squashfs (xz) of the free user space, 2.7 MiB */
-+					reg = <0x43b000 0x2b3000>;
++					label = "stack";	/* squashfs (xz) of the free user space, 3.57 MiB (F6; 0x2b3000 before) */
++					reg = <0x43b000 0x393000>;
 +				};
-+				partition@6ee000 {
-+					label = "vendor";	/* squashfs of the camera's own vendor libraries, made at install, 1 MiB */
-+					reg = <0x6ee000 0x100000>;
++				partition@7ce000 {
++					label = "vendor";	/* squashfs of the camera's sensor tuning, 128 KiB (F6; 1 MiB at 0x6ee000 before) */
++					reg = <0x7ce000 0x020000>;
 +				};
 +				partition@7ee000 {
 +					label = "cfga";		/* settings, slot A (36 KiB), erased (0xFF) in the stock image */
