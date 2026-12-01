@@ -37,7 +37,7 @@ without a recorded result or an owner's decision.
 6. **The other `to test` entries** (each says what it needs): AUDIT-1116-UPDATE, -INSTALL, -WIFI, B2B3-CONF, R1-MDENC,
    POLISH-01, ENC-01, ENC-02, IDLE-MIC-01, RTSP-UDP-NB, and the owner's list of 2026-11-10 near the end.
 7. **Branch `DEV`, SD card first (owner, 01/12: everything is tried from the SD card):** W1-PRIVFILL, ISP-PAUSE,
-   FLASH-F6 (its partition writes only with the owner's agreement).
+   WIFI-RESCUE-F2, FLASH-F6 (its partition writes only with the owner's agreement).
 8. **The owner, on GitHub or as a decision:** UP32-SBOM (read `cve-report.md` of a `main` run), CI-PIN (two runs of one
    commit give the same SHA-256), and the signature policy: both cameras run with `UPDATE_REQUIRE_SIG=1` and the key
    `b0b2065e` (shipped in `v3/install/update-keys/`), `config/boot.conf.dist` still says `0`.
@@ -123,6 +123,32 @@ Rules that apply to every entry:
   access point comes up after 10 min, and the camera is back on the LAN once the Wi-Fi returns.
 - **Pass:** both parts.
 - **2026-11-30 (IPCAM1, `3.2.1` flash): part 1 passed.** `WIFI_RESCUE=1` from 10:12 to 11:21 UTC on a working Wi-Fi: `/tmp/wifi-rescue/state` `ap=0 link_bad_s=0 link_good_s=4110` (68 min); no `access point ... up` and no `gateway unreachable` line in `important.log` in that window (the last ones are from 29/11 02:01, before). Then `WIFI_RESCUE=0` again (the owner's setting) and the watcher stopped; `boot.conf` md5 back to the value before the test. Part 2 (a real cut of the Wi-Fi access point): not run by the tester; the owner reports on 30/11 that the rescue works, from what he sees in Home Assistant.
+
+### WIFI-RESCUE-F2 — the rescue access point on `wpa_supplicant` instead of `hostapd` (`[flash-f2]`, branch `DEV`) — to test (SD card, one camera)
+
+- **What:** item F2 (flash budget). `scripts/wifi-rescue.sh` starts the access point with the `wpa_supplicant` of the
+  initramfs in access point mode (`mode=2`, nl80211; Buildroot `BR2_PACKAGE_WPA_SUPPLICANT_AP_SUPPORT=y`), with the
+  same SSID, password, channel, country, WPA2-PSK/CCMP and 4 stations as before; `wpa_cli -p /tmp/wifi-rescue/ctrl
+  status` must read `mode=AP` and `wpa_state=COMPLETED` within 8 s, otherwise it is stopped and `hostapd` starts as
+  before (both are still in the image). The pid stays in `/tmp/wifi-rescue/hostapd.pid` (read by `net-guard.sh`,
+  `wifi-try.sh`, `wifi-apply`); `/tmp/wifi-rescue/ap.tool` names the program. When this passes on both cameras the
+  next release removes `hostapd` from the stack image (-245 KB). Cost to measure: the size of `wpa_supplicant` in the
+  initramfs (RAM) with `CONFIG_AP`.
+- **Switch:** `WIFI_RESCUE_HOSTAPD=1` in `boot.conf` (hostapd only, as before).
+- **Test (SD card: kernel, initramfs and stack of the `[flash-f2]` run):**
+  1. `wpa_supplicant -v` runs; Services → rescue access point on; hold the reset button 3-7 s (or
+     `sh /mnt/scripts/wifi-rescue.sh start-ap test`).
+  2. `cat /tmp/wifi-rescue/ap.tool` = `wpa_supplicant`; `important.log`: `access point TC100-xxxx up on channel N with
+     wpa_supplicant`.
+  3. A phone joins `TC100-xxxx` with the rescue password, gets a 10.42.0.x address, opens http://10.42.0.1, logs in,
+     changes nothing; a second device joins too. `iw dev wlan0 station dump` lists both.
+  4. `sh /mnt/scripts/wifi-rescue.sh stop-ap`: the station is back on the home Wi-Fi (web reachable on the LAN) within
+     a minute; `pidof wpa_supplicant` = one process (the station's).
+  5. Real case: the owner switches the home access point off for 15 min; the rescue access point comes up after
+     `WIFI_RESCUE_AFTER_MIN`; switch it back on; the camera returns to the LAN.
+  6. Control: `WIFI_RESCUE_HOSTAPD=1`, step 1-2 again: `ap.tool` = `hostapd`.
+- **Pass:** steps 2-5 with `wpa_supplicant`, no `did not bring the access point up` line, no kernel warning
+  (`dmesg`), the station Wi-Fi unchanged after each stop.
 
 ### UP32-SBOM SBOM and CVE report in every build (`[up-sbom]`) — `CI only` (nothing on the camera)
 - **What / notes:** [upgrade-3.2/sbom.md](upgrade-3.2/sbom.md). `sbom.cdx.json`, `sbom.md`, `cve-report.md/.json` in the
