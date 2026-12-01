@@ -15,7 +15,7 @@ de pousser.
 Tout peut aller sur `main` dès maintenant (les caméras ne prennent rien de `main` sans mise à jour). Si des corrections
 sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
 
-- [ ] **W1-PRIVFILL, le mode privé divise la cadence par deux (priorité).** Banc du 30/11
+- [ ] **W1-PRIVFILL, le mode privé divise la cadence par deux (priorité) — corrigé sur `DEV` le 01/12, à tester sur caméra (masque ISP plein cadre, `RTSP_PRIVISP=0` pour revenir au remplissage CPU ; détail dans `test-queue.md` W1-PRIVFILL).** Banc du 30/11
   ([recette-2026-11-30.md](recette-2026-11-30.md)) : avec `/tmp/tc100_privacy`, IPCAM1 passe de 118 à 58 images par
   fenêtre de 5 s (`pp_ms` 2 → 2409), IPCAM2 de 115 à 56 (`pp_ms` 1 → 2156). Environ 40 ms de remplissage par image
   1080p dans la mémoire de capture non cachée, plus que l'intervalle de 40 ms à 25 i/s. Pistes : donner à l'encodeur

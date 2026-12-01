@@ -552,6 +552,17 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   window, with and without privacy, and fails only when frames are lost under privacy (`cap` or `enc` per window more
   than 10% below the no-privacy windows). The first window after the file appears and after its removal is skipped.
   The gain of this change (step 1 above) needs an old-build run with `v3/dev/try-rtsp.sh`, not the bench.
+- **Fix of 01/12 (branch `DEV`, `[video-fix]`): the black is made by the ISP.** While `/tmp/tc100_privacy` exists,
+  `tc100_rtsp` sets one full-frame mask per channel (main 1920x1080, sub 640x360, colour Y 16 / U V 128: the mask
+  hardware of the privacy masks, 11-bit coordinates) and the CPU paints only the first 3 pictures after the switch;
+  the user's masks and their colour come back when privacy goes. While the ISP blacks the picture, the luma mean for
+  the day / night service (`/tmp/cam_luma`) and the white balance samples are not taken from it (they would read black):
+  the last values stay. **Switch:** `RTSP_PRIVISP=0` in `rtsp.env` = the CPU fill as before (also automatic when the
+  ISP refuses the masks, logged, or with `RTSP_ISPMASK=0`). Host tests: `tests/test_tc100rtsp.py` `PrivacyInTheIsp`.
+  **Test:** the bench `--only W1-PRIVFILL` (or step 1 above): `cap` with privacy within 10 % of `cap` without, `pp_ms`
+  near 0 with privacy; picture black on both streams, the snapshot and a recording; the log says "privacy mode: black
+  made by the ISP"; the masks and the clock as before once privacy is off; day / night and the white balance not
+  disturbed during a privacy period of 10 minutes (`daynight.log`, colours right when it ends).
 - **2026-11-30 (`3.2.1` flash, bench, both cameras): `pp-privacy` FAIL, frames lost under privacy.** Steady baseline, six windows each way: IPCAM1 `cap` 118 -> 58 per window, `pp_ms` 2 -> 2409; IPCAM2 115 -> 56, `pp_ms` 1 -> 2156; back to 120 when the file goes. About 40 ms of fill per 1080p picture in the uncached capture memory, longer than one picture at 25 fps: every other picture is lost while privacy is on (picture black, clients kept). Details and two ideas for a fix (a cached black picture handed to the encoder, or one full-frame ISP mask): [recette-2026-11-30.md](recette-2026-11-30.md).
 
 ### W3-ZERO One zeroing of the encoder's pool block per open (`[video-fix]`, audit 2026-11-24 W3) — `to test`
@@ -846,6 +857,13 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   `stack` written back by hand mounts only the `vendor` partition, empty there: no flash `isp.conf`, it falls back to
   the card's copies. A web update from this build (step 3) ends that state.
 - **Way back:** install from the SD card (writes every partition with the card kernel's table, in both directions).
+- **Checked off the camera on 01/12:** GitHub CI and kernel build of `DEV` (`00e1d2a1`) green; local kernel build: the
+  DTB has `stack` `0x43b000` `0x393000`, `vendor` `0x7ce000` `0x20000`, the rest unchanged; a `c66.img` made from it
+  (1 817 276 bytes, under the oldest `0x1ce000` start command) holds `partition@7ce000` and not `partition@6ee000`;
+  `tests/docker/f6-e2e.sh` (privileged container, real squashfs, real loop devices, busybox applets): old layout,
+  update by the old script with the image read in place, move, N+1 stack over the old place, half-written move then
+  retry, `isp.conf` md5 right at every step. Not checkable off the camera: `flashcp` on the real MTD, the boot of the
+  old initrd with the new kernel, the camera's own busybox build.
 - **Test, one camera (owner present, his agreement before the update):**
   1. Before: note `cat /proc/mtd`, `md5sum /vendor/isp.conf`, a picture.
   2. Web update to this build (by the camera's 3.2.x `update66.sh`). After the restart: `cat /proc/mtd` shows
