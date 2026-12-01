@@ -330,7 +330,9 @@ les tests caméra `AUDIT-1116-*` de `test-queue.md`. Ce qui reste ouvert, par or
   test caméra **AUDIT-1116-VENCIRQ** de `test-queue.md` (noyau SD d'abord). Non traité, plus large : marquer
   `IRQ_LEVEL` toutes les lignes du contrôleur (patch 0001), qui change le comportement de tous les pilotes.
 - [ ] I2C (patch 0005) : après un `-ETIMEDOUT` le contrôleur n'est pas remis à zéro avant le message suivant.
-  Mineur (10 ms suffisent largement à environ 117 kHz).
+  Mineur (10 ms suffisent largement à environ 117 kHz). **Corrigé sur `DEV` le 01/12 (patch `0028`)** : après un
+  délai dépassé, `ak39_i2c_init` remet le contrôleur dans l'état du démarrage avant de libérer le bus ;
+  `i2c_ak39.reset_on_timeout=0` coupe. À tester sur carte SD (`test-queue.md` I2C-RESET).
 - [x] Durcissement du code C (`-fstack-protector-strong`, `-z relro,-z now`) : mesurer d'abord le coût en taille
   par rapport au budget flash. **Fait le 2026-11-23 (`[harden]`)**, mesure dans `flash-budget.md` (« Hardening ») :
   +3,7 Ko dans le squashfs xz pour les dix programmes libres (+16 Ko bruts, surtout du remplissage de page), contre au
