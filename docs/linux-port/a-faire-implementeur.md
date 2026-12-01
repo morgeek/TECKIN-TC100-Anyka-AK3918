@@ -97,7 +97,7 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
 
 - [x] **F1. `liblzma.so.5` hors de l'image flash (-68 Ko, fait le 30/11).** Seul `mksquashfs` en avait besoin, et il
   est déjà exclu de l'image (il tourne depuis la carte à l'installation). `tests/test_flash_image.py` le vérifie.
-- [ ] **F2. Point d'accès de secours sans `hostapd` (-245 Ko).** `wpa_supplicant` (déjà dans l'initramfs) sait faire
+- [ ] **F2. Point d'accès de secours sans `hostapd` (-245 Ko) — fait sur `DEV` le 01/12, à tester sur carte SD (`test-queue.md` WIFI-RESCUE-F2).** `wifi-rescue.sh` lance `wpa_supplicant` en point d'accès (`mode=2`) ; si le point d'accès n'est pas monté en 8 s, `hostapd` prend le relais ; `WIFI_RESCUE_HOSTAPD=1` force `hostapd`. `hostapd` reste dans l'image jusqu'à l'essai sur les deux caméras, puis la release suivante l'enlève. Texte d'origine : `wpa_supplicant` (déjà dans l'initramfs) sait faire
   point d'accès (`mode=2`) avec `BR2_PACKAGE_WPA_SUPPLICANT_AP_SUPPORT=y` (coût RAM à mesurer, quelques dizaines de Ko).
   Appelants à adapter : `scripts/wifi-rescue.sh`, `wifi-try.sh`, `net-guard.sh`, `v3/linux66-sd/wifi-apply`,
   `v3/autorun-linux66.sh`. Test : WIFI-RESCUE sur les deux caméras (le point d'accès doit fonctionner sur `rtl8xxxu`
@@ -200,8 +200,15 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
     `FLASH-F6` avec interrupteur de retour : réinstallation depuis la carte SD.
   - **Ordre conseillé :** faire F2 à F4 d'abord. Si `stack` a assez de place ensuite, F6 peut attendre ; il reste le
     levier le plus gros mais le seul qui touche au découpage.
-- [ ] **F7. Noyau (88 Ko sous l'alerte 0x1ce000).** Relire `defconfig_cma` pour les options inutiles sur cette carte
-  avant d'ajouter des pilotes (par exemple pour un autre capteur).
+- [x] **F7. Noyau (88 Ko sous l'alerte 0x1ce000) — relu le 01/12, rien à gagner d'utile, aucun changement.** La
+  configuration est déjà au plus juste : noyau compressé en xz (`KERNEL_XZ`), compilé pour la taille
+  (`CC_OPTIMIZE_FOR_SIZE`), sans table de symboles (`KALLSYMS` coupé), sans `SLUB_DEBUG`, aucun pilote réseau filaire,
+  pas de modules. Coupes sûres mesurées ensemble (build local du 01/12, `zImage` avec le patch 0027) : décodeurs xz
+  x86 / IA64 / PowerPC / SPARC (seul le filtre ARM sert, `build-stack.sh -Xbcj arm`), `BLK_DEV_RAM` (l'initrd est une
+  archive cpio), `DEBUG_MEMORY_INIT`, `CFG80211_CRDA_SUPPORT` : 1 812 568 → 1 809 248 octets, **3,3 Ko**, trop peu
+  pour un changement de noyau à tester. `I2C_MUX` revient seul (sélectionné par le média). À garder : `INPUT` (le
+  bouton reset est `/dev/input/event0`, `button-watch.sh`), `CFG80211_WEXT` (`iwconfig` de `wifi-rescue.sh`),
+  `PROC_PAGE_MONITOR` (mesures PSS). Pour un autre capteur ou un autre DTB (A2, A3), la marge reste ~88 Ko.
 
 Ouverture à d'autres modèles (détail : [compatibility.md](../compatibility.md), « Other cameras: what is fixed for the
 TC100 ») :
