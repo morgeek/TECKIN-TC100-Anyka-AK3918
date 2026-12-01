@@ -27,6 +27,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   once. Both tools ship in this release so they can be compared on the cameras; removing `curl`, `libcurl`, `libz` and
   `libatomic` (about 310 KB) is the next release. Test-queue `FETCH-01`; `tests/test_fetch.py`.
 
+- **First install, sensor tuning (issue #18):** `stock-hook.sh` no longer takes an empty `config/isp_f23_mipi_2lane.conf`
+  on the card as present, skips empty matches, prefers the board's known file (`ISP_MD5`), checks the copy and lists
+  the candidates in `tc100-3/STATUS.txt`.
+
 ### Changed
 - **Flash layout F6 (branch `DEV`, migration release):** `stack` grows from 2.7 MiB to 3.57 MiB (`0x43b000` +
   `0x393000`) and `vendor` shrinks to 128 KiB at `0x7ce000` (patch `0010`); the regions U-Boot reads (kernel, initrd)

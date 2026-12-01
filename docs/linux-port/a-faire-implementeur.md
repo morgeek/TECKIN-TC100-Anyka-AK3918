@@ -51,6 +51,14 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   trois partitions. (2) Comprendre pourquoi `stock-hook.sh` (étape 3) n'a pas copié
   `/usr/local/isp_f23_mipi2lane.conf` sur la carte de la TS100 (question posée sur #18 : `STATUS.txt`, ligne « sensor
   tuning copied from », sans réponse le 30/11).
+  **01/12 (`DEV`) : deux causes possibles trouvées dans le code, corrigées toutes les deux ; à confirmer par le
+  `STATUS.txt` de #18.** L'étape 3 sautait la copie dès qu'un fichier du même nom existait sur la carte, même vide
+  (`-f`, alors que le lancement vidéo exige un fichier non vide), et prenait la première correspondance de
+  `find /etc /usr` sans la regarder (un fichier vide ou un autre réglage dans `/etc` passait avant
+  `/usr/local/isp_f23_mipi2lane.conf`). Maintenant : un fichier vide ne compte pas, le fichier connu de la carte
+  (`ISP_MD5` du profil) gagne, sinon le premier non vide ; chaque candidat est noté dans `STATUS.txt` (taille, md5) et
+  la copie est vérifiée. `tests/test_stock_hook_isp.py`. Le hook ne gagne aucune écriture : seulement le choix du
+  fichier copié sur la carte.
 - [ ] **TS100 (#18) : tester la 3.2.3-rc2 (`HW-TS100-SENSOR`), puis le profil `ts100`.** Sur la TS100 : image dès le
   premier démarrage sans geste manuel, carte sans `config/isp_f23_mipi_2lane.conf` au départ. Sur les deux TC100
   (après le 01/12 08:30) : rien ne change. Ensuite seulement : profil `ts100` (ou la TS100 acceptée sous
