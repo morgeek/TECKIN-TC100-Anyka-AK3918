@@ -36,7 +36,9 @@ without a recorded result or an owner's decision.
    AEC-01, AWB-05-SAVED, R2-BUTTON (the reset button), UP32-FUZZ (ONVIF events).
 6. **The other `to test` entries** (each says what it needs): AUDIT-1116-UPDATE, -INSTALL, -WIFI, B2B3-CONF, R1-MDENC,
    POLISH-01, ENC-01, ENC-02, IDLE-MIC-01, RTSP-UDP-NB, and the owner's list of 2026-11-10 near the end.
-7. **The owner, on GitHub or as a decision:** UP32-SBOM (read `cve-report.md` of a `main` run), CI-PIN (two runs of one
+7. **Branch `DEV`, SD card first (owner, 01/12: everything is tried from the SD card):** W1-PRIVFILL, ISP-PAUSE,
+   FLASH-F6 (its partition writes only with the owner's agreement).
+8. **The owner, on GitHub or as a decision:** UP32-SBOM (read `cve-report.md` of a `main` run), CI-PIN (two runs of one
    commit give the same SHA-256), and the signature policy: both cameras run with `UPDATE_REQUIRE_SIG=1` and the key
    `b0b2065e` (shipped in `v3/install/update-keys/`), `config/boot.conf.dist` still says `0`.
 
@@ -876,6 +878,25 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   5. SD trial with this card on a camera still on its stock firmware: the sensor tuning is found (`isp-from-stock`).
 - **Pass:** picture after every restart with the same `isp.conf` md5, no step writes anything outside the four
   partitions it names, the downgrade refused. Then the next release raises `STACK_MAX` to 3747840.
+
+### ISP-PAUSE — stream stop without the 100 ms wait and the `request irq set isp pause fail` warning (`[isp-pause]`, kernel patch 0027, branch `DEV`) — to test (SD kernel)
+
+- **What:** `stop_streaming` of `ak39_vi` disables the ISP interrupt, then called the vendor pause, which asks that same
+  interrupt to clear the ISP enable bit at a frame end and waits 100 ms for it. With the interrupt disabled it never
+  comes: every stop (video server stop, day/night switch) waited 100 ms, logged `ak_isp_set_isp_capturing:4603
+  warning: request irq set isp pause fail` (23 and 26 times since boot on the two cameras, 30/11) and then cleared the
+  bit itself. Patch 0027 clears it at once (`ak_isp_set_isp_capturing(-1)`, same registers in the same order). The
+  start path is unchanged. Compiled by CI and by `local-ci.sh kernel` only, never run.
+- **Switch:** `echo 1 > /sys/module/ak39_vi/parameters/pause_wait` (0644, read at every stop) brings back the old wait
+  and warning; `echo 0` (default) the fix. Or boot the previous CI kernel from the SD card.
+- **Test (SD kernel in RAM, nothing written to the flash):**
+  1. Boot the SD kernel of the `[isp-pause]` run; check `/proc/cmdline` and `cat /sys/module/ak39_vi/parameters/pause_wait` (`N`).
+  2. `sh /tmp/recette.sh --out /tmp/r --only AUDIT-1116-KERNEL --disruptive` (its `stream-cycles` check: 20
+     stop/start cycles), then two day/night switches (`NIGHT_KEEP_AUTO=1 sh /mnt/scripts/nightmode.sh on`, then `off`).
+  3. `dmesg | grep -c 'isp pause fail'` = 0; every cycle of `stream-cycles.stats` ok; the picture comes back after
+     each start, the 3D-NR still on (`cat /sys/module/ak39_vi/parameters/nr3d_overflow` does not grow).
+  4. Control: `echo 1 > .../pause_wait`, 3 restarts of the video server: the warning comes back once per stop; `echo 0`.
+- **Pass:** no warning, 20/20 cycles, picture and 3D-NR normal, no oops; the switch brings the old behaviour back.
 
 ### HW-COMPAT — compatibility report and guided check of the TC100 family (`[hw-compat]`) — to test
 
