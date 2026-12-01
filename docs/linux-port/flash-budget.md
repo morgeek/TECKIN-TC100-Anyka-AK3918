@@ -13,8 +13,8 @@ The layout is described in [internals.md](internals.md) ("Flash layout of 3.0") 
 | `kernel` | 0x039000 | 2 MiB | install, update (uImage, `oipc.img`) |
 | `mac`, `env` | 0x239000, 0x23a000 | 4 KiB each | never |
 | `initrd` | 0x23b000 | 2 MiB | install, update |
-| `stack` | 0x43b000 | 2.7 MiB (0x2b3000) | install, update (squashfs of the free user space) |
-| `vendor` | 0x6ee000 | 1 MiB | install, made on the camera (sensor tuning `isp.conf`, about 12 KB) |
+| `stack` | 0x43b000 | 3.57 MiB (0x393000; 2.7 MiB, 0x2b3000, before the layout F6) | install, update (squashfs of the free user space) |
+| `vendor` | 0x7ce000 | 128 KiB (F6; 1 MiB at 0x6ee000 before) | install, made on the camera (sensor tuning `isp.conf`, about 12 KB); moved by the first web update from F6 |
 | `cfga`, `cfgb` | 0x7ee000, 0x7f7000 | 36 KiB each | settings slots |
 
 ## Measured on 3.2.3-rc2 (2026-11-30)

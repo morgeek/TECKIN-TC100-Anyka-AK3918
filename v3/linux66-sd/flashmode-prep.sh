@@ -16,10 +16,9 @@ for d in bin scripts controlscripts www v3 tc100test ext sounds; do [ -e $R/$d ]
 # encoder control) are no longer used since 3.0.1-rc34 (tc100_rtsp is a musl program with the free encoder), so they
 # are not linked into /mnt/lib any more.
 mkdir -p /mnt/lib /vendor
-for d in /sys/class/mtd/mtd[0-9]*; do
-  case $d in *ro) continue;; esac
-  [ "$(cat $d/name)" = vendor ] && { mount -t squashfs -o ro /dev/mtdblock${d##*/mtd} /vendor 2>/dev/null || log "vendor partition not mounted"; break; }
-done
+# the vendor partition, or, on a camera of the F6 layout whose image was not moved yet, its old place inside the grown
+# stack partition (read-only loop): v3/linux66-sd/vendor-mount
+_vm=$(sh $R/v3/linux66-sd/vendor-mount /vendor 2>/dev/null) && log "vendor image mounted ($_vm)" || log "vendor partition not mounted"
 for f in $R/lib/*; do [ -e "$f" ] && [ ! -e "/mnt/lib/${f##*/}" ] && ln -s "$f" "/mnt/lib/${f##*/}"; done
 cp $R/VERSION /mnt/VERSION 2>/dev/null
 mkdir -p /mnt/config; cp -a $R/config/. /mnt/config/ 2>/dev/null

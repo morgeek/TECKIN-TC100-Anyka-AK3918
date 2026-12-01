@@ -8,7 +8,7 @@
 #
 # Read only: the flash is read through /dev/mtdblock*, never written. The stock /usr of the 8 MiB TC100 and TS100 is
 # an xz squashfs at flash offset 0x438000, 509 blocks of 4 KiB into the 6.6 'initrd' partition (0x23b000), 829 blocks
-# long (3395584 bytes on the TS100 of issue #18): it runs through 'stack' and ends in 'vendor' (0x6ee000-0x775000), so
+# long (3395584 bytes on the TS100 of issue #18): it ends at 0x775000, in 'vendor' (0x6ee000) of the old table, inside 'stack' with F6, so
 # the three partitions are read one after the other ('vendor' when it exists). Block 509 is tried first, then every
 # 4 KiB block. The 6.6 kernel mounts it through a loop device (CONFIG_BLK_DEV_LOOP since 3.2.3). Uses about 6 MB of
 # RAM in /tmp for a few seconds.

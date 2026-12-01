@@ -1,0 +1,62 @@
+#!/bin/sh
+# vendor-mount [DIR]: mount the camera's vendor squashfs (its sensor tuning, DIR/isp.conf) read only at DIR (/vendor).
+# Prints what it mounted ("vendor", "legacy" or "mounted" when DIR already holds it) and exits 0; exits 1 when there is
+# nothing to mount. Writes nothing to the flash.
+#
+# Flash layout F6 (docs/linux-port/a-faire-implementeur.md): "vendor" moved from 0x6ee000 (1 MiB) to 0x7ce000 (128 KiB)
+# and "stack" grew from 0x2b3000 to 0x393000 bytes over the old place. The web update to the new layout is run by the
+# camera's previous update66.sh, which does not move the vendor image: until the first web update made from the new
+# layout moves it (update66.sh, vendor_move), the image is still where it was, at offset 0x2b3000 of the grown "stack"
+# partition. It is then mounted from there through a read-only loop device. The "vendor" partition always wins.
+# One helper for the three places that mount /vendor: v3/autorun-linux66.sh, rtsp-launch.sh, flashmode-prep.sh.
+DIR=${1:-/vendor}
+SYS=${VENDOR_MOUNT_SYS:-/sys/class/mtd}
+DEV=${VENDOR_MOUNT_DEV:-/dev/mtdblock}
+MOUNTS=${VENDOR_MOUNT_MOUNTS:-/proc/mounts}
+OLD_STACK=2830336		# 0x2b3000: the stack partition before F6, and where the old vendor image starts inside it
+NEW_STACK=3747840		# 0x393000: the stack partition of F6
+OLD_VENDOR_MAX=1048576		# the old vendor partition
+
+mtdnum() {
+	for d in "$SYS"/mtd[0-9]*; do
+		case $d in *ro) continue ;; esac
+		[ "$(cat "$d/name" 2>/dev/null)" = "$1" ] && { echo "${d##*/mtd}"; return 0; }
+	done
+	return 1
+}
+block() { dd if="$1" bs=4096 skip="$2" count=1 2>/dev/null; }	# one 4 KiB block
+# u32 DEV BLOCK OFFSET: the little-endian 32-bit word at OFFSET of the squashfs superblock starting at BLOCK.
+# od -d (two 16-bit unsigned decimal words after the offset) is the one form that busybox od accepts with and without
+# CONFIG_DESKTOP (-t, -D are not in both) and that GNU od shares. Superblock: mkfs_time at 8, bytes_used at 40 (64
+# bits; the high word at 44 is 0 for these small images).
+u32() { block "$1" "$2" | dd bs=1 skip="$3" count=4 2>/dev/null | od -d | awk 'NR == 1 && NF == 3 { print $2 + $3 * 65536 }'; }
+num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
+
+grep -q " $DIR squashfs " "$MOUNTS" 2>/dev/null && { echo mounted; exit 0; }
+mkdir -p "$DIR" 2>/dev/null
+
+# the image in the vendor partition (any layout)
+vt=; if v=$(mtdnum vendor) && [ "$(block "$DEV$v" 0 | head -c 4)" = hsqs ]; then vt=$(u32 "$DEV$v" 0 8); num "$vt" || vt=0; fi
+# F6, the old place inside the grown stack partition (a vendor image of at most the old 1 MiB partition)
+lt=; b=$((OLD_STACK / 4096))
+if s=$(mtdnum stack) && [ "$(cat "$SYS/mtd$s/size" 2>/dev/null)" = $NEW_STACK ] &&
+   [ "$(block "$DEV$s" $b | head -c 4)" = hsqs ]; then
+	u=$(u32 "$DEV$s" $b 40); h=$(u32 "$DEV$s" $b 44)
+	if num "$u" && [ "$h" = 0 ] && [ "$u" -gt 0 ] && [ "$u" -le $OLD_VENDOR_MAX ]; then lt=$(u32 "$DEV$s" $b 8); num "$lt" || lt=0; fi
+fi
+
+try_vendor() { [ -n "$vt" ] && mount -t squashfs -o ro "$DEV$v" "$DIR" 2>/dev/null && { echo vendor; exit 0; }; }
+try_legacy() {
+	[ -n "$lt" ] || return 1
+	L=$(losetup -f 2>/dev/null) || return 1
+	losetup -r -o $OLD_STACK "$L" "$DEV$s" 2>/dev/null || return 1
+	mount -t squashfs -o ro "$L" "$DIR" 2>/dev/null && { echo legacy; exit 0; }
+	losetup -d "$L" 2>/dev/null; return 1
+}
+# both present: the newer one (mkfs_time) first. The moved copy has the time of the image it copies (equal: the
+# partition); an SD install on F6 makes a newer one; a stale image left at 0x7ce000 by an SD downgrade (the old table's
+# vendor partition covers it, flashcp erases only what it writes) is older than the one the downgrade wrote.
+if [ -n "$lt" ] && [ -n "$vt" ] && [ "$lt" -gt "$vt" ]; then try_legacy; try_vendor
+else try_vendor; try_legacy
+fi
+exit 1

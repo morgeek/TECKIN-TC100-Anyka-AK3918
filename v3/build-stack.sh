@@ -17,7 +17,11 @@ BASE=${2:?base rootfs}
 OUT=${3:?output folder}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 READELF=${READELF:-arm-linux-gnueabi-readelf}
-STACK_MAX=${STACK_MAX:-2830336}		# partition "stack": 0x2b3000 bytes
+# The stack partition is 0x393000 bytes since the flash layout F6, but this release is the migration one: the cameras
+# still on the old layout (stack 0x2b3000) install it with their own update66.sh, which refuses an image larger than
+# their partition, and the old vendor image stays readable only while the stack image ends before 0x2b3000
+# (docs/linux-port/a-faire-implementeur.md, F6). The next release raises it to 3747840.
+STACK_MAX=${STACK_MAX:-2830336}		# F6 migration release: the old partition size (0x2b3000)
 case "$BASE" in /*) ;; *) BASE=$PWD/$BASE ;; esac
 mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
