@@ -23,6 +23,7 @@ on:
       - 'src/mdnsd/**'
       - 'src/ispflip/**'
       - 'src/rwconf/**'
+      - 'src/pcm/**'
       - 'src/sigcheck/**'
       - 'src/logfwd/**'
       - 'src/netacl/**'
@@ -240,6 +241,9 @@ jobs:
           sh v3/musl/build-musl.sh
           make -C src/rwconf CROSS=arm-linux-gnueabi- >/dev/null
           cp src/rwconf/rwconf bin/rwconf
+          # tc100-pcm (item F4): aplay, arecord and amixer by the kernel ioctls; build-stack.sh puts it at ext/bin/aplay etc.
+          make -C src/pcm CROSS=arm-linux-gnueabi- >/dev/null
+          cp src/pcm/tc100-pcm bin/tc100-pcm
           # tc100-sigcheck: Ed25519 verifier of the update packages (Monocypher; docs/linux-port/upgrade-3.2/sign.md)
           make -C src/sigcheck CROSS=arm-linux-gnueabi- >/dev/null
           cp src/sigcheck/tc100-sigcheck bin/tc100-sigcheck

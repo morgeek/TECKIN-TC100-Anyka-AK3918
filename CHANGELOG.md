@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **`tc100-pcm` (flash item F4, branch `f4-pcm`):** one small musl program (`src/pcm`) does what the scripts use of `aplay`,
+  `arecord` and `amixer` through the kernel's ALSA ioctls. `ext/bin/aplay` etc. are now copies of it (callers
+  unchanged); the real alsa-utils stay in `ext/bin/alsa/` for this release: `PCM_ALSA_UTILS=1` in `boot.conf` runs them,
+  as does any option `tc100-pcm` does not implement. `libasound` and `ext/share/alsa` (about 230 KB) go in the next release,
+  after the camera test (`FLASH-F4`).
+
 ### Fixed
 - **Privacy mode no longer halves the frame rate (W1-PRIVFILL, branch `DEV`):** the bench of 2026-11-30 measured 118 ->
   58 pictures per 5 s with privacy on (about 40 ms of CPU fill per 1080p picture). The black is now one full-frame

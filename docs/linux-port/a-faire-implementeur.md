@@ -126,6 +126,14 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
   `tc100_rtsp` capture déjà le son sans `libasound`. Un outil `tc100-pcm` (lecture, enregistrement, volume, par les
   ioctl ALSA bruts) remplace les trois. Appelants : `audio_stream.cgi`, `upload_audio.cgi`, `v3/S39tc100-linux66`,
   `v3/dev/aec-measure.sh`, la page *Settings*. Tests : haut-parleur, son téléversé, push-to-talk, niveau micro.
+  **Fait en code le 01/12 (branche `f4-pcm`, `[flash-f4]`), pas encore retiré :** `src/pcm/pcm.c` (`tc100-pcm`, ~20 Ko)
+  fait le sous-ensemble utilisé (`aplay`/`arecord` : `-q -D -t raw|wav -f -r -c -d`, fichier ou stdin ; `amixer` :
+  `cset`, `cget`, `controls`, `contents`). `ext/bin/aplay|arecord|amixer` sont des copies de `tc100-pcm` (appelants
+  inchangés) ; les vrais outils sont dans `ext/bin/alsa/` et tournent avec `PCM_ALSA_UTILS=1` (`boot.conf`, drapeau
+  `/tmp/pcm-alsa-utils` posé par `autorun-linux66.sh`) ou pour toute option non gérée (une ligne dans
+  `/tmp/tc100-pcm.log`). Entrée `test-queue.md` `FLASH-F4`. **Reste, à la version suivante, après le passage sur les deux
+  caméras :** retirer `ext/bin/alsa`, `libasound.so.2`, `ext/share/alsa` et alsa-lib / alsa-utils de la base (~230 Ko
+  dans le squashfs `stack`, à relire avec `flash_budget.py`).
 - [ ] **F5. Bundle de certificats (-100 Ko au plus) : décision du propriétaire.** Le bundle Mozilla complet sert les
   webhooks et serveurs choisis par l'utilisateur. Option : un bundle réduit (Telegram, GitHub, ntfy, Let's Encrypt,
   grandes AC) plus un bundle personnel dans `/mnt/config`. Ne rien faire sans accord.

@@ -180,6 +180,10 @@ on() { case "$1" in 1|true|yes|on|enabled) return 0 ;; esac; return 1; }
 # F3: /mnt/bin/curl runs the small free client tc100-fetch; boot.conf FETCH_CURL=1 makes it run the real curl instead
 # (the wrapper tests this flag file, so it does not read boot.conf at every call)
 if on "$BC_FETCH_CURL"; then : > /tmp/fetch_curl; else rm -f /tmp/fetch_curl; fi
+# [flash-f4] PCM_ALSA_UTILS=1: aplay / arecord / amixer run the real alsa-utils (ext/bin/alsa/) instead of tc100-pcm. Applied
+# here, once, through the flag file the three programs look at (boot.conf is not read at each call); absent or 0 = tc100-pcm.
+# Test queue FLASH-F4. Live: `touch /tmp/pcm-alsa-utils` (real tools) or `rm /tmp/pcm-alsa-utils` (tc100-pcm).
+if on "$BC_PCM_ALSA_UTILS"; then : > /tmp/pcm-alsa-utils; else rm -f /tmp/pcm-alsa-utils; fi
 # item 42: BOOT_STEALTH=1 (a baby's room, a bedroom): no startup chime, no LED aiming blinks, LEDs off while booting;
 # FRONT_LED / RED_LED apply at the end of the boot as usual
 if on "$BC_BOOT_STEALTH"; then

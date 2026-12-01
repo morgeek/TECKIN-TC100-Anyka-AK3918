@@ -428,3 +428,10 @@ SD_FLASH_WIFI=1
 # 1 (default, owner 2026-11-28, validated 5-min soak: 0.2% CPU / ~1 MB PSS) = on; 0 = off (Services page: HTTPS). An absent key is on too.
 HTTPS=1
 HTTPS_PORT=443
+
+# [flash-f4] Sound tools: aplay, arecord and amixer are tc100-pcm (a 20 KB program using the kernel's ALSA ioctls; no libasound).
+# PCM_ALSA_UTILS=1 runs the real alsa-utils instead (shipped in ext/bin/alsa for this release), for comparison or if a sound
+# test fails with tc100-pcm. 0 (default) = tc100-pcm. Read once at boot (the boot script makes /tmp/pcm-alsa-utils; live:
+# touch or rm that file). An option tc100-pcm does not know runs the real tool by itself and is logged in /tmp/tc100-pcm.log.
+# Test status: docs/linux-port/test-queue.md FLASH-F4.
+PCM_ALSA_UTILS=0

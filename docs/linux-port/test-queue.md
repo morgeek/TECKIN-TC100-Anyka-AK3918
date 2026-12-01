@@ -888,6 +888,45 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   camera `ls /mnt/ext/lib` has no `liblzma`, and `check-needed.sh` of the build passed. An SD install still builds
   `vendor` (`install66.log`: no "mksquashfs cannot run here").
 
+### FLASH-F4 — tc100-pcm replaces aplay / arecord / amixer (`[flash-f4]`, item F4 of the flash plan) — to test (SD card, both cameras)
+
+- **What:** `src/pcm/pcm.c` (`tc100-pcm`, about 20 KB, musl) does what the callers use of `aplay`, `arecord` and `amixer`
+  through the kernel's ALSA ioctls (the same calls as `src/tc100rtsp/apb.c` / `acap.c`), without `libasound`. The stack
+  image ships BOTH: `ext/bin/aplay`, `arecord`, `amixer` are now copies of `tc100-pcm` (callers unchanged; the initramfs
+  still links `/usr/bin/*` to them), and the real alsa-utils moved to `ext/bin/alsa/`. `libasound.so.2` and
+  `ext/share/alsa` stay in this release.
+- **Option subset (anything else runs the real tool by itself, and is written once to `/tmp/tc100-pcm.log`):**
+  `aplay` / `arecord`: `-q`, `-D hw:C,D | plughw:C,D | default`, `-t raw|wav`, `-f S16_LE|U8|S8|A_LAW|MU_LAW`
+  (arecord: S16_LE only), `-r`, `-c 1|2`, `-d`, file or `-` (aplay stdin needs `-t`). WAV: PCM 8/16 bit, A-law, mu-law,
+  1-2 channels, header within 4 KiB; otherwise the real aplay. `amixer`: `-q`, `-D hw:C`, `-c C`, `cset`, `cget`,
+  `controls`, `contents` (integer, boolean, enumerated by number); `sset`, `sget`, values like `-5dB` and the rest go
+  to the real amixer.
+- **Switch:** `PCM_ALSA_UTILS=1` in `/mnt/config/boot.conf` (default `0`) makes `v3/autorun-linux66.sh` create
+  `/tmp/pcm-alsa-utils` at boot; while that file exists all three names run the real tools. Live, without a reboot:
+  `touch /tmp/pcm-alsa-utils` (real) / `rm /tmp/pcm-alsa-utils` (tc100-pcm).
+- **Test (SD card, each camera, once with `PCM_ALSA_UTILS=1` and once with `0`; keep the output of both):**
+  1. Speaker: the Settings > Sounds test sound (built-in A-law clip) and a WAV clip; volume 30 and 90.
+  2. Uploaded sound: `upload_audio.cgi` with a short WAV and with a raw PCM file (the web push-to-talk path).
+  3. Push-to-talk (browser) and the RTSP two-way audio (`speaker-play.sh -`), several times in a row, and a stop in the
+     middle (the player must end, the lock `/tmp/speaker-play.lock` must go).
+  4. Microphone: the level setting (Settings > Audio, `LineIn Capture Volume`) and `amixer -D hw:0 cget name='LineIn Capture Volume'`
+     give the same lines with both; the web "Listen" (`audio_stream.cgi`, with tc100_rtsp stopped) plays and stops when the page closes.
+  5. `sh /mnt/v3/dev/aec-measure.sh`: the three `/tmp/aec-mic-*.raw` have the same size (+-1 period) and a recorded probe.
+  6. `cat /tmp/tc100-pcm.log` is empty after the steps above (no fallback), `dmesg` shows no new ALSA error.
+  7. Compare: `amixer -D hw:0 contents` with both tools (same lines).
+- **Pass:** same results as with alsa-utils on both cameras (sound heard, same file sizes, same control values, no hang,
+  no log line). Unverified before this test: a stereo control given one value (tc100-pcm repeats it for every channel),
+  the access string of `cset` output, and playback of a WAV at a rate other than 8000 Hz on `plughw` (tc100-pcm sends the
+  rate to the driver as it is: no resampling; if the driver refuses, the real aplay runs).
+- **Next release (after a pass):** remove `ext/bin/alsa/*`, `ext/lib/libasound.so.2` and `ext/share/alsa` from
+  `v3/build-stack.sh` and from the base image (`v3/buildroot` alsa-lib / alsa-utils). Frees about 230 KB in the `stack`
+  squashfs (estimate of the plan; read the exact number from `scripts/flash_budget.py` on the first build without them),
+  minus the 20 KB program (stored once: the three copies are identical).
+- **Way back:** `PCM_ALSA_UTILS=1` (or the `touch` above), no reinstall needed.
+- **Tests off the camera:** `tests/test_pcm.py` (host build with the devices as files; WAV, formats, amixer output, SIGTERM,
+  SIGPIPE, switch and fallback, every caller line of the scripts), `test_harden.py`, `test_musl_programs_qemu.py` (ARM
+  build under qemu).
+
 ### FLASH-F6 — new flash layout: `stack` 3.57 MiB, `vendor` 128 KiB at 0x7ce000 (`[flash-f6]`, branch `DEV`) — to test (owner's agreement for each partition write, one camera first)
 
 - **What:** patch `0010`: `stack` `0x43b000` + `0x393000` (was `0x2b3000`), `vendor` `0x7ce000` + `0x20000` (was 1 MiB
