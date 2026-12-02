@@ -626,6 +626,11 @@ static int awb_loaded_mr, awb_loaded_mg, awb_loaded_mb, awb_saved_mwb, awb_saved
  * saved to awb.state at night. RTSP_AWB_NIGHT=0 keeps the 3.0.1 behaviour (the loop only stops measuring). */
 #define AWB_DAY_EX_MAX 900	/* a day state above this extra gain (x3.5) is not loaded: see awb_state_load */
 static int awb_night_on = 1, awb_paused, awb_day_r = 256, awb_day_b = 256, awb_warm;
+/* AWB-SHORTDAY (2026-12-02): a day shorter than this after a night (a lamp switched on in the room at night, the
+ * IPCAM2 on 12-01: 4 min of "day", the loop tuned to the lamp) does not replace the day gains kept for the morning.
+ * RTSP_AWB_SHORT_DAY=<seconds>, 0 = the 3.2.2 behaviour (the gains of any day are kept). */
+static int awb_short_day_s = 900;
+static time_t awb_resume_t;	/* monotonic second of the last awb_day_resume, 0 = this day did not start from a night */
 static int awb_manual_on(void)
 {
 	struct isp_wb_stat st;
@@ -669,8 +674,14 @@ static void awb_night_pause(void)
 	int rc;
 
 	if (!awb_paused) {
-		awb_day_r = ex_r > AWB_DAY_EX_MAX ? AWB_DAY_EX_MAX : ex_r;	/* a dusk gain above the day limit does not come back at dawn */
-		awb_day_b = ex_b > AWB_DAY_EX_MAX ? AWB_DAY_EX_MAX : ex_b;
+		time_t d = awb_resume_t ? mono_t() - awb_resume_t : -1;
+
+		if (d >= 0 && d < awb_short_day_s)
+			LOG("AWB-05: day of %lds after a night, its gains (rex %d bex %d) are not kept\n", (long)d, ex_r, ex_b);
+		else {
+			awb_day_r = ex_r > AWB_DAY_EX_MAX ? AWB_DAY_EX_MAX : ex_r;	/* a dusk gain above the day limit does not come back at dawn */
+			awb_day_b = ex_b > AWB_DAY_EX_MAX ? AWB_DAY_EX_MAX : ex_b;
+		}
 		awb_paused = 1;
 	}
 	ex_r = ex_b = 256;
@@ -683,6 +694,8 @@ static void awb_day_resume(void)
 {
 	if (!awb_paused) return;
 	awb_paused = 0;
+	awb_resume_t = mono_t();
+	if (!awb_resume_t) awb_resume_t = 1;
 	ex_r = awb_day_r; ex_b = awb_day_b;
 	awb_warm = 0;
 	if (awb_manual && mwb_r) {
@@ -828,6 +841,7 @@ static void awb_hw_init(void)
 	if (eg && eg[0] == '0') awb_grey = 0;
 	if (es && es[0] == '0') awb_state_on = 0;
 	{ const char *en = getenv("RTSP_AWB_NIGHT"); awb_night_on = !(en && en[0] == '0'); }
+	{ const char *sd = getenv("RTSP_AWB_SHORT_DAY"); if (sd && *sd) { int n = atoi_(sd); if (n >= 0 && n <= 86400) awb_short_day_s = n; } }
 	{ static int first = 1; if (first) { first = 0; awb_paused = 0; awb_day_r = awb_day_b = 256; } }	/* kept across the re-init of a parameter set switch */
 	{ const char *ea = getenv("RTSP_ISP_AWB_STABLE"); if (ea && *ea) { int n = atoi_(ea); if (n >= 0 && n <= 1000) awb_stable_want = n; } }
 	awb_hw = 0;

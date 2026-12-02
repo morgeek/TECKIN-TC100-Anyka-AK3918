@@ -814,6 +814,21 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   any manual step.
 - **2026-11-30, TS100 of #18 (`DimaOv1972`, SD trial, 3.2.3-rc2): sensor part passed, no manual step.** `dmesg` shows `sensor reset pulsed`, `sensor id 0xf23`, `MIPI 2 lane(s), 768 Mbps, THS-SETTLE 0x89` at each of five video starts, and the picture works ("Thank you, it works"). His card already held the tuning file, so the stock-flash copy (`isp-from-stock.sh`, rc2) is not exercised by this run. Still to do: both TC100 on 3.2.3-rc2 (the pulse must change nothing there), the flash install of a TS100 (asked by the user, never tested on the 8-byte environment).
 
+### AWB-SHORTDAY — a short day at night does not replace the morning gains (`[awb-shortday]`) — to test (IPCAM2)
+
+- **What:** `src/tc100rtsp/tc100_rtsp.c` (`awb_night_pause`, `awb_day_resume`, `awb_resume_t`, `awb_short_day_s`).
+  Seen on 2026-12-01 (AWB-NIGHT reading): a lamp switched on at 00:45 UTC gave IPCAM2 4 minutes of day; the loop
+  tuned itself to the lamp (rex / bex 193 / 270 -> 208 / 263) and those gains were kept and used again at dawn. Now a
+  day shorter than 15 min that follows a night keeps the day gains of before.
+- **Log line:** `AWB-05: day of <s>s after a night, its gains (rex .. bex ..) are not kept`, then the usual
+  `AWB-05 paused (night) ... (day gains kept: ...)` with the earlier gains.
+- **Switch:** `RTSP_AWB_SHORT_DAY=<seconds>` in `/mnt/config/rtsp.env` (default 900), `0` = 3.2.2 behaviour.
+- **Test:** at night, switch a room lamp on for a few minutes (the camera goes to day, then night again): the log line
+  above, the morning `resumed` line with the gains of the evening before; a normal day (dawn to dusk) keeps its
+  gains as before. Host test: `tests/test_tc100rtsp.py` (`SHORT`, `LONG`, `OFF`).
+- **Not changed:** `awb.state` may still be saved during such a short day (2 min apart at most); a start at night
+  then uses those gains in the morning, bounded by the 900 limit and replaced during the next day.
+
 ### FLASH-F1 — `liblzma.so.5` left out of the flash image (`[flash-f1]`) — to check at the next update
 
 - **What:** `v3/build-stack.sh` leaves `ext/lib/liblzma.so.5` out of `stack.sqfs` with `ext/bin/mksquashfs` (its only
