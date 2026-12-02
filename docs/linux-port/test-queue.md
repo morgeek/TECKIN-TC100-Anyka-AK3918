@@ -103,6 +103,9 @@ Rules that apply to every entry:
   Linux 6.6 on his TS100 ("the stock firmware in SPI flash remains untouched"), board `tc100-f23-rtl8188fu`, Wi-Fi
   `0bda:f179` working; with two manual steps the picture works too (`HW-TS100-SENSOR`). Not reported yet: the start
   without the card (stock firmware as before) and the `STATUS.txt` / `env-3.0.txt` lines.
+- **2026-12-02:** #17 is closed on GitHub without a reported 3.2.2 SD trial. #18: a closing reply is ready
+  (`docs/linux-port/issue-18-reply-2026-12-02.md`, the owner posts it), asking for `STATUS.txt`, the `env` lines and
+  `backup/` before any flash install; the anyka8 flash install stays untested.
 - **Pass:** all of the above; `tests/test_envtool.py` green.
 
 ### UP32-FUZZ onvifd duration overflow fix, httpfront rebuilt (`[up-fuzz]`) — `to test` (SD, short)
