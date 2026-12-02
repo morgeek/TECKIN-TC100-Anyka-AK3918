@@ -14,6 +14,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   samples are frozen meanwhile. `RTSP_PRIVISP=0` (rtsp.env) keeps the CPU fill.
 
 ### Changed
+- **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
+  on in the room: IPCAM2 on 2026-12-01, 4 min of day, the loop tuned to the lamp) no longer replaces the day gains
+  kept for the morning; the log says `AWB-05: day of Ns after a night, its gains (...) are not kept`.
+  `RTSP_AWB_SHORT_DAY=<seconds>` in `rtsp.env`, `0` = the 3.2.2 behaviour. Test-queue `AWB-SHORTDAY`.
+- **Flash image:** `ext/lib/liblzma.so.5` (needed only by `mksquashfs`, which runs from the card) is no longer in
+  `stack.sqfs`: 68 KB more room in the `stack` partition. Test-queue `FLASH-F1`.
 - **Flash layout F6 (branch `DEV`, migration release):** `stack` grows from 2.7 MiB to 3.57 MiB (`0x43b000` +
   `0x393000`) and `vendor` shrinks to 128 KiB at `0x7ce000` (patch `0010`); the regions U-Boot reads (kernel, initrd)
   and the settings slots do not move. A camera updated by the web keeps its sensor tuning: until the next web update

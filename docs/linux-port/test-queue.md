@@ -899,6 +899,21 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   `/usr/local/isp_f23_mipi2lane.conf` (69548 bytes, md5 `926b0a2a...`) and `config/isp_f23_mipi_2lane.conf` is that
   file; on the TC100s nothing changes (same file).
 
+### AWB-SHORTDAY — a short day at night does not replace the morning gains (`[awb-shortday]`) — to test (IPCAM2)
+
+- **What:** `src/tc100rtsp/tc100_rtsp.c` (`awb_night_pause`, `awb_day_resume`, `awb_resume_t`, `awb_short_day_s`).
+  Seen on 2026-12-01 (AWB-NIGHT reading): a lamp switched on at 00:45 UTC gave IPCAM2 4 minutes of day; the loop
+  tuned itself to the lamp (rex / bex 193 / 270 -> 208 / 263) and those gains were kept and used again at dawn. Now a
+  day shorter than 15 min that follows a night keeps the day gains of before.
+- **Log line:** `AWB-05: day of <s>s after a night, its gains (rex .. bex ..) are not kept`, then the usual
+  `AWB-05 paused (night) ... (day gains kept: ...)` with the earlier gains.
+- **Switch:** `RTSP_AWB_SHORT_DAY=<seconds>` in `/mnt/config/rtsp.env` (default 900), `0` = 3.2.2 behaviour.
+- **Test:** at night, switch a room lamp on for a few minutes (the camera goes to day, then night again): the log line
+  above, the morning `resumed` line with the gains of the evening before; a normal day (dawn to dusk) keeps its
+  gains as before. Host test: `tests/test_tc100rtsp.py` (`SHORT`, `LONG`, `OFF`).
+- **Not changed:** `awb.state` may still be saved during such a short day (2 min apart at most); a start at night
+  then uses those gains in the morning, bounded by the 900 limit and replaced during the next day.
+
 ### FLASH-F1 — `liblzma.so.5` left out of the flash image (`[flash-f1]`) — to check at the next update
 
 - **What:** `v3/build-stack.sh` leaves `ext/lib/liblzma.so.5` out of `stack.sqfs` with `ext/bin/mksquashfs` (its only
@@ -1147,7 +1162,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Test:** On a camera with `awb.state` written after settling in day mode, run `controlscripts/rtsp-h26x restart` and check `/tmp/logs/tc100_rtsp.log` for `white balance: ISP in manual mode from saved gains` at startup, then check a snapshot within the first 5 s.
 - **Pass criteria:** Immediate manual mode from saved gains on restart in the same day/night mode (no 10 s auto color shift); 10 s auto fallback when `awb.state` is removed or stale.
 
-### AWB-NIGHT AWB-05 hands white balance back to the ISP at night (`[awb-night]`) — `to test` (both cameras)
+### AWB-NIGHT AWB-05 hands white balance back to the ISP at night (`[awb-night]`) — passed (1)-(2) on both cameras, (3)-(4) to test
 
 - **What:** `src/tc100rtsp/tc100_rtsp.c` (`awb_night_pause`, `awb_day_resume`, `post_awb_sample`, `awb_state_load`,
   `awb_state_save`, `awb_hw_init`). Night = `/tmp/tc100_bw` (written by `night-mode` / `setconf -k v`, the signal the
@@ -1179,6 +1194,21 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   restart; no blue gain near the cap (1536) at night; correct day colours next morning; `awb.state` has no night
   content.
 - **2026-11-30 (morning):** `awb.state` mode field 0, `rex` / `bex` 275 / 426 (IPCAM1) and 214 / 341 (IPCAM2): no night content. The `AWB-05 paused` / `resumed` lines had rotated out of the video log; the evening reading (two lines, night bit rate) is still to do.
+- **2026-11-30 -> 12-01 night, 3.2.1 from the flash, no restart: (1) and (2) passed on both cameras.** Read on 12-02
+  from a RAM watcher (one STAT line and the day/night flag a minute, 1500 minutes from 11-30 10:14 to 12-01 11:20,
+  times in UTC (the camera clock, Paris = UTC+1); bit rate = STAT bytes per 5 s window x 8 / 5). Watcher stopped and removed on both.
+  - IPCAM1: night 23:01 -> 06:54; `AWB-05 paused (night), ISP auto (day gains kept: rex 183 bex 601)` at 23:01,
+    `AWB-05 resumed from saved day gains r 343 g 257 b 310 (rex 183 bex 601)` at 06:54. Night bit rate over 471 min:
+    median 911 kbit/s, mean 908, min 398, max 1158 (10 fps), instead of about 1600 before the fix.
+  - IPCAM2: night 00:42 -> 06:46, with one short return to day 00:45 -> 00:49 (see DN-FLAP); `AWB-05 paused` at
+    00:43 and again at 00:50 (each time after the day / night switch re-ran the white balance setup), `resumed` at
+    06:46. Night bit rate over 357 min: median 826 kbit/s, mean 814, min 373, max 1118.
+  - `awb.state` on 12-02: mode field 0, day timestamp, `rex` / `bex` 182 / 597 (IPCAM1) and 135 / 440 (IPCAM2), both
+    under 900: no night content.
+  - Still to test: (3) a video restart at night and a day start after a night, (4) a polluted 3.0.1 state.
+- **2026-12-02:** both cameras set to Paris time (`timezone.conf` = `CET-1CEST,M3.5.0,M10.5.0/3`, saved to the flash by
+  `cfg-persist`, owner's OK). It applies from the next restart: log and STAT times read after that are local, before
+  that UTC.
 
 ### DN-FLAP Day held back after a quick day -> night round trip, vendor source (`[dn-flap]`) — `to test` (the .11 over 2+ evenings, the .24 at dawn and dusk)
 
@@ -1233,6 +1263,11 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   `tests/test_daynight_catalog.py` (the five keys everywhere).
 - **2026-11-29 (`.11` and `.24` overnight on `3.2.1` flash):** `daynight.log` showed zero evening/morning flapping on either camera (`.11` switched cleanly `09:58 night -> 10:03 day` UTC; `.24` switched cleanly `night -> day` at dawn with `145` total lines).
 - **2026-11-30:** one switch each way per night, no round trip, no `held back` line: IPCAM1 night 23:06 -> day 07:32 and 23:29 -> 06:54 (UTC); IPCAM2 night 02:22 -> day 10:03 and 00:44 -> 07:05. With 29/11, two clean evenings on IPCAM2.
+- **2026-12-01 00:42-00:50 UTC, IPCAM2 (3.2.1 flash), seen in the AWB-NIGHT watcher: the hold worked.** Night at
+  00:42; at about 00:45 a lamp came on in the room (`daynight.log`: `lum` 596 -> 4311, white balance counts up by two
+  orders), day again (STAT 50 -> 112 frames per 5 s); night again 255 s later, and `daynight.log` 00:49:
+  `[auto-night] day held back 15 min after a round trip (night again 255 s after day)`. Night then steady until
+  06:46: one round trip, then no flapping. AWB-05 paused again at the second switch to night (see AWB-NIGHT).
 
 ### POLISH-01 Post-3.0.1 safe polish: cfg-persist single md5sum, AWB restart ignore, fe_hw_init guard, native fullconfig/isp_tune (`[polish]`) — `to test`
 
