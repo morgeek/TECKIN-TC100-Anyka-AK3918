@@ -59,7 +59,9 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   (`ISP_MD5` du profil) gagne, sinon le premier non vide ; chaque candidat est noté dans `STATUS.txt` (taille, md5) et
   la copie est vérifiée. `tests/test_stock_hook_isp.py`. Le hook ne gagne aucune écriture : seulement le choix du
   fichier copié sur la carte.
-- [ ] **TS100 (#18) : tester la 3.2.3-rc2 (`HW-TS100-SENSOR`), puis le profil `ts100`.** Sur la TS100 : image dès le
+- [ ] **TS100 (#18) : tester la 3.2.3-rc2 (`HW-TS100-SENSOR`), puis le profil `ts100`. 30/11 18:26 UTC : image
+  confirmée par `DimaOv1972` avec la rc2 sans geste manuel (« Thank you, it works ») ; restent les deux TC100 en rc2 et
+  le profil.** Sur la TS100 : image dès le
   premier démarrage sans geste manuel, carte sans `config/isp_f23_mipi_2lane.conf` au départ. Sur les deux TC100
   (après le 01/12 08:30) : rien ne change. Ensuite seulement : profil `ts100` (ou la TS100 acceptée sous
   `tc100-f23-rtl8188fu`), empreintes dans `known-stock.txt`, installation en flash. Le plan de repli du 30/11 (broches
@@ -78,6 +80,11 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   [commentaire](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18#issuecomment-7277097874). Démarrage
   salué, piste GPIO 49 et commandes de test, LED/PTZ notés. Elle ne rappelle pas la pièce jointe publique : voir le point
   « Modération / confidentialité » ci-dessous.
+- [ ] **Réponse de clôture de #18 : prête le 02/12, à poster par le propriétaire, puis fermer l'issue (*completed*).**
+  Texte et points à vérifier : [issue-18-reply-2026-12-02.md](issue-18-reply-2026-12-02.md). Elle clôt l'issue
+  (image obtenue en essai SD), renvoie la suite à de nouvelles issues (GPIO avec `gpio-check.sh` depuis `main`,
+  installation en flash après `STATUS.txt`, sortie de `strings /dev/mtd3ro` et liste de `backup/`) et rappelle la
+  pièce jointe publique. Après l'envoi : noter la date ici et dans le fichier de la réponse, fermer #18.
 
 ## Alléger la flash et ouvrir à d'autres modèles (30/11 soir, demande du propriétaire)
 
@@ -257,14 +264,14 @@ TC100 ») :
 ## Suivi post-3.2.2 — issues #17 et #18
 
 - [x] **Faux négatif `cmp.b` dans `v3/install/inventory.sh` (corrigé le 29/11, `test_uboot_cmd_base_name_is_reported_as_cmp_b`) :** la recherche littérale `cmp.b` rate les U-Boot qui n'exposent que la commande de base `cmp` (vu dans #18 comment #3 : `uboot_cmds=fatload mmc sf bootm`) ; reconnaître `cmp` en plus de `cmp.b` et ajouter un cas dans `tests/test_hwinventory.py`.
-- [ ] **Validation terrain `HW-ANYKA8` (3.2.2, [hardware-variants.md](../hardware-variants.md) & [test-queue.md](test-queue.md)) :** retours `ESSAI.txt` (`tc100-trial-report.txt`) sur #17 et #18. TS100 (#18), 30/11 : l'essai SD 3.2.2 démarre (environnement `anyka8` reconnu, flash d'origine intacte), Wi-Fi `0bda:f179` correct sous 6.6, objectif fixe, pas de PTZ, pas de LED à piloter, image obtenue (point TS100 ci-dessus). Restent à confirmer sur la TS100 : IR-cut `81`/`80`, LED IR, bouton reset, haut-parleur, et le démarrage sans carte ; puis #17.
+- [ ] **Validation terrain `HW-ANYKA8` (3.2.2, [hardware-variants.md](../hardware-variants.md) & [test-queue.md](test-queue.md)) :** retours `ESSAI.txt` (`tc100-trial-report.txt`) sur #17 et #18. TS100 (#18), 30/11 : l'essai SD 3.2.2 démarre (environnement `anyka8` reconnu, flash d'origine intacte), Wi-Fi `0bda:f179` correct sous 6.6, objectif fixe, pas de PTZ, pas de LED à piloter, image obtenue (point TS100 ci-dessus). Restent à confirmer sur la TS100 : IR-cut `81`/`80`, LED IR, bouton reset, haut-parleur, et le démarrage sans carte. #17 est fermée sur GitHub (vu le 02/12) sans essai SD 3.2.2 rapporté ; #18 sera fermée par la réponse prête du 02/12 (point ci-dessus), la suite TS100 dans de nouvelles issues.
 - [x] **Tri de la file de tests (30/11) :** les entrées terminées sont dans `test-queue-archive.md` (section « From:
   triage of 2026-11-30 ») ; le résumé en tête de [test-queue.md](test-queue.md) range ce qui reste par ce qui le ferme
   (testeurs externes, un passage du banc `--disruptive --wifi` par caméra en 3.2.x, lectures dans le temps, un
   interrupteur et une nuit, le propriétaire). Nouvelle entrée `WIFI-RESCUE-GW` (reste ouvert de UP32-SD-ESSAI).
 - [ ] **Politique de signature (décision du propriétaire) :** les deux caméras tournent avec `UPDATE_REQUIRE_SIG=1` et
   la clé `b0b2065e` (livrée dans `v3/install/update-keys/`) ; `config/boot.conf.dist` reste à `0`.
-- [ ] **Modération / confidentialité issue #18 (demandé le 29/11 sur #18) :** demander à `DimaOv1972` de supprimer sa pièce jointe publique `anyka_spi_full.rar.txt` (dump SPI complet) et de changer son mot de passe Wi-Fi. Le 30/11 à midi, la pièce jointe est toujours dans son commentaire du 29/11 15:02 : le relancer, ou masquer le commentaire (propriétaire).
+- [ ] **Modération / confidentialité issue #18 (demandé le 29/11 sur #18) :** demander à `DimaOv1972` de supprimer sa pièce jointe publique `anyka_spi_full.rar.txt` (dump SPI complet) et de changer son mot de passe Wi-Fi. Le 30/11 à midi, la pièce jointe est toujours dans son commentaire du 29/11 15:02 : le relancer, ou masquer le commentaire (propriétaire). 02/12 : le rappel est dans la réponse de clôture prête ([issue-18-reply-2026-12-02.md](issue-18-reply-2026-12-02.md)).
 
 **Décisions du 27/11 pour la finale 3.0.2 :** `readiness-3.0.2.md` section 3 (critères, ce qui se fait avant, ce qui est clos sans test, esbuild 0.25 et actions Node 24, publication par le propriétaire, après 3.0.2 le masque vie privée ISP seul).
 
