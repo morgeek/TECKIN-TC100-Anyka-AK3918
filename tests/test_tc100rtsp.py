@@ -2451,8 +2451,11 @@ int main(int argc, char **argv) {
 #include <errno.h>
 #include <sys/ioctl.h>
 #define LOG(...) do { printf("LOG "); printf(__VA_ARGS__); } while (0)
+#include <time.h>
 static int fake_type = 0, last_mwb_b, ioctls_type, ioctls_ex, ioctls_mwb;
 static int bw_want;
+static time_t fake_now = 5000;
+static time_t mono_t(void) { return fake_now; }
 static int fake_ioctl(int, unsigned long, void *);
 #define ioctl fake_ioctl
 """ + seg + r"""
@@ -2478,6 +2481,16 @@ int main(void)
 	awb_paused = 1; awb_day_r = 280; awb_day_b = 310; ex_r = ex_b = 256; mwb_r = 0; awb_manual = 1;
 	awb_day_resume();
 	printf("RESUME_NOMWB ex=%d/%d warm=%d manual=%d\n", ex_r, ex_b, awb_warm, awb_manual);
+	/* AWB-SHORTDAY: a 4-minute day at night (a lamp) does not replace the day gains; a real day (16 min) does */
+	fake_now += 240; ex_r = 330; ex_b = 640;
+	awb_night_pause();
+	printf("SHORT day=%d/%d paused=%d\n", awb_day_r, awb_day_b, awb_paused);
+	awb_day_resume(); fake_now += 960; ex_r = 330; ex_b = 640;
+	awb_night_pause();
+	printf("LONG day=%d/%d\n", awb_day_r, awb_day_b);
+	awb_short_day_s = 0; awb_day_resume(); fake_now += 10; ex_r = 270; ex_b = 300;
+	awb_night_pause();
+	printf("OFF day=%d/%d\n", awb_day_r, awb_day_b);
 	return 0;
 }
 """
@@ -2491,6 +2504,11 @@ int main(void)
         self.assertIn('RESUME paused=0 type=0 ex=300/500 mwb_b=781', out)	# 400 * 500 / 256
         self.assertIn('LOG AWB-05 resumed from saved day gains r 300 g 264 b 400', out)
         self.assertIn('RESUME_NOMWB ex=280/310 warm=0 manual=1', out)
+        self.assertIn('SHORT day=280/310 paused=1', out)
+        self.assertIn('LOG AWB-05: day of 240s after a night, its gains (rex 330 bex 640) are not kept', out)
+        self.assertIn('LONG day=330/640', out)
+        self.assertIn('OFF day=270/300', out)	# RTSP_AWB_SHORT_DAY=0: the 3.2.2 behaviour
+        self.assertIn('getenv("RTSP_AWB_SHORT_DAY")', src)
 
     def _nightstyle_harness(self):
         src = (SRC / 'tc100_rtsp.c').read_text()
@@ -2511,6 +2529,8 @@ int main(void)
 #define O_RDWR 2
 static int bw_want, p_du, p_dv, fake_type = 1, type0_at_night, last_type_set = -1;
 static char sfile[256];
+static time_t fake_mono = 100000;
+static time_t mono_t(void) { return fake_mono; }
 static void post_luts(void) {}
 static int wfile(const char *p, const void *d, size_t n) { (void)p; FILE *f = fopen(sfile, "w"); fwrite(d, 1, n, f); fclose(f); return 0; }
 static FILE *fopen_w(const char *p, const char *m) { (void)p; return fopen(sfile, m); }
@@ -2595,6 +2615,7 @@ int main(int argc, char **argv)
 	bw_want = 0; bases_reset(); sample(0);
 	printf("START_MORNING paused=%d type=%d ex=%d/%d\n", awb_paused, fake_type, ex_r, ex_b);
 	/* a dusk gain above the day limit does not come back at dawn */
+	fake_mono += 3600;	/* a whole day (AWB-SHORTDAY keeps the gains of a day shorter than 15 min out) */
 	awb_paused = 0; ex_r = 1536; ex_b = 1500; awb_night_pause();
 	printf("CLAMP day=%d/%d\n", awb_day_r, awb_day_b);
 	return 0;
