@@ -999,6 +999,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   - `awb.state` on 12-02: mode field 0, day timestamp, `rex` / `bex` 182 / 597 (IPCAM1) and 135 / 440 (IPCAM2), both
     under 900: no night content.
   - Still to test: (3) a video restart at night and a day start after a night, (4) a polluted 3.0.1 state.
+- **2026-12-02:** both cameras set to Paris time (`timezone.conf` = `CET-1CEST,M3.5.0,M10.5.0/3`, saved to the flash by
+  `cfg-persist`, owner's OK). It applies from the next restart: log and STAT times read after that are local, before
+  that UTC.
 
 ### DN-FLAP Day held back after a quick day -> night round trip, vendor source (`[dn-flap]`) — `to test` (the .11 over 2+ evenings, the .24 at dawn and dusk)
 
