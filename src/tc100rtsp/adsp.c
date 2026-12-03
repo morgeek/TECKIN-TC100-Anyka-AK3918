@@ -3,14 +3,15 @@
  * 1 % of the CPU. Applied to the sound that leaves the camera (RTSP audio track, recordings, the Listen button),
  * not to the level meter of the sound detection (its thresholds stay what they are).
  *
- * - high-pass (RTSP_AUDIO_HPF=1): 2nd-order Butterworth at 150 Hz (-3 dB), -19 dB at 50 Hz (mains hum), -8 dB at 100 Hz
+ * Each part is on unless its variable is 0 (tc100_rtsp.c, AU-09).
+ * - high-pass (RTSP_AUDIO_HPF): 2nd-order Butterworth at 150 Hz (-3 dB), -19 dB at 50 Hz (mains hum), -8 dB at 100 Hz
  *   (rumble, wind), 0 dB above 300 Hz (voice): biquad, coefficients x16384, direct form I with a 64-bit sum and the
  *   rounding error fed back (no DC offset left);
- * - noise gate + level control + soft clip (RTSP_AUDIO_AGC=1): a peak follower (fast attack, ~0.25 s release); below
+ * - noise gate + level control + soft clip (RTSP_AUDIO_AGC): a peak follower (fast attack, ~0.25 s release); below
  *   about -55 dBFS the gain goes down to x0.25 (-12 dB: the room hiss of a quiet room), above it the gain brings the
  *   peaks towards -12 dBFS, x1 to x8 at most (+18 dB: a far voice), going down fast and up slowly; above 24000 the
  *   samples are compressed 4:1 instead of clipping hard;
- * - mute while the speaker plays (RTSP_AUDIO_DUCK=1): no echo of the speaker back to the listener (half duplex),
+ * - mute while the speaker plays (RTSP_AUDIO_DUCK): no echo of the speaker back to the listener (half duplex),
  *   faded in ~8 ms, back ~60 ms after.
  */
 #include "adsp.h"

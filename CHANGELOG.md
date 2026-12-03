@@ -23,6 +23,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   gateway). Unchanged with MQTT on. Test-queue `AU21-MQTT-OFF`.
 - **`/tmp/frame_ch0.jpg` (AU-26 b):** `tc100_rtsp` no longer writes this second copy of the live-view picture (up to
   4 times a second, read by nothing) and the boot no longer links it. Test-queue `AU26B-FRAMECH0`.
+- **`tc100_rtsp` defaults (AU-09):** the nine validated switches (`RTSP_ALSA_DIRECT`, `RTSP_AUDIO_HPF`, `_AGC`,
+  `_DUCK`, `RTSP_ABR`, `RTSP_MD_ENC`, `RTSP_REC_AAC`, `RTSP_NIGHTSTYLE`, `RTSP_LOWLIGHT_FPS`) are on in the server
+  itself unless set to `0`, instead of only through `rtsp-launch.sh` (a start by hand ran without them); the
+  launcher passes `0` where `daynight.conf` turns the night set or the low-light rate off. Same behaviour with the
+  shipped launcher and settings; `rtsp.env` `=0` still turns each off (a value such as `off` or empty now means on).
+  Test-queue `AU09-RTSP-DEFAULTS`.
 
 ### Changed
 - **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
