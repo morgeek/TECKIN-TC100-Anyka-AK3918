@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APPLETS = set((ROOT / 'tests/fixtures/busybox-6.6-applets.txt').read_text().split())
 RUNTIME = ['scripts', 'controlscripts', 'www/cgi-bin', 'v3/linux66-sd', 'bin/setconf', 'v3/autorun-linux66.sh',
            'v3/install/install66.sh', 'v3/install/update66.sh', 'v3/install/inventory.sh', 'v3/install/hwcheck.sh',
-           'v3/install/restore-stock.sh']
+           'v3/install/restore-stock.sh', 'v3/install/flash-lock.sh']
 
 
 def runtime_files():
