@@ -188,6 +188,25 @@ The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audi
   ONVIF `GetSnapshotUri` work as before; `ls /tmp/frame_ch0.jpg` finds nothing.
 - **Pass:** all pictures as before.
 
+### AU09-RTSP-DEFAULTS The nine validated `tc100_rtsp` switches are the defaults of the C (`[fix-1203]`, AU-09) — `to test`
+- **What:** `RTSP_ALSA_DIRECT`, `RTSP_AUDIO_HPF`, `RTSP_AUDIO_AGC`, `RTSP_AUDIO_DUCK`, `RTSP_ABR`, `RTSP_MD_ENC`,
+  `RTSP_REC_AAC`, `RTSP_NIGHTSTYLE` and `RTSP_LOWLIGHT_FPS` were on only because `rtsp-launch.sh` exported them as 1
+  (the C took only `1`, its comments said "off by default"); a start by hand or by `v3/dev/try-rtsp.sh` ran without
+  them. `src/tc100rtsp/tc100_rtsp.c` now takes each as on unless its value starts with `0`; `rtsp-launch.sh` exports
+  nothing for them, except `RTSP_NIGHTSTYLE=0` / `RTSP_LOWLIGHT_FPS=0` when `daynight.conf` has `NIGHT_STYLE=0` /
+  `LOWLIGHT_FPS=0`; `rtsp.env` (read after) still turns each off with `=0`. Same result with the shipped launcher and
+  settings. Host tests: `tests/test_rtsp_launch_run.py` (the launcher run for real), `tests/test_rc28_defaults.py`,
+  `tests/test_tc100rtsp.py`.
+- **Switch:** `=0` in `/mnt/config/rtsp.env` for each, as before. A value other than `0...` now means on (`RTSP_ABR=off`
+  or an empty `RTSP_ABR=` used to mean off: use `0`).
+- **Test:** after the update, `cat /proc/$(pidof tc100_rtsp)/environ | tr '\0' '\n' | grep RTSP_` shows none of the
+  nine (with no `rtsp.env`); the log has the same start lines as before: `audio: processing: high-pass on, gate and
+  level on, muted while the speaker plays on`, `motion from the encoder frame sizes: on`, `low light: 10 fps ...`,
+  no `arecord` process, a new SD recording plays its sound in the browser (AAC), at night `ISP: night parameter set`.
+  Then `NIGHT_STYLE=0` in Settings -> Day / night: at the next switch no `night parameter set` line. Then
+  `RTSP_ABR=0` in `rtsp.env` and a restart: no ABR step in the log when a client lags.
+- **Pass:** the same behaviour as 3.2.x with the shipped settings, each switch still turns its feature off.
+
 ## Acceptance of the 3.0.2 final (`[recette]`)
 
 ### RECETTE-BENCH Acceptance bench: the scriptable checks of the readiness, one command per camera (`[recette]`) — `testing` (safe runs passed on both cameras on 3.2.1, 29/11; the run with the password, MQTT and `--disruptive --wifi` on 3.2.x is left)

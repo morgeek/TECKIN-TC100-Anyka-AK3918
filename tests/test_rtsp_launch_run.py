@@ -146,6 +146,60 @@ class LauncherRun(unittest.TestCase):
         self.l.rtspserver(s0={'mainres': '720'})
         self.assertEqual(self.size(self.l.run()[1]), ('1280', '720'))
 
+    # ---- AU-09: the validated defaults live in tc100_rtsp (on unless the variable starts with 0) -------------------
+    NINE = ('RTSP_ALSA_DIRECT', 'RTSP_AUDIO_HPF', 'RTSP_AUDIO_AGC', 'RTSP_AUDIO_DUCK', 'RTSP_ABR', 'RTSP_MD_ENC',
+            'RTSP_REC_AAC', 'RTSP_NIGHTSTYLE', 'RTSP_LOWLIGHT_FPS')
+
+    @staticmethod
+    def c_on(env, var):
+        """what tc100_rtsp does with the variable: !(e && e[0] == '0')"""
+        v = env.get(var)
+        return not (v is not None and v[:1] == '0')
+
+    def effective(self, env):
+        return {v: self.c_on(env, v) for v in self.NINE}
+
+    def test_shipped_config_all_nine_on_none_exported(self):
+        """the shipped launcher with no daynight.conf and no rtsp.env: nothing to export, all nine on in the server
+        (as before, when the launcher exported them as 1)"""
+        self.l.rtspserver(s0={'codec': '2'})
+        _, env = self.l.run()
+        for v in self.NINE:
+            self.assertNotIn(v, env)
+        self.assertEqual(set(k for k, on in self.effective(env).items() if not on), set())
+        self.assertEqual(env.get('RTSP_AUDIO_AEC'), '0')                   # still opt-in, exported as before
+
+    def test_shipped_dist_files_same_result(self):
+        """config/boot.conf.dist as installed (there is no daynight.conf or rtsp.env until someone saves one): the
+        same nine on"""
+        self.l.conf('boot.conf', (ROOT / 'config/boot.conf.dist').read_text())
+        self.l.rtspserver(s0={'codec': '2'})
+        _, env = self.l.run()
+        self.assertEqual(set(k for k, on in self.effective(env).items() if not on), set())
+
+    def test_daynight_zero_turns_night_style_and_low_light_off(self):
+        self.l.rtspserver(s0={'codec': '2'})
+        for text, off in (('NIGHT_STYLE=0\n', {'RTSP_NIGHTSTYLE'}), ('LOWLIGHT_FPS=0\n', {'RTSP_LOWLIGHT_FPS'}),
+                          ('NIGHT_STYLE=0\nLOWLIGHT_FPS=0\n', {'RTSP_NIGHTSTYLE', 'RTSP_LOWLIGHT_FPS'}),
+                          ('NIGHT_STYLE=1\nLOWLIGHT_FPS=1\n', set()), ('NIGHT_STYLE=2\n', set()),
+                          ('NIGHT_STYLE=0\nNIGHT_STYLE=1\n', set())):                   # last line wins
+            self.l.conf('daynight.conf', text)
+            _, env = self.l.run()
+            self.assertEqual(set(k for k, on in self.effective(env).items() if not on), off, repr(text))
+            for v in off:
+                self.assertEqual(env[v], '0')
+
+    def test_rtsp_env_zero_still_turns_each_off(self):
+        self.l.rtspserver(s0={'codec': '2'})
+        for v in self.NINE:
+            self.l.conf('rtsp.env', '%s=0\n' % v)
+            _, env = self.l.run()
+            self.assertEqual(set(k for k, on in self.effective(env).items() if not on), {v}, v)
+        # read after daynight.conf, as before: rtsp.env has the last word
+        self.l.conf('daynight.conf', 'NIGHT_STYLE=0\n')
+        self.l.conf('rtsp.env', 'RTSP_NIGHTSTYLE=1\n')
+        self.assertTrue(self.effective(self.l.run()[1])['RTSP_NIGHTSTYLE'])
+
     def test_arguments_from_rtspserver_conf(self):
         """the harness reads the real launcher: codec, bit rate and port of rtspserver.conf reach the server"""
         self.l.rtspserver(s0={'codec': '0', 'bps': '2000'}, top={'PORT': '8554'})

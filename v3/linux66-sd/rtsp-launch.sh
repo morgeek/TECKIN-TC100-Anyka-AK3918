@@ -96,10 +96,11 @@ if [ -f $CONF ]; then
   case "$1" in 1) RTSP_VBR_CONFIG=1 ;; esac
   case "$2" in 1|2) RTSP_SMART_CONFIG=$2 ;; esac
 fi
-# the night parameter set is on unless switched off (rc15: R14-02 passed, the stock firmware always uses it)
-[ "$(dnc NIGHT_STYLE)" = 0 ] || export RTSP_NIGHTSTYLE=1
-# 10 fps in low light by day: on unless switched off (rc15: R12-02 passed, the stock firmware does it)
-[ "$(dnc LOWLIGHT_FPS)" = 0 ] || export RTSP_LOWLIGHT_FPS=1
+# the night parameter set (rc15: R14-02 passed, the stock firmware always uses it) and 10 fps in low light by day
+# (rc15: R12-02 passed, the stock firmware does it) are on in tc100_rtsp itself unless their variable is 0 (AU-09: the
+# default lives in the C); daynight.conf NIGHT_STYLE=0 / LOWLIGHT_FPS=0 turn them off here
+if [ "$(dnc NIGHT_STYLE)" = 0 ]; then export RTSP_NIGHTSTYLE=0; fi
+if [ "$(dnc LOWLIGHT_FPS)" = 0 ]; then export RTSP_LOWLIGHT_FPS=0; fi
 # ... at 10 fps unless daynight.conf LOWLIGHT_FPS_VALUE says 15 or 20 (tc100_rtsp scales the exposure limit with it; [tz-lowlight])
 case "$(dnc LOWLIGHT_FPS_VALUE)" in 15|20) export RTSP_LOWLIGHT_FPS_VALUE=$(dnc LOWLIGHT_FPS_VALUE) ;; esac
 # boot.conf: RTSP_SUBSTREAM (640x360 second stream on /video1, /ch1, /sub; 0 = off) and RTSP_AUDIO (G.711 track).
@@ -130,12 +131,10 @@ fi
 TC100_NET_ALLOW="$(sh -c '. /mnt/scripts/common_functions.sh; netacl_allow_list' 2>/dev/null)"; export TC100_NET_ALLOW
 # RTSP_PACING_US is gone (removed 2026-11-24, audit; tc100_rtsp ignores it in rtsp.env): at HZ=100 without high
 # resolution timers the pacing slept at least 10 ms in the main loop after each UDP packet (rc27 tester, R2).
-# on by default since the next RC (owner, 2026-11-05), each turned off by "=0" in /mnt/config/rtsp.env (read below):
-# the microphone read by tc100_rtsp itself (no arecord), its processing (high-pass, gate and level, muted while the
-# speaker plays), the automatic bit rate, the motion from the encoder frame sizes, and AAC sound in the SD recordings
-export RTSP_ALSA_DIRECT="${RTSP_ALSA_DIRECT:-1}" RTSP_AUDIO_HPF="${RTSP_AUDIO_HPF:-1}" RTSP_AUDIO_AGC="${RTSP_AUDIO_AGC:-1}" \
-  RTSP_AUDIO_DUCK="${RTSP_AUDIO_DUCK:-1}" RTSP_ABR="${RTSP_ABR:-1}" RTSP_MD_ENC="${RTSP_MD_ENC:-1}" \
-  RTSP_REC_AAC="${RTSP_REC_AAC:-1}"
+# on by default since 2026-11-05 (owner), the default of tc100_rtsp itself since AU-09 (nothing to export here), each
+# turned off by "=0" in /mnt/config/rtsp.env (read below): RTSP_ALSA_DIRECT (the microphone read by tc100_rtsp, no
+# arecord), RTSP_AUDIO_HPF / _AGC / _DUCK (high-pass, gate and level, muted while the speaker plays), RTSP_ABR (the
+# automatic bit rate), RTSP_MD_ENC (the motion from the encoder frame sizes), RTSP_REC_AAC (AAC sound in the SD recordings)
 # RTSP_AUDIO_AEC (single key: /mnt/config/rtsp.env; off by default until measured on the camera, test-queue AEC-01): 1 = two-way
 # audio is played by tc100_rtsp itself and the echo of the speaker is removed from the microphone (aec.c). Companions, also
 # in rtsp.env: RTSP_AUDIO_AEC_RATIO (speaker clock / microphone clock, "625/624" or ppm), RTSP_AUDIO_AEC_DELAY (ms),
