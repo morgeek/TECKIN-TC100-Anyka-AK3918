@@ -21,6 +21,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   of a `tc100-mqttd` that has already exited, and `mqtt-bridge.sh publish` (and the other modes that leave when MQTT
   is off) checks `MQTT_ENABLE` before the broker search (`ping homeassistant`, `hassio`, `home-assistant`, the
   gateway). Unchanged with MQTT on. Test-queue `AU21-MQTT-OFF`.
+- **`/tmp/frame_ch0.jpg` (AU-26 b):** `tc100_rtsp` no longer writes this second copy of the live-view picture (up to
+  4 times a second, read by nothing) and the boot no longer links it. Test-queue `AU26B-FRAMECH0`.
 
 ### Changed
 - **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
