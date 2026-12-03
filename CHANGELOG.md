@@ -31,6 +31,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   through the controls the firmware already uses. Report in `tc100-3/gpio-check.txt`. Test-queue `HW-TS100-GPIO`;
   `tests/test_gpio_check.py`.
 
+### Fixed
+- **SD install and restore to stock protected like the web update (AU-06):** `install66.sh` and `restore-stock.sh`
+  hold the flash-write lock `/tmp/update66.running` (`v3/install/flash-lock.sh`, released on every exit), so the web
+  restart and shutdown, the reset button, the scheduled reboot and a web update refuse while they write; both stop
+  the same services as `update66.sh` first (housekeeper and `web-guard` included). **SD format (AU-11):**
+  `sd-format.sh` refuses a card holding `tc100-3/backup/` or `flash-stock.bin` (the way back to stock) and a card
+  that is not mounted. Test-queue `INSTALL-LOCK`; `tests/test_install_lock.py`.
+
 ## [3.2.3-rc2] - 2026-11-30
 
 The TS100 of issue #18 streams from the SD trial after the GPIO 49 pulse and the stock sensor tuning file

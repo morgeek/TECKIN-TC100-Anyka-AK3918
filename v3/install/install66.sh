@@ -14,6 +14,8 @@
 # The way back at every step: rename tc100test/c66.img.installed to c66.img on the card, and the camera starts from
 # the card again. U-Boot, its environment, "boot" and "mac" are never written here.
 # Progress: tc100-3/install66.log on the card and /tmp/install66.status (one line, for the web page).
+# While it runs it holds the flash-write lock /tmp/update66.running (v3/install/flash-lock.sh): the web restart and
+# shutdown, the reset button, the scheduled reboot and a web update refuse until it ends (released on every exit).
 C=/mnt/sd
 K=$C/tc100-3
 LOG=$K/install66.log
@@ -27,6 +29,7 @@ fail() { say "FAILED: $*"; exit 1; }
 md5() { md5sum < "$1" | cut -d' ' -f1; }
 want_md5() { cut -d' ' -f1 "$1.md5" 2>/dev/null; }
 . "${INSTALL66_LIB:-$V/install}/imgcheck.sh"
+. "${INSTALL66_LIB:-$V/install}/flash-lock.sh"
 has_part() { for d in /sys/class/mtd/mtd[0-9]*; do case $d in *ro) continue;; esac; [ "$(cat $d/name)" = "$1" ] && return 0; done; return 1; }
 
 # a vendor image made off the camera (tc100-3/vendor.sqfs + .md5 and the marker vendor.sqfs.prebuilt): used when
@@ -74,6 +77,11 @@ esac
 
 mkdir -p "$K/backup"
 r=$(check) || fail "$r"
+# AU-06: the flash-write lock, before anything is built, stopped or written; released on every exit (EXIT trap; replaced
+# below by restore_guards, which releases it too). INT / TERM end the run through the same trap.
+flash_lock_take || fail "another flash write is under way (web update, SD install or restore to stock): nothing written"
+trap flash_lock_release EXIT
+trap 'exit 1' INT TERM
 say "install to flash: start ($(cat /mnt/VERSION 2>/dev/null))"
 
 # the vendor partition image, built on the card (not in RAM): holds only this camera's sensor tuning (isp.conf, ~12 KB
@@ -106,7 +114,10 @@ case "$free" in ''|*[!0-9]*) ;; *) [ "$free" -ge "$need" ] || fail "the SD card 
 
 # stop what reads the card or the flash heavily while writing (the polled SPI flash is slow, about a minute per MiB)
 # and what takes the most memory (the camera restarts at the end): the same list as the web update. With only the
-# first two stopped, a camera in trial mode restarted in the middle of writing the stack (2026-10-29).
+# first two stopped, a camera in trial mode restarted in the middle of writing the stack (2026-10-29). The housekeeper and
+# web-guard first, as update66.sh does (AU-06): they restart services, and net-guard, one of their jobs, may reboot.
+sh /mnt/scripts/housekeeper.sh stop >/dev/null 2>&1
+for p in $(ps 2>/dev/null | awk '/web-guard\.sh run/ && !/awk/ { print $1 }'); do kill "$p" 2>/dev/null; done
 # halt, not stop, for the services whose stop is a setting (REC_LOCAL=0, mdenabled=0, daynight=3, kept for good: after the
 # rc29 update both cameras came back without automatic day / night and the .24 without its recording)
 for s in recording motion-detection auto-night-detection; do sh /mnt/controlscripts/$s halt >/dev/null 2>&1; done
@@ -117,11 +128,13 @@ killall tc100_rtsp tc100-onvifd 2>/dev/null
 # (restore_guards, EXIT trap))
 CROND_WAS=$(pidof crond)
 GUARDS_OFF=1
-# a failed install (fail(), any exit but the final restart) puts them back, best effort
+# a failed install (fail(), any exit but the final restart) puts them back, best effort; every exit releases the lock
 restore_guards() {
-	[ -n "$GUARDS_OFF" ] && [ -z "$INSTALL_DONE" ] || return 0
-	[ -n "$CROND_WAS" ] && crond -c /mnt/config/cron/crontabs </dev/null >/dev/null 2>&1
-	sh /mnt/controlscripts/button-actions start >/dev/null 2>&1
+	if [ -n "$GUARDS_OFF" ] && [ -z "$INSTALL_DONE" ]; then
+		[ -n "$CROND_WAS" ] && crond -c /mnt/config/cron/crontabs </dev/null >/dev/null 2>&1
+		sh /mnt/controlscripts/button-actions start >/dev/null 2>&1
+	fi
+	flash_lock_release
 }
 trap restore_guards EXIT
 killall crond 2>/dev/null
@@ -144,6 +157,7 @@ if [ -z "$INSTALL66_FORCE_PART_BACKUP" ] && ! sh $V/linux66-sd/cfg-persist saved
 fi
 
 w() {	# partition file
+	flash_lock_touch
 	say "writing $1 ($(wc -c < "$2") bytes)..."
 	# the md5 PUBLISHED with the image (file.md5, checked against the file by check() above), not one computed from
 	# the file itself (that comparison could never fail); vendor.sqfs.md5 is made above, from the image just built
@@ -170,6 +184,7 @@ fi
 
 # the card kernel is renamed (= the next start is from the flash) only once every partition reads back as written: a
 # second, independent read of each (written to the card: a stack image would not fit the RAM disk) against its published md5 (flashw already did one), else the card keeps starting the camera
+flash_lock_touch
 for _p in vendor:$K/vendor.sqfs stack:$K/stack.sqfs kernel:$C/tc100test/c66.img initrd:$C/tc100test/c66rd.gz; do
 	_f=${_p#*:}; _sz=$(wc -c < "$_f")
 	_got=$(sh $FLASHW -r "${_p%%:*}" "$K/rb66.bin" >/dev/null 2>&1 && head -c "$_sz" "$K/rb66.bin" | md5sum | cut -d' ' -f1); rm -f "$K/rb66.bin"

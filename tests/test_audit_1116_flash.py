@@ -97,7 +97,7 @@ class RebootGuards(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
     def test_update_scripts_stop_crond_and_the_button_watcher(self):
-        for f in ('v3/install/update66.sh', 'v3/install/install66.sh'):
+        for f in ('v3/install/update66.sh', 'v3/install/install66.sh', 'v3/install/restore-stock.sh'):
             s = text(f)
             self.assertIn('killall crond', s, f)
             self.assertIn('controlscripts/button-actions stop', s, f)
