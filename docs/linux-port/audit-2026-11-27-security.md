@@ -1,5 +1,14 @@
 # Security and robustness audit, 2026-11-27 (3.0.2-rc8)
 
+**Status on 2026-12-03 (3.2.2 on `main`; checked by the audit of that day).** Done since this review: SEC-1 (kernel
+v6.6.163, `.github/ci-pins.sh`), SEC-2 (Mbed TLS 3.6.7) and SEC-3 (Buildroot 2025.02.20), SEC-4 (Ed25519-signed update
+packages, `src/sigcheck`, `UPDATE_REQUIRE_SIG`), SEC-5 (libFuzzer harnesses in `tests/fuzz/` for httpfront, httpsd,
+mDNS, MQTT, ONVIF, RTSP and WHEP), SEC-9 (SBOM and CVE report in the kernel workflow). Partly done: SEC-6 (HTTPS on by
+default since 3.2.2; RTSP Digest and the telnet rescue door unchanged), SEC-7 (onvifd, mdnsd, whep, logfwd and httpsd
+drop root behind `PRIVDROP`; httpfront, mqttd, tc100_rtsp and supervisord still run as root). Open: SEC-8, SEC-10 (the
+GitHub setting is the owner's), SEC-11. New findings of 2026-12-03 on `tc100-httpsd` (AU-02, AU-03, AU-04, AU-15):
+`docs/linux-port/a-faire-implementeur.md` on branch `DEV`. The table below is kept as written on 2026-11-27.
+
 Read-only review written for the owner's decision on a major upgrade (3.1 or 4.0). Nothing in the firmware changes
 with this document; `SECURITY.md` at the root of the repository is added with it.
 
