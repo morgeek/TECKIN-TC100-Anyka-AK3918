@@ -48,6 +48,9 @@ if [ ! -s /lib/firmware/anyka/isp.conf ]; then
   # the file also carries the sensor's register init list: without it the sensor is found but never started
   [ -s /lib/firmware/anyka/isp.conf ] || echo "rtsp-launch: no sensor tuning file (isp.conf): the sensor cannot be started, no picture (put the camera's isp_f23_mipi_2lane.conf in config/ on the card)" > /dev/console
 fi
+# value of a key of daynight.conf (last line wins). Defined before its first use (NIGHT_720P below): a call before the
+# definition fails in ash and the test is always false (AU-05: NIGHT_720P=1 never gave 720p at night).
+dnc() { sed -n "s/^$1=//p" /mnt/config/daynight.conf 2>/dev/null | tail -n 1; }
 # Frame rate (Settings -> Streams & audio, rtspserver.conf [0] fps): one rate for both streams (they share the capture
 # loop). Only 10, 12, 15, 20 and 25 are passed as -f; anything else (the 16 of older config files, an empty value)
 # leaves tc100_rtsp at its default of 15.
@@ -93,7 +96,6 @@ if [ -f $CONF ]; then
   case "$1" in 1) RTSP_VBR_CONFIG=1 ;; esac
   case "$2" in 1|2) RTSP_SMART_CONFIG=$2 ;; esac
 fi
-dnc() { sed -n "s/^$1=//p" /mnt/config/daynight.conf 2>/dev/null | tail -n 1; }
 # the night parameter set is on unless switched off (rc15: R14-02 passed, the stock firmware always uses it)
 [ "$(dnc NIGHT_STYLE)" = 0 ] || export RTSP_NIGHTSTYLE=1
 # 10 fps in low light by day: on unless switched off (rc15: R12-02 passed, the stock firmware does it)
