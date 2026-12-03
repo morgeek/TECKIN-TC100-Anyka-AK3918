@@ -52,6 +52,74 @@ class HttpsdCTests(unittest.TestCase):
         self.assertIn('HTTPSD_MAX_HS', src)
 
 
+class HttpsdAudit1203Tests(unittest.TestCase):
+    """[httpsd-1203] AU-02, AU-03, AU-04, AU-15 of the audit of 2026-12-03 (the C unit suite above runs the helpers;
+    tests/httpsd_interop.py runs the real binary in whep-interop)"""
+
+    def test_daemon_uses_the_fixed_helpers(self):
+        src = read('src/httpsd/tc100_httpsd.c')
+        # AU-02: per-address share below the slots, header deadline from the first byte, own idle connection reclaimed
+        self.assertIn('per_ip >= httpsd_per_ip_max(G.max_conns)', src)
+        self.assertNotIn('HTTPSD_PER_IP', src + read('src/httpsd/httpsd_http.h'))
+        self.assertIn('httpsd_hdr_timeout(c->ibuf_len, c->t_idle, c->t_hdr, now)', src)
+        self.assertIn('if (c->ibuf_len == 0) c->t_hdr = now;', src)
+        self.assertIn('send_http_err(c, 408, "Request Timeout")', src)
+        self.assertIn('idle_slot_of(ip)', src)
+        # AU-03: monotonic lockout clock (time(NULL) moves with an NTP step)
+        self.assertNotIn('time(NULL)', src)
+        self.assertEqual(src.count('now / 1000ULL'), 2)
+        # AU-15
+        self.assertIn('send_http_err(c, 411, "Length Required")', src)
+
+    def _client_addr(self, env, *args):
+        src = read('www/cgi-bin/func.cgi')
+        a = src.index('_tc100_dotted_quad() {')
+        b = src.index('export REMOTE_ADDR\nfi\n', a) + len('export REMOTE_ADDR\nfi\n')
+        code = src[a:b] + 'printf "%s|%s" "$REMOTE_ADDR" "$*"\n'
+        base = {k: v for k, v in os.environ.items() if k not in ('REMOTE_ADDR', 'HTTP_X_FORWARDED_FOR')}
+        r = subprocess.run(SH + ['-c', code, 'sh'] + list(args), capture_output=True, text=True, env=dict(base, **env))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def test_cgi_client_address_from_httpsd_only(self):
+        # AU-04: busybox httpd (1.37 httpd.c) passes every request header to the CGIs as HTTP_<NAME>; REMOTE_ADDR is
+        # the TCP peer, 127.0.0.1 for every HTTPS client (httpsd -> httpfront -> httpd)
+        lo = {'REMOTE_ADDR': '127.0.0.1'}
+        self.assertEqual(self._client_addr(dict(lo, HTTP_X_FORWARDED_FOR='192.168.1.50'), 'a', 'b c'), '192.168.1.50|a b c')
+        self.assertEqual(self._client_addr(dict(lo, HTTP_X_FORWARDED_FOR='10.0.0.255')), '10.0.0.255|')
+        # from any other peer the header is the client's own claim: ignored
+        self.assertEqual(self._client_addr({'REMOTE_ADDR': '192.168.1.9', 'HTTP_X_FORWARDED_FOR': '192.168.1.50'}),
+                         '192.168.1.9|')
+        self.assertEqual(self._client_addr({'HTTP_X_FORWARDED_FOR': '192.168.1.50'}), '|')
+        # only a plain dotted quad
+        for bad in ('', '1.2.3', '1.2.3.4.5', '1.2.3.4.', '.1.2.3.4', '1..2.3', '256.1.1.1', '1.2.3.1000',
+                    '1.2.3.4, 5.6.7.8', '1.2.3.4 ', '*.*.*.*', '$(id).1.1.1', 'fe80::1', '1.2.3.-4'):
+            self.assertEqual(self._client_addr(dict(lo, HTTP_X_FORWARDED_FOR=bad), 'x'), '127.0.0.1|x', bad)
+
+    def test_func_cgi_client_address_runs_before_its_users(self):
+        src = read('www/cgi-bin/func.cgi')
+        fix = src.index('REMOTE_ADDR=$HTTP_X_FORWARDED_FOR')
+        self.assertLess(fix, src.index('rate_limit_check() {'))
+        self.assertIn('. /mnt/www/cgi-bin/func.cgi', read('www/cgi-bin/action.cgi'))
+
+    @unittest.skipUnless(shutil.which('cc') or shutil.which('gcc'), 'needs a C compiler')
+    def test_httpfront_no_perip_for_loopback(self):
+        # AU-04: every HTTPS client reaches httpfront from 127.0.0.1: PERIP must not apply to it (MAXKIDS still does)
+        src = read('src/httpfront/httpfront.c')
+        a = src.index('static int perip_full(')
+        fn = src[a:src.index('\n}\n', a) + 3]
+        self.assertIn('if (slot < 0 || perip_full(ip, same))', src)
+        prog = ('#include <stdio.h>\ntypedef unsigned int u32;\n#define PERIP 8\n' + fn +
+                'int main(void){printf("%d%d%d%d%d", perip_full(0x7f000001u, 8), perip_full(0x7f000001u, 15),'
+                ' perip_full(0xc0a80132u, 7), perip_full(0xc0a80132u, 8), perip_full(0x0a000001u, 9));return 0;}\n')
+        with tempfile.TemporaryDirectory() as td:
+            c = Path(td) / 'p.c'
+            c.write_text(prog)
+            cc = shutil.which('cc') or shutil.which('gcc')
+            subprocess.run([cc, '-Wall', '-Werror', '-o', str(Path(td) / 'p'), str(c)], check=True)
+            self.assertEqual(subprocess.run([str(Path(td) / 'p')], capture_output=True, text=True).stdout, '00011')
+
+
 class HttpsdPackagingAndWiringTests(unittest.TestCase):
     def test_buildroot_and_stack_wiring(self):
         self.assertIn('package/tc100-httpsd/Config.in', read('v3/buildroot/Config.in'))
