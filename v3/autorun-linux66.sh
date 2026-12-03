@@ -361,7 +361,6 @@ mkdir -p /tmp/www
 set -- /mnt/www/*
 [ -e "$1" ] && ln -sfn "$@" /tmp/www/
 ln -sfn /tmp/currentpic.cache.jpg /tmp/www/ch0.jpg
-ln -sfn /tmp/stream.jpg /tmp/frame_ch0.jpg
 
 bt step_6
 # 6. Start Web Server on port 80, with the camera password (root + config/user.pwd, like 2.x)

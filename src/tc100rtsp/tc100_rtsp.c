@@ -5195,7 +5195,6 @@ int main(int argc, char **argv)
 
 						if (d_str) {
 							wfile("/tmp/stream.jpg", jp, n);
-							wfile("/tmp/frame_ch0.jpg", jp, n);
 							t_str = tn;
 						}
 						if (want_thumb) rec_thumb(jp, n, ts_us);
