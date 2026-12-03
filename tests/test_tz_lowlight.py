@@ -244,7 +244,7 @@ class LowLightFps(unittest.TestCase):
                 lr.conf('daynight.conf', 'LOWLIGHT_FPS=1\n' + ('LOWLIGHT_FPS_VALUE=%s\n' % stored if stored else ''))
                 env = lr.run()[1]
                 self.assertEqual(env.get('RTSP_LOWLIGHT_FPS_VALUE'), want, stored)
-                self.assertEqual(env.get('RTSP_LOWLIGHT_FPS'), '1', stored)
+                self.assertIsNone(env.get('RTSP_LOWLIGHT_FPS'), stored)          # on: the default of tc100_rtsp (AU-09)
             finally:
                 lr.close()
 
