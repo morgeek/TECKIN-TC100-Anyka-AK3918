@@ -11,6 +11,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`NIGHT_720P=1` never gave 720p at night (AU-05):** `rtsp-launch.sh` called `dnc()` before defining it, so the test
   was always false and the server restarted at each switch in 1080p. `tests/test_rtsp_launch_run.py` now runs the
   whole launcher in a sandbox. Test-queue `AU05-NIGHT720`.
+- **Sound detection, alarm tone (AU-14):** during a long loud sound the alarm re-published `alarm/state ON` (a
+  synchronous `mqtt-bridge.sh`) and re-sent its notification at every turn; now only on the off -> on change, the
+  end time moving with the sound (C supervisor and shell fallback). The alarm notification has a cooldown of its own
+  (`notify.sh` fifth argument `alarm`), so the sound notification just before it no longer hides it. Test-queue
+  `AU14-ALARM`.
 
 ### Changed
 - **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
