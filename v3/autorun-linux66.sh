@@ -438,8 +438,9 @@ bt step_9b
 [ -e /sys/class/net/wlan0 ] || { sh /mnt/scripts/wifi-recover.sh run </dev/null >/dev/null 2>&1 & }
 
 bt step_10
-# 10. MQTT Bridge (it does nothing unless MQTT_ENABLE=1 in config/mqtt.conf)
-if [ "$SAFE" = 0 ] && [ -f $CS/mqtt-bridge ]; then
+# 10. MQTT Bridge: only when MQTT_ENABLE=1 in config/mqtt.conf (its one switch, scripts/service-switch.sh). Switched off
+#     (the default) the daemon exits at once; starting it anyway cost ~3 s here (AU-21). Settings -> MQTT starts it.
+if [ "$SAFE" = 0 ] && [ -f $CS/mqtt-bridge ] && svc_on mqtt-bridge; then
   sh $CS/mqtt-bridge start </dev/null >/dev/null 2>&1
   echo "[tc100-v3] MQTT bridge service launched" > /dev/console
 fi
