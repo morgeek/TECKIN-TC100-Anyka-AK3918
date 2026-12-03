@@ -36,7 +36,7 @@ class KernelPatch(unittest.TestCase):
         self.assertIn('+module_param(main_scale, bool, 0444);', p)
         # the README counts the patches of the series in words
         n = len(list((ROOT / 'patches/kernel-6.6/series').glob('0*.patch')))
-        words = {24: 'Twenty-four', 25: 'Twenty-five', 26: 'Twenty-six', 27: 'Twenty-seven', 28: 'Twenty-eight'}
+        words = {24: 'Twenty-four', 25: 'Twenty-five', 26: 'Twenty-six', 27: 'Twenty-seven', 28: 'Twenty-eight', 29: 'Twenty-nine', 30: 'Thirty'}
         self.assertIn('%s patches' % words.get(n, str(n)), text('patches/kernel-6.6/series/README.md'))
 
 

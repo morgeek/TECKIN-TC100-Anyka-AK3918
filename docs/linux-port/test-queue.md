@@ -37,7 +37,7 @@ without a recorded result or an owner's decision.
 6. **The other `to test` entries** (each says what it needs): AUDIT-1116-UPDATE, -INSTALL, -WIFI, B2B3-CONF, R1-MDENC,
    POLISH-01, ENC-01, ENC-02, IDLE-MIC-01, RTSP-UDP-NB, and the owner's list of 2026-11-10 near the end.
 7. **Branch `DEV`, SD card first (owner, 01/12: everything is tried from the SD card):** W1-PRIVFILL, ISP-PAUSE,
-   WIFI-RESCUE-F2, I2C-RESET, FLASH-F6 (its partition writes only with the owner's agreement).
+   WIFI-RESCUE-F2, I2C-RESET, AMPDU-DEFAULT, FLASH-F6 (its partition writes only with the owner's agreement).
 8. **The owner, on GitHub or as a decision:** UP32-SBOM (read `cve-report.md` of a `main` run), CI-PIN (two runs of one
    commit give the same SHA-256), and the signature policy: both cameras run with `UPDATE_REQUIRE_SIG=1` and the key
    `b0b2065e` (shipped in `v3/install/update-keys/`), `config/boot.conf.dist` still says `0`.
@@ -1043,6 +1043,33 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      times): each fails, `dmesg` shows the warning (rate-limited); then the sensor still answers: the picture goes on,
      a day/night switch works (ISP writes over I2C), `stream-cycles` of the bench 20/20.
 - **Pass:** step 1 without any warning; step 2 picture and sensor control unaffected after the timeouts.
+
+### AMPDU-DEFAULT — Wi-Fi TX aggregation off from the kernel's start (`[ampdu-default]`, kernel patch 0029, branch `DEV`) — to test (SD kernel)
+
+- **What:** audit 2026-12-03 AU-08. `ampdu_tx=0` is the validated value since 2026-11-14 (WIFI-STALL-01: TX
+  BlockAck sessions stalled the link for up to 5 s) and `WIFI_AMPDU_TX=0` the `boot.conf` default, but patch 0023 kept
+  `Y` in the C code: the first association could open a session before `autorun` wrote 0 and forced a `wpa_cli
+  reassociate` (a few seconds without network), and the initramfs rescue mode ran with `Y`. Patch 0029 changes only
+  the default (`N`); the parameter stays 0644. `v3/autorun-linux66.sh` now writes it only when `boot.conf` differs
+  from the kernel: `WIFI_AMPDU_TX=1` writes 1 (no reassociation: no session was open, sessions start at the next QoS
+  data frame); a kernel without 0029 (default `Y`) still gets 0 and the reassociation as before. Compiled by CI and by
+  `local-ci.sh kernel` only, never run. One kernel change at a time: not in the same boot test as VI-GPHYS.
+- **Switch / way back:** `WIFI_AMPDU_TX=1` in `/mnt/config/boot.conf` (then a reboot), or live `echo 1 >
+  /sys/module/rtl8xxxu/parameters/ampdu_tx`; or boot the previous CI kernel from the SD card (`Y` by default, which
+  this `autorun` still sets to 0).
+- **Test (SD kernel in RAM, nothing written to the flash; the user space of the same `DEV` build):**
+  1. Boot the SD kernel of the `[ampdu-default]` run; check `/proc/cmdline`; `cat
+     /sys/module/rtl8xxxu/parameters/ampdu_tx` = `N`; `dmesg` / console without `Wi-Fi TX aggregation off`;
+     `cat .../ba_tx_start .../ba_tx_oper` = `0 0` (no session, so no reassociation by `autorun`).
+  2. 30 min of stream with a client (VLC or Frigate), with `sh wifi-stall-watch.sh 1800 > /tmp/stall.txt &`
+     (`scripts/wifi-stall-watch.sh` copied to the camera): `ba_tx_start` stays 0, no second with `tx` at 0 while the
+     stream runs, the camera reachable all along.
+  3. `WIFI_AMPDU_TX=1` in `boot.conf`, reboot: console `Wi-Fi TX aggregation on (WIFI_AMPDU_TX=1)`, `ampdu_tx` = `Y`,
+     `ba_tx_start` / `ba_tx_oper` grow once the stream runs, without a reassociation. Set it back to 0, reboot: `N`.
+  4. Rescue mode: nothing to provoke (it never writes the parameter, so it has the kernel value of step 1); read
+     `cat .../ampdu_tx` = `N` only if a camera is in rescue mode for another reason.
+- **Pass:** `N` from boot without a write or a reassociation; no BlockAck session and no stall in 30 min;
+  `WIFI_AMPDU_TX=1` turns sessions on again.
 
 ### HW-COMPAT — compatibility report and guided check of the TC100 family (`[hw-compat]`) — to test
 
