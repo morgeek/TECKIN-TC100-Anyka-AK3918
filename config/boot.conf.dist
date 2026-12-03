@@ -189,8 +189,9 @@ WIFI_QUALITY=1
 WIFI_COUNTRY=
 # Wi-Fi TX aggregation (A-MPDU / BlockAck sessions of the camera, rtl8xxxu.ampdu_tx). 0 = off (default since 2026-11-14,
 # owner's decision): the cure for the 2-5 s stalls seen on the .11 (0 stalls in 8 min instead of 1-2 a minute); the stream
-# does not need the extra throughput. 1 = on (the kernel's own default). Read at boot (one reassociation if a session was
-# already open); to try it live: scripts/wifi-try.sh ampdu_tx=1 600.
+# does not need the extra throughput. 1 = on. The kernel starts with it off (patch 0029, also in the rescue mode); read at
+# boot, written only when it differs (a kernel without 0029: 0, one reassociation if a session was already open); to try
+# it live: scripts/wifi-try.sh ampdu_tx=1 600.
 WIFI_AMPDU_TX=0
 # IR-cut filter: its current position (day / night) is pulsed again every IRCUT_REASSERT_MIN minutes (default 30, 0 = off).
 # The coil latches; a filter found out of place (2026-11-14, the .11: magenta picture by day, unstable white balance)

@@ -75,6 +75,10 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   écrit 0 après une éventuelle association, puis force `wpa_cli reassociate` (quelques secondes sans réseau). Et le
   mode secours de l'initramfs tourne avec la valeur qui provoque des coupures de 1 à 5 s. Correction : `false` par
   défaut dans `0023`, et `autorun` n'écrit `1` que si `WIFI_AMPDU_TX=1`. Effort S, `DEV`, noyau SD. Vérifié.
+  **Corrigé sur `DEV` le 03/12 (nouveau patch `0029`, pour pouvoir le retirer seul ; `0023` inchangé), à tester sur
+  carte SD (`test-queue.md` AMPDU-DEFAULT).** `autorun` n'écrit plus que si `boot.conf` diffère du noyau : `1` pour
+  `WIFI_AMPDU_TX=1` (sans réassociation : aucune session n'était ouverte), `0` pour un noyau sans `0029` (retour
+  arrière). Rien à faire dans `S39tc100-linux66` ni `initrd-rescue` : ils ont désormais la valeur du noyau.
 - [ ] **AU-09. Les vrais défauts de neuf réglages de `tc100_rtsp` ne sont que dans `rtsp-launch.sh` (règle de la
   source unique).** Le lanceur met à 1 `RTSP_ALSA_DIRECT`, `RTSP_AUDIO_HPF`, `RTSP_AUDIO_AGC`, `RTSP_AUDIO_DUCK`,
   `RTSP_ABR`, `RTSP_MD_ENC`, `RTSP_REC_AAC`, `RTSP_NIGHTSTYLE` et `RTSP_LOWLIGHT_FPS` (lignes 92-94, 128-130) ; le C ne

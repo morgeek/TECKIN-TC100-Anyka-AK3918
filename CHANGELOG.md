@@ -37,6 +37,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   no longer logs `request irq set isp pause fail`; `ak39_vi.pause_wait=1` brings the old wait back (ISP-PAUSE).
 - **Kernel patch 0028 (branch `DEV`):** the I2C controller is re-initialised after a transfer timeout, before the next
   message (audit 2026-11-16); `i2c_ak39.reset_on_timeout=0` turns it off (I2C-RESET).
+- **Kernel patch 0029 (branch `DEV`):** Wi-Fi TX aggregation (`rtl8xxxu.ampdu_tx`) is off from the kernel's start, the
+  validated value since 2026-11-14, so the first association and the initramfs rescue mode no longer open the TX
+  BlockAck sessions that stalled the link; the boot no longer writes 0 and reassociates. `WIFI_AMPDU_TX=1` in
+  `boot.conf` turns it on (audit 2026-12-03 AU-08; AMPDU-DEFAULT).
 
 ### Added
 - **`tc100-pcm` (flash item F4, branch `DEV`):** one small musl program (`src/pcm`) does what the scripts use of `aplay`,
