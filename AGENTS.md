@@ -22,8 +22,9 @@ hardware facts, test loop), then `docs/known-issues.md`.
 - Commit identity: author and committer are always `morgeek <morgeek@users.noreply.github.com>` (set `git config
   user.name morgeek` and `user.email morgeek@users.noreply.github.com` in every clone, cloud sessions included); never
   another name or address (the history was rewritten to this single author on 2026-11-30).
-- Commit trailers (required): `Co-Authored-By: <model> <noreply@anthropic.com>` and the `Claude-Session:` URL; push to `main`.
-  A stop hook refuses to end a session with uncommitted changes.
+- Commit trailers (required): `Co-Authored-By: <model> <noreply@anthropic.com>` and the `Claude-Session:` URL, merge commits
+  included; push to the branch the work belongs to (`main` or `DEV`, see "Where things are"). A stop hook refuses to
+  end a session with uncommitted changes.
 
 ## Maximum control from Linux without ever touching U-Boot
 - **Never touch U-Boot or its environment (`boot`, `env`, `saveenv`, `bootargs`).** There is no serial console attached in
@@ -66,8 +67,19 @@ hardware facts, test loop), then `docs/known-issues.md`.
   the tester can find the build of an entry.
 
 ## Where things are
-- `main` is the only active branch (3.2.1+, kernel 6.6.163, Buildroot base, PRIVDROP, signed updates, `tc100-httpsd` on
-  by default). The former `3.0`, `upgrade-3.2`, `upgrade-3.2.1`, and `2.x` branches have been retired; historical releases
+- Two active branches since 2026-12-01:
+  - `main` = the released line (3.2.x: kernel 6.6.163, Buildroot base, PRIVDROP, signed updates, `tc100-httpsd` on by
+    default). It takes fixes for the installed cameras, test notes, docs and issue replies. Releases are cut from `v3*`
+    tags.
+  - `DEV` = the next release (`VERSION` `3.3.0-dev*`): the flash layout F6, the F2-F4 image savings, new kernel patches
+    (0027 onwards) and anything that changes the flash table or the update path. GitHub CI and the kernel build run on
+    it (artifacts only, no release). Its changes are tried from the SD card first (owner, 2026-12-01); a partition write
+    still needs the owner's agreement for each one. Its test-queue entries say "branch `DEV`".
+  - Where a change goes: a fix that an installed camera needs, or that does not depend on DEV, goes on `main`, then
+    `main` is merged into `DEV` (subject `[dev-merge] Merge main into DEV (...)`, never a rebase: both are pushed). Do not
+    cherry-pick DEV work onto `main` and do not merge `DEV` into `main`: the owner decides when it goes, after its
+    camera tests have passed.
+  The former `3.0`, `upgrade-3.2`, `upgrade-3.2.1`, and `2.x` branches have been retired; historical releases
   remain accessible via tags. Do not bring removed 2.x files (vendor kernel 3.4, lighttpd, `libtc100fix`, `src/flash`,
   `autorun.sh`) back. Shared scripts still carry `[ -f /tmp/linux66 ]` branches from the time both lived here: the 3.0 side
   is the one that matters.
