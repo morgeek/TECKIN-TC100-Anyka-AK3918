@@ -26,6 +26,7 @@ class BackendHandler(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     seen_proto = None
     seen_xff = None
+    seen_names = []
 
     def log_message(self, fmt, *args):
         pass
@@ -33,6 +34,7 @@ class BackendHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         BackendHandler.seen_proto = self.headers.get('X-Forwarded-Proto')
         BackendHandler.seen_xff = self.headers.get('X-Forwarded-For')
+        BackendHandler.seen_names = list(self.headers.keys())
         if self.path == '/index.html':
             body = b'<h1>TC100</h1>'
             self.send_response(200)
@@ -205,6 +207,105 @@ class HttpsdInteropTests(unittest.TestCase):
                 st4, _, body4 = read_http_response(s2)
                 self.assertEqual(st4, 200)
                 self.assertEqual(body4, b'<h1>TC100</h1>')
+
+    # [httpsd-1203] the audit fixes against the real binary (default -m 6: 3 connections per address)
+    def _ctx(self):
+        ctx = ssl.create_default_context(cafile=str(self.tmp / 'https-cert.pem'))
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        return ctx
+
+    def _tls(self, ctx):
+        raw = socket.create_connection(('127.0.0.1', self.tls_port), timeout=5)
+        return ctx.wrap_socket(raw, server_hostname='camtest.local')
+
+    def test_chunked_request_gets_411(self):
+        # AU-15: a chunked body was lost (read as a new request); now 411 and close
+        with self._tls(self._ctx()) as s:
+            s.sendall(b'POST /cgi-bin/echo.cgi HTTP/1.1\r\nHost: camtest\r\nTransfer-Encoding: chunked\r\n\r\n'
+                      b'5\r\nhello\r\n0\r\n\r\n')
+            st, hdrs, _ = read_http_response(s)
+            self.assertEqual(st, 411)
+            self.assertEqual(hdrs.get('connection'), 'close')
+
+    def test_forwarded_spellings_do_not_reach_backend(self):
+        # AU-04: busybox httpd maps "X_Forwarded-For" to HTTP_X_FORWARDED_FOR as well: stripped, only ours is left
+        with self._tls(self._ctx()) as s:
+            s.sendall(b'GET /index.html HTTP/1.1\r\nHost: camtest\r\nX_Forwarded-For: 6.6.6.6\r\n'
+                      b'x-forwarded-for: 7.7.7.7\r\nConnection: close\r\n\r\n')
+            st, _, _ = read_http_response(s)
+            self.assertEqual(st, 200)
+        names = [n.lower().replace('_', '-') for n in BackendHandler.seen_names]
+        self.assertEqual(names.count('x-forwarded-for'), 1, BackendHandler.seen_names)
+        self.assertEqual(BackendHandler.seen_xff, '127.0.0.1')
+
+    def test_slow_headers_time_out_and_share_per_address(self):
+        # AU-02: one address holds at most 3 of the 6 slots; a request whose headers trickle in is answered 408 about
+        # 10 s after its first byte, whatever it keeps sending
+        ctx = self._ctx()
+        held = [self._tls(ctx) for _ in range(3)]
+        try:
+            for h in held:
+                h.sendall(b'G')
+            time.sleep(0.5)
+            with self.assertRaises((ssl.SSLError, OSError)):
+                extra = self._tls(ctx)
+                extra.settimeout(3)
+                extra.sendall(b'GET /index.html HTTP/1.1\r\nHost: camtest\r\n\r\n')
+                if not extra.recv(1):
+                    raise OSError('closed')
+            t0 = time.time()
+            trickle = held[0]
+            trickle.settimeout(1.0)
+            got = b''
+            while time.time() - t0 < 16 and b'\r\n\r\n' not in got:
+                try:
+                    trickle.sendall(b'X')
+                except OSError:
+                    break
+                try:
+                    chunk = trickle.recv(4096)
+                    if not chunk:
+                        break
+                    got += chunk
+                except (socket.timeout, TimeoutError):
+                    pass
+            elapsed = time.time() - t0
+            self.assertTrue(got.startswith(b'HTTP/1.1 408 '), got)
+            self.assertLess(elapsed, 13.0)
+            self.assertGreater(elapsed, 8.0)
+        finally:
+            for h in held:
+                try:
+                    h.close()
+                except OSError:
+                    pass
+        time.sleep(0.5)
+        with self._tls(ctx) as s:
+            s.sendall(b'GET /index.html HTTP/1.1\r\nHost: camtest\r\nConnection: close\r\n\r\n')
+            self.assertEqual(read_http_response(s)[0], 200)
+
+    def test_idle_keepalive_of_same_address_makes_room(self):
+        # AU-02: a browser at its share with idle keep-alive connections still gets a new one (its oldest idle one goes)
+        ctx = self._ctx()
+        idle = [self._tls(ctx) for _ in range(3)]
+        try:
+            time.sleep(0.5)
+            with self._tls(ctx) as s:
+                s.sendall(b'GET /index.html HTTP/1.1\r\nHost: camtest\r\nConnection: close\r\n\r\n')
+                st, _, body = read_http_response(s)
+                self.assertEqual((st, body), (200, b'<h1>TC100</h1>'))
+            idle[0].settimeout(2)
+            try:
+                closed = idle[0].recv(1) == b''
+            except (ssl.SSLError, OSError):
+                closed = True
+            self.assertTrue(closed, 'the oldest idle connection was not the one closed')
+        finally:
+            for h in idle:
+                try:
+                    h.close()
+                except OSError:
+                    pass
 
 
 if __name__ == '__main__':

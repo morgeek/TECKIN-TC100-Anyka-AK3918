@@ -878,6 +878,51 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   decision. A step that differs → a `ts100` profile for that function only, chosen only on a TS100 (never a change of
   `tc100-f23-rtl8188fu`), and the TC100 control run again.
 
+### HTTPSD-1203 — HTTPS front: slow requests, lockout rotation, chunked bodies, client address of the CGIs (`[httpsd-1203]`, audit 2026-12-03 AU-02, -03, -04, -15) — to test (one camera, `main`)
+
+- **What:**
+  - AU-02, `src/httpsd/tc100_httpsd.c`: a request whose headers are not complete 10 s after their first byte is
+    answered `408` and closed (absolute, not renewed by each read; before, a partly received request never expired
+    and one LAN host sending 1 byte on 4 connections blocked HTTPS for good). One address holds at most half the
+    slots (`HTTPS_MAX_CONNS` 4 by default -> 2 per address, 8 -> 4; it was all of them); a new connection beyond
+    that share closes the oldest *idle* keep-alive connection of the same address (nothing received, nothing
+    buffered), otherwise it is refused as before. The 30 s idle keep-alive limit is unchanged.
+  - AU-03, `src/httpsd/httpsd_http.h`: the 401 lockout (`WEB_LOCKOUT=1`) never evicts a locked address; when all 64
+    entries are locked, addresses outside the table are refused for 5 min (the rule of httpfront `lock_note`); the
+    windows run on `CLOCK_MONOTONIC` (an NTP step no longer moves them). Before, 65 rotating addresses guessed
+    without limit.
+  - AU-15: a request with `Transfer-Encoding: chunked` gets `411 Length Required` and close (its body was dropped and
+    read as a new request: 400, the upload lost without a message). Browsers send `Content-Length`.
+  - AU-04: over HTTPS the CGIs saw `REMOTE_ADDR=127.0.0.1` for every client (shared rate limits of `func.cgi`, the
+    3-per-300 s reboot limit, `audit.log` `ip=127.0.0.1`). busybox httpd 1.37 passes every request header to the CGIs
+    as `HTTP_<NAME>` (checked in the Buildroot source, `networking/httpd.c`), so `www/cgi-bin/func.cgi` now takes
+    `HTTP_X_FORWARDED_FOR` as `REMOTE_ADDR` only when the TCP peer is `127.0.0.1` and the value is a dotted quad;
+    httpsd strips every spelling of the client's own `X-Forwarded-For` that busybox would map to that variable
+    (`X_Forwarded-For`...) and adds the real peer. httpfront no longer applies `PERIP` (8) to 127/8 (`MAXKIDS` 16 still
+    bounds it).
+- **Switch off:** `HTTPS=0` in `boot.conf` (Services page: HTTPS) turns the whole proxy off; no separate switch for
+  the fixes. The CGI part only acts on requests from 127.0.0.1 that carry the header (plain HTTP on port 80 from the
+  LAN is unchanged).
+- **Test (one camera, after the update):**
+  1. The web UI over `https://<camera>/` in Chrome and Safari/Firefox: every page, the live view, a settings save, a
+     firmware-page upload of a small file (or `curl -k -F`); devtools Network shows no failed request.
+  2. From a LAN host: `for i in 1 2 3; do (printf 'G'; sleep 30) | openssl s_client -quiet -connect <camera>:443 & done`;
+     within ~11 s each gets `HTTP/1.1 408 Request Timeout`; the 3rd one is refused at once with `HTTPS_MAX_CONNS=4`
+     (share 2); meanwhile the web UI over HTTPS from **another** host still loads.
+  3. `curl -k -H 'Transfer-Encoding: chunked' --data-binary @/etc/hostname https://<camera>/cgi-bin/action.cgi` ->
+     `411`.
+  4. A reboot from the web UI over HTTPS: `/tmp/log/audit.log` and the reboot reason say the browser's LAN address,
+     not `127.0.0.1`; `curl -k -H 'X-Forwarded-For: 1.2.3.4'` / `-H 'X_Forwarded-For: 1.2.3.4'` over HTTPS still log
+     the real address; over plain HTTP the header is ignored.
+  5. With `WEB_LOCKOUT=1`, 10 wrong logins over HTTPS from one address -> its HTTPS connections are refused for 5 min;
+     the right password from another address works.
+- **Pass:** 1-5 as described, `/tmp/logs/https-server.log` without new errors, CPU and PSS of `tc100-httpsd` as
+  before (~0.2 % / ~1 MB). Host tests: `src/httpsd/httpsd_test.c` (via `tests/test_httpsd.py`), `tests/test_httpsd.py`
+  `HttpsdAudit1203Tests`, `tests/httpsd_interop.py` (real binary: 408 after ~10 s with a trickling client, 4th
+  connection of one address refused, idle connection reclaimed, 411, forwarded spellings stripped).
+- **Not changed:** a slow request *body* (Content-Length announced, sent slowly) is still bounded only by the 30 s
+  inactivity limit and the per-address share.
+
 ### FAILCOUNT Failure totals of the video server over a day: STAT, /tmp file, memory-hourly.csv (`[failcount]`) — `to test` (both cameras, 24 h or more)
 
 - **What:** measurement only, no behaviour change. `src/tc100rtsp/tc100_rtsp.c` counts since the process start
