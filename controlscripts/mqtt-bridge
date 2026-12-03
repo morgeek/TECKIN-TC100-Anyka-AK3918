@@ -34,6 +34,15 @@ bridge_impl()
   ) && echo c || echo shell
 }
 
+# 0 while process $1 runs: it exists and is not a zombie (state Z or X in /proc/PID/stat, after the ") ")
+bridge_child_alive()
+{
+  { read -r _mb_st < "/proc/$1/stat"; } 2>/dev/null || return 1
+  _mb_st="${_mb_st##*) }"
+  case "$_mb_st" in ''|Z*|X*) return 1 ;; esac
+  return 0
+}
+
 status()
 {
   pid="$(cat "$PIDFILE" 2>/dev/null)"
@@ -60,9 +69,14 @@ start()
     # its own pid file; PIDFILE takes that pid when it comes, so stop and the watchdog act on the daemon (tester,
     # 2026-11-04: stop left the daemon running, a second one came up with the same client id).
     ( exec "$BB" nohup "$BIN" </dev/null >/dev/null 2>&1 ) &
-    echo "$!" > "$PIDFILE"
+    _mb_bg=$!
+    echo "$_mb_bg" > "$PIDFILE"
+    # up to 3 s for its pid file, but not after it has exited (MQTT_ENABLE=0: it exits before writing one, AU-21).
+    # An exited child stays a zombie until this shell waits for it (kill -0 still succeeds): read its state.
     _mb_n=0
-    while [ "$_mb_n" -lt 30 ] && [ ! -s "$MQTTD_PIDFILE" ]; do sleep 0.1 2>/dev/null || sleep 1; _mb_n=$((_mb_n + 1)); done
+    while [ "$_mb_n" -lt 30 ] && [ ! -s "$MQTTD_PIDFILE" ] && bridge_child_alive "$_mb_bg"; do
+      sleep 0.1 2>/dev/null || sleep 1; _mb_n=$((_mb_n + 1))
+    done
     _mb_pid="$(cat "$MQTTD_PIDFILE" 2>/dev/null)"
     case "$_mb_pid" in ''|*[!0-9]*) ;; *) echo "$_mb_pid" > "$PIDFILE" ;; esac
     echo "MQTT bridge started (tc100-mqttd)"

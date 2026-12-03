@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -162,7 +163,8 @@ class MqttBridgeControlStopsTheDaemon(unittest.TestCase):
             for f in ('bb', 'daemon'):
                 (d / f).chmod(0o755)
             code = ('status() { return 1; }\nbridge_impl() { echo c; }\nbridge_enabled_in_config() { return 1; }\n'
-                    f'get_busybox_bin() {{ echo {d}/bb; }}\n' + start +
+                    f'get_busybox_bin() {{ echo {d}/bb; }}\n' + function('controlscripts/mqtt-bridge', 'bridge_child_alive') +
+                    '\n' + start +
                     f'\nexport OUT={d}/out; PIDFILE={d}/pid; MQTTD_PIDFILE={d}/mqttd.pid; BIN={d}/daemon\n'
                     'start >/dev/null\n')
             r = sh(code)
@@ -172,6 +174,44 @@ class MqttBridgeControlStopsTheDaemon(unittest.TestCase):
             subprocess.run(['kill', pid])
         finally:
             shutil.rmtree(d, ignore_errors=True)
+
+    def test_start_does_not_wait_for_a_daemon_that_exited(self):
+        """AU-21: with MQTT_ENABLE=0 tc100-mqttd exits before writing its pid file; start waited the whole 30 x 0.1 s
+        for it (3 s of the boot). It stops waiting once the started process is gone (a zombie counts as gone); a
+        daemon that runs and writes its pid file late is still waited for."""
+        start = function('controlscripts/mqtt-bridge', 'start')
+        alive = function('controlscripts/mqtt-bridge', 'bridge_child_alive')
+        self.assertIn('bridge_child_alive "$_mb_bg"', start)
+        d = Path(tempfile.mkdtemp())
+        try:
+            (d / 'bb').write_text('#!/bin/sh\n[ "$1" = nohup ] && shift\nexec "$@"\n')
+            (d / 'gone').write_text('#!/bin/sh\nexit 0\n')                    # "MQTT bridge disabled in config"
+            (d / 'late').write_text('#!/bin/sh\nsleep 1\necho $$ > "$MQTTD_PIDFILE"\nexec sleep 30\n')
+            for f in ('bb', 'gone', 'late'):
+                (d / f).chmod(0o755)
+            for name, lo, hi in (('gone', 0.0, 1.5), ('late', 0.9, 2.9)):
+                code = ('status() { return 1; }\nbridge_impl() { echo c; }\nbridge_enabled_in_config() { return 1; }\n'
+                        f'get_busybox_bin() {{ echo {d}/bb; }}\n' + alive + '\n' + start +
+                        f'\nexport MQTTD_PIDFILE={d}/{name}.mqttd.pid; PIDFILE={d}/{name}.pid; BIN={d}/{name}\n'
+                        'start >/dev/null\n')
+                t0 = time.monotonic()
+                r = sh(code)
+                took = time.monotonic() - t0
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertTrue(lo <= took < hi, '%s: start took %.2f s' % (name, took))
+                if name == 'late':
+                    pid = (d / 'late.pid').read_text().strip()
+                    self.assertEqual(pid, (d / 'late.mqttd.pid').read_text().strip())
+                    subprocess.run(['kill', pid])
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_child_alive_reads_the_process_state(self):
+        alive = function('controlscripts/mqtt-bridge', 'bridge_child_alive')
+        r = sh(alive + '\nsleep 5 & p=$!\nbridge_child_alive $p && echo run\nkill $p; sleep 0.3\n'
+               'bridge_child_alive $p || echo zombie\nwait $p\nbridge_child_alive $p || echo gone\n'
+               'bridge_child_alive 999999999 || echo none\n')
+        self.assertEqual(r.stdout.split(), ['run', 'zombie', 'gone', 'none'], r.stderr)
 
     def test_stop_kills_every_daemon(self):
         stop = function('controlscripts/mqtt-bridge', 'stop')
