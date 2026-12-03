@@ -160,6 +160,24 @@ The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audi
   once each. `ps` during the tone: no `mqtt-bridge.sh publish alarm/state` every 2 s.
 - **Pass:** one ON / one OFF per tone, both notifications received, nothing repeated during the tone.
 
+### AU21-MQTT-OFF No MQTT work at boot or per event when MQTT is off (`[fix-1203]`, AU-21 MQTT part, AU-22) — `to test`
+- **What:** (AU-21) step 10 of `v3/autorun-linux66.sh` starts `controlscripts/mqtt-bridge` only when `svc_on
+  mqtt-bridge` (`mqtt.conf MQTT_ENABLE`, default 0); and `mqtt-bridge start` stops waiting for the pid file of
+  `tc100-mqttd` as soon as the started process has exited (it waited 30 x 0.1 s, ~3 s of the boot with MQTT off).
+  (AU-22) `scripts/mqtt-bridge.sh publish` (motion, sound, day / night, tamper, restart events) and the other modes
+  that leave when MQTT is off (`snapshot-event`, `discovery`, `startup`, `health-cycle`, `run`) look at `MQTT_ENABLE`
+  before the broker search (up to four `ping` and their DNS queries per event). With MQTT on nothing changes.
+  Host tests: `tests/test_fix_1203.py`, `tests/test_audit_fixes.py` (`MqttBridgeControlStopsTheDaemon`).
+- **Switch:** none (MQTT on behaves as before; turning MQTT on in Settings -> MQTT starts the bridge at once, as
+  before, and at every boot after).
+- **Test:** (1) MQTT off (the default): in `/tmp/boot-trace.txt` the gap from `step_10` to `step_11` is well under
+  a second (it was ~3 s); `ps` shows no `tc100-mqttd`; walk in front of the camera with motion detection on:
+  no `ping` process and no DNS query for `homeassistant` from the camera (router log or `tcpdump` port 53 on the
+  LAN). (2) MQTT on, `MQTT_BRIDGE_IMPL=c`: after a reboot `tc100-mqttd` runs, `/var/run/mqtt-bridge.pid` holds its
+  pid, Home Assistant sees the camera online, a motion event arrives as before. (3) Settings -> MQTT, Enabled off
+  then on: the bridge stops, then starts.
+- **Pass:** the three parts.
+
 ## Acceptance of the 3.0.2 final (`[recette]`)
 
 ### RECETTE-BENCH Acceptance bench: the scriptable checks of the readiness, one command per camera (`[recette]`) — `testing` (safe runs passed on both cameras on 3.2.1, 29/11; the run with the password, MQTT and `--disruptive --wifi` on 3.2.x is left)

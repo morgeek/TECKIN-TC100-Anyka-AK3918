@@ -16,6 +16,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   end time moving with the sound (C supervisor and shell fallback). The alarm notification has a cooldown of its own
   (`notify.sh` fifth argument `alarm`), so the sound notification just before it no longer hides it. Test-queue
   `AU14-ALARM`.
+- **MQTT off (the default) cost ~3 s of boot and pings at every event (AU-21, AU-22):** the boot starts the MQTT
+  bridge only when `MQTT_ENABLE=1` (its service switch), `mqtt-bridge start` no longer waits 3 s for the pid file
+  of a `tc100-mqttd` that has already exited, and `mqtt-bridge.sh publish` (and the other modes that leave when MQTT
+  is off) checks `MQTT_ENABLE` before the broker search (`ping homeassistant`, `hassio`, `home-assistant`, the
+  gateway). Unchanged with MQTT on. Test-queue `AU21-MQTT-OFF`.
 
 ### Changed
 - **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
