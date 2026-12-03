@@ -1,6 +1,6 @@
 """Fixes of the audit of 2026-12-03 (`[fix-1203]`, items AU-xx of docs/linux-port/a-faire-implementeur.md on DEV) that
 have no test file of their own: AU-21 (the boot does not start the MQTT bridge when MQTT is off), AU-22 (no broker
-search for an event when MQTT is off)."""
+search for an event when MQTT is off), AU-26 b (no /tmp/frame_ch0.jpg)."""
 from pathlib import Path
 import os
 import re
@@ -117,6 +117,21 @@ class MqttPublishNoBrokerSearchWhenOff(unittest.TestCase):
         for mode in ('command_mode', 'print_config_mode'):
             self.assertRegex(shfunc(self.MB, mode), r'\n  load_config\n', mode)
         self.assertLess(s.index('[ "${1:-}" = enabled ]'), s.index('for host in "homeassistant"'))
+
+
+class NoFrameCh0Picture(unittest.TestCase):
+    """AU-26 (b): tc100_rtsp wrote /tmp/frame_ch0.jpg next to /tmp/stream.jpg (up to 4 times a second, replacing the
+    link the boot made to stream.jpg) and nothing in the firmware read it. Both are gone; nothing may read it again
+    without bringing one of them back."""
+
+    def test_nothing_writes_links_or_reads_it(self):
+        r = subprocess.run(['git', 'grep', '-l', 'frame_ch0', '--', 'src', 'www', 'scripts', 'controlscripts', 'v3',
+                            'config', 'docs/api.md'], cwd=ROOT, capture_output=True, text=True)
+        self.assertIn(r.returncode, (0, 1), r.stderr)
+        self.assertEqual(r.stdout.split(), [])
+
+    def test_stream_jpg_still_written(self):
+        self.assertIn('wfile("/tmp/stream.jpg", jp, n);', text('src/tc100rtsp/tc100_rtsp.c'))
 
 
 if __name__ == '__main__':
