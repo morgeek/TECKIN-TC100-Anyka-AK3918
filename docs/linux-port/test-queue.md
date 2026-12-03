@@ -125,7 +125,7 @@ Rules that apply to every entry:
 ### UP32-SBOM SBOM and CVE report in every build (`[up-sbom]`) — `CI only` (nothing on the camera)
 - **What / notes:** [upgrade-3.2/sbom.md](upgrade-3.2/sbom.md). `sbom.cdx.json`, `sbom.md`, `cve-report.md/.json` in the
   `tc100-3-release` artifact; the CVE step is non-blocking, its NVD data cached per ISO week.
-- **Check (owner, GitHub):** open `cve-report.md` of the latest `upgrade-3.2` run and read the kernel line and the
+- **Check (owner, GitHub):** open `cve-report.md` of the latest `main` run (the `upgrade-3.2` branch is retired) and read the kernel line and the
   Buildroot package findings.
 - **Switch:** none on the camera (build step only; the CVE step never fails the build, the SBOM step only warns).
 - **Pass:** both files present in the artifact, the kernel listed as 6.6.163, no unexplained critical finding.
@@ -237,8 +237,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 
 ### AUDIT-1116-USB Anyka USB host: unlink of the active URB, locked `endpoint_disable`, ep0 dispatch (`[usb0003]`, kernel patch 0024) — `to test` (the bench part only: steps that need the Mac + UART, unbind / bind, closed without a test (owner's decision 2026-11-27))
 - **What:** `0024-usb-host-anyka-give-an-unlinked-active-URB-back-at-o.patch`, on top of 0003/0013/0021/0022. The
-  transfer paths (enqueue, interrupt handler, `done`) are not changed. Built by the local kernel CI only, never run on
-  a camera.
+  transfer paths (enqueue, interrupt handler, `done`) are not changed. **Shipped since v3.0.2-rc1** (3.2.1, 3.2.2, 3.2.3-rc1/rc2), on by default: both cameras run it from the flash. It was flashed
+  without the SD-first step this entry asked for (found by the audit of 2026-12-03); the benches of 2026-11-28 and 2026-11-30
+  ran on it. What is left is the camera check below, not a first run.
   1. `urb_dequeue`: the transfer in progress is stopped and its URB given back at once, whatever its age. Before, a
      packet started less than 20 ms earlier was left to the next interrupt of its endpoint. For a bulk IN packet that
      interrupt never comes when the adapter has nothing to send, and `usb_kill_urb()` slept for good. `rtl8xxxu_stop`
@@ -300,7 +301,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   the next process. Patch 0025 sets `IRQ_DISABLE_UNLAZY` on the line: disarmed = masked at the controller, nothing is
   noted. The line is a level (no latch, no acknowledge in the controller; the end status 0x8018 stays set until user
   space clears it), so an end that is still pending fires at the next unmask: no interrupt is lost. The `irq_armed`
-  accounting of AUDIT-1116-KERNEL is unchanged (the patch only adds lines). Compiled by CI only, never run.
+  accounting of AUDIT-1116-KERNEL is unchanged (the patch only adds lines). **Shipped since v3.0.2-rc1** (3.2.1, 3.2.2, 3.2.3-rc1/rc2), on by default: both cameras run it from the flash. It was flashed
+  without the SD-first step this entry asked for (found by the audit of 2026-12-03); the benches of 2026-11-28 and 2026-11-30
+  ran on it. What is left is the camera check below, not a first run.
 - **Switch:** `echo 0 > /sys/module/ak39_venc/parameters/irq_unlazy` (0644, read at every wait) restores the lazy
   disable; `echo 1` turns the fix back on (a note taken while it was 0 can still be replayed once). Or boot the
   previous CI kernel from the SD card. SD kernel first, do not flash before it passes; one kernel change at a time
@@ -1694,12 +1697,12 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 
 These are the current owner-confirmed work items. The detailed switch-by-switch procedures stay in their existing entries.
 
-1. **RTSP and recording qualification:** run the sender-thread multi-client and mixed TCP/UDP procedure in R16 below;
+1. **RTSP and recording qualification:** run the sender-thread multi-client and mixed TCP/UDP procedure of R16 (now in `test-queue-archive.md`);
    also record to the SD card while RTSP is active, play the resulting file, test browser push-to-talk (UI-13), and
    confirm end-to-end talk through go2rtc, Frigate or Home Assistant. Record the camera, current build, transports,
    frame rates, `dropped`, memory, recording playback and both talk results. No flash write is part of this check.
 2. **RTSP parameter schema:** the VBR/Smart pilot catalog and its focused consistency check are in the repository;
-   run the camera save/reload and preservation check in R12-07. Extending the catalog beyond these two modes remains
+   run the camera save/reload and preservation check of R12-07 (now in `test-queue-archive.md`). Extending the catalog beyond these two modes remains
    separate work.
 3. **WHEP:** run the missing-key default, explicit `WHEP=0`, browser fallback, latency, one/two-viewer and resource
    checks in the WHEP entry below. No flash write is part of this check.
