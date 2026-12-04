@@ -1079,7 +1079,46 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   oldest idle one; a second address gets in on a full table by taking an idle connection of the first; trickled
   headers on every slot refuse the second address, then 408 after ~10 s; 411; forwarded spellings stripped).
 - **Not changed:** a slow request *body* (Content-Length announced, sent slowly) is still bounded only by the 30 s
-  inactivity limit and the per-address share.
+  inactivity limit and the per-address share (done in `HTTPSD-1204`).
+
+### HTTPSD-1204 — HTTPS front: less resident RAM per connection, deadline for a slow request body (`[httpsd-1204]`, AU-24, AU-19 b) — to test (one camera, `main`)
+
+- **What:**
+  - AU-24, `src/httpsd/tc100_httpsd.c`, `httpsd_http.h`: a connection slot was ~59 KB and the `memset` of the whole
+    slot at every accept made all of it resident. Now the three buffers are last in `struct conn`, accept zeroes only
+    the fields above them (~1 KB), and a closed slot gives the whole pages of its buffers back to the kernel
+    (`madvise(MADV_DONTNEED)`, they read as zero when touched again), so an idle slot holds no buffer page. Sizes:
+    `ibuf` 17 -> 16 KiB (only 16 KiB was ever read into it), `obuf` 20 -> 16 KiB (response headers stay limited to
+    16 KiB; a body piece is now one full 16 KiB TLS record instead of 16 + 4 KiB), `txbuf` 20.5 -> 17 KiB (largest
+    rewritten request header + 160-byte tail, a body piece + chunk framing; compile-time asserts). Host build
+    (x86_64): `sizeof(struct conn)` 59936 -> 51240 bytes, zeroed at accept 59936 -> 1064. Behaviour unchanged except
+    that a backend response header near 16 KiB with more than ~860 bare-LF lines now gets 502 (before ~4400; real
+    CGI headers are a few lines).
+  - AU-19 (b): a request body announced by `Content-Length` must arrive within 10 s + 1 s per 32 KiB, counted from the
+    end of the headers (absolute, not renewed by each read): 408 and close otherwise, the backend connection is
+    closed first (the CGI sees a short body). 12 MiB (update.cgi `MAX_BYTES`): 394 s, i.e. an average of 32 KiB/s;
+    a firmware package at 200 KB/s takes ~63 s. The 30 s inactivity limit is unchanged.
+  - Not done: a smaller Mbed TLS output buffer (16 KiB in + 16 KiB out per connection, heap). `MBEDTLS_SSL_OUT_CONTENT_LEN`
+    is compile-time in the shared Buildroot `mbedtls` package (also used by `tc100-whep`, DTLS); the run-time
+    options (max_fragment_length, record_size_limit) are asked by the client, which browsers do not do, and
+    record_size_limit is TLS 1.3 only in Mbed TLS 3.6.
+- **Switch off:** `HTTPS=0` in `boot.conf` (the whole proxy); no separate switch.
+- **Test (one camera, after the update):**
+  1. Before and after the update, with the web UI open over HTTPS on two browsers for 5 min (live view, settings
+     pages): `grep -E 'VmRSS|RssAnon' /proc/$(pidof tc100-httpsd)/status` and `Pss` from
+     `/proc/$(pidof tc100-httpsd)/smaps_rollup`; then close the browsers, wait 35 s, read them again.
+  2. A firmware upload over HTTPS from the web UI (Firmware page, a real 3.2.x package of ~10-12 MB) over Wi-Fi:
+     accepted and staged as over HTTP, no 408; the time it took.
+  3. From a LAN host: `(printf 'POST /cgi-bin/action.cgi HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n\r\n';
+     while sleep 1; do printf y; done) | openssl s_client -quiet -connect <camera>:443` -> `HTTP/1.1 408 Request
+     Timeout` after ~10 s, then the connection closes.
+  4. The checks of `HTTPSD-1203` 1 (every page, live view, settings save) still pass.
+- **Pass:** 1: RSS/PSS after the update lower than before at the same load, and lower again after the browsers are
+  closed (the freed slots' buffers given back); 2 and 3 as described, 4 unchanged; `/tmp/logs/https-server.log`
+  without new errors, CPU of `tc100-httpsd` as before. Host tests: `src/httpsd/httpsd_test.c`
+  (`test_body_deadline_and_buffers`), `tests/test_httpsd.py` (`test_1204_resident_buffers_and_body_deadline`),
+  `tests/httpsd_interop.py` (`test_large_post_echo_keepalive`: 300 KB both ways twice on one keep-alive connection;
+  `test_slow_body_cut_with_408`: 408 after ~10 s).
 
 ### FAILCOUNT Failure totals of the video server over a day: STAT, /tmp file, memory-hourly.csv (`[failcount]`) — `to test` (both cameras, 24 h or more)
 
