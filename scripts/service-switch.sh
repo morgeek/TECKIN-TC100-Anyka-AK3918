@@ -4,7 +4,7 @@
 # the status lines all read or write that key; config/autostart/<service> is not used for these services (an old
 # file there is ignored). Services that are not listed here keep the autostart file as their switch.
 #   svc_switch NAME        -> 0 and SW_FILE SW_KEY SW_DEF set when NAME has a key; 1 otherwise
-#   svc_on NAME            -> 0 when the key says on (missing key: SW_DEF)
+#   svc_on NAME            -> 0 when the key says on (missing key: SW_DEF; SW_BC=1: boot.conf keys from $BC_<KEY>)
 #   svc_set NAME 0|1       -> writes the key (appended when missing)
 # SW_CONF_DIR changes /mnt/config (tests).
 
@@ -45,7 +45,15 @@ svc_kv()
 svc_on()
 {
   svc_switch "$1" || return 1
-  svc_kv "$SW_FILE" "$SW_KEY" "$SW_DEF" var
+  # SW_BC=1 (set by v3/autorun-linux66.sh once it has parsed boot.conf into BC_<KEY>): a boot.conf key comes from that
+  # variable, without reading the file again; every other caller reads the file
+  if [ "${SW_BC:-0}" = 1 ] && [ "$SW_FILE" = "${SW_CONF_DIR:-/mnt/config}/boot.conf" ]; then
+    eval "_sw_v=\${BC_$SW_KEY-}"
+    _sw_v=${_sw_v#[\"\']}; _sw_v=${_sw_v%[\"\']}
+    [ -n "$_sw_v" ] || _sw_v=$SW_DEF
+  else
+    svc_kv "$SW_FILE" "$SW_KEY" "$SW_DEF" var
+  fi
   case "$_sw_v" in 1|true|yes|on|enabled) return 0 ;; esac
   return 1
 }

@@ -165,7 +165,8 @@ chmod -R a+rX "$T"; chmod 755 "$T"/bin/* "$T"/ext/bin/* "$T"/tc100test/tc100_rts
 #    - bin/busybox, the uClibc busybox of the 2.x era (1.1 MB): it is the stock firmware's helper of the SD hook;
 #      on 3.0 /mnt/bin/busybox becomes a link to the system busybox, which has every applet the scripts call
 #      (tests/test_flash_image.py checks the list)
-#    - build and development files that never run on the camera
+#    - build and development files that never run on the camera, and the bench tool scripts/wifi-stall-watch.sh
+#      (nothing calls it; copied to the card by hand when needed)
 #    - the 1 kHz test tones sounds/test-1k-m*.pcm (bench only: scripts/generate_sounds.py, and the SD card package)
 #    - the style sheets www/css/pico-2.0.6.min.css (Pico CSS as published), pico-shim.css and ui.css: they are the
 #      sources of css/ui.pico.min.css, the only one a page loads (the wizard has its own styles)
@@ -185,7 +186,7 @@ sdt=; [ -z "${SOURCE_DATE_EPOCH:-}" ] || sdt="-mkfs-time $SOURCE_DATE_EPOCH -all
 env -u SOURCE_DATE_EPOCH mksquashfs "$T" "$OUT/stack.sqfs" -comp xz $bcj $sdt -b 128K -noappend -all-root -quiet \
 	-p "bin/busybox s 777 0 0 /bin/busybox" \
 	-e ext/bin/mksquashfs ext/lib/liblzma.so.5 bin/busybox scripts/build-kernel-docker.sh scripts/flash_budget.py scripts/generate_sounds.py scripts/pcm2alaw.py \
-	scripts/sbom.py scripts/cve-report.py scripts/cve-report.sh scripts/sign_update.py \
+	scripts/sbom.py scripts/cve-report.py scripts/cve-report.sh scripts/sign_update.py scripts/wifi-stall-watch.sh \
 	v3/install/envtool.c v3/install/RELEASE-NOTES.md v3/install/README-SD.txt \
 	v3/install/LISEZ-MOI.txt v3/install/LISEZ-MOI-INVENTAIRE.txt v3/install/stock-hook.sh \
 	v3/install/wifi.txt.dist v3/install/anyka-wifi.awk v3/install/known-stock.txt \
