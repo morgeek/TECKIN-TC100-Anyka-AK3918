@@ -230,7 +230,8 @@ class ConfigEditor(unittest.TestCase):
         e = {"PATH": os.environ["PATH"], "REQUEST_METHOD": method, "QUERY_STRING": query,
              "CONTENT_LENGTH": str(len(data)), "HTTP_X_CSRF_TOKEN": CSRF, "FUNC_CGI_SKIP_BODY": "1",
              "CONFIG_TX_LIB": str(ROOT / "scripts/config-transaction.sh"),
-             "TC100_SECRET_MODES": str(ROOT / "scripts/secret-modes.sh")}
+             "TC100_SECRET_MODES": str(ROOT / "scripts/secret-modes.sh"),
+             "TC100_CFG_LOCK_LIB": str(ROOT / "scripts/cfg-lock.sh"), "CFG_LOCK_DIR": str(self.t)}
         e.update(env)
         r = ash_file(self.cgi, e, data)
         return body_json(r.stdout)
