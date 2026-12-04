@@ -77,70 +77,73 @@
 <div class="mv-container">
   <div class="level mb-3">
     <div class="level-left">
-      <h1 class="title is-4">Multi-View (Grille 2&times;2)</h1>
+      <h1 class="title is-4">Multi-View (2&times;2 grid)</h1>
     </div>
     <div class="level-right">
       <button id="mv_btn_config" class="button is-small is-light" onclick="toggleMultiViewConfig()">
         <svg style="width:14px;height:14px;margin-right:4px;" viewBox="0 0 24 24"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 0 1 8.5 12A3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5a3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97c0-.33-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 13 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1c0 .33.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.66Z"/></svg>
-        Configurer les caméras
+        Configure the cameras
       </button>
       <button id="mv_btn_refresh" class="button is-small is-info ml-2" onclick="refreshMultiView()">
-        Actualiser
+        Refresh
+      </button>
+      <button id="mv_btn_start" type="button" class="button is-small is-primary ml-2" onclick="startAllMultiView()">
+        Start all videos
       </button>
     </div>
   </div>
 
   <div id="mv_config_box" class="mv-cfg-panel is-hidden">
-    <h2 class="subtitle is-6 mb-2">Adresses des caméras (IP ou nom .local)</h2>
+    <h2 class="subtitle is-6 mb-2">Camera addresses (IP or .local name)</h2>
     <div class="columns is-multiline">
       <div class="column is-6">
-        <label class="label is-small">Caméra 1 (Actuelle par défaut)</label>
+        <label class="label is-small">Camera 1 (this camera by default)</label>
         <div class="field has-addons">
           <div class="control is-expanded">
-            <input id="mv_cam1_url" class="input is-small" type="text" placeholder="http://192.168.1.XX ou /">
+            <input id="mv_cam1_url" class="input is-small" type="text" aria-label="Camera 1 address" placeholder="http://192.168.1.XX or /">
           </div>
           <div class="control">
-            <input id="mv_cam1_name" class="input is-small" type="text" placeholder="Nom (ex: Salon)">
+            <input id="mv_cam1_name" class="input is-small" type="text" aria-label="Camera 1 name" placeholder="Name (e.g. Living room)">
           </div>
         </div>
       </div>
       <div class="column is-6">
-        <label class="label is-small">Caméra 2</label>
+        <label class="label is-small">Camera 2</label>
         <div class="field has-addons">
           <div class="control is-expanded">
-            <input id="mv_cam2_url" class="input is-small" type="text" placeholder="http://192.168.1.XX ou ipcam2.local">
+            <input id="mv_cam2_url" class="input is-small" type="text" aria-label="Camera 2 address" placeholder="http://192.168.1.XX or ipcam2.local">
           </div>
           <div class="control">
-            <input id="mv_cam2_name" class="input is-small" type="text" placeholder="Nom (ex: Garage)">
+            <input id="mv_cam2_name" class="input is-small" type="text" aria-label="Camera 2 name" placeholder="Name (e.g. Garage)">
           </div>
         </div>
       </div>
       <div class="column is-6">
-        <label class="label is-small">Caméra 3</label>
+        <label class="label is-small">Camera 3</label>
         <div class="field has-addons">
           <div class="control is-expanded">
-            <input id="mv_cam3_url" class="input is-small" type="text" placeholder="http://192.168.1.XX">
+            <input id="mv_cam3_url" class="input is-small" type="text" aria-label="Camera 3 address" placeholder="http://192.168.1.XX">
           </div>
           <div class="control">
-            <input id="mv_cam3_name" class="input is-small" type="text" placeholder="Nom (ex: Jardin)">
+            <input id="mv_cam3_name" class="input is-small" type="text" aria-label="Camera 3 name" placeholder="Name (e.g. Garden)">
           </div>
         </div>
       </div>
       <div class="column is-6">
-        <label class="label is-small">Caméra 4</label>
+        <label class="label is-small">Camera 4</label>
         <div class="field has-addons">
           <div class="control is-expanded">
-            <input id="mv_cam4_url" class="input is-small" type="text" placeholder="http://192.168.1.XX">
+            <input id="mv_cam4_url" class="input is-small" type="text" aria-label="Camera 4 address" placeholder="http://192.168.1.XX">
           </div>
           <div class="control">
-            <input id="mv_cam4_name" class="input is-small" type="text" placeholder="Nom (ex: Entrée)">
+            <input id="mv_cam4_name" class="input is-small" type="text" aria-label="Camera 4 name" placeholder="Name (e.g. Entrance)">
           </div>
         </div>
       </div>
     </div>
     <div class="buttons">
-      <button class="button is-small is-primary" onclick="saveMultiViewConfig()">Sauvegarder</button>
-      <button class="button is-small" onclick="toggleMultiViewConfig()">Fermer</button>
+      <button class="button is-small is-primary" onclick="saveMultiViewConfig()">Save</button>
+      <button class="button is-small" onclick="toggleMultiViewConfig()">Close</button>
     </div>
   </div>
 
@@ -148,15 +151,15 @@
     <!-- Camera 1 -->
     <div class="mv-card">
       <div class="mv-header">
-        <span id="mv_title_1">Caméra 1</span>
-        <span class="tag is-small is-success" id="mv_tag_1">Direct</span>
+        <span id="mv_title_1">Camera 1</span>
+        <span class="tag is-small is-success" id="mv_tag_1">Live</span>
       </div>
       <div class="mv-screen">
-        <img id="mv_img_1" src="/cgi-bin/currentpic.cgi" alt="Cam 1">
+        <img id="mv_img_1" src="/cgi-bin/currentpic.cgi" alt="Camera 1">
         <video id="mv_video_1" autoplay muted playsinline style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000;"></video>
       </div>
       <div class="mv-toolbar">
-        <a id="mv_link_1" href="/" target="_blank" class="button is-small is-light">Ouvrir</a>
+        <a id="mv_link_1" href="/" target="_blank" class="button is-small is-light">Open</a>
         <button id="mv_mode_1" type="button" class="button is-small is-info is-outlined" data-i18n="Smooth video" onclick="toggleCamVideo(1)">Smooth video</button>
       </div>
     </div>
@@ -164,15 +167,15 @@
     <!-- Camera 2 -->
     <div class="mv-card">
       <div class="mv-header">
-        <span id="mv_title_2">Caméra 2</span>
-        <span class="tag is-small is-light" id="mv_tag_2">En attente</span>
+        <span id="mv_title_2">Camera 2</span>
+        <span class="tag is-small is-light" id="mv_tag_2">Waiting</span>
       </div>
       <div class="mv-screen">
-        <img id="mv_img_2" src="" alt="Cam 2 non configurée">
+        <img id="mv_img_2" src="" alt="Camera 2 not configured">
         <video id="mv_video_2" autoplay muted playsinline style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000;"></video>
       </div>
       <div class="mv-toolbar">
-        <a id="mv_link_2" href="#" target="_blank" class="button is-small is-light" style="display:none;">Ouvrir</a>
+        <a id="mv_link_2" href="#" target="_blank" class="button is-small is-light" style="display:none;">Open</a>
         <button id="mv_mode_2" type="button" class="button is-small is-info is-outlined" style="display:none;" data-i18n="Smooth video" onclick="toggleCamVideo(2)">Smooth video</button>
       </div>
     </div>
@@ -180,15 +183,15 @@
     <!-- Camera 3 -->
     <div class="mv-card">
       <div class="mv-header">
-        <span id="mv_title_3">Caméra 3</span>
-        <span class="tag is-small is-light" id="mv_tag_3">En attente</span>
+        <span id="mv_title_3">Camera 3</span>
+        <span class="tag is-small is-light" id="mv_tag_3">Waiting</span>
       </div>
       <div class="mv-screen">
-        <img id="mv_img_3" src="" alt="Cam 3 non configurée">
+        <img id="mv_img_3" src="" alt="Camera 3 not configured">
         <video id="mv_video_3" autoplay muted playsinline style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000;"></video>
       </div>
       <div class="mv-toolbar">
-        <a id="mv_link_3" href="#" target="_blank" class="button is-small is-light" style="display:none;">Ouvrir</a>
+        <a id="mv_link_3" href="#" target="_blank" class="button is-small is-light" style="display:none;">Open</a>
         <button id="mv_mode_3" type="button" class="button is-small is-info is-outlined" style="display:none;" data-i18n="Smooth video" onclick="toggleCamVideo(3)">Smooth video</button>
       </div>
     </div>
@@ -196,15 +199,15 @@
     <!-- Camera 4 -->
     <div class="mv-card">
       <div class="mv-header">
-        <span id="mv_title_4">Caméra 4</span>
-        <span class="tag is-small is-light" id="mv_tag_4">En attente</span>
+        <span id="mv_title_4">Camera 4</span>
+        <span class="tag is-small is-light" id="mv_tag_4">Waiting</span>
       </div>
       <div class="mv-screen">
-        <img id="mv_img_4" src="" alt="Cam 4 non configurée">
+        <img id="mv_img_4" src="" alt="Camera 4 not configured">
         <video id="mv_video_4" autoplay muted playsinline style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000;"></video>
       </div>
       <div class="mv-toolbar">
-        <a id="mv_link_4" href="#" target="_blank" class="button is-small is-light" style="display:none;">Ouvrir</a>
+        <a id="mv_link_4" href="#" target="_blank" class="button is-small is-light" style="display:none;">Open</a>
         <button id="mv_mode_4" type="button" class="button is-small is-info is-outlined" style="display:none;" data-i18n="Smooth video" onclick="toggleCamVideo(4)">Smooth video</button>
       </div>
     </div>
@@ -215,6 +218,8 @@
 (function() {
   var STORAGE_KEY = "tc100_multiview_cams";
   var refreshTimer = null;
+  // alert() is not seen by the page translation (www/scripts/i18n.js): translate its text here
+  function T(s) { return window.tc100T ? window.tc100T(s) : s; }
 
   function loadCams() {
     var raw = localStorage.getItem(STORAGE_KEY);
@@ -222,10 +227,10 @@
       try { return JSON.parse(raw); } catch(e) {}
     }
     return [
-      { name: "Cette caméra", url: "/" },
-      { name: "Caméra 2", url: "" },
-      { name: "Caméra 3", url: "" },
-      { name: "Caméra 4", url: "" }
+      { name: "This camera", url: "/" },
+      { name: "Camera 2", url: "" },
+      { name: "Camera 3", url: "" },
+      { name: "Camera 4", url: "" }
     ];
   }
 
@@ -253,13 +258,13 @@
     if (document.hidden) return;
     var cams = loadCams();
     for (var i = 1; i <= 4; i++) {
-      var cam = cams[i - 1] || { name: "Caméra " + i, url: "" };
+      var cam = cams[i - 1] || { name: "Camera " + i, url: "" };
       var titleEl = document.getElementById("mv_title_" + i);
       var tagEl = document.getElementById("mv_tag_" + i);
       var imgEl = document.getElementById("mv_img_" + i);
       var linkEl = document.getElementById("mv_link_" + i);
 
-      if (titleEl) titleEl.textContent = cam.name || ("Caméra " + i);
+      if (titleEl) titleEl.textContent = cam.name || ("Camera " + i);
       if (cam.url) {
         var base = cam.url.replace(/\/+$/, "");
         if (!activeStreams[i]) {
@@ -272,7 +277,7 @@
         }
         if (tagEl) {
           tagEl.className = "tag is-small is-success";
-          tagEl.textContent = "Connectée";
+          tagEl.textContent = "Connected";
         }
         if (linkEl) {
           linkEl.href = base || "/";
@@ -284,7 +289,7 @@
         if (imgEl) imgEl.style.display = "none";
         if (tagEl) {
           tagEl.className = "tag is-small is-light";
-          tagEl.textContent = "Non configurée";
+          tagEl.textContent = "Not configured";
         }
         if (linkEl) linkEl.style.display = "none";
         var modeBtn = document.getElementById("mv_mode_" + i);
@@ -317,7 +322,7 @@
       }
       if (imgEl) imgEl.style.display = "block";
       if (btn) {
-        btn.textContent = (window.t ? window.t("Smooth video") : "Smooth video");
+        btn.textContent = T("Smooth video");
         btn.className = "button is-small is-info is-outlined";
       }
       delete activeStreams[idx];
@@ -325,7 +330,7 @@
     }
 
     if (!window.MediaSource || !window.fetch) {
-      if (!autoStart) alert("Votre navigateur ne supporte pas MediaSource pour la vidéo directe.");
+      if (!autoStart) alert(T("Your browser does not support MediaSource for the smooth video."));
       return;
     }
 
@@ -335,16 +340,16 @@
     activeStreams[idx] = { ctl: ctl, ms: ms, reader: null };
 
     if (btn) {
-      btn.textContent = (window.t ? window.t("Connecting...") : "Connecting...");
+      btn.textContent = T("Connecting...");
       btn.className = "button is-small is-warning";
     }
 
     fetch(liveUrl + "?info=1", { cache: "no-store", credentials: "same-origin", signal: ctl.signal })
       .then(function(r) { return r.json(); })
       .then(function(info) {
-        if (!info || !info.ok || !info.codec) throw new Error("Flux H.264 non disponible");
+        if (!info || !info.ok || !info.codec) throw new Error("H.264 stream not available");
         var mime = 'video/mp4; codecs="' + info.codec + '"';
-        if (!MediaSource.isTypeSupported(mime)) throw new Error("Codec non supporté: " + info.codec);
+        if (!MediaSource.isTypeSupported(mime)) throw new Error("Unsupported codec: " + info.codec);
 
         ms.addEventListener("sourceopen", function() {
           var sb = ms.addSourceBuffer(mime);
@@ -370,7 +375,7 @@
               // R24: live.cgi serves one MP4 viewer; 503 = it is busy (the live view of the main page): back to the
               // still pictures of this cell, quietly, instead of a console warning
               if (res.status === 503) { var busy = new Error("busy"); busy.busy = true; throw busy; }
-              if (!res.ok) throw new Error("Erreur HTTP " + res.status);
+              if (!res.ok) throw new Error("HTTP error " + res.status);
               var reader = res.body.getReader();
               activeStreams[idx].reader = reader;
               function readChunk() {
@@ -386,7 +391,7 @@
             .catch(function(e) {
               if (e && e.busy) {
                 if (activeStreams[idx] && activeStreams[idx].ctl === ctl) window.toggleCamVideo(idx);
-                if (btn) btn.title = (window.t ? window.t("The smooth video is already open elsewhere (one viewer at a time).") : "The smooth video is already open elsewhere (one viewer at a time).");
+                if (btn) btn.title = T("The smooth video is already open elsewhere (one viewer at a time).");
                 return;
               }
               if (e && e.name === "AbortError") return;   // stopped by the user or by the page
@@ -401,12 +406,12 @@
           videoEl.play().catch(function() {});
         }
         if (btn) {
-          btn.textContent = (window.t ? window.t("Stop video") : "Stop video");
+          btn.textContent = T("Stop video");
           btn.className = "button is-small is-danger";
         }
       })
       .catch(function(err) {
-        if (!autoStart) alert("Impossible de démarrer la vidéo fluide: " + err.message);
+        if (!autoStart) alert(T("Could not start the smooth video:") + " " + T(err.message));
         window.toggleCamVideo(idx);
       });
   };
@@ -446,16 +451,20 @@
     renderGrid();
   };
 
-  renderGrid();
-  // Auto-start smooth video by default on all configured cameras supporting it
-  if (window.MediaSource && window.fetch) {
-    var initialCams = loadCams();
-    for (var k = 1; k <= 4; k++) {
-      if (initialCams[k - 1] && initialCams[k - 1].url) {
-        window.toggleCamVideo(k, true);
-      }
+  // The smooth video starts on a click only (Start all videos, or the Smooth video button of a tile), not when the
+  // page opens: each stream takes the one MP4 viewer of its camera (live.cgi) and a decoder in the browser.
+  window.startAllMultiView = function() {
+    if (!window.MediaSource || !window.fetch) {
+      alert(T("Your browser does not support MediaSource for the smooth video."));
+      return;
     }
-  }
+    var cams = loadCams();
+    for (var k = 1; k <= 4; k++) {
+      if (cams[k - 1] && cams[k - 1].url && !activeStreams[k]) window.toggleCamVideo(k, true);
+    }
+  };
+
+  renderGrid();
   if (refreshTimer) clearInterval(refreshTimer);
   refreshTimer = setInterval(renderGrid, 4000);
   if (window.__mvVisibilityHandler) {
