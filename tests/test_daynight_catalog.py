@@ -137,8 +137,9 @@ class DaynightCatalog(unittest.TestCase):
             self.assertIn(f'tc_check_pair "$_tc_file" {hi} {lo} "$_tc_rel" || return 1', self.tx)
 
     def test_video_launch_defaults(self):
-        self.assertIn('[ "$(dnc NIGHT_STYLE)" = 0 ] || export RTSP_NIGHTSTYLE=1', self.launch)
-        self.assertIn('[ "$(dnc LOWLIGHT_FPS)" = 0 ] || export RTSP_LOWLIGHT_FPS=1', self.launch)
+        # AU-09: on in tc100_rtsp unless 0; the launcher passes the 0 of daynight.conf (run for real: test_rtsp_launch_run)
+        self.assertIn('if [ "$(dnc NIGHT_STYLE)" = 0 ]; then export RTSP_NIGHTSTYLE=0; fi', self.launch)
+        self.assertIn('if [ "$(dnc LOWLIGHT_FPS)" = 0 ]; then export RTSP_LOWLIGHT_FPS=0; fi', self.launch)
         self.assertIn('[ "$(dnc NIGHT_720P)" = 1 ]', self.launch)
         self.assertIn("case \"$(dnc LOWLIGHT_FPS_VALUE)\" in 15|20)", self.launch)
         self.assertEqual(self.p["NIGHT_STYLE"]["default"], 1)

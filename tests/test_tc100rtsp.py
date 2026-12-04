@@ -252,13 +252,14 @@ class AudioProcessing(unittest.TestCase):
             subprocess.run(['rmdir', '/tmp/speaker-play.lock'], stderr=subprocess.DEVNULL)
             ready.unlink(missing_ok=True)
 
-    def test_meter_before_the_processing_and_switches_off_by_default(self):
+    def test_meter_before_the_processing_and_switches_on_unless_zero(self):
         src = (SRC / 'tc100_rtsp.c').read_text()
         pump = src[src.index('static void aud_pump(void)'):src.index('static int send_pkt(')]
         self.assertLess(pump.index('lvl_add(&snd_w, s)'), pump.index('s = adsp_sample(&aud_dsp, s, spk)'))
         self.assertLess(pump.index('s = adsp_sample(&aud_dsp, s, spk)'), pump.index('aud_buf[aud_n++] = alaw(s)'))
-        self.assertIn("aud_direct_cfg = ad && ad[0] == '1';", src)
-        self.assertIn("adsp_init(&aud_dsp, h && h[0] == '1', a && a[0] == '1', d && d[0] == '1');", src)
+        # AU-09: the validated defaults are the C's (on unless the variable starts with 0), not only rtsp-launch.sh's
+        self.assertIn("aud_direct_cfg = !(ad && ad[0] == '0');", src)
+        self.assertIn("adsp_init(&aud_dsp, !(h && h[0] == '0'), !(a && a[0] == '0'), !(d && d[0] == '0'));", src)
 
     def test_idle_mic_skips_dsp_and_resets_on_resume(self):
         """When only snd_on keeps the mic open (no RTSP audio client, no Listen FIFO, no audio recording),
@@ -542,9 +543,9 @@ class Recorder(unittest.TestCase):
             bps = float(re.search(r'([\d.]+) bit/s', r.stderr).group(1))
             self.assertLess(bps, 16000 * 1.1)
 
-    def test_aac_switch_is_off_by_default(self):
+    def test_aac_switch_is_on_unless_zero(self):
         src = (SRC / 'tc100_rtsp.c').read_text()
-        self.assertIn("rc.aac = ea && ea[0] == '1';", src)
+        self.assertIn("rc.aac = !(ea && ea[0] == '0');", src)                    # AU-09
         self.assertIn('getenv("RTSP_REC_AAC")', src)
 
     def test_audio_off_has_one_track(self):
@@ -1570,6 +1571,29 @@ class AudioTrackDirectFallback(AudioTrack):
 class AudioTrackProcessed(AudioTrack):
     """Item 11: the processing on, the audio track streams as before"""
     env = {'RTSP_AUDIO_HPF': '1', 'RTSP_AUDIO_AGC': '1', 'RTSP_AUDIO_DUCK': '1'}
+
+
+class AudioTrackSwitchedOff(AudioTrack):
+    """AU-09: the processing and the direct microphone are on by default in the C; =0 turns each off as before"""
+    env = {'RTSP_ALSA_DIRECT': '0', 'RTSP_AUDIO_HPF': '0', 'RTSP_AUDIO_AGC': '0', 'RTSP_AUDIO_DUCK': '0',
+           'RTSP_MD_ENC': '0'}
+
+    def test_log_says_off(self):
+        self.client()
+        log = Path(self.log.name).read_text()
+        self.assertNotIn('audio: processing:', log)
+        self.assertNotIn('motion from the encoder frame sizes: on', log)
+
+
+class AudioTrackDefaults(AudioTrack):
+    """AU-09: nothing in the environment (a start by hand, v3/dev/try-rtsp.sh): the validated chain of the camera,
+    as rtsp-launch.sh used to export it"""
+
+    def test_log_says_on(self):
+        self.client()
+        log = Path(self.log.name).read_text()
+        self.assertIn('audio: processing: high-pass on, gate and level on, muted while the speaker plays on', log)
+        self.assertIn('motion from the encoder frame sizes: on', log)
 
 
 class PrivacySilence(Server):

@@ -42,6 +42,28 @@ if [ "$_to_ok" = 0 ]; then
     }
 fi
 
+# Client address over HTTPS (AU-04). tc100-httpsd forwards every HTTPS request from 127.0.0.1 (through httpfront to
+# busybox httpd, whose REMOTE_ADDR is the TCP peer), so the per-address limits below (rate_limit_check) and the audit
+# log saw one client. httpsd drops any X-Forwarded-For of the client (every spelling busybox maps to this variable) and
+# adds its own, the real peer; busybox httpd passes every request header to the CGIs as HTTP_<NAME> (1.37 httpd.c). It
+# is used only when the TCP peer is 127.0.0.1 and it is a plain dotted quad: from any other peer it is the client's own
+# claim and is ignored.
+_tc100_dotted_quad() {
+  case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+  _dq_r="$1."; _dq_n=0
+  while [ -n "$_dq_r" ]; do
+    _dq_o=${_dq_r%%.*}; _dq_r=${_dq_r#*.}
+    case "$_dq_o" in ''|????*) return 1 ;; esac
+    [ "$_dq_o" -le 255 ] || return 1
+    _dq_n=$((_dq_n + 1))
+  done
+  [ "$_dq_n" -eq 4 ]
+}
+if [ "${REMOTE_ADDR:-}" = 127.0.0.1 ] && _tc100_dotted_quad "${HTTP_X_FORWARDED_FOR:-}"; then
+  REMOTE_ADDR=$HTTP_X_FORWARDED_FOR
+  export REMOTE_ADDR
+fi
+
 # Time zone of the camera (config/timezone.conf, POSIX TZ string): CGIs that run date or format times use it.
 [ -f /mnt/scripts/update_timezone.sh ] && . /mnt/scripts/update_timezone.sh
 
@@ -197,14 +219,17 @@ json_escape() {
     *[!A-Za-z0-9._:/@=?\&+*,~\ -]*)
       # One character at a time, no gsub: busybox 1.37 awk (Ubuntu 26.04, the CI runner) reads a backslash in a gsub
       # replacement differently from 1.36 (the camera), gsub(/"/, "\\\"") gave a"b there. awk is line by line: NR > 1
-      # puts \n between the lines of a value with newlines.
+      # puts \n between the lines of a value with newlines. The other control bytes (below 0x20) are \u00XX: raw, they
+      # made the JSON invalid (audit 2026-12-03).
       printf '%s' "$1" | awk '
+        BEGIN { for (k = 1; k < 32; k++) ctl[sprintf("%c", k)] = sprintf("\\u%04x", k) }
         NR > 1 { printf "\\n" }
         { o = ""; n = length($0)
           for (i = 1; i <= n; i++) {
             c = substr($0, i, 1)
             if (c == "\\") o = o "\\\\"; else if (c == "\"") o = o "\\\""
-            else if (c == "\t") o = o "\\t"; else if (c == "\r") o = o "\\r"; else o = o c
+            else if (c == "\t") o = o "\\t"; else if (c == "\r") o = o "\\r"
+            else if (c in ctl) o = o ctl[c]; else o = o c
           }
           printf "%s", o }
       '

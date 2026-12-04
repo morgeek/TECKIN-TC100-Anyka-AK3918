@@ -154,11 +154,143 @@ static void test_acl_and_lockout_and_san(void)
 	       der[n - 4] == 192 && der[n - 3] == 168 && der[n - 2] == 1 && der[n - 1] == 24);
 }
 
+/* AU-03: a locked address is never evicted, a table full of locked addresses refuses new ones (httpfront lock_note) */
+static void test_lockout_no_eviction(void)
+{
+	static struct httpsd_lockout lo;
+	uint32_t base = (10U << 24) | (1U << 16), newcomer = (10U << 24) | (2U << 16) | 1U, unlocked;
+	int i, k;
+
+	/* 63 addresses locked at t=1000, one more with a single failure at t=1005 (younger, not locked) */
+	httpsd_lockout_init(&lo);
+	for (i = 0; i < HTTPSD_NLOCK - 1; i++)
+		for (k = 0; k < HTTPSD_LOCK_FAILS; k++) httpsd_lockout_fail(&lo, base + (uint32_t)i, 1000);
+	unlocked = base + (uint32_t)(HTTPSD_NLOCK - 1);
+	httpsd_lockout_fail(&lo, unlocked, 1005);
+	for (i = 0; i < HTTPSD_NLOCK - 1; i++) assert(httpsd_lockout_blocked(&lo, base + (uint32_t)i, 1010) == 1);
+	/* a new address takes the entry of the unlocked one, never one of the (older) locked ones */
+	httpsd_lockout_fail(&lo, newcomer, 1010);
+	for (i = 0; i < HTTPSD_NLOCK - 1; i++) assert(httpsd_lockout_blocked(&lo, base + (uint32_t)i, 1010) == 1);
+	for (i = 0; i < HTTPSD_NLOCK; i++) assert(lo.e[i].ip != unlocked);
+	assert(httpsd_lockout_blocked(&lo, newcomer, 1010) == 0 && lo.full_until == 0);
+
+	/* the old rotation: 65 addresses x 10 wrong logins. Before, the 65th evicted the oldest (locked) entry and it
+	 * could guess again at once; now every one of the first 64 stays locked and the 65th is refused */
+	httpsd_lockout_init(&lo);
+	for (i = 0; i < HTTPSD_NLOCK; i++)
+		for (k = 0; k < HTTPSD_LOCK_FAILS; k++) httpsd_lockout_fail(&lo, base + (uint32_t)i, 2000 + (uint64_t)i);
+	assert(lo.full_until == 0);
+	httpsd_lockout_fail(&lo, newcomer, 2100);
+	assert(lo.full_until == 2100 + HTTPSD_LOCK_SEC);
+	for (i = 0; i < HTTPSD_NLOCK; i++) assert(httpsd_lockout_blocked(&lo, base + (uint32_t)i, 2100) == 1);
+	for (i = 0; i < HTTPSD_NLOCK; i++) assert(lo.e[i].ip != newcomer);
+	assert(httpsd_lockout_blocked(&lo, newcomer, 2100) == 1);		/* not in the table, table full: refused */
+	assert(httpsd_lockout_blocked(&lo, newcomer + 7, 2101) == 1);
+	assert(httpsd_lockout_blocked(&lo, (127U << 24) | 1U, 2101) == 0);	/* loopback never refused */
+	/* both ends expire: the locks (2000+i+300) and the refusal of new addresses (2100+300) */
+	assert(httpsd_lockout_blocked(&lo, base, 2000 + HTTPSD_LOCK_SEC) == 0);
+	assert(httpsd_lockout_blocked(&lo, newcomer, 2100 + HTTPSD_LOCK_SEC) == 0);
+	httpsd_lockout_fail(&lo, newcomer, 2100 + HTTPSD_LOCK_SEC);	/* entries unlocked again: evictable */
+	for (k = 0, i = 0; i < HTTPSD_NLOCK; i++) k += lo.e[i].ip == newcomer;
+	assert(k == 1 && lo.e[0].ip == newcomer);			/* the oldest (base + 0) went */
+}
+
+/* AU-15: chunked request bodies are refused (411), never half forwarded */
+static void test_chunked_request_refused(void)
+{
+	struct httpsd_req r;
+	const char *te = "POST /cgi-bin/action.cgi HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n";
+	const char *te_ci = "POST /x HTTP/1.1\r\nTransfer-Encoding: gzip, CHUNKED\r\n\r\n";
+	const char *cl = "POST /x HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello";
+	const char *get = "GET /x HTTP/1.1\r\nHost: a\r\n\r\n";
+
+	assert(httpsd_parse_req(te, strlen(te), &r) > 0 && r.is_chunked && httpsd_req_reject(&r) == 411);
+	assert(httpsd_parse_req(te_ci, strlen(te_ci), &r) > 0 && httpsd_req_reject(&r) == 411);
+	assert(httpsd_parse_req(cl, strlen(cl), &r) > 0 && httpsd_req_reject(&r) == 0);
+	assert(httpsd_parse_req(get, strlen(get), &r) > 0 && httpsd_req_reject(&r) == 0);
+}
+
+/* AU-02: absolute header deadline from the first byte, idle keep-alive limit, per-address share below the slots */
+static void test_header_deadline_and_share(void)
+{
+	int m;
+
+	/* nothing received: the 30 s idle limit from accept / last response, as before */
+	assert(httpsd_hdr_timeout(0, 1000, 0, 1000 + HTTPSD_IDLE_MS) == 0);
+	assert(httpsd_hdr_timeout(0, 1000, 0, 1001 + HTTPSD_IDLE_MS) == 1);
+	/* part of a request: 10 s from its first byte, whatever came since (reads do not renew it) */
+	assert(httpsd_hdr_timeout(1, 1000, 5000, 5000 + HTTPSD_HDR_MS) == 0);
+	assert(httpsd_hdr_timeout(1, 1000, 5000, 5001 + HTTPSD_HDR_MS) == 2);
+	assert(httpsd_hdr_timeout(9000, 1000, 5000, 5001 + HTTPSD_HDR_MS) == 2);
+	/* a keep-alive client that starts its next request late still gets the whole 10 s */
+	assert(httpsd_hdr_timeout(1, 1000, 1000 + 25000, 1000 + 25000 + 9000) == 0);
+	assert(HTTPSD_HDR_MS < HTTPSD_IDLE_MS);
+
+	assert(httpsd_per_ip_max(1) == 1);
+	for (m = 2; m <= 8; m++) assert(httpsd_per_ip_max(m) >= 1 && httpsd_per_ip_max(m) < m);
+	assert(httpsd_per_ip_max(4) == 2 && httpsd_per_ip_max(6) == 3 && httpsd_per_ip_max(8) == 4);
+}
+
+/* AU-02 with the table full (free slots go to anyone, the daemon does not call this then) */
+static void test_full_table_reclaim(void)
+{
+	const uint32_t A = 0x0a000001u, B = 0x0a000002u, C = 0x0a000003u;
+	uint32_t ips[4];
+	int idle[4], k;
+	uint64_t t[4] = { 40, 10, 30, 20 };
+
+	/* one host on every slot, all idle: a second host takes A's oldest idle (slot 1), A itself its own oldest */
+	for (k = 0; k < 4; k++) { ips[k] = A; idle[k] = 1; }
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, B) == 1);
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, A) == 1);
+	/* one host trickling headers on every slot (none idle): refused until the 10 s deadline cuts them */
+	for (k = 0; k < 4; k++) idle[k] = 0;
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, B) == -1 && httpsd_pick_reclaim(ips, idle, t, 4, A) == -1);
+	/* A 2, B 2, all idle: nobody over the share (2), C is refused; A and B only reclaim their own */
+	ips[0] = A; ips[1] = B; ips[2] = A; ips[3] = B;
+	for (k = 0; k < 4; k++) idle[k] = 1;
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, C) == -1);
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, A) == 2 && httpsd_pick_reclaim(ips, idle, t, 4, B) == 1);
+	/* A 3 (over), B 1 (under, idle and oldest): B takes A's oldest idle, never its own; C the same; A its own */
+	ips[0] = A; ips[1] = B; ips[2] = A; ips[3] = A;
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, B) == 3);
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, C) == 3);
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, A) == 3);
+	idle[3] = 0;						/* A's oldest got a request byte: the next idle one */
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, B) == 2);
+}
+
+/* AU-04: no spelling of X-Forwarded-For / -Proto from the client reaches the CGIs (busybox maps any non-alnum to '_') */
+static void test_forwarded_spellings_stripped(void)
+{
+	struct httpsd_req r;
+	char out[1024];
+	const char *p = "GET /cgi-bin/action.cgi HTTP/1.1\r\nHost: a\r\nX_Forwarded-For: 6.6.6.6\r\nx-forwarded-for: 7.7.7.7\r\n"
+			"X.Forwarded.For: 8.8.8.8\r\nX-FORWARDED_PROTO: http\r\nX-Forwarded-Host: keep\r\nX-Forwarded-For2: keep2\r\n\r\n";
+	int hl = httpsd_parse_req(p, strlen(p), &r), rw;
+
+	assert(hl == (int)strlen(p));
+	rw = httpsd_rewrite_req(p, (size_t)hl, "192.168.1.77", out, sizeof out);
+	assert(rw > 0);
+	out[rw] = 0;
+	assert(!strstr(out, "6.6.6.6") && !strstr(out, "7.7.7.7") && !strstr(out, "8.8.8.8") && !strstr(out, ": http\r\n"));
+	assert(strstr(out, "X-Forwarded-Host: keep\r\n") && strstr(out, "X-Forwarded-For2: keep2\r\n"));
+	assert(strstr(out, "X-Forwarded-For: 192.168.1.77\r\n\r\n"));
+	assert(httpsd_cgi_name_eq("x-FORWARDED_for", 15, "X_FORWARDED_FOR") == 1);
+	assert(httpsd_cgi_name_eq("X-Forwarded-Fo", 14, "X_FORWARDED_FOR") == 0);
+	assert(httpsd_cgi_name_eq("X-Forwarded-Fox", 15, "X_FORWARDED_FOR") == 0);
+}
+
 int main(void)
 {
 	test_req_parsing_and_smuggling();
 	test_resp_rewriting();
 	test_acl_and_lockout_and_san();
+	test_lockout_no_eviction();
+	test_chunked_request_refused();
+	test_header_deadline_and_share();
+	test_full_table_reclaim();
+	test_forwarded_spellings_stripped();
 	printf("httpsd_test: all checks passed\n");
 	return 0;
 }

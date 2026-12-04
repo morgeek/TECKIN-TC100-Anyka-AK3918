@@ -189,7 +189,7 @@ class MdEnc(unittest.TestCase):
     def test_wiring(self):
         src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
         self.assertIn('if (!k) md_enc_frame(len, idr, t_frame);', src)
-        self.assertIn("md_enc_on = me && me[0] == '1';", src)
+        self.assertIn("md_enc_on = !(me && me[0] == '0');", src)                 # on unless 0 (AU-09)
         # R1: the main free encoder's budget per picture is followed at every picture (capture rate, ABR, reopen)
         self.assertIn('#define MD_ENC_WARM_N 6', src)
         self.assertIn('#define MD_ENC_WARM_S 1.5', src)
