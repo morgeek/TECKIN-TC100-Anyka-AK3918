@@ -361,7 +361,6 @@ mkdir -p /tmp/www
 set -- /mnt/www/*
 [ -e "$1" ] && ln -sfn "$@" /tmp/www/
 ln -sfn /tmp/currentpic.cache.jpg /tmp/www/ch0.jpg
-ln -sfn /tmp/stream.jpg /tmp/frame_ch0.jpg
 
 bt step_6
 # 6. Start Web Server on port 80, with the camera password (root + config/user.pwd, like 2.x)
@@ -438,8 +437,9 @@ bt step_9b
 [ -e /sys/class/net/wlan0 ] || { sh /mnt/scripts/wifi-recover.sh run </dev/null >/dev/null 2>&1 & }
 
 bt step_10
-# 10. MQTT Bridge (it does nothing unless MQTT_ENABLE=1 in config/mqtt.conf)
-if [ "$SAFE" = 0 ] && [ -f $CS/mqtt-bridge ]; then
+# 10. MQTT Bridge: only when MQTT_ENABLE=1 in config/mqtt.conf (its one switch, scripts/service-switch.sh). Switched off
+#     (the default) the daemon exits at once; starting it anyway cost ~3 s here (AU-21). Settings -> MQTT starts it.
+if [ "$SAFE" = 0 ] && [ -f $CS/mqtt-bridge ] && svc_on mqtt-bridge; then
   sh $CS/mqtt-bridge start </dev/null >/dev/null 2>&1
   echo "[tc100-v3] MQTT bridge service launched" > /dev/console
 fi

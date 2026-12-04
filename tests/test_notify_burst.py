@@ -47,6 +47,36 @@ class NotifyBurst(unittest.TestCase):
         self.assertEqual(sum(1 for l in c if l.startswith('snap ')), 1)                    # the picture, no burst
         self.assertEqual(self.run_notify('NTFY_ENABLE=0\n'), [])
 
+    def test_alarm_tone_has_its_own_cooldown(self):
+        """AU-14: `notify.sh sound MSG "" DB alarm` (the alarm tone of the sound detection) is not hidden by the sound
+        notification sent just before it; each one keeps its own 15 s cooldown; the type stays "sound" for the
+        filter and the title; a key that is not lower-case letters is the type's cooldown"""
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / 'notify.conf').write_text('NTFY_ENABLE=1\nNTFY_TOPIC=cam\nNOTIFY_ATTACH_SNAPSHOT=0\nNOTIFY_EVENTS="sound"\n')
+            calls = t / 'calls'
+            (t / 'curl').write_text('#!/bin/sh\nl=\nfor a; do l="$l[$a]"; done\necho "$l" >> %s\n' % calls)
+            (t / 'curl').chmod(0o755)
+            env = dict(os.environ, NOTIFY_CONF=str(t / 'notify.conf'), NOTIFY_CURL=str(t / 'curl'), NOTIFY_STATE_DIR=str(t))
+
+            def send(msg, *extra):
+                r = subprocess.run(SH + [str(ROOT / 'scripts/notify.sh'), 'sound', msg, '', '-20'] + list(extra), env=env,
+                                   capture_output=True, text=True, timeout=30)
+                self.assertEqual(r.returncode, 0, r.stderr)
+
+            send('loud')
+            send('alarm 1', 'alarm')
+            send('loud again')                                                      # inside the sound cooldown
+            send('alarm 2', 'alarm')                                                # inside the alarm cooldown
+            send('odd key', '../x')                                                 # not a key: the sound cooldown
+            c = calls.read_text().splitlines()
+            self.assertEqual(len(c), 2, c)
+            self.assertIn('[loud]', c[0])
+            self.assertIn('[alarm 1]', c[1])
+            self.assertTrue(all('[Title: [' in l and '] sound]' in l for l in c))
+            self.assertTrue((t / '.notify_sound.last').exists() and (t / '.notify_sound_alarm.last').exists())
+            self.assertEqual(sorted(p.name for p in t.glob('.notify_*')), ['.notify_sound.last', '.notify_sound_alarm.last'])
+
     def test_config_keys_validated_and_exported(self):
         t = (ROOT / 'scripts/config-transaction.sh').read_text()
         self.assertIn('tc_check_flat "$_tc_file" NOTIFY_BURST u:0:5', t)

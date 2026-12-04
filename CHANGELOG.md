@@ -7,6 +7,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **`NIGHT_720P=1` never gave 720p at night (AU-05):** `rtsp-launch.sh` called `dnc()` before defining it, so the test
+  was always false and the server restarted at each switch in 1080p. `tests/test_rtsp_launch_run.py` now runs the
+  whole launcher in a sandbox. Test-queue `AU05-NIGHT720`.
+- **Sound detection, alarm tone (AU-14):** during a long loud sound the alarm re-published `alarm/state ON` (a
+  synchronous `mqtt-bridge.sh`) and re-sent its notification at every turn; now only on the off -> on change, the
+  end time moving with the sound (C supervisor and shell fallback). The alarm notification has a cooldown of its own
+  (`notify.sh` fifth argument `alarm`), so the sound notification just before it no longer hides it. Test-queue
+  `AU14-ALARM`.
+- **MQTT off (the default) cost ~3 s of boot and pings at every event (AU-21, AU-22):** the boot starts the MQTT
+  bridge only when `MQTT_ENABLE=1` (its service switch), `mqtt-bridge start` no longer waits 3 s for the pid file
+  of a `tc100-mqttd` that has already exited, and `mqtt-bridge.sh publish` (and the other modes that leave when MQTT
+  is off) checks `MQTT_ENABLE` before the broker search (`ping homeassistant`, `hassio`, `home-assistant`, the
+  gateway). Unchanged with MQTT on. Test-queue `AU21-MQTT-OFF`.
+- **`/tmp/frame_ch0.jpg` (AU-26 b):** `tc100_rtsp` no longer writes this second copy of the live-view picture (up to
+  4 times a second, read by nothing) and the boot no longer links it. Test-queue `AU26B-FRAMECH0`.
+- **`tc100_rtsp` defaults (AU-09):** the nine validated switches (`RTSP_ALSA_DIRECT`, `RTSP_AUDIO_HPF`, `_AGC`,
+  `_DUCK`, `RTSP_ABR`, `RTSP_MD_ENC`, `RTSP_REC_AAC`, `RTSP_NIGHTSTYLE`, `RTSP_LOWLIGHT_FPS`) are on in the server
+  itself unless set to `0`, instead of only through `rtsp-launch.sh` (a start by hand ran without them); the
+  launcher passes `0` where `daynight.conf` turns the night set or the low-light rate off. Same behaviour with the
+  shipped launcher and settings; `rtsp.env` `=0` still turns each off (a value such as `off` or empty now means on).
+  Test-queue `AU09-RTSP-DEFAULTS`.
+
 ### Changed
 - **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
   on in the room: IPCAM2 on 2026-12-01, 4 min of day, the loop tuned to the lamp) no longer replaces the day gains

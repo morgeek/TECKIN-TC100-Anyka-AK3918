@@ -58,10 +58,17 @@ class Rc28Defaults(unittest.TestCase):
         a = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding='utf-8')
         self.assertLess(a.index('migrate-rc28-defaults.sh'), a.index('BC_$_k'))   # before boot.conf is read
         r = (ROOT / 'v3/linux66-sd/rtsp-launch.sh').read_text(encoding='utf-8')
-        i = r.index('RTSP_ALSA_DIRECT="${RTSP_ALSA_DIRECT:-1}"')
-        self.assertLess(i, r.index('. /mnt/config/rtsp.env'))                    # rtsp.env can still say 0
-        for v in ('RTSP_AUDIO_HPF', 'RTSP_AUDIO_AGC', 'RTSP_AUDIO_DUCK', 'RTSP_ABR', 'RTSP_MD_ENC', 'RTSP_REC_AAC'):
-            self.assertIn('%s="${%s:-1}"' % (v, v), r)
+        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
+        # AU-09: the features of 2026-11-05 are on in tc100_rtsp itself unless their variable starts with 0 (rtsp.env
+        # can still say 0, it is read just before the server starts); the launcher no longer exports them
+        for v, c in (('RTSP_ALSA_DIRECT', "aud_direct_cfg = !(ad && ad[0] == '0');"),
+                     ('RTSP_AUDIO_HPF', "!(h && h[0] == '0')"), ('RTSP_AUDIO_AGC', "!(a && a[0] == '0')"),
+                     ('RTSP_AUDIO_DUCK', "!(d && d[0] == '0')"), ('RTSP_ABR', "abr_on = !(ab && ab[0] == '0');"),
+                     ('RTSP_MD_ENC', "md_enc_on = !(me && me[0] == '0');"), ('RTSP_REC_AAC', "rc.aac = !(ea && ea[0] == '0');")):
+            self.assertNotIn('%s="${%s:-1}"' % (v, v), r)
+            self.assertIn('getenv("%s")' % v, src)
+            self.assertIn(c, src)
+        self.assertIn('. /mnt/config/rtsp.env', r)
         self.assertIn('RTSP_AUDIO_AEC="${RTSP_AUDIO_AEC:-0}"', r)                 # echo cancellation: off until measured
 
 

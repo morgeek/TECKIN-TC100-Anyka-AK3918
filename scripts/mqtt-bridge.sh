@@ -145,8 +145,14 @@ load_config()
   fi
 
   MQTT_ENABLE="${MQTT_ENABLE:-0}"
+  # "load_config enabled" (the modes that leave when MQTT is off: publish, snapshot-event, discovery, startup,
+  # health-cycle, run): return 1 here when it is off, before the broker search below (up to four pings and their DNS
+  # queries at every motion, sound or day / night event, AU-22). With MQTT on nothing changes.
+  if [ "${1:-}" = enabled ] && ! is_truthy_local "$MQTT_ENABLE"; then
+    return 1
+  fi
   MQTT_HOST="${MQTT_HOST:-}"
-  
+
   # Plug & Play: Auto-detect MQTT broker if not configured. tc100-mqttd detects once, then hands the result to the
   # jobs it starts (MQTT_HOST_RESOLVED): no ping at every command.
   if [ -n "$MQTT_HOST_RESOLVED" ]; then
@@ -2982,8 +2988,7 @@ shutdown_bridge()
 
 run_loop()
 {
-  load_config
-  if ! mqtt_enabled; then
+  if ! load_config enabled || ! mqtt_enabled; then
     log_msg "MQTT bridge disabled in config"
     exit 0
   fi
@@ -3100,7 +3105,7 @@ run_loop()
 
 publish_mode()
 {
-  load_config
+  load_config enabled || exit 0
   if ! mqtt_enabled; then exit 0; fi
   while [ $# -ge 2 ]; do
     _pm_suffix="$1"; _pm_payload="$2"; _pm_retain="${3:-0}"
@@ -3121,7 +3126,7 @@ command_mode()
 
 discovery_mode()
 {
-  load_config
+  load_config enabled || exit 0
   if ! mqtt_enabled; then exit 0; fi
   publish_availability online
   publish_integration_manifest force >/dev/null 2>&1 || true
@@ -3135,7 +3140,7 @@ discovery_mode()
 # 40 KB per event), at most one picture every MQTT_SNAPSHOT_COOLDOWN_SECONDS (10).
 snapshot_event_mode()
 {
-  load_config
+  load_config enabled || exit 0
   mqtt_enabled || exit 0
   is_truthy_local "$MQTT_SNAPSHOT_ON_EVENT" || exit 0
   _se_type="$(printf '%s' "${1:-event}" | tr -cd 'a-z_' | cut -c1-24)"
@@ -3200,7 +3205,7 @@ print_config_mode()
 # "nodisc" (MQTT_DISCOVERY_IMPL=c): the daemon has published the discovery itself
 startup_mode()
 {
-  load_config
+  load_config enabled || exit 0
   mqtt_enabled || exit 0
   publish_integration_manifest force >/dev/null 2>&1 || true
   [ "$1" = nodisc ] || publish_homeassistant_discovery
@@ -3210,7 +3215,7 @@ startup_mode()
 # one health cycle of run_loop
 health_cycle_mode()
 {
-  load_config
+  load_config enabled || exit 0
   mqtt_enabled || exit 0
   publish_health >/dev/null 2>&1 || true
   publish_integration_manifest >/dev/null 2>&1 || true
