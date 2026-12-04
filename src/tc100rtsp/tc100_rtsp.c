@@ -2263,6 +2263,7 @@ struct cli {
 	struct sockaddr_in udp;		/* client RTP address */
 	uint16_t seq;
 	int a_ok, a_ch;			/* audio track set up, its interleaved channel */
+	int a_pend;			/* TCP: audio packets queued by aud_send, flushed once at the end of aud_pump */
 	struct sockaddr_in a_udp;	/* client audio RTP address */
 	uint16_t a_seq;
 	int v_set;			/* video track set up (a client that set up only the backchannel gets no video) */
@@ -2676,12 +2677,28 @@ static void aud_send(const unsigned char *pl, int n)
 		if (c->tcp) {
 			if (qfree(c) < 4096) continue;	/* congested: audio is dropped before video is */
 			pk[0] = '$'; pk[1] = c->a_ch; pk[2] = (12 + n) >> 8; pk[3] = (12 + n) & 255;
-			if (qsend(c, pk, 16 + n) || qflush(c)) cli_end(c, "audio send failed (queue limit or socket error, errno=%d)", errno);
+			/* queued only (AU-26 c): aud_flush sends what one aud_pump made, one send() instead of one per 20 ms packet */
+			if (qsend(c, pk, 16 + n)) cli_end(c, "audio send failed (queue limit or socket error, errno=%d)", errno);
+			else c->a_pend = 1;
 		} else {
 			(void)sendto(udpfd, pk + 4, 12 + n, MSG_DONTWAIT | MSG_NOSIGNAL, (struct sockaddr *)&c->a_udp, sizeof c->a_udp);
 		}
 	}
 	aud_ts += n;
+}
+
+/* the TCP clients that got audio from aud_send: their queue goes out once per aud_pump (several 20 ms packets in one
+ * send, in the order they were queued; a video frame is queued and flushed whole by bcast in between, so the A/V order of
+ * the stream is the order of the queue as before). UDP is sent at once in aud_send, as before. */
+static void aud_flush(void)
+{
+	for (int i = 0; i < MAXCLI; i++) {
+		struct cli *c = &cl[i];
+
+		if (!c->a_pend) continue;
+		c->a_pend = 0;
+		if (c->fd >= 0 && qflush(c)) cli_end(c, "audio send failed (queue limit or socket error, errno=%d)", errno);
+	}
 }
 
 static uint64_t now_us64(void)
@@ -2767,6 +2784,7 @@ static void aud_pump(void)
 		}
 		if (pn) lis_write(pcm, pn);
 	}
+	aud_flush();
 	if (r == 0 || (r < 0 && errno != EAGAIN && errno != EINTR)) aud_close();
 }
 
