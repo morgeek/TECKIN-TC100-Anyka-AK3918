@@ -1,6 +1,6 @@
 # Linux 6.6 series for the TECKIN TC100 (AK3918EV300)
 
-Twenty-eight patches on top of the stable tag `v6.6.163` (`.github/ci-pins.sh`; written against `v6.6` and rebased, see
+Thirty patches on top of the stable tag `v6.6.163` (`.github/ci-pins.sh`; written against `v6.6` and rebased, see
 `docs/linux-port/upgrade-3.2/kernel.md`), one per subsystem or feature:
 
     git clone --depth 1 -b v6.6.163 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git

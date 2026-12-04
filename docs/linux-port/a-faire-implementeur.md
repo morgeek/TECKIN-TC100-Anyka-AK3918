@@ -70,11 +70,18 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   jusqu'au redémarrage (déclenchable par root seulement). Correction : `-EINVAL` si `q.memory != VB2_MEMORY_MMAP`, et
   retirer `VB2_USERPTR` (patch `0011`, dont le seul utilisateur, `RTSP_ZEROCOPY`, a été retiré le 24/11) et
   `VB2_DMABUF` (`src/` n'utilise que MMAP). Effort S, `DEV`, noyau SD. Vérifié en lisant le code.
+  **Correction minimale sur `DEV` le 03/12 (patch `0030`), à tester sur carte SD (`test-queue.md` VI-GPHYS) :**
+  `-EINVAL` sauf en MMAP avec un plan qui a sa mémoire (`vb2_plane_cookie()` non NULL). Le retrait de `VB2_USERPTR` et
+  `VB2_DMABUF` reste à faire (à part, un patch à la fois).
 - [ ] **AU-08. `ampdu_tx` : la valeur validée n'est pas le défaut du C (règle 1 d'AGENTS.md ; patch `0023`).** Le
   code a `rtl8xxxu_ampdu_tx = true`, alors que `WIFI_AMPDU_TX=0` est le défaut validé depuis le 14/11. `autorun`
   écrit 0 après une éventuelle association, puis force `wpa_cli reassociate` (quelques secondes sans réseau). Et le
   mode secours de l'initramfs tourne avec la valeur qui provoque des coupures de 1 à 5 s. Correction : `false` par
   défaut dans `0023`, et `autorun` n'écrit `1` que si `WIFI_AMPDU_TX=1`. Effort S, `DEV`, noyau SD. Vérifié.
+  **Corrigé sur `DEV` le 03/12 (nouveau patch `0029`, pour pouvoir le retirer seul ; `0023` inchangé), à tester sur
+  carte SD (`test-queue.md` AMPDU-DEFAULT).** `autorun` n'écrit plus que si `boot.conf` diffère du noyau : `1` pour
+  `WIFI_AMPDU_TX=1` (sans réassociation : aucune session n'était ouverte), `0` pour un noyau sans `0029` (retour
+  arrière). Rien à faire dans `S39tc100-linux66` ni `initrd-rescue` : ils ont désormais la valeur du noyau.
 - [ ] **AU-09. Les vrais défauts de neuf réglages de `tc100_rtsp` ne sont que dans `rtsp-launch.sh` (règle de la
   source unique).** Le lanceur met à 1 `RTSP_ALSA_DIRECT`, `RTSP_AUDIO_HPF`, `RTSP_AUDIO_AGC`, `RTSP_AUDIO_DUCK`,
   `RTSP_ABR`, `RTSP_MD_ENC`, `RTSP_REC_AAC`, `RTSP_NIGHTSTYLE` et `RTSP_LOWLIGHT_FPS` (lignes 92-94, 128-130) ; le C ne

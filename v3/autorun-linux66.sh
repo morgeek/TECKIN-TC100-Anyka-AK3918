@@ -23,24 +23,34 @@ done
 # Wi-Fi rules of the country of boot.conf (WIFI_COUNTRY): the boot script gave it to wpa_supplicant; the regulatory
 # database is read again if the kernel missed it at boot, and the kernel is told the country if it does not apply it yet
 [ -f /mnt/scripts/wifi-country.sh ] && timeout 10 sh /mnt/scripts/wifi-country.sh boot </dev/null >/dev/null 2>&1
-# Wi-Fi TX aggregation (rtl8xxxu.ampdu_tx, kernel patch 0023): OFF by default (owner's decision 2026-11-14), boot.conf
-# WIFI_AMPDU_TX=1 keeps it on. Measured on the .11 (2026-11-14): with TX BlockAck sessions the link stalled 1-2 times a
-# minute for up to 5 s; with ampdu_tx=0 none in 8 min; the stream does not need the extra throughput. Only new sessions
-# follow the switch: when one is already open (association before this point), the station reassociates once, in the
-# background (a few seconds without network, before the video).
+# Wi-Fi TX aggregation (rtl8xxxu.ampdu_tx, kernel patches 0023 and 0029): OFF by default (owner's decision 2026-11-14),
+# boot.conf WIFI_AMPDU_TX=1 turns it on. Measured on the .11 (2026-11-14): with TX BlockAck sessions the link stalled 1-2
+# times a minute for up to 5 s; with ampdu_tx=0 none in 8 min; the stream does not need the extra throughput. Since patch
+# 0029 the kernel starts with it off (from the first association, initramfs rescue mode included), so the parameter is
+# written only when boot.conf asks for something else than the kernel has:
+# - WIFI_AMPDU_TX=1: 1 is written; no session was open, so sessions start at the next QoS data frame (no reassociation).
+# - a kernel without patch 0029 (default Y, its way back): 0 is written as before; only new sessions follow the switch,
+#   so when one is already open (association before this point) the station reassociates once, in the background (a
+#   few seconds without network, before the video).
+_ap=/sys/module/rtl8xxxu/parameters
 case "$(sed -n 's/^WIFI_AMPDU_TX="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /mnt/config/boot.conf 2>/dev/null | tail -n 1)" in
-  1|yes|on|true) ;;
-  *)
-    _ap=/sys/module/rtl8xxxu/parameters
-    if [ -w $_ap/ampdu_tx ]; then
-      echo 0 > $_ap/ampdu_tx 2>/dev/null
-      _bo=$(cat $_ap/ba_tx_oper 2>/dev/null); _bs=$(cat $_ap/ba_tx_stop 2>/dev/null)
-      if [ "${_bo:-0}" -gt "${_bs:-0}" ] 2>/dev/null; then
-        ( wpa_cli -i wlan0 reassociate </dev/null >/dev/null 2>&1 & )
-      fi
-      echo "[tc100-v3] Wi-Fi TX aggregation off (WIFI_AMPDU_TX=0)" > /dev/console
-    fi ;;
+  1|yes|on|true) _aw=Y ;;
+  *) _aw=N ;;
 esac
+_ac=$(cat $_ap/ampdu_tx 2>/dev/null)
+if [ -w $_ap/ampdu_tx ] && [ -n "$_ac" ] && [ "$_ac" != "$_aw" ]; then
+  if [ "$_aw" = Y ]; then
+    echo 1 > $_ap/ampdu_tx 2>/dev/null
+    echo "[tc100-v3] Wi-Fi TX aggregation on (WIFI_AMPDU_TX=1)" > /dev/console
+  else
+    echo 0 > $_ap/ampdu_tx 2>/dev/null
+    _bo=$(cat $_ap/ba_tx_oper 2>/dev/null); _bs=$(cat $_ap/ba_tx_stop 2>/dev/null)
+    if [ "${_bo:-0}" -gt "${_bs:-0}" ] 2>/dev/null; then
+      ( wpa_cli -i wlan0 reassociate </dev/null >/dev/null 2>&1 & )
+    fi
+    echo "[tc100-v3] Wi-Fi TX aggregation off (WIFI_AMPDU_TX=0, kernel without patch 0029)" > /dev/console
+  fi
+fi
 [ -f /var/run/vday ] || echo 1 > /var/run/vday
 [ -f /var/run/ircut ] || echo 1 > /var/run/ircut
 
