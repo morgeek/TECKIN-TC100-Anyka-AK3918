@@ -71,6 +71,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `RTSP_AWB_SHORT_DAY=<seconds>` in `rtsp.env`, `0` = the 3.2.2 behaviour. Test-queue `AWB-SHORTDAY`.
 - **Flash image:** `ext/lib/liblzma.so.5` (needed only by `mksquashfs`, which runs from the card) is no longer in
   `stack.sqfs`: 68 KB more room in the `stack` partition. Test-queue `FLASH-F1`.
+- **CI (AU-28, AU-46; no change to the camera files):** the kernel job caches the kernel (`oipc.img`, `System.map`,
+  `.config`, `vmlinux.gz`) on the hash of the kernel series, `defconfig_cma`, `ci-pins.sh`, the workflow and the
+  runner's toolchain versions, and takes the kernel build stamp and the uImage header time from the last commit that
+  touched `patches/kernel-6.6` or `ci-pins.sh` (so a user-space commit gives the same kernel bytes). The CVE report
+  runs on `v3*` tags, weekly (Monday schedule, which never publishes) and on manual runs. The artifact
+  `tc100-linux66-cma16-kernel` holds only `oipc.img`, `oipc.img.md5` and `tc100test/`. `ci.yml` skips docs-only
+  pushes and pull requests (always runs on `v3*` tags), installs the awk variants and `ffmpeg` as `local-ci.sh tests`
+  does, and runs `tests.test_harden` after qemu and musl are installed (a skip fails). `local-ci.sh kernel` builds
+  the uImage and applies the kernel flash budget gate (at most 0x1ce000 bytes).
 
 ### Added
 - **Compatibility check of the TC100 family (TC100, TS100 and cameras with the same board):**
