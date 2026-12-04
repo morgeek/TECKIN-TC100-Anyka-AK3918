@@ -4884,25 +4884,27 @@ int main(int argc, char **argv)
 			}
 		}
 		np[0] = np[1] = 0; na = 0; lossy[0] = lossy[1] = 0;
+		/* one clock read for the timeouts of all the clients (AU-26 e: up to 8 per client before; whole seconds, limits of 20 s and more) */
+		time_t t_cli = mono_t();
 		for (i = 0; i < MAXCLI; i++) {
 			if (cl[i].fd >= 0 && cl[i].kill) cli_end(&cl[i], "send failed in the sender thread (queue limit if errno=0, errno=%d)", cl[i].kerr);
 			if (cl[i].fd >= 0 && FD_ISSET(cl[i].fd, &ws) && qflush(&cl[i])) cli_end(&cl[i], "socket error on send, errno=%d (%s)", errno, strerror(errno));
-			if (cl[i].fd >= 0 && cl[i].qpos < cl[i].qlen && mono_t() - cl[i].qprog > 20)
+			if (cl[i].fd >= 0 && cl[i].qpos < cl[i].qlen && t_cli - cl[i].qprog > 20)
 				cli_end(&cl[i], "send stalled: %d KB queued, no progress for %ld s (send-queue limit %d KB)",
-				        (cl[i].qlen - cl[i].qpos) / 1024, (long)(mono_t() - cl[i].qprog), q_cap / 1024);
+				        (cl[i].qlen - cl[i].qpos) / 1024, (long)(t_cli - cl[i].qprog), q_cap / 1024);
 			if (cl[i].fd >= 0) qtrim(&cl[i], nowt);
 			if (cl[i].fd >= 0 && FD_ISSET(cl[i].fd, &fs)) cli_read(&cl[i]);
-			if (cl[i].fd >= 0 && !cl[i].tcp && mono_t() - cl[i].last > idle_udp_s)
+			if (cl[i].fd >= 0 && !cl[i].tcp && t_cli - cl[i].last > idle_udp_s)
 				cli_end(&cl[i], "keepalive timeout (UDP: no RTSP request for %ld s, limit %d s, announced timeout=%d; RTCP is not counted)",
-				        (long)(mono_t() - cl[i].last), idle_udp_s, SESS_TO_S);
+				        (long)(t_cli - cl[i].last), idle_udp_s, SESS_TO_S);
 			/* OPTIONS alone does not authenticate a client: that path expires at 30 s.
 			 * Authenticated, non-playing clients use the separate 60 s idle deadline. */
-			if (cl[i].fd >= 0 && !cl[i].authed && mono_t() - cl[i].t_acc > CLI_AUTH_S) {
-				cli_end(&cl[i], "auth timeout (no authenticated request in %ld s, limit %d s)", (long)(mono_t() - cl[i].t_acc), CLI_AUTH_S);
+			if (cl[i].fd >= 0 && !cl[i].authed && t_cli - cl[i].t_acc > CLI_AUTH_S) {
+				cli_end(&cl[i], "auth timeout (no authenticated request in %ld s, limit %d s)", (long)(t_cli - cl[i].t_acc), CLI_AUTH_S);
 			}
-			if (cl[i].fd >= 0 && !cl[i].playing && mono_t() - cl[i].last > idle_s)
+			if (cl[i].fd >= 0 && !cl[i].playing && t_cli - cl[i].last > idle_s)
 				cli_end(&cl[i], "keepalive timeout (not playing: no RTSP request for %ld s, limit %d s, announced timeout=%d)",
-				        (long)(mono_t() - cl[i].last), idle_s, SESS_TO_S);
+				        (long)(t_cli - cl[i].last), idle_s, SESS_TO_S);
 			if (cl[i].fd >= 0 && cl[i].playing && !(cl[i].b_ok && !cl[i].v_set)) {
 				np[cl[i].si]++; if (cl[i].a_ok) na++;
 				/* a UDP client, or the WHEP gateway (loopback), cannot ask for a keyframe after a lost packet: smart mode keeps the base GOP */
