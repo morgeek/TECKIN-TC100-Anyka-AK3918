@@ -302,7 +302,8 @@ class UpdateKeepsAutoDayNight(unittest.TestCase):
     def test_update_and_install_halt(self):
         # recording stop writes REC_LOCAL=0 and motion-detection stop mdenabled=0, for good, as auto-night-detection
         # stop writes daynight=3: the update must halt them (rc29: the .24 came back without its recording)
-        for rel in ('v3/install/update66.sh', 'v3/install/install66.sh', 'www/cgi-bin/update.cgi'):
+        for rel in ('v3/install/update66.sh', 'v3/install/install66.sh', 'v3/install/restore-stock.sh',
+                    'www/cgi-bin/update.cgi'):
             src = (ROOT / rel).read_text()
             self.assertRegex(src, r'for (s|sv) in recording motion-detection auto-night-detection; do', rel)
             for line in src.splitlines():
@@ -385,8 +386,8 @@ class TechnicalStopsUseHalt(unittest.TestCase):
             self.assertTrue(re.search(r'(?m)^halt\(\)', src) or '|halt)' in src, cs)
 
     def test_no_technical_loop_stops_a_halt_service(self):
-        for rel in ('v3/install/update66.sh', 'v3/install/install66.sh', 'www/cgi-bin/update.cgi',
-                    'controlscripts/memory-guard'):
+        for rel in ('v3/install/update66.sh', 'v3/install/install66.sh', 'v3/install/restore-stock.sh',
+                    'www/cgi-bin/update.cgi', 'controlscripts/memory-guard'):
             for line in (ROOT / rel).read_text().splitlines():
                 code = line.split('#', 1)[0]
                 if re.search(r'\bstop\b', code) and 'halt' not in code:

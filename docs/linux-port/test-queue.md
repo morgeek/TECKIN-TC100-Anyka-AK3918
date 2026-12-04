@@ -991,6 +991,46 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   decision. A step that differs → a `ts100` profile for that function only, chosen only on a TS100 (never a change of
   `tc100-f23-rtl8188fu`), and the TC100 control run again.
 
+### INSTALL-LOCK — the SD install and the restore to stock hold the update lock; SD format keeps the stock backup (`[install-lock]`, audit 2026-12-03 AU-06, AU-11) — to test (one camera, SD trial)
+
+- **What:**
+  - AU-06: `v3/install/install66.sh run` and `v3/install/restore-stock.sh` (by hand, or `RESTAURER.txt` through
+    `auto-install.sh` at boot) take the flash-write lock of the web update, `/tmp/update66.running` (directory with
+    `pid` and `ts`, `v3/install/flash-lock.sh`), before anything is stopped or written, and release it on every exit
+    (EXIT trap, INT / TERM). The web restart and shutdown, the reset button, the scheduled-reboot cron line and a web
+    update therefore refuse while they run (`scripts/update-locked.sh`; stale after 30 min without a step, the `ts` is
+    renewed before each partition). Both stop the same services as `update66.sh` first: `install66.sh` now also stops
+    the housekeeper and `web-guard`; `restore-stock.sh` stops everything (housekeeper, `web-guard`, recording, motion,
+    day / night (halt), RTSP, MQTT, ONVIF, crond, the button watcher) and puts crond and the button back at the end.
+    Both restart the button only if it ran before (a button turned off by the user stays off).
+    What is written, the offsets, the backups and the order of the writes are unchanged. `--check` and `check` take
+    nothing. `flashinstall.cgi` and `wizard.cgi` keep `/tmp/install66.running` for their status.
+  - AU-11: `scripts/sd-format.sh` (Settings -> SD card -> Format) refuses a card that holds the backup of the stock
+    firmware made by `stock-hook.sh`: `tc100-3/backup/flash-stock.bin` or `env-stock.bin`, or a `flash-stock.bin` at
+    the root or in `tc100-3/`; the message names the file. The partition backups of updates and installs
+    (`tc100-3/backup/<partition>-<date>.bin`) do not block. A card that is not mounted on `/mnt/sd` as vfat / exfat
+    is mounted read-only on a private directory under `/tmp` for the same check, then unmounted (trap); a card that
+    does not mount (new, corrupt, NTFS, ext4) is formatted; no card device: refused as before.
+- **Switch:** none (safety checks). Revert: the previous build.
+- **Test (IPCAM1 in SD trial, `ESSAI.txt`; the install itself only with the owner's agreement):**
+  1. Settings -> Install to flash (or `sh /mnt/v3/install/install66.sh run`): while it writes,
+     `cat /tmp/update66.running/pid` is the pid of `install66.sh`, `ps` shows no `housekeeper`, `web-guard.sh run`,
+     `crond` nor `button-watch`; the web Reboot answers `UPDATE_RUNNING`, the Install page still shows `running` and the
+     log. The install ends with the restart from the flash as before.
+  2. Without writing: `mkdir /tmp/update66.running` by hand, then `install66.sh run` stops at once with `another
+     flash write is under way` (no service stopped, `install66.log`); `rmdir /tmp/update66.running`.
+  3. Restore to stock, only if the owner wants this camera back on stock (it rewrites the flash): with `RESTAURER.txt`,
+     a web Reboot during the ~10 min answers `UPDATE_RUNNING`; `STATUS.txt` ends with `RESTORED` and the camera starts
+     its stock firmware.
+  4. SD format (flash mode, a card with `tc100-3/backup/flash-stock.bin`): Format is refused with "holds the backup of
+     the original firmware (tc100-3/backup/flash-stock.bin)"; after *Eject* (card unmounted) it is still refused, and
+     `mount | grep sd-format` shows nothing afterwards. A spare card with only `DCIM` and update backups
+     (`stack-*.bin`) is formatted; a spare card formatted ext4 or NTFS on a PC is formatted too.
+  5. With the reset button turned off (`button-actions` stopped, its Boot toggle off): when step 3 is run, the button
+     is still off after `restore-stock.sh` ends (`sh /mnt/controlscripts/button-actions status` prints nothing); with
+     the button on, it is running again. Host tests cover both cases for `install66.sh` and `restore-stock.sh`.
+- **Pass:** 1, 2 and 4; 3 when it is run. Host tests: `tests/test_install_lock.py`.
+
 ### FAILCOUNT Failure totals of the video server over a day: STAT, /tmp file, memory-hourly.csv (`[failcount]`) — `to test` (both cameras, 24 h or more)
 
 - **What:** measurement only, no behaviour change. `src/tc100rtsp/tc100_rtsp.c` counts since the process start
