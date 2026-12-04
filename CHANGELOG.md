@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Web update, reset button (AU-19 a):** a failed update put the reset button back even when it was off in
   Services; it is now restarted only if it ran before, as the SD install and the stock restore do. Test-queue
   `BOOT-1204`.
+- **RTSP, an interleaved frame larger than 4095 bytes (AU-26 f):** it ended the client with the misleading reason
+  "peer closed"; it is now skipped and logged, the connection goes on. Test-queue `RTSP-1204`.
 - **`NIGHT_720P=1` never gave 720p at night (AU-05):** `rtsp-launch.sh` called `dnc()` before defining it, so the test
   was always false and the server restarted at each switch in 1080p. `tests/test_rtsp_launch_run.py` now runs the
   whole launcher in a sandbox. Test-queue `AU05-NIGHT720`.
@@ -84,6 +86,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and the `isp.conf` choice are done once, by `rtsp-launch.sh` (same order of files as before at boot), which no
   longer scans the flash for the stock `isp.conf` in flash mode; `/tmp/linux66` is written once;
   `scripts/wifi-stall-watch.sh` (a bench tool) is no longer in the flash image. Test-queue `BOOT-1204`.
+- **`tc100_rtsp`, small gains (AU-25, AU-26 a/c/d/e):** the AWB hold after a gain change no longer reads the picture
+  it throws away; the recording queue (1 MiB) goes back to the kernel 60 s after the recording stopped; audio over TCP
+  is sent once per microphone read instead of one `send()` per 20 ms packet; the stored parameter sets are sent only
+  before an IDR that does not carry them (the free encoder's IDRs carried them twice); fewer clock reads (encoder wait,
+  client timeouts). Test-queue `RTSP-1204`.
 - **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
   on in the room: IPCAM2 on 2026-12-01, 4 min of day, the loop tuned to the lamp) no longer replaces the day gains
   kept for the morning; the log says `AWB-05: day of Ns after a night, its gains (...) are not kept`.
@@ -316,6 +323,9 @@ in `v3/install/RELEASE-NOTES.md`.
 ## [Unreleased]
 
 ### Docs
+- **`v3/dev/try-rtsp.sh` (AU-40):** documents the musl build the camera runs (`tc100_rtsp-musl`) and starts the test
+  binary with the running server's environment (`/proc/<pid>/environ`) plus the `VAR=value` given; measures taken with
+  it before were of the uClibc build without the launcher's settings (`performance.md`).
 - **`SECURITY.md`** (supported versions, private reporting, scope and known limits) and the security audit
   `docs/linux-port/audit-2026-11-27-security.md` (findings SEC-1 to SEC-11, ETSI EN 303 645 mapping, upgrade options
   for a 3.1 / 4.0 decision), and the upgrade proposal `docs/linux-port/plan-upgrade-3.1.md` (what replaces each

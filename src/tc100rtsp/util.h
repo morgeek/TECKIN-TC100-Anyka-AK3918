@@ -213,6 +213,24 @@ static inline void awb_grid_next(int *col, int *yoff, int step, int w)
 	while (*col >= w) { *col -= w; *yoff += w; }	/* next chroma row = two luma rows down: -w + 2w */
 }
 
+/* ---- parameter sets already in a frame (AU-26 d, 2026-12-04) ----------------------------------------------------
+ * 1 when the NAL header bytes hdr[0..n) hold what a decoder needs before an IDR: SPS and PPS, and the VPS for H.265.
+ * The free encoder puts VPS/SPS/PPS in front of every IDR (freeenc.h, fe_encode): tc100_rtsp sends its own copy only
+ * before an IDR without them (the vendor encoder, or a stream that leaves them out). */
+static inline int nal_hdrs_have_ps(const unsigned char *hdr, int n, int hevc)
+{
+	int have = 0, i;
+
+	for (i = 0; i < n; i++) {
+		int t = hevc ? (hdr[i] >> 1) & 63 : hdr[i] & 31;
+
+		if (hevc && t == 32) have |= 4;
+		else if (t == (hevc ? 33 : 7)) have |= 1;
+		else if (t == (hevc ? 34 : 8)) have |= 2;
+	}
+	return have == (hevc ? 7 : 3);
+}
+
 /* ---- one NAL scan per frame ------------------------------------------------------------------------------------
  * The encoder output is uncached memory: it is copied once (memcpy) and the Annex B start codes are found once in the
  * copy, into a small table (offset of the NAL header byte, length up to the next start code with its leading zeros

@@ -236,6 +236,38 @@ The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audi
   ONVIF `GetSnapshotUri` work as before; `ls /tmp/frame_ch0.jpg` finds nothing.
 - **Pass:** all pictures as before.
 
+### RTSP-1204 Small gains of `tc100_rtsp` (`[rtsp-1204]`, AU-25 safe part, AU-26 a/c/d/e/f, AU-40 tool, branch `main`) — `to test` (one camera, VLC + ssh; no flash write)
+- **What:** (1) AU-25: the AWB hold after a gain change (2 s) returns before the sampling loop: no 8100 reads of
+  uncached capture memory for a sample that was thrown away (grid and AWB maths unchanged; the luma reference restarts
+  after the hold). (2) AU-26 a: the recording ring (`REC_RING_KB`, 1 MiB) goes back to the kernel (`madvise`) when the
+  recording has been off for 60 s and the ring is empty; the next recording uses it again (log: `rec: off for 60 s,
+  queue empty: ... KB of queue memory released`). (3) AU-26 c: audio over TCP is queued per 20 ms packet and sent once
+  per microphone read instead of one `send()` per packet (UDP unchanged). (4) AU-26 d: the stored VPS/SPS/PPS go
+  before an IDR only when the IDR does not carry them; the free encoder puts them in every IDR, so each IDR carried
+  them twice. (5) AU-26 e: `libakuio` reads the clock before each encoder wait only with `AKUIO_IRQDBG`; one clock read
+  for the timeouts of all the clients per loop. (6) AU-26 f: an interleaved `$` frame larger than 4095 bytes is
+  skipped (log: `interleaved frame of N bytes ... discarded`) instead of ending the client as "peer closed".
+  (7) AU-40: `v3/dev/try-rtsp.sh` takes the musl build and starts it with the running server's environment.
+  Not done: the 400 ms rescans of the Listen and live-view FIFO folders (they are how a new listener is found).
+  Host tests: `tests/test_tc100rtsp.py` (`Sources` AWB harness, `Recorder.test_idle_ring_released_and_reused`,
+  `AudioTrack.test_tcp_audio_is_flushed_once_per_pump_in_order`, `RtpPath.test_an_idr_that_carries_its_parameter_sets_gets_no_second_copy`,
+  `InterleavedFrame.test_an_interleaved_frame_larger_than_the_buffer_is_skipped`, `Util`).
+- **Switch:** none; the previous `tc100_rtsp` (or `try-rtsp.sh` with the old binary) is the way back.
+- **Test:** with `v3/dev/try-rtsp.sh CAMERA src/tc100rtsp/tc100_rtsp-musl` (CI artifact of `[rtsp-1204]`), or the
+  binary in place and `controlscripts/rtsp-h26x restart`:
+  1. CPU: `scripts/cpu-profile.sh 60` and the `STAT` lines, old build then this one, same scene, one RTSP client in
+     VLC over TCP with audio (`rtsp://<ip>/video0`, Tools > Preferences > Input/Codecs > RTP over RTSP (TCP)).
+  2. Audio over TCP: VLC plays sound without gaps or drift for 10 min; `ffprobe -rtsp_transport tcp` shows the
+     `pcm_alaw` track; the stream starts with a picture (the first IDR decodes: parameter sets present), H.264 and
+     H.265 (`-c`), main and `/video1`.
+  3. Recording memory: start a recording (`REC_LOCAL=1`, `REC_WHEN=always`, card in) for 2 min, stop it, note PSS and
+     RSS of `tc100_rtsp` (`awk '/^(Pss|Rss):/' /proc/$(pidof tc100_rtsp)/smaps_rollup`) right away and 70 s later;
+     `grep 'queue memory released' /tmp/logs/tc100_rtsp.log`; start a recording again: a new file plays.
+  4. AWB: the day picture keeps its colour balance as before (the `AWB` lines with `RTSP_DEBUG=1`, no pumping).
+- **Pass:** CPU of `tc100_rtsp` equal or lower than the old build (expect about 1 % less with audio over TCP);
+  sound in VLC over TCP as before; first picture at once on H.264 and H.265; RSS about 1 MB lower 70 s after the
+  recording stopped, the log line present, the next recording fine; AWB unchanged; no new `closed` reasons in the log.
+
 ### AU09-RTSP-DEFAULTS The nine validated `tc100_rtsp` switches are the defaults of the C (`[fix-1203]`, AU-09) — `to test`
 - **What:** `RTSP_ALSA_DIRECT`, `RTSP_AUDIO_HPF`, `RTSP_AUDIO_AGC`, `RTSP_AUDIO_DUCK`, `RTSP_ABR`, `RTSP_MD_ENC`,
   `RTSP_REC_AAC`, `RTSP_NIGHTSTYLE` and `RTSP_LOWLIGHT_FPS` were on only because `rtsp-launch.sh` exported them as 1
