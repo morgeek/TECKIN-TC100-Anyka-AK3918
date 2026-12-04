@@ -45,6 +45,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #ifdef __APPLE__
@@ -196,7 +197,30 @@ void rec_thumb(const unsigned char *jpg, uint32_t len, uint64_t key_ts_us)
 	if (rec_active() && len) q_push(jpg, len, key_ts_us, QF_THUMB);
 }
 
-void rec_inputs(int watched, int motion) { r_watched = watched; r_motion = motion; }
+/* AU-26 (a), 2026-12-04: the ring (ring_kb, 1 MiB by default) stayed in memory for the life of the process once a
+ * recording had started. When the mode has been off for Q_IDLE_US and the ring is empty, its pages go back to the
+ * kernel (madvise MADV_DONTNEED: same address, the next push faults in zero pages, nothing to reallocate). Done here, in
+ * the main thread, which is the only producer: no push can run at the same time, and the writer reads the ring only
+ * while q_tail != q_head, which only a push can change. The writer thread stays (sleeping, 5 wake-ups a second). */
+static uint64_t q_idle_us = 60000000ULL, q_off_since;
+static int q_released;
+
+static void q_idle_release(uint64_t now)
+{
+	uintptr_t pg, a, e;
+
+	if (r_mode != REC_OFF || !q_buf) { q_off_since = 0; q_released = 0; return; }
+	if (!q_off_since) { q_off_since = now; return; }
+	if (q_released || now - q_off_since < q_idle_us || q_head != q_tail) return;
+	pg = (uintptr_t)sysconf(_SC_PAGESIZE);
+	a = ((uintptr_t)q_buf + pg - 1) & ~(pg - 1);		/* whole pages inside the allocation only */
+	e = ((uintptr_t)q_buf + q_size) & ~(pg - 1);
+	q_released = 1;
+	if (e > a && madvise((void *)a, e - a, MADV_DONTNEED) == 0)
+		RLOG("off for %u s, queue empty: %u KB of queue memory released\n", (unsigned)(q_idle_us / 1000000ULL), (unsigned)((e - a) / 1024));
+}
+
+void rec_inputs(int watched, int motion) { r_watched = watched; r_motion = motion; q_idle_release(now_us()); }
 
 int rec_idle(void) { return q_head == q_tail; }
 
@@ -204,6 +228,28 @@ int rec_idle(void) { return q_head == q_tail; }
 int rec_test_delete(const char *dir, int keep_events);
 void rec_test_drop(void);
 void rec_test_drop(void) { p_gap = 1; q_dropped++; }	/* a frame lost as with a full queue */
+#ifdef REC_HOST_TEST	/* the ring release (AU-26 a) on the host: a short idle time, the resident pages (mincore) */
+void rec_test_ring_idle(unsigned ms);
+void rec_test_ring_idle(unsigned ms) { q_idle_us = (uint64_t)ms * 1000ULL; }
+int rec_test_ring_resident(void);
+int rec_test_ring_resident(void)	/* pages of the ring in memory (mincore), -1 when it cannot tell */
+{
+	uintptr_t pg = (uintptr_t)sysconf(_SC_PAGESIZE), a, e, i;
+	unsigned char v[64];
+	int n = 0;
+
+	if (!q_buf) return -1;
+	a = ((uintptr_t)q_buf + pg - 1) & ~(pg - 1);
+	e = ((uintptr_t)q_buf + q_size) & ~(pg - 1);
+	for (i = a; i < e; i += 64 * pg) {
+		size_t len = e - i < 64 * pg ? e - i : 64 * pg, k;
+
+		if (mincore((void *)i, len, (void *)v) != 0) return -1;
+		for (k = 0; k < (len + pg - 1) / pg; k++) n += v[k] & 1;
+	}
+	return n;
+}
+#endif
 #endif
 
 /* ---- writer state ----------------------------------------------------------------------------------------------- */
