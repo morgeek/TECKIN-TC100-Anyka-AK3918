@@ -1248,6 +1248,7 @@ window.tc100I18nFr = {
     "The page scripts did not load. Reload the page.": "Les scripts de la page ne se sont pas chargés. Rechargez la page.",
     "Save this file? A wrong value can stop a service from starting.": "Enregistrer ce fichier ? Une valeur erronée peut empêcher un service de démarrer.",
     "You have unsaved changes. Discard and load a different file?": "Modifications non enregistrées. Les abandonner et charger un autre fichier ?",
+    "The file changed since it was loaded (another page or MQTT). Copy your changes, press Reload, then edit again.": "Le fichier a changé depuis son chargement (une autre page ou MQTT). Copiez vos modifications, cliquez sur Recharger, puis modifiez à nouveau.",
     "Saved successfully.": "Enregistré.",
     "Unexpected response": "Réponse inattendue",
     "Showing .dist template (no active config found)": "Modèle .dist affiché (aucune configuration active)",

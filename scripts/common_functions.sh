@@ -8,6 +8,8 @@
 # Without the file (a partial copy) privdrop_opt is not defined and the callers (they say privdrop_opt 2>/dev/null) start
 # the daemon as root, as before.
 if [ -r /mnt/scripts/secret-modes.sh ]; then . /mnt/scripts/secret-modes.sh; fi
+# cfg_lock / cfg_unlock (AU-18): one lock per settings file, taken by rewrite_config and every other writer of /mnt/config
+if [ -r "${TC100_CFG_LOCK_LIB:-/mnt/scripts/cfg-lock.sh}" ]; then . "${TC100_CFG_LOCK_LIB:-/mnt/scripts/cfg-lock.sh}"; fi
 
 # tr(1) shim — same as func.cgi's. The camera's busybox carries the tr applet
 # but ships no symlink for it, so a bare `tr` exits 127 and yields "" inside
@@ -146,6 +148,14 @@ rewrite_config(){
   done < "$cfg_path"
   [ "$_rc_found" -eq 1 ] && [ "$_rc_changed" -eq 0 ] && return 0
 
+  # AU-18: the read-modify-write below holds the file's lock (scripts/cfg-lock.sh) so that a writer at the same moment
+  # (the web page, MQTT, rwconf, the editor) cannot lose this change or have its own lost; busy after the bounded wait =
+  # nothing written, status 1. Released before the sync. Without the helper (a partial copy) the write goes on as before.
+  _rc_lk=0
+  if command -v cfg_lock >/dev/null 2>&1; then
+    cfg_lock "$cfg_path" || return 1
+    _rc_lk=1
+  fi
   if grep -q "^[[:space:]]*${cfg_key}=" "$cfg_path"; then
     # Escape replacement-sensitive characters for sed.
     esc_value=$(printf '%s' "$new_value" | sed 's/[\\&|]/\\&/g')
@@ -158,11 +168,13 @@ rewrite_config(){
       mv "$_rc_tmp" "$cfg_path"
     else
       rm -f "$_rc_tmp" 2>/dev/null
+      [ "$_rc_lk" = 1 ] && cfg_unlock "$cfg_path"
       return 1
     fi
   else
     printf '%s=%s\n' "$cfg_key" "$new_value" >> "$cfg_path"
   fi
+  [ "$_rc_lk" = 1 ] && cfg_unlock "$cfg_path"
   # Flush FAT metadata promptly; config writes are rare so this is cheap.
   sync
 }
