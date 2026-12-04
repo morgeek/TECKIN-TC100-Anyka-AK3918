@@ -12,8 +12,9 @@
  * environment (scripts/common_functions.sh netacl_allow_list) lists the networks that may connect; a connection
  * from elsewhere is closed at once. 127/8 is always allowed (web-guard checks the server from the camera). An empty
  * or missing list: no filter, as libnetacl (never a camera its owner cannot reach).
- * Bounded (audit R2): at most MAXKIDS connections at once and PERIP from one address; beyond, "503" and close. A
- * connection that does not send its request line within 2 s is closed.
+ * Bounded (audit R2): at most MAXKIDS connections at once and PERIP from one address; beyond, "503" and close. 127/8 has
+ * no PERIP (AU-04): every HTTPS client reaches us from tc100-httpsd on 127.0.0.1, which bounds itself (at most 8
+ * connections, a share per client address). A connection that does not send its request line within 2 s is closed.
  * Password guessing (item 30, audit W3; TC100_WEB_LOCKOUT=1, boot.conf WEB_LOCKOUT): a request whose Basic login does
  * not match /etc/httpd.conf (MD5 crypt, md5crypt.h, or the plain text web-auth writes when httpd cannot hash) is
  * noted by its child in FAILFILE; at each new connection the parent counts them: LOCK_FAILS failures from one address
@@ -186,6 +187,12 @@ static void parse_allow(const char *s)
 		}
 		while (*s && *s != ' ') s++;
 	}
+}
+
+/* this address already holds its PERIP connections; 127/8 never (AU-04: tc100-httpsd, web-guard, the camera itself) */
+static int perip_full(u32 ip, int same)
+{
+	return same >= PERIP && (ip >> 24) != 127;
 }
 
 static int allowed(u32 ip)
@@ -572,7 +579,7 @@ int run(int argc, char **argv, char **envp)
 			if (kid[i].pid) { if (kid[i].ip == ip) same++; }
 			else if (slot < 0) slot = i;
 		}
-		if (slot < 0 || same >= PERIP) { busy((int)c); sc(SYS_close, c, 0, 0, 0, 0); continue; }
+		if (slot < 0 || perip_full(ip, same)) { busy((int)c); sc(SYS_close, c, 0, 0, 0, 0); continue; }
 		p = sc(SYS_fork, 0, 0, 0, 0, 0);
 		if (p == 0) {
 			sc(SYS_close, ls, 0, 0, 0, 0);

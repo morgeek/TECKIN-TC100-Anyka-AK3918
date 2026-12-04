@@ -42,6 +42,28 @@ if [ "$_to_ok" = 0 ]; then
     }
 fi
 
+# Client address over HTTPS (AU-04). tc100-httpsd forwards every HTTPS request from 127.0.0.1 (through httpfront to
+# busybox httpd, whose REMOTE_ADDR is the TCP peer), so the per-address limits below (rate_limit_check) and the audit
+# log saw one client. httpsd drops any X-Forwarded-For of the client (every spelling busybox maps to this variable) and
+# adds its own, the real peer; busybox httpd passes every request header to the CGIs as HTTP_<NAME> (1.37 httpd.c). It
+# is used only when the TCP peer is 127.0.0.1 and it is a plain dotted quad: from any other peer it is the client's own
+# claim and is ignored.
+_tc100_dotted_quad() {
+  case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+  _dq_r="$1."; _dq_n=0
+  while [ -n "$_dq_r" ]; do
+    _dq_o=${_dq_r%%.*}; _dq_r=${_dq_r#*.}
+    case "$_dq_o" in ''|????*) return 1 ;; esac
+    [ "$_dq_o" -le 255 ] || return 1
+    _dq_n=$((_dq_n + 1))
+  done
+  [ "$_dq_n" -eq 4 ]
+}
+if [ "${REMOTE_ADDR:-}" = 127.0.0.1 ] && _tc100_dotted_quad "${HTTP_X_FORWARDED_FOR:-}"; then
+  REMOTE_ADDR=$HTTP_X_FORWARDED_FOR
+  export REMOTE_ADDR
+fi
+
 # Time zone of the camera (config/timezone.conf, POSIX TZ string): CGIs that run date or format times use it.
 [ -f /mnt/scripts/update_timezone.sh ] && . /mnt/scripts/update_timezone.sh
 
