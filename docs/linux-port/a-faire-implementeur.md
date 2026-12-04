@@ -28,13 +28,13 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   l'image actuelle a été validée ainsi. Ensuite seulement : un ET, avec un interrupteur 0644 qui remet l'ancienne
   valeur (noyau SD, image seulement, pas de risque de brique). Effort S. Code vérifié ; la vitesse réelle du bus est à
   mesurer.
-- [ ] **AU-02. `tc100-httpsd` : une requête reçue en partie n'expire jamais (`src/httpsd/tc100_httpsd.c:934-941`).**
+- [x] **AU-02. (fait le 04/12 sur `main`, `[httpsd-1203]`, à tester : `HTTPSD-1203`) `tc100-httpsd` : une requête reçue en partie n'expire jamais (`src/httpsd/tc100_httpsd.c:934-941`).**
   En `S_REQ_HDR` avec `ibuf_len > 0`, aucune des trois branches de délai ne s'applique. Avec 4 places par défaut et
   `HTTPSD_PER_IP 4`, un seul hôte du réseau local ouvre 4 sessions TLS, envoie 1 octet sur chacune, et HTTPS reste
   bloqué indéfiniment (httpsd est actif par défaut depuis 3.2.2). Correction : un délai absolu pour les en-têtes
   (~10 s depuis l'accept ou le dernier keep-alive, non renouvelé à chaque lecture) et une limite par IP inférieure au
   nombre de places (par exemple max/2). Effort S, `main`. Vérifié.
-- [ ] **AU-03. `tc100-httpsd` : le verrouillage après échecs se contourne en changeant d'adresse (`httpsd_http.h:527-534`).**
+- [x] **AU-03. (fait le 04/12 sur `main`, `[httpsd-1203]`, à tester : `HTTPSD-1203`) `tc100-httpsd` : le verrouillage après échecs se contourne en changeant d'adresse (`httpsd_http.h:527-534`).**
   Quand la table est pleine, l'entrée la plus ancienne est reprise, même verrouillée, et son compteur repart à 1 :
   65 adresses en tourniquet suffisent pour deviner sans limite. httpfront exempte 127/8, et toutes les requêtes HTTPS
   lui arrivent de 127.0.0.1 : sa propre protection ne compte donc pas les essais faits par HTTPS. Même classe de
@@ -42,20 +42,20 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   jamais évincer une entrée verrouillée, refuser les nouvelles adresses quand la table est pleine), passer à
   `CLOCK_MONOTONIC` (aujourd'hui `time(NULL)`, que le saut NTP déplace), et ajouter un test d'éviction dans
   `httpsd_test.c`. Effort S, `main`. Vérifié.
-- [ ] **AU-04. En HTTPS, tous les clients sont vus comme 127.0.0.1 par les CGI.** `func.cgi`, `action.cgi` et
+- [x] **AU-04. (fait le 04/12 sur `main` : busybox 1.37 passe bien `X-Forwarded-For` aux CGI, vérifié dans sa source ; `[httpsd-1203]`, à tester : `HTTPSD-1203`) En HTTPS, tous les clients sont vus comme 127.0.0.1 par les CGI.** `func.cgi`, `action.cgi` et
   `scripts/action.d/system.sh` lisent `REMOTE_ADDR` (`_rl_ip="${REMOTE_ADDR:-unknown}"`). Conséquences : les limites
   par IP (3 redémarrages par 300 s, 20 POST par 60 s, éditeur de configuration 5 par 60 s) sont partagées par tous
   les utilisateurs HTTPS, et `audit.log` note `ip=127.0.0.1`. httpsd ajoute bien `X-Forwarded-For` (et retire celui du
   client), mais rien ne le lit. Correction : si `REMOTE_ADDR` vaut 127.0.0.1 et que `HTTP_X_FORWARDED_FOR` est une
   adresse IPv4, utiliser celle-ci ; exempter aussi le loopback de `PERIP` dans httpfront (`httpfront.c:572`). À
   vérifier sur caméra : busybox httpd transmet-il bien `X-Forwarded-For` aux CGI ? Effort S, `main`.
-- [ ] **AU-05. `NIGHT_720P` ne s'applique jamais (`v3/linux66-sd/rtsp-launch.sh:60` et `:90`).** `dnc()` est défini à
+- [x] **AU-05. (fait le 04/12 sur `main`, `[fix-1203]`, à tester : `AU05-NIGHT720`) `NIGHT_720P` ne s'applique jamais (`v3/linux66-sd/rtsp-launch.sh:60` et `:90`).** `dnc()` est défini à
   la ligne 90 mais appelé dès la ligne 60 : dans ash, l'appel échoue et le test est toujours faux. Avec
   `NIGHT_720P=1`, le serveur redémarre bien à chaque bascule jour / nuit, mais il reste en 1080p. Le défaut date de
   `686bbf48` ; les tests (`test_main_720.py`, `test_daynight_catalog.py`) ne vérifient que la présence de la chaîne.
   Correction : définir `dnc()` avant la ligne 51, et ajouter un test qui exécute vraiment le lanceur. Effort S,
   `main`. Vérifié.
-- [ ] **AU-06. Ni l'installation depuis la carte SD ni le retour au firmware d'origine ne sont protégés contre un
+- [x] **AU-06. (fait le 04/12 sur `main`, `[install-lock]`, relu par `reviewer`, à tester : `INSTALL-LOCK`) Ni l'installation depuis la carte SD ni le retour au firmware d'origine ne sont protégés contre un
   redémarrage.** Le redémarrage web, l'arrêt, le bouton (8 s) et le cron ne regardent que le verrou de la mise à jour
   web (`scripts/update-locked.sh` : `/tmp/update66.running`). `flashinstall.cgi` prend `/tmp/install66.running`, que
   personne ne lit. `install66.sh` n'arrête ni le housekeeper ni `web-guard` (contrairement à `update66.sh:225-228`).
@@ -64,7 +64,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   seul. Correction : le même verrou (répertoire avec pid et heure) pour les deux scripts, lu par `update-locked.sh`,
   et le même arrêt des services que `update66.sh`. Effort S, `main` (scripts d'installation : relecture `reviewer`
   avant fusion). Vérifié.
-- [ ] **AU-07. `AK39_VI_G_PHYS` déréférence NULL pour un tampon qui n'est pas en MMAP (patch `0006`, `vi_default`).**
+- [x] **AU-07. (fait le 03/12 sur `DEV`, patch `0030`, relu par `reviewer`, à tester : `VI-GPHYS`) `AK39_VI_G_PHYS` déréférence NULL pour un tampon qui n'est pas en MMAP (patch `0006`, `vi_default`).**
   Après un `REQBUFS` en USERPTR ou DMABUF, le plan n'a pas encore de mémoire : `vb2_dma_contig_plane_dma_addr()` lit
   par un pointeur NULL avant même le test `!y`. Le oops survient avec `vdev->lock` tenu, et la vidéo reste morte
   jusqu'au redémarrage (déclenchable par root seulement). Correction : `-EINVAL` si `q.memory != VB2_MEMORY_MMAP`, et
@@ -73,7 +73,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   **Correction minimale sur `DEV` le 03/12 (patch `0030`), à tester sur carte SD (`test-queue.md` VI-GPHYS) :**
   `-EINVAL` sauf en MMAP avec un plan qui a sa mémoire (`vb2_plane_cookie()` non NULL). Le retrait de `VB2_USERPTR` et
   `VB2_DMABUF` reste à faire (à part, un patch à la fois).
-- [ ] **AU-08. `ampdu_tx` : la valeur validée n'est pas le défaut du C (règle 1 d'AGENTS.md ; patch `0023`).** Le
+- [x] **AU-08. (fait le 03/12 sur `DEV`, patch `0029`, relu par `reviewer`, à tester : `AMPDU-DEFAULT`) `ampdu_tx` : la valeur validée n'est pas le défaut du C (règle 1 d'AGENTS.md ; patch `0023`).** Le
   code a `rtl8xxxu_ampdu_tx = true`, alors que `WIFI_AMPDU_TX=0` est le défaut validé depuis le 14/11. `autorun`
   écrit 0 après une éventuelle association, puis force `wpa_cli reassociate` (quelques secondes sans réseau). Et le
   mode secours de l'initramfs tourne avec la valeur qui provoque des coupures de 1 à 5 s. Correction : `false` par
@@ -82,7 +82,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   carte SD (`test-queue.md` AMPDU-DEFAULT).** `autorun` n'écrit plus que si `boot.conf` diffère du noyau : `1` pour
   `WIFI_AMPDU_TX=1` (sans réassociation : aucune session n'était ouverte), `0` pour un noyau sans `0029` (retour
   arrière). Rien à faire dans `S39tc100-linux66` ni `initrd-rescue` : ils ont désormais la valeur du noyau.
-- [ ] **AU-09. Les vrais défauts de neuf réglages de `tc100_rtsp` ne sont que dans `rtsp-launch.sh` (règle de la
+- [x] **AU-09. (fait le 04/12 sur `main`, `[fix-1203]`, à tester : `AU09-RTSP-DEFAULTS`) Les vrais défauts de neuf réglages de `tc100_rtsp` ne sont que dans `rtsp-launch.sh` (règle de la
   source unique).** Le lanceur met à 1 `RTSP_ALSA_DIRECT`, `RTSP_AUDIO_HPF`, `RTSP_AUDIO_AGC`, `RTSP_AUDIO_DUCK`,
   `RTSP_ABR`, `RTSP_MD_ENC`, `RTSP_REC_AAC`, `RTSP_NIGHTSTYLE` et `RTSP_LOWLIGHT_FPS` (lignes 92-94, 128-130) ; le C ne
   les active que sur `'1'`, et ses commentaires disent encore « off by default » (`tc100_rtsp.c:2567-2569`, `:13`).
@@ -95,7 +95,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   `set_video_size` (documenté dans `docs/api.md`) écrit `USERNAME` et `USERPASSWORD` à vide si les champs sont
   absents. Correction : une seule clé (`RTSP_USER`), `USERNAME` dérivé ou supprimé, et garder les valeurs existantes
   quand les champs manquent. Effort S-M, `main`. Vérifié.
-- [ ] **AU-11. `scripts/sd-format.sh` ne protège pas la sauvegarde de la flash d'origine qu'il dit protéger.** L'en-tête
+- [x] **AU-11. (fait le 04/12 sur `main` : seule la sauvegarde du firmware d'origine bloque (`flash-stock.bin`, `env-stock.bin`), une carte non montée est vérifiée par un montage en lecture seule, une carte illisible se formate ; `[install-lock]`, à tester : `INSTALL-LOCK`) `scripts/sd-format.sh` ne protège pas la sauvegarde de la flash d'origine qu'il dit protéger.** L'en-tête
   annonce un refus si la carte contient `flash-stock.bin`, mais `card_boot_file` (lignes 30-37) ne cherche ni
   `flash-stock.bin` ni `tc100-3/backup`. Le contrôle ne fonctionne d'ailleurs que si la carte est montée, et aucun
   test ne couvre ce script. Une carte qui ne garde que `tc100-3/backup/` est formatée, et le seul retour au firmware
@@ -112,15 +112,43 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   après la réécriture de `stack` : versions mélangées. Correction : lire et vérifier toutes les sauvegardes d'abord,
   puis écrire sans `-b`. Effort M, `DEV` (avec F6), relecture `reviewer`. Plausible, rare (l'espace libre est
   vérifié avant).
-- [ ] **AU-14. Le son d'alarme se redéclenche à chaque tour de boucle, en C comme en shell**
+- [x] **AU-14. (fait le 04/12 sur `main`, `[fix-1203]`, à tester : `AU14-ALARM`) Le son d'alarme se redéclenche à chaque tour de boucle, en C comme en shell**
   (`src/supervisord/supervisord.c:1264-1271`, `controlscripts/sound-detection:276-286`). Pendant un bruit long :
   toutes les 2 s, un `mqtt-bridge.sh publish` synchrone et un `notify.sh`. De plus, la notification d'alarme partage
   la temporisation `sound` et se trouve masquée 15 s par la notification de son qui la précède. Correction : n'agir
   que sur le passage de l'arrêt à l'alarme, donner à l'alarme son propre type de notification, et écrire dans la FIFO
   de `tc100-mqttd` au lieu de lancer le script. Effort S, `main`. Vérifié (coût CPU non mesuré).
-- [ ] **AU-15. `tc100-httpsd` accepte `Transfer-Encoding: chunked` mais ne transmet pas le corps** (`httpsd_http.h:246`,
+- [x] **AU-15. (fait le 04/12 sur `main`, `[httpsd-1203]`, à tester : `HTTPSD-1203`) `tc100-httpsd` accepte `Transfer-Encoding: chunked` mais ne transmet pas le corps** (`httpsd_http.h:246`,
   `tc100_httpsd.c:556`). Les octets des morceaux sont lus comme une nouvelle requête (400), et l'envoi est perdu
   sans message. Correction : répondre 411. Effort S, `main`. Vérifié.
+
+- [x] **AU-16. Couche CGI (relecture du 03/12 en complément) — fait le 04/12 sur `main`, `[cgi-1203]`, à tester :
+  `CGI-1203`.** Une mise à jour web sans carte refusée après l'arrêt des services laissait la caméra sans vidéo jusqu'à
+  un redémarrage manuel : elle redémarre maintenant seule (rien n'est écrit en flash), comme un paquet non installé
+  dans les 15 min (`UPDATE66_IDLE_S`). L'éditeur de configuration et l'assistant gardent les droits des fichiers
+  secrets (SECRET-MODES) ; l'éditeur valide comme l'import des réglages. `set_http_password` = `set_all_password`
+  (mot de passe plus renvoyé dans la page, plus de double décodage). `whep.cgi` exige `application/sdp`. L'assistant
+  ne garde que la première ligne de l'hôte et de l'utilisateur MQTT (un `%0A` écrivait une ligne dans `mqtt.conf`,
+  lu par le shell). JSON : tous les octets de contrôle échappés ; `showlog` échappe dmesg et le journal vidéo.
+- [ ] **AU-17. Rebinding DNS : aucun contrôle de l'en-tête `Host` (httpfront, httpsd) — décision du propriétaire.**
+  Une page web malveillante ouverte sur le réseau local peut, en faisant pointer son nom vers l'adresse de la caméra,
+  devenir de même origine et utiliser le mot de passe par défaut s'il n'a pas été changé (SEC-8), puis
+  `configeditor.cgi`. Correction possible : 421/403 si `Host` n'est ni une adresse IP, ni le nom de la caméra, ni
+  `nom.local`, ni un nom d'une liste de `boot.conf` (proxy inverse). Risque : couper un accès par un autre nom ;
+  d'où la décision. Effort S-M. Plausible (Chrome bloque déjà en partie, Firefox et Safari non).
+- [ ] **AU-18. Fichiers de réglages modifiés sans verrou.** `rewrite_config`, `mqtt-bridge.sh`, `presence-mode.sh`,
+  `rwconf`, `set_conf` de l'assistant et l'éditeur réécrivent les mêmes fichiers sans verrou commun : deux écritures
+  simultanées perdent une modification, et l'éditeur réécrit le fichier entier lu au chargement de la page.
+  Correction : un verrou `mkdir` par fichier (reprise d'un verrou périmé comme `SavesOneAtATime`), et l'éditeur
+  refuse si le fichier a changé depuis sa lecture. Effort M. Plausible.
+- [ ] **AU-19. Petits restes des corrections du 04/12.** (a) `update66.sh` relance toujours le bouton reset après
+  une mise à jour, même s'il était coupé (`install66.sh` et `restore-stock.sh` ne le font plus) ; (b) httpsd : un
+  *corps* de requête envoyé lentement n'est borné que par l'inactivité de 30 s ; (c) une copie de la flash d'origine
+  réduite aux sauvegardes par partition de la première installation (si `flash-stock.bin` a été effacé) ne bloque
+  pas le formatage de la carte, faute de pouvoir la distinguer par son nom ; (d) un attaquant avec 65 adresses du
+  réseau local peut remplir la table de verrouillage de httpsd et refuser HTTPS aux autres pendant 300 s (même règle
+  que httpfront, HTTP reste disponible) ; (e) la sonde du cas refusé de VI-GPHYS (un petit programme USERPTR) n'existe
+  pas encore.
 
 ### 2. Optimisations
 
@@ -133,13 +161,13 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   attendu ≥ 1 s) ; puis, derrière un interrupteur 0644, remplacer les 500 ms par une attente bornée sur
   `ISP_UNDER_WORKING`, et garder le réglage analysé d'une session à l'autre. Effort S (doc) / M (code), `DEV`, noyau
   SD ; le `msleep(500)` protège peut-être un DMA en cours : risque moyen.
-- [ ] **AU-21. Démarrage : environ 3 s perdues à l'étape 10 quand MQTT est coupé (le défaut).** `tc100-mqttd` sort
+- [ ] **AU-21. (partie MQTT faite le 04/12 sur `main`, `[fix-1203]`, à tester : `AU21-MQTT-OFF` ; le reste ouvert) Démarrage : environ 3 s perdues à l'étape 10 quand MQTT est coupé (le défaut).** `tc100-mqttd` sort
   avant d'écrire son pidfile, et `controlscripts/mqtt-bridge` l'attend 30 × 0,1 s. Correction : `svc_on mqtt-bridge &&`
   dans `autorun`, et arrêter d'attendre dès que le processus est sorti. Même section : `boot.conf` relu par
   `sed`/`grep`/`svc_on` alors que `autorun` a déjà les variables `BC_*` ; `inventory.sh --quick` et `hwcheck` lancés
   avant la vidéo puis à nouveau 20 s plus tard ; un `sleep 0.2` après chaque lancement en arrière-plan. C'est un cas
   concret du point « Temps de démarrage » plus bas. Effort S-M. Code vérifié, gain à mesurer.
-- [ ] **AU-22. `mqtt-bridge.sh` cherche un broker avant de regarder `MQTT_ENABLE`, à chaque événement.** Les
+- [x] **AU-22. (fait le 04/12 sur `main`, `[fix-1203]`, à tester : `AU21-MQTT-OFF`) `mqtt-bridge.sh` cherche un broker avant de regarder `MQTT_ENABLE`, à chaque événement.** Les
   appelants (mouvement, bascule jour / nuit en synchrone, redémarrage, son, sabotage) lancent ce script de 139 Ko,
   qui lance environ 4 `ping` vers `homeassistant`, `hassio`, `home-assistant` et la passerelle avant de sortir. Cela
   coûte des requêtes DNS au routeur même avec MQTT coupé. Correction : tester `MQTT_ENABLE` en premier, et un
@@ -160,7 +188,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   Correction : test `hold` avant la boucle, grille AWB plus grossière, lectures de la luma par mots alignés. Estimation
   ~1 % de CPU (AWB) et 1 à 3 % (QP_SKIP), à mesurer avec `RTSP_PROFILE`. Effort S ; un contrôle de la balance des
   blancs sur caméra est nécessaire.
-- [ ] **AU-26. Petits gains de `tc100_rtsp` (S chacun, faible risque) :**
+- [ ] **AU-26. ((b) fait le 04/12 sur `main`, `[fix-1203]`, à tester : `AU26B-FRAMECH0` ; (a), (c)-(f) ouverts) Petits gains de `tc100_rtsp` (S chacun, faible risque) :**
   - (a) l'anneau d'enregistrement (≥ 1 Mio) et son thread ne sont jamais libérés après une séance d'enregistrement
     (`rec.c:904-916`) ;
   - (b) `/tmp/frame_ch0.jpg` est écrit (jusqu'à 4 fois par seconde) pour personne, en remplaçant le lien posé par
@@ -264,7 +292,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
 
 ### 4. Documentation et dépôt à remettre d'équerre (S, sans risque)
 
-- [ ] `test-queue.md` : AUDIT-1116-USB (patch `0024`) et AUDIT-1116-VENCIRQ (`0025`) disent « jamais exécuté, ne pas
+- [x] (fait le 03/12, `[docs-1203]`) `test-queue.md` : AUDIT-1116-USB (patch `0024`) et AUDIT-1116-VENCIRQ (`0025`) disent « jamais exécuté, ne pas
   flasher avant ». Or les deux patches sont dans toutes les versions publiées depuis v3.0.2-rc1 (3.2.1, 3.2.2,
   3.2.3-rc1/rc2), actifs par défaut, et les deux caméras les font tourner depuis la flash. Corriger les deux entrées
   (ce que les bancs du 28/11 et du 30/11 couvrent déjà, ce qui reste). Noter aussi que la règle « carte SD d'abord »
@@ -272,15 +300,15 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
 - [ ] `test-queue.md` fait 197 Ko : archiver les relevés datés et les parties passées (ENC-02 : 257 lignes ;
   AWB-NIGHT ; la moitié TS100 de HW-TS100-SENSOR). Corriger les renvois morts (« R16 below », « R12-07 ») et
   UP32-SBOM, qui renvoie encore à la branche retirée `upgrade-3.2`.
-- [ ] `docs/linux-port/README.md:35` dit « Current release: `3.0.1` » (contre `v3.2.2` à la ligne 16), et la ligne 94
+- [x] (fait le 03/12) `docs/linux-port/README.md:35` dit « Current release: `3.0.1` » (contre `v3.2.2` à la ligne 16), et la ligne 94
   dit que la CI tourne « on every push ».
-- [ ] `audit-2026-11-27-security.md`, que `SECURITY.md` présente comme l'évaluation en cours, est dépassé : SEC-1
+- [x] (fait le 03/12 : note d'état en tête) `audit-2026-11-27-security.md`, que `SECURITY.md` présente comme l'évaluation en cours, est dépassé : SEC-1
   (noyau 6.6.163), SEC-2/3 (Mbed TLS 3.6.7, Buildroot 2025.02.20), SEC-4 (signature Ed25519), SEC-5 (7 harnais de
   fuzz) et SEC-7 (onvifd, mdnsd, whep, logfwd et httpsd sans root ; restent root : httpfront, mqttd, tc100_rtsp et
   supervisord) sont faits.
-- [ ] `audit-2026-11-24-optim.md` : B1-B5, R1-R3, W1 et W3 n'ont pas de statut dans le tableau, et les lignes W4 et W8
+- [x] (fait le 03/12) `audit-2026-11-24-optim.md` : B1-B5, R1-R3, W1 et W3 n'ont pas de statut dans le tableau, et les lignes W4 et W8
   y sont en double.
-- [ ] `flash-budget.md` : l'en-tête dit « checked 2026-11-16 » malgré la table F6, et la ligne 54 renvoie aux lignes
+- [x] (fait le 04/12, sauf le commentaire de `fr.js` : le modifier change son empreinte de cache et oblige à re-tamponner trois fichiers ; à faire avec la prochaine modification de `fr.js`) `flash-budget.md` : l'en-tête dit « checked 2026-11-16 » malgré la table F6, et la ligne 54 renvoie aux lignes
   20/174 de `build-stack.sh` (aujourd'hui 24/222). `build-base-rootfs.yml:4` cite encore `jq`. Le `_comment` de
   `fr.js` parle d'une copie `.gz` qui n'est plus livrée.
 - [ ] **Git (décision du propriétaire) :**
