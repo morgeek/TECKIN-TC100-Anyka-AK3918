@@ -63,6 +63,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the CGIs see the client's address over HTTPS (`X-Forwarded-For` from httpsd, trusted only from 127.0.0.1) instead
   of `127.0.0.1` for everyone (shared rate limits, `audit.log`), and httpfront no longer applies its per-address limit
   to 127/8. Test-queue `HTTPSD-1203`.
+- **HTTPS front `tc100-httpsd`, less RAM and slow bodies (AU-24, AU-19 b):** a connection slot is no longer zeroed
+  whole at every accept (that made its ~59 KB resident), its buffers are smaller (51 KB in all) and a closed slot
+  gives their pages back to the kernel; a request body announced by `Content-Length` must arrive within 10 s + 1 s
+  per 32 KiB (394 s for a 12 MiB firmware package, ~63 s needed at 200 KB/s), else 408 and close (before, only the
+  30 s inactivity limit bounded a body sent slowly). Test-queue `HTTPSD-1204`.
 
 ### Changed
 - **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
