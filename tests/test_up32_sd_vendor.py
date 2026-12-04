@@ -17,7 +17,10 @@ class Up32SdVendorTest(unittest.TestCase):
         self.assertLess(bc.stat().st_size, 65536)
 
     def test_autorun_and_rtsp_launch_mount_vendor_readonly_and_chmod_644(self):
-        for rel in ('v3/autorun-linux66.sh', 'v3/linux66-sd/rtsp-launch.sh'):
+        # AU-44 (2026-12-04): rtsp-launch.sh alone mounts the vendor partition and copies isp.conf (the boot script
+        # did it a second time before); tests/test_boot_1204.py checks that autorun no longer does
+        self.assertNotIn('mount -t squashfs', (ROOT / 'v3/autorun-linux66.sh').read_text())
+        for rel in ('v3/linux66-sd/rtsp-launch.sh',):
             p = ROOT / rel
             r = subprocess.run(['sh', '-n', str(p)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f'{rel}: {r.stderr}')
