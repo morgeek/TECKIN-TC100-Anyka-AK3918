@@ -29,14 +29,20 @@ if [ ! -s /lib/firmware/anyka/isp.conf ]; then
   fi
   mkdir -p /lib/firmware/anyka
   ISPN=$(sed -n 's/^ISP_CONF=//p' /tmp/board.conf 2>/dev/null | head -n 1)
+  # (the order the boot script used when it made this choice too, before AU-44: the card's copy before the files of
+  # the firmware folder)
+  _isp_src=
   for f in /vendor/isp.conf ${ISPN:+/mnt/config/$ISPN /mnt/sd/config/$ISPN} /mnt/config/isp_f23_mipi_2lane.conf \
-      $TB/isp_f23_mipi_2lane.conf $TB/isp_f23_mipi2lane.conf /mnt/config/isp.conf /mnt/sd/config/isp_f23_mipi_2lane.conf; do
-    [ -s "$f" ] && { cp "$f" /lib/firmware/anyka/isp.conf && chmod 644 /lib/firmware/anyka/isp.conf 2>/dev/null; break; }
+      /mnt/sd/config/isp_f23_mipi_2lane.conf $TB/isp_f23_mipi_2lane.conf $TB/isp_f23_mipi2lane.conf /mnt/config/isp.conf; do
+    [ -s "$f" ] && { cp "$f" /lib/firmware/anyka/isp.conf && chmod 644 /lib/firmware/anyka/isp.conf 2>/dev/null; _isp_src=$f; break; }
   done
+  [ -s /lib/firmware/anyka/isp.conf ] &&
+    echo "rtsp-launch: ISP tuning: $_isp_src ($(wc -c < /lib/firmware/anyka/isp.conf 2>/dev/null) bytes) -> /lib/firmware/anyka/isp.conf" > /dev/console
   # issue #18 (TS100 trial): no copy anywhere, but the stock firmware is still in the flash: take the camera's own file
   # from its stock /usr (read only), and keep it on the card for the next starts and for the flash install
-  # (tried once per boot: on a camera without the stock firmware the scan of the flash takes some seconds)
-  if [ ! -s /lib/firmware/anyka/isp.conf ] && [ -f /mnt/v3/install/isp-from-stock.sh ] && [ ! -e /tmp/isp-from-stock.tried ] &&
+  # (tried once per boot: on a camera without the stock firmware the scan of the flash takes some seconds). Never in
+  # flash mode (/tmp/flashmode): the stock /usr is overwritten there, and the scan copied ~5.7 MiB to RAM for nothing (AU-27)
+  if [ ! -s /lib/firmware/anyka/isp.conf ] && [ ! -f /tmp/flashmode ] && [ -f /mnt/v3/install/isp-from-stock.sh ] && [ ! -e /tmp/isp-from-stock.tried ] &&
      : > /tmp/isp-from-stock.tried && sh /mnt/v3/install/isp-from-stock.sh /lib/firmware/anyka/isp.conf > /dev/console 2>&1; then
     chmod 644 /lib/firmware/anyka/isp.conf 2>/dev/null
     if grep -q " /mnt/sd vfat " /proc/mounts 2>/dev/null; then

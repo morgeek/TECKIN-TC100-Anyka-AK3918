@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **Web update, reset button (AU-19 a):** a failed update put the reset button back even when it was off in
+  Services; it is now restarted only if it ran before, as the SD install and the stock restore do. Test-queue
+  `BOOT-1204`.
 - **`NIGHT_720P=1` never gave 720p at night (AU-05):** `rtsp-launch.sh` called `dnc()` before defining it, so the test
   was always false and the server restarted at each switch in 1080p. `tests/test_rtsp_launch_run.py` now runs the
   whole launcher in a sandbox. Test-queue `AU05-NIGHT720`.
@@ -70,6 +73,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   30 s inactivity limit bounded a body sent slowly). Test-queue `HTTPSD-1204`.
 
 ### Changed
+- **Boot cleanups (AU-21, AU-27, AU-44, AU-49):** autorun takes `PRIVACY_SCREEN`, `IRCUT_REASSERT_MIN` and the
+  boot.conf switches of `svc_on` from its one parse of boot.conf instead of reading the file again; the vendor mount
+  and the `isp.conf` choice are done once, by `rtsp-launch.sh` (same order of files as before at boot), which no
+  longer scans the flash for the stock `isp.conf` in flash mode; `/tmp/linux66` is written once;
+  `scripts/wifi-stall-watch.sh` (a bench tool) is no longer in the flash image. Test-queue `BOOT-1204`.
 - **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
   on in the room: IPCAM2 on 2026-12-01, 4 min of day, the loop tuned to the lamp) no longer replaces the day gains
   kept for the morning; the log says `AWB-05: day of Ns after a night, its gains (...) are not kept`.
