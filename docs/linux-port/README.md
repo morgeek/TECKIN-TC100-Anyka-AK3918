@@ -53,7 +53,7 @@ reports in [test-queue.md](test-queue.md).
 
 ## Building the 6.6 kernel
 
-The port is a series of 28 patches on the stable tag `v6.6.163` (`LINUX_TAG` in `.github/ci-pins.sh`), in `patches/kernel-6.6/series/`:
+The port is a series of 30 patches on the stable tag `v6.6.163` (`LINUX_TAG` in `.github/ci-pins.sh`), in `patches/kernel-6.6/series/`:
 
 1. `ARM: anyka` — `ARCH_ANYKA`, machine, interrupt controller, system timer, UART
 2. `soc: anyka` — L2 buffer engine helper and the SD/MMC host (`akmci`)
@@ -83,6 +83,8 @@ The port is a series of 28 patches on the stable tag `v6.6.163` (`LINUX_TAG` in 
 26. `media: anyka-isp` — pulse the sensor `reset-gpios` (GPIO 49, active low) before the probe (issue #18, TS100); `ak39_vi.sensor_reset=0` turns it off
 27. `media: anyka-isp` — pause the ISP at once at stream stop (its interrupt is already disabled): no 100 ms wait, no `request irq set isp pause fail`; `ak39_vi.pause_wait=1` brings the old wait back
 28. `i2c: ak39` — re-initialise the controller after a transfer timeout (audit 2026-11-16); `i2c_ak39.reset_on_timeout=0` turns it off
+29. `wifi: rtl8xxxu` — `ampdu_tx` off by default, the validated value since 2026-11-14 (audit 2026-12-03 AU-08); `WIFI_AMPDU_TX=1` in `boot.conf` (or `echo 1 > /sys/module/rtl8xxxu/parameters/ampdu_tx`) turns it on
+30. `media: anyka-isp` — `AK39_VI_G_PHYS` only for MMAP buffers: `-EINVAL` instead of a NULL dereference for a USERPTR or DMABUF buffer (audit 2026-12-03 AU-07)
 
 ```
 git clone --depth 1 -b v6.6.163 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
