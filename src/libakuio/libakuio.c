@@ -569,9 +569,11 @@ void akuio_wait_irq(unsigned long arg)
 			}
 		}
 	}
-	struct timeval t0, t1;
-	if (e_irqdbg) irqdbg("pre ");
-	gettimeofday(&t0, NULL);
+	struct timeval t0 = { 0, 0 }, t1;
+	if (e_irqdbg) {			/* AU-26 e: the clock is read only for this debug line, not on every wait */
+		irqdbg("pre ");
+		gettimeofday(&t0, NULL);
+	}
 	if (ioctl(fd, AKUIO_WAIT_IRQ, (unsigned long)res) < 0) {
 		if (e_irqdbg) irqdbg("FAIL");
 		ERR("akuio_wait_irq: ioctl AKUIO_WAIT_IRQ error: %s\n",
