@@ -1582,6 +1582,25 @@ class AudioTrack(Server):
         self.assertGreater(len(fr), 40)
         self.assertTrue(all(p[1] & 0x7f == 8 and len(p) == 172 for _, p in fr))
 
+    def test_tcp_audio_is_flushed_once_per_pump_in_order(self):
+        """AU-26 (c): over TCP aud_send only queues; aud_flush sends once at the end of aud_pump. Nothing is lost or
+        reordered: RTP sequence numbers step by 1 and timestamps by 160 (20 ms)"""
+        src = (SRC / 'tc100_rtsp.c').read_text()
+        body = src[src.index('static void aud_send('):src.index('static void aud_flush(')]
+        self.assertNotIn('qflush', body)
+        pump = src[src.index('static void aud_pump('):src.index('static int send_pkt(')]
+        self.assertIn('aud_flush();', pump)
+        c = self.client()
+        self.describe(c, require=False)
+        _, hd, _ = c.request('SETUP', self.URL + '/track2', 'Transport: RTP/AVP/TCP;unicast;interleaved=2-3')
+        c.request('PLAY', self.URL, 'Session: ' + hd['session'].split(';')[0])
+        fr = [p for ch, p in c.frames(3) if ch == 2]
+        self.assertGreater(len(fr), 40)
+        seq = [struct.unpack('>H', p[2:4])[0] for p in fr]
+        ts = [struct.unpack('>I', p[4:8])[0] for p in fr]
+        self.assertEqual([(b - a) & 0xffff for a, b in zip(seq, seq[1:])], [1] * (len(fr) - 1))
+        self.assertTrue(all((b - a) & 0xffffffff == 160 for a, b in zip(ts, ts[1:])), ts[:10])
+
 
 class AudioTrackDirectFallback(AudioTrack):
     """Item 11: RTSP_ALSA_DIRECT=1 where the capture device does not open: arecord takes over, the track still streams"""
