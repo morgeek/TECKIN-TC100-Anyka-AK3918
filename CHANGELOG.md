@@ -29,32 +29,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   launcher passes `0` where `daynight.conf` turns the night set or the low-light rate off. Same behaviour with the
   shipped launcher and settings; `rtsp.env` `=0` still turns each off (a value such as `off` or empty now means on).
   Test-queue `AU09-RTSP-DEFAULTS`.
-
-### Changed
-- **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
-  on in the room: IPCAM2 on 2026-12-01, 4 min of day, the loop tuned to the lamp) no longer replaces the day gains
-  kept for the morning; the log says `AWB-05: day of Ns after a night, its gains (...) are not kept`.
-  `RTSP_AWB_SHORT_DAY=<seconds>` in `rtsp.env`, `0` = the 3.2.2 behaviour. Test-queue `AWB-SHORTDAY`.
-- **Flash image:** `ext/lib/liblzma.so.5` (needed only by `mksquashfs`, which runs from the card) is no longer in
-  `stack.sqfs`: 68 KB more room in the `stack` partition. Test-queue `FLASH-F1`.
-
-### Added
-- **Compatibility check of the TC100 family (TC100, TS100 and cameras with the same board):**
-  `v3/install/compat-check.sh` (read only) writes `tc100-3/compat-report.txt`, one line per function with `OK`,
-  `CHECK` or `FAIL` and a verdict: board profile, SoC, sensor (id, reset), sensor tuning (md5 of the tested file,
-  `ISP_MD5` in the board profile), picture (pictures per 5 s window), Wi-Fi, microphone, card, and whether the
-  installer knows the U-Boot. The SD trial runs it a minute after the trial report and appends it there. The web
-  page *Hardware -> Compatibility check* walks a person through the blue and red LEDs, the IR LEDs, the IR-cut filter,
-  the speaker, the button and the microphone (yes / no / none / skip), then makes the report again
-  (`cgi-bin/compat.cgi`, POSTs with the CSRF token). GitHub issue form *Hardware compatibility report*,
-  `docs/compatibility.md` (how to test, tested cameras), `tests/test_compat_check.py`; test-queue `HW-COMPAT`.
-- **`v3/install/gpio-check.sh` (issue #18, TS100):** run by hand, reports which GPIOs a camera of the TC100 family
-  really uses: the GPIO and pin-share registers read from `/dev/mem` (read only), the pin of the reset button
-  (pressed during 15 s), then each output of the TC100 map (LEDs, IR LEDs, IR-cut, speaker) off and on and put back,
-  through the controls the firmware already uses. Report in `tc100-3/gpio-check.txt`. Test-queue `HW-TS100-GPIO`;
-  `tests/test_gpio_check.py`.
-
-### Fixed
 - **Web update without an SD card (CGI-1203):** when the upload had stopped the video, recording and ONVIF services
   to make room in RAM, a refused package (upload incomplete, bad signature, not a package) left the camera without
   video until a manual restart. The camera now restarts by itself (nothing is written to the flash), the page says so
@@ -80,6 +54,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`tc100-3/backup/flash-stock.bin`, `env-stock.bin`, a `flash-stock.bin`), also when the card is not mounted (a
   read-only check mount under `/tmp`, always removed); update backups alone and cards that do not mount (new,
   corrupt, foreign file system) are formatted. Test-queue `INSTALL-LOCK`; `tests/test_install_lock.py`.
+
+### Changed
+- **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
+  on in the room: IPCAM2 on 2026-12-01, 4 min of day, the loop tuned to the lamp) no longer replaces the day gains
+  kept for the morning; the log says `AWB-05: day of Ns after a night, its gains (...) are not kept`.
+  `RTSP_AWB_SHORT_DAY=<seconds>` in `rtsp.env`, `0` = the 3.2.2 behaviour. Test-queue `AWB-SHORTDAY`.
+- **Flash image:** `ext/lib/liblzma.so.5` (needed only by `mksquashfs`, which runs from the card) is no longer in
+  `stack.sqfs`: 68 KB more room in the `stack` partition. Test-queue `FLASH-F1`.
+
+### Added
+- **Compatibility check of the TC100 family (TC100, TS100 and cameras with the same board):**
+  `v3/install/compat-check.sh` (read only) writes `tc100-3/compat-report.txt`, one line per function with `OK`,
+  `CHECK` or `FAIL` and a verdict: board profile, SoC, sensor (id, reset), sensor tuning (md5 of the tested file,
+  `ISP_MD5` in the board profile), picture (pictures per 5 s window), Wi-Fi, microphone, card, and whether the
+  installer knows the U-Boot. The SD trial runs it a minute after the trial report and appends it there. The web
+  page *Hardware -> Compatibility check* walks a person through the blue and red LEDs, the IR LEDs, the IR-cut filter,
+  the speaker, the button and the microphone (yes / no / none / skip), then makes the report again
+  (`cgi-bin/compat.cgi`, POSTs with the CSRF token). GitHub issue form *Hardware compatibility report*,
+  `docs/compatibility.md` (how to test, tested cameras), `tests/test_compat_check.py`; test-queue `HW-COMPAT`.
+- **`v3/install/gpio-check.sh` (issue #18, TS100):** run by hand, reports which GPIOs a camera of the TC100 family
+  really uses: the GPIO and pin-share registers read from `/dev/mem` (read only), the pin of the reset button
+  (pressed during 15 s), then each output of the TC100 map (LEDs, IR LEDs, IR-cut, speaker) off and on and put back,
+  through the controls the firmware already uses. Report in `tc100-3/gpio-check.txt`. Test-queue `HW-TS100-GPIO`;
+  `tests/test_gpio_check.py`.
 
 ## [3.2.3-rc2] - 2026-11-30
 
