@@ -26,6 +26,7 @@ class BackendHandler(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     seen_proto = None
     seen_xff = None
+    seen_names = []
 
     def log_message(self, fmt, *args):
         pass
@@ -33,6 +34,7 @@ class BackendHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         BackendHandler.seen_proto = self.headers.get('X-Forwarded-Proto')
         BackendHandler.seen_xff = self.headers.get('X-Forwarded-For')
+        BackendHandler.seen_names = list(self.headers.keys())
         if self.path == '/index.html':
             body = b'<h1>TC100</h1>'
             self.send_response(200)
@@ -206,6 +208,114 @@ class HttpsdInteropTests(unittest.TestCase):
                 self.assertEqual(st4, 200)
                 self.assertEqual(body4, b'<h1>TC100</h1>')
 
+    # [httpsd-1203] the audit fixes against the real binary (default -m 6: 3 connections per address)
+    def _ctx(self):
+        ctx = ssl.create_default_context(cafile=str(self.tmp / 'https-cert.pem'))
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        return ctx
+
+    def _tls(self, ctx, src='127.0.0.1'):
+        raw = socket.create_connection(('127.0.0.1', self.tls_port), timeout=5, source_address=(src, 0))
+        return ctx.wrap_socket(raw, server_hostname='camtest.local')
+
+    @staticmethod
+    def _closed(s, wait=2):
+        s.settimeout(wait)
+        try:
+            return s.recv(1) == b''
+        except (ssl.SSLError, OSError):
+            return True
+
+    def _get(self, s, close=False):
+        s.sendall(b'GET /index.html HTTP/1.1\r\nHost: camtest\r\n' + (b'Connection: close\r\n' if close else b'') + b'\r\n')
+        return read_http_response(s)
+
+    def test_chunked_request_gets_411(self):
+        # AU-15: a chunked body was lost (read as a new request); now 411 and close
+        with self._tls(self._ctx()) as s:
+            s.sendall(b'POST /cgi-bin/echo.cgi HTTP/1.1\r\nHost: camtest\r\nTransfer-Encoding: chunked\r\n\r\n'
+                      b'5\r\nhello\r\n0\r\n\r\n')
+            st, hdrs, _ = read_http_response(s)
+            self.assertEqual(st, 411)
+            self.assertEqual(hdrs.get('connection'), 'close')
+
+    def test_forwarded_spellings_do_not_reach_backend(self):
+        # AU-04: busybox httpd maps "X_Forwarded-For" to HTTP_X_FORWARDED_FOR as well: stripped, only ours is left
+        with self._tls(self._ctx()) as s:
+            s.sendall(b'GET /index.html HTTP/1.1\r\nHost: camtest\r\nX_Forwarded-For: 6.6.6.6\r\n'
+                      b'x-forwarded-for: 7.7.7.7\r\nConnection: close\r\n\r\n')
+            st, _, _ = read_http_response(s)
+            self.assertEqual(st, 200)
+        names = [n.lower().replace('_', '-') for n in BackendHandler.seen_names]
+        self.assertEqual(names.count('x-forwarded-for'), 1, BackendHandler.seen_names)
+        self.assertEqual(BackendHandler.seen_xff, '127.0.0.1')
+
+    # AU-02 (review of 909b902e): free slots go to anyone; the per-address share (6 slots -> 3) applies only with the
+    # table full. A second address is 127.0.0.2 (all of 127/8 is loopback on Linux).
+    def test_one_address_uses_every_free_slot(self):
+        ctx = self._ctx()
+        conns = [self._tls(ctx) for _ in range(6)]
+        try:
+            for s in conns:
+                self.assertEqual(self._get(s)[0], 200)        # all six kept alive, the share (3) does not apply
+            with self._tls(ctx) as s:                         # table full: its own oldest idle connection makes room
+                self.assertEqual(self._get(s, close=True)[0], 200)
+            self.assertTrue(self._closed(conns[0]), 'the oldest idle connection was not the one closed')
+        finally:
+            for s in conns:
+                s.close()
+
+    def test_full_table_second_address_reclaims_idle_of_over_share(self):
+        ctx = self._ctx()
+        conns = [self._tls(ctx) for _ in range(6)]
+        try:
+            time.sleep(0.3)
+            with self._tls(ctx, '127.0.0.2') as s:
+                self.assertEqual(self._get(s, close=True)[0], 200)
+            self.assertTrue(self._closed(conns[0]))
+        finally:
+            for s in conns:
+                s.close()
+
+    def test_trickling_headers_on_every_slot_cut_at_10s(self):
+        ctx = self._ctx()
+        held = [self._tls(ctx) for _ in range(6)]
+        try:
+            for h in held:
+                h.sendall(b'G')
+            time.sleep(0.5)
+            with self.assertRaises((ssl.SSLError, OSError)):  # nothing idle to reclaim: the other host is refused
+                extra = self._tls(ctx, '127.0.0.2')
+                extra.settimeout(3)
+                extra.sendall(b'GET /index.html HTTP/1.1\r\nHost: camtest\r\n\r\n')
+                if not extra.recv(1):
+                    raise OSError('closed')
+            t0 = time.time()
+            trickle = held[0]
+            trickle.settimeout(1.0)
+            got = b''
+            while time.time() - t0 < 16 and b'\r\n\r\n' not in got:
+                try:
+                    trickle.sendall(b'X')
+                except OSError:
+                    break
+                try:
+                    chunk = trickle.recv(4096)
+                    if not chunk:
+                        break
+                    got += chunk
+                except (socket.timeout, TimeoutError):
+                    pass
+            elapsed = time.time() - t0
+            self.assertTrue(got.startswith(b'HTTP/1.1 408 '), got)
+            self.assertLess(elapsed, 13.0)
+            self.assertGreater(elapsed, 8.0)
+        finally:
+            for h in held:
+                h.close()
+        time.sleep(0.5)
+        with self._tls(ctx, '127.0.0.2') as s:
+            self.assertEqual(self._get(s, close=True)[0], 200)
 
 if __name__ == '__main__':
     unittest.main()
