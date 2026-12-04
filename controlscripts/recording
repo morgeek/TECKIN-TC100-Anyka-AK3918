@@ -32,13 +32,13 @@ status()
 
 start()
 {
-  set_rec_local 1
+  set_rec_local 1 || { echo "REC_LOCAL=1 not saved (boot.conf busy or not writable)" >&2; return 1; }	# AU-18: the caller reports it
   echo "Recording on (REC_LOCAL=1): tc100_rtsp starts within a few seconds when a card is mounted"
 }
 
 stop()
 {
-  set_rec_local 0
+  set_rec_local 0 || { echo "REC_LOCAL=0 not saved (boot.conf busy or not writable)" >&2; return 1; }
   echo "Recording off (REC_LOCAL=0): the current file is closed within a few seconds"
 }
 

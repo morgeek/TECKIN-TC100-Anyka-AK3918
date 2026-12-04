@@ -20,10 +20,18 @@
  *  - fewer than 5 arguments or a mode not starting with r/w: the help text on stdout, status 0. Incomplete trailing
  *    groups of arguments are ignored.
  * Not kept: a NUL byte inside the file ends its line (the original keeps it inside the string).
+ * Added (AU-18): a write holds the settings file lock of scripts/cfg-lock.sh from the read to the rename, the same
+ * directory $CFG_LOCK_DIR/cfglock.<basename> (default /tmp) and the same rules (pid + uptime ts inside, taken over when
+ * the pid is gone or still without pid at the end of the wait, a live pid only when older than CFG_LOCK_MAX_S = 120 s;
+ * wait at most CFG_LOCK_WAIT = 5 s): a write from a web page cannot lose, or be lost by, a write of MQTT or the editor at the same
+ * moment. Still busy after the wait: status 1, nothing written. A read takes no lock (the writers rename whole files).
  * Built against musl (src/musl.mk) like the other 3.0 programs. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
+#include <signal.h>
+#include <time.h>
 #include <unistd.h>
 #include <sys/stat.h>
 
@@ -181,6 +189,127 @@ static void save(const char *path)
 	if (bad) { say_err("rwconf: write failed, file unchanged\n"); exit(1); }
 }
 
+/* ---- the settings file lock (scripts/cfg-lock.sh in C) ---- */
+static char lockdir[4096];
+static int locked;
+
+static long env_num(const char *name, long def)
+{
+	/* digits by hand: no strtol (glibc headers redirect it, tests/test_audit_fixes.py StandInLibcNoGlibcOnlyCalls) */
+	const char *v = getenv(name);
+	long n = 0;
+	if (!v || !*v) return def;
+	for (; *v; v++) {
+		if (*v < '0' || *v > '9' || n > 100000L) return def;
+		n = n * 10 + (*v - '0');
+	}
+	return n;
+}
+
+/* the first decimal number of a small file (the fraction of /proc/uptime is cut), -1 when absent or not a number */
+static long read_num(const char *path)
+{
+	char b[64];
+	FILE *f = fopen(path, "r");
+	size_t n;
+	long v = 0;
+	if (!f) return -1;
+	n = fread(b, 1, sizeof b - 1, f);
+	fclose(f);
+	b[n] = 0;
+	if (b[0] < '0' || b[0] > '9') return -1;
+	for (char *p = b; *p >= '0' && *p <= '9' && v < 100000000L; p++) v = v * 10 + (*p - '0');
+	return v;
+}
+
+static long lock_file_num(const char *dir, const char *name)
+{
+	char p[4200];
+	snprintf(p, sizeof p, "%s/%s", dir, name);
+	return read_num(p);
+}
+
+static long uptime_s(void)
+{
+	const char *u = getenv("CFG_LOCK_UPTIME");
+	long v = read_num(u && *u ? u : "/proc/uptime");
+	return v < 0 ? 0 : v;
+}
+
+/* 1 when the lock may be taken over; end = 1 once the wait is over (a lock without pid is live until then) */
+static int lock_stale(int end, long *pid)
+{
+	long t;
+	*pid = lock_file_num(lockdir, "pid");
+	if (*pid <= 0) return end;
+	if (kill((pid_t)*pid, 0) && errno == ESRCH) return 1;
+	t = lock_file_num(lockdir, "ts");
+	if (t < 0) return 0;
+	return uptime_s() - t > env_num("CFG_LOCK_MAX_S", 120);
+}
+
+static void rm_lockdir(const char *d)
+{
+	char p[4200];
+	snprintf(p, sizeof p, "%s/pid", d); unlink(p);
+	snprintf(p, sizeof p, "%s/ts", d); unlink(p);
+	rmdir(d);
+}
+
+static void write_lock_file(const char *name, long v)
+{
+	char p[4200];
+	FILE *f;
+	snprintf(p, sizeof p, "%s/%s", lockdir, name);
+	f = fopen(p, "w");
+	if (!f) return;
+	fprintf(f, "%ld\n", v);
+	fclose(f);
+}
+
+static void cfg_unlock(void)
+{
+	if (locked && lock_file_num(lockdir, "pid") == (long)getpid()) rm_lockdir(lockdir);
+	locked = 0;
+}
+
+static int cfg_lock(const char *path)
+{
+	const char *dir = getenv("CFG_LOCK_DIR"), *b = strrchr(path, '/');
+	long steps = env_num("CFG_LOCK_WAIT", 5) * 5, n = 0, pid;	/* steps of 0.2 s */
+	struct timespec ts = { 0, 200000000L };
+	if (!dir || !*dir) dir = "/tmp";
+	b = b ? b + 1 : path;
+	if ((size_t)snprintf(lockdir, sizeof lockdir, "%s/cfglock.%s", dir, b) >= sizeof lockdir) return -1;
+	while (mkdir(lockdir, 0755)) {
+		int end = n >= steps;
+		if (errno != EEXIST) return -1;
+		if (lock_stale(end, &pid)) {
+			/* moved aside first (one rename wins), then checked to be still the lock judged stale */
+			char s[4200];
+			snprintf(s, sizeof s, "%s.stale.%ld", lockdir, (long)getpid());
+			if (!rename(lockdir, s)) {
+				long now = lock_file_num(s, "pid");
+				if (now == pid || (pid <= 0 && now <= 0)) {
+					say_err("rwconf: stale settings lock taken over\n");
+					rm_lockdir(s);
+				} else if (rename(s, lockdir)) {
+					rm_lockdir(s);	/* a fresh lock: put back when possible */
+				}
+				continue;
+			}
+		}
+		if (end) return -1;
+		n++;
+		nanosleep(&ts, NULL);
+	}
+	write_lock_file("pid", (long)getpid());
+	write_lock_file("ts", uptime_s());
+	locked = 1;
+	atexit(cfg_unlock);	/* every exit path, the exit(1) of a failed write included */
+	return 0;
+}
+
 static void help(void)
 {
 	printf("Read/Write ini-file utility\n"
@@ -199,6 +328,22 @@ static void help(void)
 int main(int argc, char **argv)
 {
 	if (argc > 4 && (argv[2][0] == 'r' || argv[2][0] == 'w')) {
+		if (argv[2][0] == 'w') {
+			/* a newline inside a name or value would write a second line (a forged key, e.g. in a password
+			 * field): refused before anything is written. Trimmed first: a trailing newline stays harmless. */
+			for (int i = 3; i <= argc - 3; i += 3)
+				for (int j = 0; j < 3; j++) {
+					char *t = dup_trim(argv[i + j], strlen(argv[i + j]));
+					int bad = strpbrk(t, "\r\n") != NULL;
+					free(t);
+					if (bad) { say_err("rwconf: newline in a name or value, nothing written\n"); return 1; }
+				}
+			/* AU-18: the read and the rename under the file's lock */
+			if (cfg_lock(argv[1])) {
+				say_err("rwconf: the file is being written by another process, nothing written\n");
+				return 1;
+			}
+		}
 		load(argv[1]);
 		if (argv[2][0] == 'r') {
 			for (int i = 3; i <= argc - 2; i += 2) {
@@ -209,15 +354,6 @@ int main(int argc, char **argv)
 			}
 			printf("\n");
 		} else {
-			/* a newline inside a name or value would write a second line (a forged key, e.g. in a password
-			 * field): refused before anything is written. Trimmed first: a trailing newline stays harmless. */
-			for (int i = 3; i <= argc - 3; i += 3)
-				for (int j = 0; j < 3; j++) {
-					char *t = dup_trim(argv[i + j], strlen(argv[i + j]));
-					int bad = strpbrk(t, "\r\n") != NULL;
-					free(t);
-					if (bad) { say_err("rwconf: newline in a name or value, nothing written\n"); return 1; }
-				}
 			for (int i = 3; i <= argc - 3; i += 3)
 				put(dup_trim(argv[i], strlen(argv[i])), dup_trim(argv[i + 1], strlen(argv[i + 1])),
 				    dup_trim(argv[i + 2], strlen(argv[i + 2])));
