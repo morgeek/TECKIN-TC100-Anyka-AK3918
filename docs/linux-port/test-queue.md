@@ -883,10 +883,13 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **What:**
   - AU-02, `src/httpsd/tc100_httpsd.c`: a request whose headers are not complete 10 s after their first byte is
     answered `408` and closed (absolute, not renewed by each read; before, a partly received request never expired
-    and one LAN host sending 1 byte on 4 connections blocked HTTPS for good). One address holds at most half the
-    slots (`HTTPS_MAX_CONNS` 4 by default -> 2 per address, 8 -> 4; it was all of them); a new connection beyond
-    that share closes the oldest *idle* keep-alive connection of the same address (nothing received, nothing
-    buffered), otherwise it is refused as before. The 30 s idle keep-alive limit is unchanged.
+    and one LAN host sending 1 byte on 4 connections blocked HTTPS for good). A free slot goes to any address, as
+    before. With every slot taken, a per-address share of half the slots applies (`HTTPS_MAX_CONNS` 4 by default ->
+    2, 8 -> 4): a new connection from an address under its share closes the oldest *idle* keep-alive connection
+    (nothing received, nothing buffered, no partly read TLS record) of an address over its share; an address at or
+    over its share may only close its own oldest idle one; otherwise it is refused as before. So one host can no
+    longer keep every slot against the others with idle connections, and stalled header senders are cut at 10 s.
+    The 30 s idle keep-alive limit is unchanged.
   - AU-03, `src/httpsd/httpsd_http.h`: the 401 lockout (`WEB_LOCKOUT=1`) never evicts a locked address; when all 64
     entries are locked, addresses outside the table are refused for 5 min (the rule of httpfront `lock_note`); the
     windows run on `CLOCK_MONOTONIC` (an NTP step no longer moves them). Before, 65 rotating addresses guessed
@@ -906,9 +909,10 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Test (one camera, after the update):**
   1. The web UI over `https://<camera>/` in Chrome and Safari/Firefox: every page, the live view, a settings save, a
      firmware-page upload of a small file (or `curl -k -F`); devtools Network shows no failed request.
-  2. From a LAN host: `for i in 1 2 3; do (printf 'G'; sleep 30) | openssl s_client -quiet -connect <camera>:443 & done`;
-     within ~11 s each gets `HTTP/1.1 408 Request Timeout`; the 3rd one is refused at once with `HTTPS_MAX_CONNS=4`
-     (share 2); meanwhile the web UI over HTTPS from **another** host still loads.
+  2. From a LAN host: `for i in 1 2 3 4; do (printf 'G'; sleep 30) | openssl s_client -quiet -connect <camera>:443 & done`
+     (`HTTPS_MAX_CONNS=4`: every slot taken); within ~11 s each gets `HTTP/1.1 408 Request Timeout`, after which the
+     web UI over HTTPS from **another** host loads. Then open the web UI over HTTPS on host A, leave it idle, and
+     load it from host B: B loads (it takes an idle connection of A).
   3. `curl -k -H 'Transfer-Encoding: chunked' --data-binary @/etc/hostname https://<camera>/cgi-bin/action.cgi` ->
      `411`.
   4. A reboot from the web UI over HTTPS: `/tmp/log/audit.log` and the reboot reason say the browser's LAN address,
@@ -918,8 +922,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      the right password from another address works.
 - **Pass:** 1-5 as described, `/tmp/logs/https-server.log` without new errors, CPU and PSS of `tc100-httpsd` as
   before (~0.2 % / ~1 MB). Host tests: `src/httpsd/httpsd_test.c` (via `tests/test_httpsd.py`), `tests/test_httpsd.py`
-  `HttpsdAudit1203Tests`, `tests/httpsd_interop.py` (real binary: 408 after ~10 s with a trickling client, 4th
-  connection of one address refused, idle connection reclaimed, 411, forwarded spellings stripped).
+  `HttpsdAudit1203Tests`, `tests/httpsd_interop.py` (real binary: one address uses all 6 free slots, then its own
+  oldest idle one; a second address gets in on a full table by taking an idle connection of the first; trickled
+  headers on every slot refuse the second address, then 408 after ~10 s; 411; forwarded spellings stripped).
 - **Not changed:** a slow request *body* (Content-Length announced, sent slowly) is still bounded only by the 30 s
   inactivity limit and the per-address share.
 

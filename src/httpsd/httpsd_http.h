@@ -117,10 +117,35 @@ static inline int httpsd_cgi_name_eq(const char *name, size_t len, const char *w
 	return 1;
 }
 
-/* at most this many connections from one address: fewer than the slots, so that one host cannot hold them all (AU-02) */
+/* share of one address when every slot is taken: fewer than the slots, so that one host cannot keep them all against
+ * the others (AU-02) */
 static inline int httpsd_per_ip_max(int max_conns)
 {
 	return max_conns / 2 < 1 ? 1 : max_conns / 2;
+}
+
+/* Every one of the n slots is taken (AU-02): the slot a new connection from ip may take, -1 to refuse it. ips[i] is the
+ * address of slot i, idle[i] whether it waits for a request with nothing received, t_idle[i] since when. An address
+ * under its share takes the oldest idle connection of an address over its share; an address at or over its share only
+ * its own oldest idle connection. A free slot is not decided here: it goes to anyone. */
+static inline int httpsd_pick_reclaim(const uint32_t *ips, const int *idle, const uint64_t *t_idle, int n, uint32_t ip)
+{
+	int share = httpsd_per_ip_max(n), mine = 0, i, j, best = -1;
+
+	for (i = 0; i < n; i++) mine += ips[i] == ip;
+	for (i = 0; i < n; i++) {
+		int cnt = 0;
+
+		if (!idle[i]) continue;
+		if (mine >= share) {
+			if (ips[i] != ip) continue;
+		} else {
+			for (j = 0; j < n; j++) cnt += ips[j] == ips[i];
+			if (cnt <= share) continue;
+		}
+		if (best < 0 || t_idle[i] < t_idle[best]) best = i;
+	}
+	return best;
 }
 
 /* A connection waiting for a request (S_REQ_HDR), times in ms: 0 keep waiting; 1 no request byte for HTTPSD_IDLE_MS
