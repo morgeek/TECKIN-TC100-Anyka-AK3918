@@ -411,7 +411,9 @@ class Regressions(unittest.TestCase):
         s = s[:a] + prelude + s[b:]
         s = s.replace('/mnt/config', str(self.base)).replace('/tmp/configeditor-', str(self.base / 'configeditor-'))
         env = dict(os.environ, REQUEST_METHOD=method, QUERY_STRING='cmd=save&file=boot.conf',
-                   CONTENT_LENGTH=str(len(data) if length is None else length), HTTP_X_CSRF_TOKEN='aabbcc')
+                   CONTENT_LENGTH=str(len(data) if length is None else length), HTTP_X_CSRF_TOKEN='aabbcc',
+                   CONFIG_TX_LIB=str(ROOT / 'scripts/config-transaction.sh'),
+                   TC100_SECRET_MODES=str(ROOT / 'scripts/secret-modes.sh'))
         return run(s, data, env)
 
     def test_editor_preserves_exact_body_and_bounded_backup(self):
@@ -1110,7 +1112,7 @@ class PasswordsStayOffTheBrowser(unittest.TestCase):
 
     def test_password_command_refuses_unsafe_characters(self):
         src = action_cgi_text()
-        block = src[src.index('    set_all_password)'):src.index('all_password "$password"')]
+        block = src[src.index('    set_http_password|set_all_password)'):src.index('all_password "$password"')]
         pattern = re.search(r'\n        (\*\[.*?\]\*)\|', block).group(1)
         for pw, ok in (('Good-pass1', True), ('a b', False), ('a"b', False), ("a'b", False), ('a$b', False),
                        ('a`b', False), ('a\\b', False), ('a%b', False)):

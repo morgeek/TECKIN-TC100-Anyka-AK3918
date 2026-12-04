@@ -197,14 +197,17 @@ json_escape() {
     *[!A-Za-z0-9._:/@=?\&+*,~\ -]*)
       # One character at a time, no gsub: busybox 1.37 awk (Ubuntu 26.04, the CI runner) reads a backslash in a gsub
       # replacement differently from 1.36 (the camera), gsub(/"/, "\\\"") gave a"b there. awk is line by line: NR > 1
-      # puts \n between the lines of a value with newlines.
+      # puts \n between the lines of a value with newlines. The other control bytes (below 0x20) are \u00XX: raw, they
+      # made the JSON invalid (audit 2026-12-03).
       printf '%s' "$1" | awk '
+        BEGIN { for (k = 1; k < 32; k++) ctl[sprintf("%c", k)] = sprintf("\\u%04x", k) }
         NR > 1 { printf "\\n" }
         { o = ""; n = length($0)
           for (i = 1; i <= n; i++) {
             c = substr($0, i, 1)
             if (c == "\\") o = o "\\\\"; else if (c == "\"") o = o "\\\""
-            else if (c == "\t") o = o "\\t"; else if (c == "\r") o = o "\\r"; else o = o c
+            else if (c == "\t") o = o "\\t"; else if (c == "\r") o = o "\\r"
+            else if (c in ctl) o = o ctl[c]; else o = o c
           }
           printf "%s", o }
       '
