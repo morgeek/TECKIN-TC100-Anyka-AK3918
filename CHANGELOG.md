@@ -8,6 +8,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **Two settings writes at the same moment lost one change (AU-18):** `rewrite_config` (MQTT, presence mode), `rwconf`,
+  the wizard and the config editor now take one lock per file (`scripts/cfg-lock.sh`, `/tmp/cfglock.<file>`, bounded
+  5 s wait, stale lock taken over, a busy file refuses the write instead of losing it). The config editor refuses to
+  save a file that changed since the page loaded it ("reload it"). Test-queue `CFGLOCK-1204`.
 - **`NIGHT_720P=1` never gave 720p at night (AU-05):** `rtsp-launch.sh` called `dnc()` before defining it, so the test
   was always false and the server restarted at each switch in 1080p. `tests/test_rtsp_launch_run.py` now runs the
   whole launcher in a sandbox. Test-queue `AU05-NIGHT720`.

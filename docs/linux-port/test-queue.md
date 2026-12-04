@@ -56,6 +56,31 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### CFGLOCK-1204 One lock per settings file; the editor refuses a stale save (`[cfglock-1204]`, AU-18, branch `main`) — `to test` (one camera, web page + MQTT + ssh; no flash write)
+- **What:** `scripts/cfg-lock.sh` (new, sourced by `common_functions.sh`): `cfg_lock FILE` / `cfg_unlock FILE`, an
+  atomic `mkdir /tmp/cfglock.<basename>` holding `pid` and the uptime `ts`; taken over when the pid is gone, when older
+  than 20 s (`CFG_LOCK_MAX_S`) or still without pid after the wait; a writer waits at most 5 s (`CFG_LOCK_WAIT`), then
+  writes nothing and reports the error (never writes without the lock). Taken by `rewrite_config` (so the MQTT bridge,
+  `presence-mode.sh`, the privacy switch...), the wizard's `set_conf`, `presence-mode.sh` save (copy + rewrites +
+  rename of `presence.conf`), `configeditor.cgi` (its private `/tmp/configeditor-<file>.lock` is gone) and `rwconf w`
+  (same directory and rules in C). Released before the `sync` and before any service restart. The editor's read gives
+  `rev` (md5 of the file, `none` for the template); the page sends it with the save, which is refused
+  (`"code":"stale"`, "the file changed since it was loaded, reload it") when the file changed since. An old page sends
+  no rev: no check. Host tests: `tests/test_cfglock_1204.py` (12 concurrent writers lose nothing, rwconf and
+  `rewrite_config` mixed, stale locks taken over, the editor refuses a stale save).
+- **Switch:** none (a lock that cannot be taken refuses one write; `rm -rf /tmp/cfglock.*` clears a stuck one, which
+  the takeover rules make unnecessary). Way back: the previous `scripts/` and `www/` files.
+- **Test:** (1) the configuration editor page: open `boot.conf`, change a comment line, do not save.
+  From MQTT (or ssh: `sh -c '. /mnt/scripts/common_functions.sh; rewrite_config /mnt/config/boot.conf
+  SYSLOG_ENABLE 1'`) change another setting of `boot.conf`; then press Save in the editor: it must answer "The file
+  changed since it was loaded..." and `boot.conf` keeps the MQTT change. Reload, edit, Save: saved, both changes there.
+  (2) In the web page change a stream setting (Video page, writes `rtspserver.conf` through `rwconf`) while an MQTT
+  command changes another setting of the same file (e.g. motion sensitivity); both values are in
+  `/mnt/config/rtspserver.conf` afterwards. (3) `ls /tmp/cfglock.*` after each step: nothing left. (4) `logread` /
+  `/tmp/logs`: no "is being written by another process" line in normal use.
+- **Pass:** no lost change in (1) and (2), the stale save refused with the message, no lock left, the web pages and MQTT
+  answer as before (no added delay a person notices).
+
 ### CGI-1203 Shell CGI fixes of the audit of 2026-12-03 (`[cgi-1203]`, branch `main`) — `to test` (one camera, web page + ssh; no flash write)
 - **What:**
   - `update.cgi`: without an SD card, an upload that stopped the services for room (`/tmp/update66.stopped`) and is

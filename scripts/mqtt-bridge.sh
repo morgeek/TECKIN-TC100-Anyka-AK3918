@@ -2971,6 +2971,8 @@ run_stream_loop()
 
 shutdown_bridge()
 {
+  # a settings file lock taken by a rewrite_config cut short by the signal (AU-18, scripts/cfg-lock.sh)
+  command -v cfg_unlock_all >/dev/null 2>&1 && cfg_unlock_all
   if [ -n "$stream_pid" ] && kill -0 "$stream_pid" 2>/dev/null; then
     kill "$stream_pid" 2>/dev/null
   fi

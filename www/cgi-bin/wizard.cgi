@@ -50,6 +50,13 @@ json_str() { printf '%s' "$1" | awk '{ gsub(/[\\"]/, ""); gsub(/[\001-\037]/, ""
 set_conf() {
     _sc_file="$1" _sc_key="$2" _sc_val="$3"
     [ -f "$_sc_file" ] || return 1
+    # AU-18: the read and the rename hold the file's lock (scripts/cfg-lock.sh), as rewrite_config, rwconf and the
+    # editor do; busy after the bounded wait = nothing written, the step reports it
+    _sc_lk=0
+    if command -v cfg_lock >/dev/null 2>&1; then
+        cfg_lock "$_sc_file" || return 1
+        _sc_lk=1
+    fi
     _sc_tmp="${_sc_file}.wztmp.$$"
     _sc_found=0
     while IFS= read -r _sc_line || [ -n "$_sc_line" ]; do
@@ -69,7 +76,10 @@ set_conf() {
     # owner, group and mode before the rename (scripts/secret-modes.sh): mqtt.conf and telegram.conf stay 600, as
     # rewrite_config keeps them; any other file keeps those of the file it replaces
     command -v secret_file_attrs >/dev/null 2>&1 && secret_file_attrs "$_sc_tmp" "$_sc_file"
-    mv -f "$_sc_tmp" "$_sc_file" || { rm -f "$_sc_tmp"; return 1; }
+    _sc_rc=0
+    mv -f "$_sc_tmp" "$_sc_file" || { rm -f "$_sc_tmp"; _sc_rc=1; }
+    [ "$_sc_lk" = 1 ] && cfg_unlock "$_sc_file"
+    return $_sc_rc
 }
 
 # URL-decode a percent-encoded string (pure awk, no subprocess).
@@ -195,6 +205,11 @@ if [ "$METHOD" = "POST" ]; then
 
     # secret_file_attrs for set_conf (the modes of mqtt.conf and telegram.conf)
     [ -r "$SCRIPTS/secret-modes.sh" ] && . "$SCRIPTS/secret-modes.sh"
+    # cfg_lock for set_conf (AU-18); a lock still held when the script ends (an error path) is released
+    if [ -r "$SCRIPTS/cfg-lock.sh" ] && . "$SCRIPTS/cfg-lock.sh"; then
+        trap 'cfg_unlock_all' EXIT
+        trap 'exit 1' HUP INT TERM
+    fi
 
     _cl="${CONTENT_LENGTH:-0}"
     case "$_cl" in ''|*[!0-9]*) _cl=0 ;; esac
@@ -442,7 +457,7 @@ cat << 'HTMLEOF'
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TC100 — Initial setup</title>
-<script src="/scripts/i18n.js?v=dcb5d1e2"></script>
+<script src="/scripts/i18n.js?v=213027c4"></script>
 <script src="/scripts/tzlist.js?v=dd72b6b1"></script>
 <style>
 /* no Bulma here (item 54): the wizard uses only its own wz-* classes; this is the part of Bulma's reset it relied on */
