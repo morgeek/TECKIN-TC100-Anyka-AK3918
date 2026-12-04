@@ -72,6 +72,23 @@ class HttpsdAudit1203Tests(unittest.TestCase):
         # AU-15
         self.assertIn('send_http_err(c, 411, "Length Required")', src)
 
+    def test_1204_resident_buffers_and_body_deadline(self):
+        # [httpsd-1204] AU-24: buffers last, not zeroed at accept, pages dropped when a slot closes, smaller obuf/txbuf
+        src = read('src/httpsd/tc100_httpsd.c')
+        self.assertNotIn('memset(c, 0, sizeof *c)', src)
+        self.assertIn('memset(c, 0, CONN_ZERO_LEN);', src)
+        self.assertIn('#define CONN_ZERO_LEN offsetof(struct conn, ibuf)', src)
+        s = src.index('struct conn {')
+        body = src[s:src.index('};', s)]
+        tail = [ln.strip() for ln in body.splitlines() if ln.strip() and not ln.strip().startswith(('/*', '*'))][-3:]
+        self.assertEqual(tail, ['char ibuf[HTTPSD_IBUF];', 'char obuf[HTTPSD_OBUF];', 'char txbuf[HTTPSD_TXBUF];'])
+        self.assertIn('madvise((void *)a, (size_t)(e - a), MADV_DONTNEED)', src)
+        self.assertIn('if (was_used) conn_drop_bufs(c);', src)
+        # AU-19 (b): body deadline from the end of the headers, 408
+        self.assertIn('c->t_body = now;', src)
+        self.assertIn('c->state == S_REQ_BODY && httpsd_body_timeout(c->req.content_length, c->t_body, now)', src)
+        self.assertEqual(src.count('send_http_err(c, 408, "Request Timeout")'), 2)
+
     def _client_addr(self, env, *args):
         src = read('www/cgi-bin/func.cgi')
         a = src.index('_tc100_dotted_quad() {')

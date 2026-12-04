@@ -330,7 +330,7 @@
               0 width 640 0 height 360 0 fps 10 0 bps 600 0 goplen 20 0 codec 0 0 profile 1 \
               0 smartgoplen 20 0 smartquality 60 0 smartstatic 350 0 maxkbps 800 0 targetkbps 600 \
               1 width 352 1 height 200 1 fps 5 1 bps 120 1 goplen 10 1 codec 0 1 profile 0 \
-              1 smartgoplen 10 1 smartquality 50 1 smartstatic 100 1 maxkbps 160 1 targetkbps 120
+              1 smartgoplen 10 1 smartquality 50 1 smartstatic 100 1 maxkbps 160 1 targetkbps 120 || config_write_failed
           apply_low_cpu_defaults_after_finalize=1
           profile_summary_line="Performance profile set to Low CPU."
           profile_detail_line="Applied conservative dual-stream RTSP settings now (safe geometry, H264) and enabled memory guard."
@@ -721,7 +721,11 @@
       fi
       if [ "$_fr_req_sig" = 1 ]; then
         [ -f "$_fr_cfg/boot.conf" ] || : > "$_fr_cfg/boot.conf"
+        # the factory reset is half done here: a refused write must not end the request (no CFG_REFUSED_HOOK); the
+        # boot.conf was just copied from the template, nobody else holds its lock in practice
+        _fr_hook=$CFG_REFUSED_HOOK; CFG_REFUSED_HOOK=
         rewrite_config "$_fr_cfg/boot.conf" UPDATE_REQUIRE_SIG 1 2>/dev/null || true
+        CFG_REFUSED_HOOK=$_fr_hook
       fi
       if command -v audit_log_event >/dev/null 2>&1; then
         audit_log_event "factory_reset" "keep_wifi=$_fr_keep_wifi"

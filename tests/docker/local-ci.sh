@@ -141,7 +141,7 @@ run_kernel() {
 	docker volume create tc100-linux66 >/dev/null
 	docker run --rm -v "$SRC:/src:ro" -v tc100-linux66:/k debian:bookworm sh -c '
 		apt-get update -qq >/dev/null && apt-get install -y -qq build-essential bc libssl-dev libelf-dev flex bison \
-			gcc-arm-linux-gnueabi git curl ca-certificates device-tree-compiler u-boot-tools >/dev/null 2>&1
+			gcc-arm-linux-gnueabi git curl ca-certificates device-tree-compiler u-boot-tools python3 >/dev/null 2>&1
 		set -e
 		. /src/.github/ci-pins.sh
 		# one directory per pinned tag, so that an old volume content never mixes with a new base
@@ -160,7 +160,16 @@ run_kernel() {
 		make -s ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- -j"$(nproc)" zImage dtbs >/k/build.log 2>&1 || echo "make failed" >>/k/build.log
 		grep -E "warning:|error:|Error|undefined reference|ld: |make failed" /k/build.log | grep -v "^scripts/" | head -60
 		! grep -q "make failed" /k/build.log
-		test -s arch/arm/boot/zImage && ls -l arch/arm/boot/zImage arch/arm/boot/dts/anyka/*.dtb && echo "kernel: ok"' || rc=1
+		test -s arch/arm/boot/zImage && ls -l arch/arm/boot/zImage arch/arm/boot/dts/anyka/*.dtb
+		# [ci-1204] AU-46: the flash budget gate of the CI kernel job, on the same uImage (zImage + DTB, oipc.img):
+		# the KERNEL partition, and the 0x1ce000 bytes that the hand-made flashload of the cameras of 2026-10-24 reads
+		DTB=$(find arch/arm/boot/ -name "*tc100*.dtb" | head -n 1); test -n "$DTB"
+		cat arch/arm/boot/zImage "$DTB" > /tmp/zImage-dtb
+		mkimage -A arm -O linux -T kernel -C none -a 0x80008000 -e 0x80008000 -n "Linux 6.6 True V3 CMA16+ALSA" -d /tmp/zImage-dtb /tmp/oipc.img >/dev/null
+		python3 /src/scripts/flash_budget.py --kernel /tmp/oipc.img
+		n=$(wc -c < /tmp/oipc.img); echo "oipc.img: $n bytes (limit 1892352 = 0x1ce000)"
+		[ "$n" -le 1892352 ] || { echo "kernel is $n bytes: more than the 0x1ce000 that the first hand-made flashload reads"; exit 1; }
+		echo "kernel: ok"' || rc=1
 }
 
 case "$what" in

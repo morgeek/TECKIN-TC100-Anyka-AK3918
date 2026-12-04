@@ -225,5 +225,92 @@ class VendorBudget(unittest.TestCase):
         self.assertIn('OK', r.stdout)
 
 
+def step(wf, name):
+    """the text of one step of a workflow, from its "- name:" line to the next step"""
+    i = wf.index('      - name: %s\n' % name)
+    j = wf.find('\n      - ', i + 10)
+    return wf[i:] if j < 0 else wf[i:j]
+
+
+class KernelJobTime(unittest.TestCase):
+    """[ci-1204] AU-28: the kernel is only rebuilt when a kernel input changed, and gives the same bytes when it is"""
+
+    def setUp(self):
+        self.k = text('.github/workflows/build-kernel-linux66.yml')
+
+    def test_kernel_time_from_the_kernel_inputs(self):
+        s = step(self.k, 'Build time of this commit (SOURCE_DATE_EPOCH)')
+        self.assertIn('git log -1 --format=%ct -- patches/kernel-6.6 .github/ci-pins.sh', s)
+        self.assertIn('KBUILD_BUILD_TIMESTAMP=$(date -u -d "@$KT"', s)
+        self.assertIn('--is-shallow-repository', s)          # a shallow clone would give HEAD for every path
+        self.assertIn('fetch-depth: 0', step(self.k, 'Checkout Repository'))
+        self.assertIn('SOURCE_DATE_EPOCH="$KERNEL_SOURCE_DATE_EPOCH" mkimage', self.k)
+
+    def test_kernel_cache(self):
+        c = step(self.k, 'Kernel cache')
+        for f in ("'patches/kernel-6.6/series/**'", "'patches/kernel-6.6/defconfig_cma'", "'.github/ci-pins.sh'",
+                  "'.github/workflows/build-kernel-linux66.yml'", 'steps.kkey.outputs.tools'):
+            self.assertIn(f, c)
+        # a test kernel (another pool, other timers) is never read from nor written to the cache
+        self.assertIn('!github.event.inputs.venc_pool', c)
+        self.assertIn("github.event.inputs.test_hrtimers != 'true'", c)
+        for name in ('Clone Linux 6.6 Stable Tree (tag pinned in .github/ci-pins.sh)',
+                     'Apply Anyka AK3918 Hardware, CMA 16MB & ALSA Audio Patches', 'Configure Kernel with CMA and ALSA',
+                     'Compile zImage and Device Tree', 'Append DTB & Generate uImage (oipc.img)'):
+            self.assertIn("if: steps.kcache.outputs.cache-hit != 'true'", step(self.k, name), name)
+        # the budget gates run either way, and nothing after the uImage step reads the kernel tree
+        for name in ('Flash budget gate (kernel must fit the 2 MiB KERNEL region)', 'Flash budget gate (stack, initramfs, vendor partition)'):
+            self.assertNotIn('if:', step(self.k, name), name)
+        self.assertNotIn('linux-src', self.k[self.k.index('- name: Flash budget gate (kernel'):])
+        self.assertIn('cp kernel-out/oipc.img output/', step(self.k, 'Kernel from the cache'))
+
+    def test_cve_report_on_tags_schedule_and_manual_runs(self):
+        cond = "if: startsWith(github.ref, 'refs/tags/v3') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
+        for name in ('NVD data week', 'NVD data cache', 'CVE report (non-blocking)'):
+            self.assertIn(cond, step(self.k, name), name)
+        self.assertRegex(self.k, r"(?m)^  schedule:\n    - cron: '[^']+'$")
+        self.assertIn("if: startsWith(github.ref, 'refs/tags/v3')", step(self.k, 'Publish the GitHub release (tags v3*)'))
+
+    def test_kernel_artifact_is_what_testers_take(self):
+        s = step(self.k, 'Upload Kernel Artifact')
+        self.assertIn('name: tc100-linux66-cma16-kernel', s)
+        self.assertNotRegex(s, r'path:\s*output/\s*$')
+        for p in ('output/oipc.img', 'output/tc100test/'):
+            self.assertIn(p, s)
+
+
+class CiMatchesLocalCi(unittest.TestCase):
+    """[ci-1204] AU-28 / AU-46: ci.yml runs what local-ci.sh runs, and not for docs alone"""
+
+    def test_docs_only_changes_skip_ci_but_tags_do_not(self):
+        ci = text('.github/workflows/ci.yml')
+        on = ci[:ci.index('\njobs:')]
+        self.assertEqual(on.count("- '**/*.md'"), 2)
+        self.assertEqual(on.count("- 'docs/**'"), 2)
+        self.assertIn("tags: ['v3*']", on)                    # the release step waits for a CI run of the tag
+        self.assertIn('workflow_dispatch:', on)
+
+    def test_same_apt_packages_as_local_tests(self):
+        ci = text('.github/workflows/ci.yml')
+        line = re.search(r"(?m)^\s+run: sudo apt-get install .*busybox-static squashfs-tools.*$", ci).group(0)
+        for p in ('ffmpeg', 'gawk', 'mawk', 'original-awk'):
+            self.assertIn(' ' + p, line)
+            self.assertIn(' ' + p, text('tests/docker/local-ci.sh'))
+
+    def test_harden_runs_after_qemu_and_musl(self):
+        ci = text('.github/workflows/ci.yml')
+        s = step(ci, 'musl programs under qemu-arm')
+        self.assertLess(s.index('qemu-user'), s.index('tests.test_harden'))
+        self.assertLess(s.index('build-musl.sh'), s.index('tests.test_harden'))
+        self.assertIn("! grep -q 'skipped' /tmp/musl.log", s)
+
+    def test_local_kernel_has_the_flash_gate(self):
+        lc = text('tests/docker/local-ci.sh')
+        k = lc[lc.index('run_kernel() {'):lc.index('\n}', lc.index('run_kernel() {'))]
+        self.assertIn('python3 /src/scripts/flash_budget.py --kernel /tmp/oipc.img', k)
+        self.assertIn('[ "$n" -le 1892352 ]', k)
+        self.assertIn('[ "$n" -le 1892352 ]', text('.github/workflows/build-kernel-linux66.yml'))
+
+
 if __name__ == '__main__':
     unittest.main()

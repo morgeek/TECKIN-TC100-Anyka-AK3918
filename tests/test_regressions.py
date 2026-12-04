@@ -4,6 +4,7 @@ Uses Bash for BusyBox ash extensions; does not certify ARM/BusyBox compatibility
 """
 from pathlib import Path
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -413,7 +414,8 @@ class Regressions(unittest.TestCase):
         env = dict(os.environ, REQUEST_METHOD=method, QUERY_STRING='cmd=save&file=boot.conf',
                    CONTENT_LENGTH=str(len(data) if length is None else length), HTTP_X_CSRF_TOKEN='aabbcc',
                    CONFIG_TX_LIB=str(ROOT / 'scripts/config-transaction.sh'),
-                   TC100_SECRET_MODES=str(ROOT / 'scripts/secret-modes.sh'))
+                   TC100_SECRET_MODES=str(ROOT / 'scripts/secret-modes.sh'),
+                   TC100_CFG_LOCK_LIB=str(ROOT / 'scripts/cfg-lock.sh'), CFG_LOCK_DIR=str(self.base))
         return run(s, data, env)
 
     def test_editor_preserves_exact_body_and_bounded_backup(self):
@@ -944,6 +946,51 @@ class WebUiLanguage(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout.strip(), '', 'add these to www/i18n/fr.js:\n' + r.stdout)
 
+    def test_every_dictionary_entry_is_used(self):
+        # AU-47: fr.js is fetched whole by every French page; dead entries cost bytes on each load
+        r = subprocess.run([sys.executable, str(ROOT / 'src/webui/i18n-strings.py'), '--unused'],
+                           capture_output=True, text=True, encoding='utf-8', timeout=120,
+                           env=dict(os.environ, PYTHONIOENCODING='utf-8'))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), '', 'remove these from www/i18n/fr.js (or, if a script builds '
+                         'them at run time, add them to RUNTIME in src/webui/i18n-strings.py):\n' + r.stdout)
+
+    def test_unused_keeps_what_is_built_at_run_time(self):
+        # the --unused finder on a small tree: a text node, a prefix joined at run time, a message with line
+        # breaks written "\n" in a script and an allow-listed entry are kept; only the dead entry is reported
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            (t / 'src/webui').mkdir(parents=True)
+            (t / 'www/scripts').mkdir(parents=True)
+            (t / 'www/i18n').mkdir()
+            tool = (ROOT / 'src/webui/i18n-strings.py').read_text(encoding='utf-8')
+            tool = re.sub(r'RUNTIME = \((.|\n)*?\n\)', "RUNTIME = ('Kept by hand',)", tool, count=1)
+            (t / 'src/webui/i18n-strings.py').write_text(tool, encoding='utf-8')
+            (t / 'www/page.html').write_text('<p>Hello there</p>\n', encoding='utf-8')
+            (t / 'www/scripts/index.bundle.min.js').write_text(
+                'a.textContent="Refused: "+why;confirm("Line one\\n\\nLine two");b.title="\\uD83C\\uDF19 Night";',
+                encoding='utf-8')
+            (t / 'www/scripts/scripts.bundle.min.js').write_text('', encoding='utf-8')
+            fr = {'strings': {'Hello there': 'Bonjour', 'Refused: bad key': 'Refusé : mauvaise clé',
+                              'Line one\n\nLine two': 'Ligne un\n\nLigne deux', '\U0001F319 Night': '\U0001F319 Nuit',
+                              'Kept by hand': 'Gardé', 'Gone away': 'Parti'},
+                  'rules': [], 'untranslated': ['Old name']}
+            (t / 'www/i18n/fr.js').write_text('window.tc100I18nFr = ' + json.dumps(fr, ensure_ascii=False) + ';\n',
+                                              encoding='utf-8')
+            r = subprocess.run([sys.executable, str(t / 'src/webui/i18n-strings.py'), '--unused'],
+                               capture_output=True, text=True, encoding='utf-8', timeout=60,
+                               env=dict(os.environ, PYTHONIOENCODING='utf-8'))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout.split('\n'), ['Gone away', 'Old name', ''])
+
+    def test_runtime_allow_list_is_in_the_dictionary(self):
+        spec = importlib.util.spec_from_file_location('i18n_strings', ROOT / 'src/webui/i18n-strings.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        fr = mod.load_fr()
+        for k in mod.RUNTIME:
+            self.assertIn(k, fr['strings'], 'RUNTIME entry no longer in fr.js: drop it from the allow-list')
+
     def test_dictionary_is_valid(self):
         text = (ROOT / 'www/i18n/fr.js').read_text(encoding='utf-8')
         self.assertTrue(text.startswith('window.tc100I18nFr = {'))
@@ -964,6 +1011,37 @@ class WebUiLanguage(unittest.TestCase):
         version = re.search(r'VERSION = "([^"]+)"', js.decode()).group(1)
         self.assertEqual(version, hashlib.md5((ROOT / 'www/i18n/fr.js').read_bytes()).hexdigest()[:8])
 
+
+class MultiviewPage(unittest.TestCase):
+    """AU-47: Multi-View is written in English (fr.js translates it), its fields are labelled, and its streams start
+    on a click only."""
+
+    def setUp(self):
+        self.html = (ROOT / 'www/multiview.html').read_text(encoding='utf-8')
+
+    def test_source_is_english(self):
+        for fr in ('Caméra', 'Configurer', 'Sauvegarder', 'Fermer', 'En attente', 'Connectée', 'Votre navigateur',
+                   'Impossible de', ' ou '):
+            self.assertNotIn(fr, self.html)
+        self.assertIn('alert(T("Could not start the smooth video:") + " " + T(err.message));', self.html)
+
+    def test_inputs_are_labelled(self):
+        for i in range(1, 5):
+            self.assertIn('id="mv_cam%d_url" class="input is-small" type="text" aria-label="Camera %d address"' % (i, i),
+                          self.html)
+            self.assertIn('id="mv_cam%d_name" class="input is-small" type="text" aria-label="Camera %d name"' % (i, i),
+                          self.html)
+        self.assertIn('id="lat_host" type="text" maxlength="253" aria-label="Recorder address (optional)"',
+                      (ROOT / 'www/diagnostics.html').read_text(encoding='utf-8'))
+        backup = (ROOT / 'www/backup.html').read_text(encoding='utf-8')
+        for field in ('sync_target_url', 'sync_target_user', 'sync_target_password'):
+            self.assertRegex(backup, r'id="%s" type="[a-z]+" aria-label="' % field)
+
+    def test_no_stream_when_the_page_opens(self):
+        self.assertIn('onclick="startAllMultiView()"', self.html)
+        start = self.html.index('window.startAllMultiView = function() {')
+        tail = self.html[self.html.index('\n  renderGrid();\n', start):]
+        self.assertNotIn('toggleCamVideo(', tail)
 
 
 class AutostartModes(unittest.TestCase):

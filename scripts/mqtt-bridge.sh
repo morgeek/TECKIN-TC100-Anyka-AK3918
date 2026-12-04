@@ -1811,6 +1811,14 @@ publish_command_result()
   result_ok="${4:-0}"
   result_source="${5:-mqtt}"
   result_class="${6:-command}"
+  # AU-18: a settings write of this command was refused (file locked by another writer after the 5 s wait, or rwconf
+  # failed): never report it as applied
+  if [ "$result_status" = applied ] && [ "${CFG_WRITE_REFUSED:-}" = 1 ]; then
+    result_status=failed
+    result_detail="Not saved: a settings file was busy or could not be written (${result_command}); retry."
+    result_ok=0
+    command_rc=1
+  fi
 
   _get_now_ts var
   now_ts="$_gts_now"
@@ -2206,6 +2214,7 @@ handle_command_payload()
   value="$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')"
   refresh_state=0
   command_rc=0
+  CFG_WRITE_REFUSED=	# AU-18: set by a settings write refused during this command (publish_command_result)
 
   # MQTT_ADMIN_CMDS=0: telnet, ftp and reboot are refused when they come over MQTT (local sources are not)
   if [ "$command_source" = "mqtt" ] && ! mqtt_admin_cmds_enabled; then
@@ -2357,7 +2366,7 @@ handle_command_payload()
       if [ -n "$_fm_new" ]; then
         install_config /mnt/config/rtspserver.conf >/dev/null 2>&1 || [ -f /mnt/config/rtspserver.conf ] || : > /mnt/config/rtspserver.conf
         if [ -x /mnt/bin/rwconf ]; then
-          /mnt/bin/rwconf /mnt/config/rtspserver.conf w " " imageflip "$_fm_new"
+          /mnt/bin/rwconf /mnt/config/rtspserver.conf w " " imageflip "$_fm_new" || CFG_WRITE_REFUSED=1
         else
           rewrite_config /mnt/config/rtspserver.conf imageflip "$_fm_new"
         fi
@@ -2971,6 +2980,8 @@ run_stream_loop()
 
 shutdown_bridge()
 {
+  # a settings file lock taken by a rewrite_config cut short by the signal (AU-18, scripts/cfg-lock.sh)
+  command -v cfg_unlock_all >/dev/null 2>&1 && cfg_unlock_all
   if [ -n "$stream_pid" ] && kill -0 "$stream_pid" 2>/dev/null; then
     kill "$stream_pid" 2>/dev/null
   fi

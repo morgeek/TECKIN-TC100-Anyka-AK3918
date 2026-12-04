@@ -17,6 +17,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stddef.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -66,28 +68,35 @@ struct conn {
 	char ip_str[20];
 	uint64_t t_last, t_idle;
 	uint64_t t_hdr;		/* first byte of the request being read (S_REQ_HDR): header deadline, AU-02 */
+	uint64_t t_body;	/* end of the request headers: body deadline, AU-19 (b) */
 	int ssl_on, hs_counted, hs_want;
 	mbedtls_ssl_context ssl;
 
-	char ibuf[HTTPSD_MAX_HDR + 1024];
 	size_t ibuf_len, req_hdr_len, req_body_rem;
 	struct httpsd_req req;
 
-	char obuf[HTTPSD_MAX_HDR + 4096];
 	size_t obuf_len, resp_hdr_len, resp_body_rem;
 	struct httpsd_resp resp;
 	int body_mode;
 	int be_eof;
 	int chunk_done;
 
-	char txbuf[HTTPSD_MAX_HDR + 4608];
 	size_t tx_off, tx_len;
 	int req_sent_off;
 	int req_sent_len;
+
+	/* AU-24: the three buffers stay last and together. accept zeroes only the fields above (CONN_ZERO_LEN) and a
+	 * closed slot gives their whole pages back (conn_drop_bufs), so a slot does not keep ~48 KiB resident while it
+	 * waits; every reader is bounded by the matching *_len, never by a zero byte */
+	char ibuf[HTTPSD_IBUF];
+	char obuf[HTTPSD_OBUF];
+	char txbuf[HTTPSD_TXBUF];
 };
+#define CONN_ZERO_LEN offsetof(struct conn, ibuf)
 
 static struct {
 	int lfd, debug, lockout_on, max_conns, nice_val;
+	uintptr_t pgsz;		/* page size, for conn_drop_bufs */
 	unsigned port, be_port;
 	char cdir[128], hostname[80], ip_str[32];
 	struct httpsd_nets nets;
@@ -359,8 +368,22 @@ static void conn_close_be(struct conn *c)
 	if (c->bfd >= 0) { close(c->bfd); c->bfd = -1; }
 }
 
+/* AU-24: the whole pages of a closed slot's buffers go back to the kernel (G.conns is in .bss, private anonymous
+ * memory: they read as zero when touched again). Only pages that lie entirely inside ibuf..txbuf are dropped. */
+static void conn_drop_bufs(struct conn *c)
+{
+	uintptr_t a, e;
+
+	if (!G.pgsz) return;
+	a = ((uintptr_t)c->ibuf + G.pgsz - 1) & ~(G.pgsz - 1);
+	e = ((uintptr_t)c->txbuf + sizeof c->txbuf) & ~(G.pgsz - 1);
+	if (e > a) (void)madvise((void *)a, (size_t)(e - a), MADV_DONTNEED);
+}
+
 static void conn_free(struct conn *c)
 {
+	int was_used = c->state != S_FREE;
+
 	conn_close_be(c);
 	if (c->ssl_on) {
 		mbedtls_ssl_free(&c->ssl);
@@ -368,6 +391,7 @@ static void conn_free(struct conn *c)
 	}
 	if (c->cfd >= 0) { close(c->cfd); c->cfd = -1; }
 	c->state = S_FREE;
+	if (was_used) conn_drop_bufs(c);
 }
 
 static void conn_reset_ka(struct conn *c, uint64_t now)
@@ -495,7 +519,7 @@ static void accept_clients(uint64_t now)
 		{
 			struct conn *c = &G.conns[free_slot];
 
-			memset(c, 0, sizeof *c);
+			memset(c, 0, CONN_ZERO_LEN);	/* not the buffers (AU-24) */
 			c->state = S_HS_WAIT;
 			c->cfd = cfd;
 			c->bfd = -1;
@@ -590,6 +614,7 @@ static void handle_conn(struct conn *c, uint64_t now)
 				if (pr > 0) {
 					c->req_hdr_len = (size_t)pr;
 					c->req_body_rem = c->req.has_cl ? c->req.content_length : 0;
+					c->t_body = now;	/* the body deadline starts here (AU-19 b) */
 					G.req_total++;
 					start_backend_connect(c, now);
 					break;
@@ -858,6 +883,12 @@ int main(int argc, char **argv)
 	G.be_port = 80;
 	G.max_conns = HTTPSD_MAX_CONNS;
 	G.nice_val = 5;
+	{
+		long pg = sysconf(_SC_PAGESIZE);
+
+		/* a power of two, or conn_drop_bufs stays off */
+		if (pg > 0 && !(pg & (pg - 1))) G.pgsz = (uintptr_t)pg;
+	}
 	snprintf(G.cdir, sizeof G.cdir, "/mnt/config");
 	snprintf(G.hostname, sizeof G.hostname, "tc100");
 	if (getenv("TC100_WEB_LOCKOUT") && strcmp(getenv("TC100_WEB_LOCKOUT"), "1") == 0)
@@ -980,6 +1011,13 @@ int main(int argc, char **argv)
 					send_http_err(c, 408, "Request Timeout");
 					handle_conn(c, now);
 				}
+			} else if (c->state == S_REQ_BODY && httpsd_body_timeout(c->req.content_length, c->t_body, now)) {
+				/* body not received in its budget (AU-19 b, a body sent slowly): the backend is closed (the CGI
+				 * sees a short body), the client gets 408 and the connection is closed */
+				DBG("request body from %s not complete in time (%zu left)", c->ip_str, c->req_body_rem);
+				conn_close_be(c);
+				send_http_err(c, 408, "Request Timeout");
+				handle_conn(c, now);
 			} else if (c->state == S_HS && (now - c->t_last) > 5000ULL) {
 				conn_free(c);
 			} else if (c->state != S_REQ_HDR && (now - c->t_last) > 30000ULL) {
