@@ -231,6 +231,35 @@ static void test_header_deadline_and_share(void)
 	assert(httpsd_per_ip_max(4) == 2 && httpsd_per_ip_max(6) == 3 && httpsd_per_ip_max(8) == 4);
 }
 
+/* AU-02 with the table full (free slots go to anyone, the daemon does not call this then) */
+static void test_full_table_reclaim(void)
+{
+	const uint32_t A = 0x0a000001u, B = 0x0a000002u, C = 0x0a000003u;
+	uint32_t ips[4];
+	int idle[4], k;
+	uint64_t t[4] = { 40, 10, 30, 20 };
+
+	/* one host on every slot, all idle: a second host takes A's oldest idle (slot 1), A itself its own oldest */
+	for (k = 0; k < 4; k++) { ips[k] = A; idle[k] = 1; }
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, B) == 1);
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, A) == 1);
+	/* one host trickling headers on every slot (none idle): refused until the 10 s deadline cuts them */
+	for (k = 0; k < 4; k++) idle[k] = 0;
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, B) == -1 && httpsd_pick_reclaim(ips, idle, t, 4, A) == -1);
+	/* A 2, B 2, all idle: nobody over the share (2), C is refused; A and B only reclaim their own */
+	ips[0] = A; ips[1] = B; ips[2] = A; ips[3] = B;
+	for (k = 0; k < 4; k++) idle[k] = 1;
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, C) == -1);
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, A) == 2 && httpsd_pick_reclaim(ips, idle, t, 4, B) == 1);
+	/* A 3 (over), B 1 (under, idle and oldest): B takes A's oldest idle, never its own; C the same; A its own */
+	ips[0] = A; ips[1] = B; ips[2] = A; ips[3] = A;
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, B) == 3);
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, C) == 3);
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, A) == 3);
+	idle[3] = 0;						/* A's oldest got a request byte: the next idle one */
+	assert(httpsd_pick_reclaim(ips, idle, t, 4, B) == 2);
+}
+
 /* AU-04: no spelling of X-Forwarded-For / -Proto from the client reaches the CGIs (busybox maps any non-alnum to '_') */
 static void test_forwarded_spellings_stripped(void)
 {
@@ -260,6 +289,7 @@ int main(void)
 	test_lockout_no_eviction();
 	test_chunked_request_refused();
 	test_header_deadline_and_share();
+	test_full_table_reclaim();
 	test_forwarded_spellings_stripped();
 	printf("httpsd_test: all checks passed\n");
 	return 0;

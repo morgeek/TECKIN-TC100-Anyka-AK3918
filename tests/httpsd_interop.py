@@ -214,9 +214,21 @@ class HttpsdInteropTests(unittest.TestCase):
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         return ctx
 
-    def _tls(self, ctx):
-        raw = socket.create_connection(('127.0.0.1', self.tls_port), timeout=5)
+    def _tls(self, ctx, src='127.0.0.1'):
+        raw = socket.create_connection(('127.0.0.1', self.tls_port), timeout=5, source_address=(src, 0))
         return ctx.wrap_socket(raw, server_hostname='camtest.local')
+
+    @staticmethod
+    def _closed(s, wait=2):
+        s.settimeout(wait)
+        try:
+            return s.recv(1) == b''
+        except (ssl.SSLError, OSError):
+            return True
+
+    def _get(self, s, close=False):
+        s.sendall(b'GET /index.html HTTP/1.1\r\nHost: camtest\r\n' + (b'Connection: close\r\n' if close else b'') + b'\r\n')
+        return read_http_response(s)
 
     def test_chunked_request_gets_411(self):
         # AU-15: a chunked body was lost (read as a new request); now 411 and close
@@ -238,17 +250,42 @@ class HttpsdInteropTests(unittest.TestCase):
         self.assertEqual(names.count('x-forwarded-for'), 1, BackendHandler.seen_names)
         self.assertEqual(BackendHandler.seen_xff, '127.0.0.1')
 
-    def test_slow_headers_time_out_and_share_per_address(self):
-        # AU-02: one address holds at most 3 of the 6 slots; a request whose headers trickle in is answered 408 about
-        # 10 s after its first byte, whatever it keeps sending
+    # AU-02 (review of 909b902e): free slots go to anyone; the per-address share (6 slots -> 3) applies only with the
+    # table full. A second address is 127.0.0.2 (all of 127/8 is loopback on Linux).
+    def test_one_address_uses_every_free_slot(self):
         ctx = self._ctx()
-        held = [self._tls(ctx) for _ in range(3)]
+        conns = [self._tls(ctx) for _ in range(6)]
+        try:
+            for s in conns:
+                self.assertEqual(self._get(s)[0], 200)        # all six kept alive, the share (3) does not apply
+            with self._tls(ctx) as s:                         # table full: its own oldest idle connection makes room
+                self.assertEqual(self._get(s, close=True)[0], 200)
+            self.assertTrue(self._closed(conns[0]), 'the oldest idle connection was not the one closed')
+        finally:
+            for s in conns:
+                s.close()
+
+    def test_full_table_second_address_reclaims_idle_of_over_share(self):
+        ctx = self._ctx()
+        conns = [self._tls(ctx) for _ in range(6)]
+        try:
+            time.sleep(0.3)
+            with self._tls(ctx, '127.0.0.2') as s:
+                self.assertEqual(self._get(s, close=True)[0], 200)
+            self.assertTrue(self._closed(conns[0]))
+        finally:
+            for s in conns:
+                s.close()
+
+    def test_trickling_headers_on_every_slot_cut_at_10s(self):
+        ctx = self._ctx()
+        held = [self._tls(ctx) for _ in range(6)]
         try:
             for h in held:
                 h.sendall(b'G')
             time.sleep(0.5)
-            with self.assertRaises((ssl.SSLError, OSError)):
-                extra = self._tls(ctx)
+            with self.assertRaises((ssl.SSLError, OSError)):  # nothing idle to reclaim: the other host is refused
+                extra = self._tls(ctx, '127.0.0.2')
                 extra.settimeout(3)
                 extra.sendall(b'GET /index.html HTTP/1.1\r\nHost: camtest\r\n\r\n')
                 if not extra.recv(1):
@@ -275,38 +312,10 @@ class HttpsdInteropTests(unittest.TestCase):
             self.assertGreater(elapsed, 8.0)
         finally:
             for h in held:
-                try:
-                    h.close()
-                except OSError:
-                    pass
+                h.close()
         time.sleep(0.5)
-        with self._tls(ctx) as s:
-            s.sendall(b'GET /index.html HTTP/1.1\r\nHost: camtest\r\nConnection: close\r\n\r\n')
-            self.assertEqual(read_http_response(s)[0], 200)
-
-    def test_idle_keepalive_of_same_address_makes_room(self):
-        # AU-02: a browser at its share with idle keep-alive connections still gets a new one (its oldest idle one goes)
-        ctx = self._ctx()
-        idle = [self._tls(ctx) for _ in range(3)]
-        try:
-            time.sleep(0.5)
-            with self._tls(ctx) as s:
-                s.sendall(b'GET /index.html HTTP/1.1\r\nHost: camtest\r\nConnection: close\r\n\r\n')
-                st, _, body = read_http_response(s)
-                self.assertEqual((st, body), (200, b'<h1>TC100</h1>'))
-            idle[0].settimeout(2)
-            try:
-                closed = idle[0].recv(1) == b''
-            except (ssl.SSLError, OSError):
-                closed = True
-            self.assertTrue(closed, 'the oldest idle connection was not the one closed')
-        finally:
-            for h in idle:
-                try:
-                    h.close()
-                except OSError:
-                    pass
-
+        with self._tls(ctx, '127.0.0.2') as s:
+            self.assertEqual(self._get(s, close=True)[0], 200)
 
 if __name__ == '__main__':
     unittest.main()

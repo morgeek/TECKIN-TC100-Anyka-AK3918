@@ -434,22 +434,16 @@ static int active_handshakes(void)
 	return n;
 }
 
-/* the oldest connection from ip that waits for a request with nothing received (idle keep-alive, nothing buffered in TLS
- * or in the socket), -1 if none */
-static int idle_slot_of(uint32_t ip)
+/* waiting for a request with nothing received: no header byte, nothing buffered in TLS (decrypted or a partly read
+ * record) or in the socket. Only such a keep-alive connection may be closed to make room (AU-02). */
+static int conn_idle(struct conn *c)
 {
-	int i, best = -1;
+	char b;
 
-	for (i = 0; i < G.max_conns; i++) {
-		struct conn *c = &G.conns[i];
-		char b;
-
-		if (c->state != S_REQ_HDR || c->ip != ip || c->ibuf_len > 0 || c->tx_len > 0) continue;
-		if (c->ssl_on && mbedtls_ssl_get_bytes_avail(&c->ssl) > 0) continue;
-		if (c->cfd >= 0 && recv(c->cfd, &b, 1, MSG_PEEK | MSG_DONTWAIT) > 0) continue;
-		if (best < 0 || c->t_idle < G.conns[best].t_idle) best = i;
-	}
-	return best;
+	if (c->state != S_REQ_HDR || c->ibuf_len > 0 || c->tx_len > 0) return 0;
+	if (c->ssl_on && (mbedtls_ssl_get_bytes_avail(&c->ssl) > 0 || mbedtls_ssl_check_pending(&c->ssl))) return 0;
+	if (c->cfd >= 0 && recv(c->cfd, &b, 1, MSG_PEEK | MSG_DONTWAIT) > 0) return 0;
+	return 1;
 }
 
 static void accept_clients(uint64_t now)
@@ -459,7 +453,7 @@ static void accept_clients(uint64_t now)
 		socklen_t al = sizeof a;
 		int cfd = accept(G.lfd, (struct sockaddr *)&a, &al);
 		uint32_t ip;
-		int i, free_slot = -1, per_ip = 0;
+		int i, free_slot = -1;
 
 		if (cfd < 0) break;
 		ip = ntohl(a.sin_addr.s_addr);
@@ -471,20 +465,27 @@ static void accept_clients(uint64_t now)
 			close(cfd);
 			continue;
 		}
-		for (i = 0; i < G.max_conns; i++) {
-			if (G.conns[i].state == S_FREE && free_slot < 0) free_slot = i;
-			else if (G.conns[i].state != S_FREE && G.conns[i].ip == ip) per_ip++;
-		}
-		if (free_slot < 0 || per_ip >= httpsd_per_ip_max(G.max_conns)) {
-			/* no room, or this address holds its share (AU-02): only one of its own idle keep-alive connections
-			 * makes room (a browser opens more connections than its share and leaves them idle) */
-			int v = idle_slot_of(ip);
+		for (i = 0; i < G.max_conns && free_slot < 0; i++)
+			if (G.conns[i].state == S_FREE) free_slot = i;
+		if (free_slot < 0) {
+			/* a free slot goes to anyone; with the table full the per-address share applies (AU-02): an idle
+			 * keep-alive connection of an address over its share, or of this address when it holds its share,
+			 * makes room; otherwise refused */
+			uint32_t ips[8];
+			int idle[8], v;
+			uint64_t ti[8];
 
+			for (i = 0; i < G.max_conns; i++) {
+				ips[i] = G.conns[i].ip;
+				idle[i] = conn_idle(&G.conns[i]);
+				ti[i] = G.conns[i].t_idle;
+			}
+			v = httpsd_pick_reclaim(ips, idle, ti, G.max_conns, ip);
 			if (v < 0) {
 				close(cfd);
 				continue;
 			}
-			DBG("conn[%d] idle, closed for a new connection from the same address", v);
+			DBG("conn[%d] (%s) idle, closed for a new connection from %08x", v, G.conns[v].ip_str, ip);
 			(void)mbedtls_ssl_close_notify(&G.conns[v].ssl);
 			conn_free(&G.conns[v]);
 			free_slot = v;
