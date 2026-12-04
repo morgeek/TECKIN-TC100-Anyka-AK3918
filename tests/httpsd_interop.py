@@ -61,6 +61,9 @@ class BackendHandler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get('Content-Length', '0'))
         data = self.rfile.read(n)
+        if len(data) < n:  # cut by httpsd (slow body): nobody to answer
+            self.close_connection = True
+            return
         self.send_response(200)
         self.send_header('Content-Type', 'text/plain')
         self.send_header('Content-Length', str(len(data)))
@@ -316,6 +319,46 @@ class HttpsdInteropTests(unittest.TestCase):
         time.sleep(0.5)
         with self._tls(ctx, '127.0.0.2') as s:
             self.assertEqual(self._get(s, close=True)[0], 200)
+
+    # [httpsd-1204] AU-24: smaller obuf/txbuf, buffers not zeroed at accept; a large body both ways, twice on one
+    # keep-alive connection (the second request reuses the buffers of the first)
+    def test_large_post_echo_keepalive(self):
+        body = bytes(range(256)) * 1200  # 307200 bytes
+        with self._tls(self._ctx()) as s:
+            for _ in range(2):
+                s.sendall(b'POST /cgi-bin/echo.cgi HTTP/1.1\r\nHost: camtest\r\nContent-Length: '
+                          + str(len(body)).encode() + b'\r\n\r\n' + body)
+                st, hdrs, got = read_http_response(s)
+                self.assertEqual(st, 200)
+                self.assertEqual(hdrs.get('connection'), 'keep-alive')
+                self.assertEqual(got, body)
+
+    # AU-19 (b): a body sent slowly (one byte a second keeps the 30 s inactivity timer happy) is cut at its budget:
+    # 10 s + 1 s per 32 KiB, so ~10 s for 1000 bytes; 408 and close
+    def test_slow_body_cut_with_408(self):
+        with self._tls(self._ctx()) as s:
+            s.sendall(b'POST /cgi-bin/echo.cgi HTTP/1.1\r\nHost: camtest\r\nContent-Length: 1000\r\n\r\nx')
+            s.settimeout(1.0)
+            t0 = time.time()
+            got = b''
+            while time.time() - t0 < 16 and b'\r\n\r\n' not in got:
+                try:
+                    s.sendall(b'y')
+                except OSError:
+                    break
+                try:
+                    chunk = s.recv(4096)
+                    if not chunk:
+                        break
+                    got += chunk
+                except (socket.timeout, TimeoutError):
+                    pass
+            elapsed = time.time() - t0
+            self.assertTrue(got.startswith(b'HTTP/1.1 408 '), got)
+            self.assertLess(elapsed, 13.0)
+            self.assertGreater(elapsed, 8.0)
+            self.assertTrue(self._closed(s))
+
 
 if __name__ == '__main__':
     unittest.main()
