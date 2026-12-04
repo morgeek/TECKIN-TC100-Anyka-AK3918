@@ -14,6 +14,17 @@
 #define HTTPSD_MAX_HS     2
 #define HTTPSD_IDLE_MS    30000ULL	/* keep-alive connection without a request byte, from accept or the last response */
 #define HTTPSD_HDR_MS     10000ULL	/* request headers complete within this, from their first byte (AU-02) */
+#define HTTPSD_BODY_MS    10000ULL	/* request body: this grace, plus 1 s for each ... */
+#define HTTPSD_BODY_RATE  32768ULL	/* ... HTTPSD_BODY_RATE bytes of its Content-Length (AU-19 b) */
+/* per-slot buffers (AU-24): ibuf holds the request headers (read up to HTTPSD_MAX_HDR); obuf the backend response
+ * headers (up to HTTPSD_MAX_HDR), then one received piece of the body; txbuf a rewritten header (a request one gains
+ * at most the 160-byte tail, a response one the tail and a CR for each bare LF a CGI wrote: 864 of them in a 16 KiB
+ * header), a 408/411/431/502 page, or one piece of obuf with its chunk framing (at most 20 bytes) */
+#define HTTPSD_IBUF       HTTPSD_MAX_HDR
+#define HTTPSD_OBUF       HTTPSD_MAX_HDR
+#define HTTPSD_TXBUF      (HTTPSD_MAX_HDR + 1024)
+_Static_assert(HTTPSD_TXBUF >= HTTPSD_OBUF + 20, "txbuf must hold a whole obuf piece with its chunk framing");
+_Static_assert(HTTPSD_TXBUF >= HTTPSD_MAX_HDR + 160, "txbuf must hold the largest rewritten request header");
 #define HTTPSD_LOCK_FAILS 10
 #define HTTPSD_LOCK_WIN   300
 #define HTTPSD_LOCK_SEC   300
@@ -155,6 +166,21 @@ static inline int httpsd_hdr_timeout(size_t ibuf_len, uint64_t t_idle, uint64_t 
 {
 	if (!ibuf_len) return now - t_idle > HTTPSD_IDLE_MS ? 1 : 0;
 	return now - t_hdr > HTTPSD_HDR_MS ? 2 : 0;
+}
+
+/* AU-19 (b): a request body announced by Content-Length must be received within HTTPSD_BODY_MS plus 1 s per
+ * HTTPSD_BODY_RATE bytes, counted from the end of its headers (absolute, not renewed by each read; the 30 s inactivity
+ * limit still applies as well). 12 MiB (HTTPSD_MAX_BODY, update.cgi MAX_BYTES): 394 s, an average of 32 KiB/s, while a
+ * firmware package sent at 200 KB/s over Wi-Fi takes about 63 s. Returns 1 when the body is late. */
+static inline uint64_t httpsd_body_budget_ms(size_t len)
+{
+	if (len > HTTPSD_MAX_BODY) len = HTTPSD_MAX_BODY;
+	return HTTPSD_BODY_MS + (uint64_t)len * 1000ULL / HTTPSD_BODY_RATE;
+}
+
+static inline int httpsd_body_timeout(size_t len, uint64_t t_body, uint64_t now)
+{
+	return now - t_body > httpsd_body_budget_ms(len) ? 1 : 0;
 }
 
 /* status to answer instead of forwarding a parsed request, 0 to forward it. A chunked request body would not be
