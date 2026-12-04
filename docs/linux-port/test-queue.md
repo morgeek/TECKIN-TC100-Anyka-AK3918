@@ -240,6 +240,38 @@ The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audi
   `RTSP_ABR=0` in `rtsp.env` and a restart: no ABR step in the log when a client lags.
 - **Pass:** the same behaviour as 3.2.x with the shipped settings, each switch still turns its feature off.
 
+### BOOT-1204 Boot and script cleanups (`[boot-1204]`, AU-21 rest, AU-27, AU-44, AU-49, AU-19 a, branch `main`) — `to test` (one camera from the flash, one SD trial if possible; no flash write by the test)
+- **What:** `v3/autorun-linux66.sh`: (AU-21) `PRIVACY_SCREEN` and `IRCUT_REASSERT_MIN` come from the `BC_*` values
+  of the one boot.conf parse (no `grep` / `sed | tail` any more), and `svc_on` (`scripts/service-switch.sh`) takes the
+  boot.conf keys (`SYSLOG_ENABLE`, `MEM_GUARD_ENABLE`, `WIFI_RESCUE`, `HTTPS`) from them during the boot (`SW_BC=1`,
+  autorun only; the CGIs still read the file); (AU-44) the vendor mount and the `isp.conf` choice are no longer done
+  in step 4a: `rtsp-launch.sh` does them once, in the order autorun used (the card's `config/isp_f23_mipi_2lane.conf`
+  before the files of `tc100test/`), and prints `rtsp-launch: ISP tuning: <file> (<n> bytes) -> ...`; (AU-49) the
+  second `: > /tmp/linux66` is gone. `rtsp-launch.sh` (AU-27): no `isp-from-stock` flash scan in flash mode
+  (`/tmp/flashmode`). `v3/build-stack.sh` (AU-49): `scripts/wifi-stall-watch.sh` (bench tool) left out of
+  `stack.sqfs` (still in the SD package; `recette.sh` says SKIP for it on a flash camera). `v3/install/update66.sh`
+  (AU-19 a): a failed update puts the reset button back only if it ran before (as `install66.sh` and
+  `restore-stock.sh`). Not changed (see the commit): `WIFI_AMPDU_TX` / `VM_TUNE` reads (before boot.conf is final),
+  the two `inventory.sh --quick` runs, the `sleep 0.2` spacing. Host tests: `tests/test_boot_1204.py`.
+- **Switch:** none (same settings, same behaviour); the way back is the previous `stack`.
+- **Test:** (1) before updating, save `/tmp/boot-trace.txt` of a normal boot; after the update and a reboot, compare
+  it (`step_4a` -> `step_5`, `step_12b` -> `step_12b2`, the last line): the same or shorter. (2) `dmesg` / console:
+  one `rtsp-launch: ISP tuning: /vendor/isp.conf (... bytes)` line on a flash camera, no `[tc100-v3] ISP tuning`
+  line, a normal picture with the usual colours; `ls -l /lib/firmware/anyka/isp.conf` is the vendor file's size.
+  (3) SD trial on a flash camera (`SD_FLASH_VENDOR=1`): `/vendor` is mounted read-only, the same ISP line.
+  (4) Services: with `HTTPS=1` httpsd runs after the boot; with Wi-Fi rescue, syslog forward and memory guard on or
+  off as set, `ps` shows the same as before; `PRIVACY_SCREEN=1` (privacy on, then reboot): the picture stays masked
+  from the first frame; `IRCUT_REASSERT_MIN=15`: `housekeeper.sh job list` shows `ircut-reassert` every 900 s.
+  (5) `ls /mnt/scripts/wifi-stall-watch.sh` on the flash camera: absent. (6) AU-19 a is not provoked on a camera:
+  the path runs only when an update fails after the services were stopped, i.e. during the flash writes (the host
+  test runs it); a normal web update still ends with the restart, and after it the reset button is on or off as
+  set in Services.
+- **Pass:** the six parts; the boot not slower.
+- **Known limit (review 2026-12-04):** a service switch (HTTPS, WHEP, syslog, memory guard, Wi-Fi rescue, local
+  recording) saved from the web page in the few seconds between the web server start (step 6) and step 12b is applied
+  at the next restart, not at this boot (step 12b uses the value parsed at the start). An empty or hand-edited value
+  (`HTTPS="0" # off`) is read from the file as before.
+
 ## Acceptance of the 3.0.2 final (`[recette]`)
 
 ### RECETTE-BENCH Acceptance bench: the scriptable checks of the readiness, one command per camera (`[recette]`) — `testing` (safe runs passed on both cameras on 3.2.1, 29/11; the run with the password, MQTT and `--disruptive --wifi` on 3.2.x is left)
