@@ -41,6 +41,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   validated value since 2026-11-14, so the first association and the initramfs rescue mode no longer open the TX
   BlockAck sessions that stalled the link; the boot no longer writes 0 and reassociates. `WIFI_AMPDU_TX=1` in
   `boot.conf` turns it on (audit 2026-12-03 AU-08; AMPDU-DEFAULT).
+- **Kernel patch 0030 (branch `DEV`):** the `AK39_VI_G_PHYS` ioctl of the capture driver returns `-EINVAL` for a
+  buffer that is not MMAP instead of a NULL dereference that left the video device locked until a reboot (root only;
+  the free programs use MMAP buffers). Audit 2026-12-03 AU-07; VI-GPHYS.
 
 ### Added
 - **`tc100-pcm` (flash item F4, branch `DEV`):** one small musl program (`src/pcm`) does what the scripts use of `aplay`,
