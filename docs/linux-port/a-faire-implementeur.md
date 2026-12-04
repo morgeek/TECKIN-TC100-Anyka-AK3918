@@ -152,7 +152,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
 
 ### 2. Optimisations
 
-- [ ] **AU-20. Arrêt et démarrage du flux ISP : `msleep(1)` dure 10 à 20 ms (HZ=100, sans `HIGH_RES_TIMERS`).**
+- [ ] **AU-20. (Partie doc faite le 04/12 : critère d'ISP-PAUSE corrigé, étape 5 de mesure ; le code reste.) Arrêt et démarrage du flux ISP : `msleep(1)` dure 10 à 20 ms (HZ=100, sans `HIGH_RES_TIMERS`).**
   L'ancienne attente de pause (100 × `msleep(1)`) coûtait donc 1 à 2 s par arrêt, pas les 100 ms écrites pour
   ISP-PAUSE (patch `0027`). Il reste aussi le `msleep(500)` de `isp2_module_fini` à chaque arrêt, le rechargement
   de `isp.conf` à chaque démarrage (le réglage est libéré dans `akisp_put_locked`), et les boucles de 50 à 200
@@ -351,7 +351,7 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
 - [x] **Banc : `stream-cycles` sans détail — fait sur `DEV` le 01/12 (`stream-cycles.stats`, une ligne par cycle ; un cycle raté écrit la fin du journal vidéo et de `dmesg` dans `recette.log`).** Échec isolé 19/20 sur IPCAM1 le 30/11, non reproduit (20/20 sur IPCAM2 et
   sur IPCAM1 30 min plus tard). `c_stream_cycles` dans `tests/camera/recette.sh` ne dit pas quel cycle a échoué :
   écrire dans `recette.log` une ligne par cycle (numéro, pid, secondes attendues avant la ligne `STAT`).
-- [ ] **dmesg `ak_isp_set_isp_capturing:4603 warning: request irq set isp pause fail` — corrigé sur `DEV` le 01/12 (patch `0027`), à tester sur carte SD (`test-queue.md` ISP-PAUSE).** Cause : `stop_streaming` coupe l'interruption de l'ISP puis demande à cette même interruption de mettre l'ISP en pause et l'attend 100 ms ; elle ne peut pas venir, le pilote coupe ensuite l'ISP lui-même. Sans conséquence sur l'image, mais 100 ms perdues à chaque arrêt. Le patch coupe l'ISP tout de suite (mêmes registres) ; `ak39_vi.pause_wait=1` remet l'ancienne attente. Constat d'origine : 23 fois sur IPCAM1 et 26 sur
+- [ ] **dmesg `ak_isp_set_isp_capturing:4603 warning: request irq set isp pause fail` — corrigé sur `DEV` le 01/12 (patch `0027`), à tester sur carte SD (`test-queue.md` ISP-PAUSE).** Cause : `stop_streaming` coupe l'interruption de l'ISP puis demande à cette même interruption de mettre l'ISP en pause et l'attend 100 ms (en réalité 1 à 2 s : `msleep(1)` dure 10 à 20 ms à HZ=100, voir AU-20) ; elle ne peut pas venir, le pilote coupe ensuite l'ISP lui-même. Sans conséquence sur l'image, mais 100 ms perdues à chaque arrêt. Le patch coupe l'ISP tout de suite (mêmes registres) ; `ak39_vi.pause_wait=1` remet l'ancienne attente. Constat d'origine : 23 fois sur IPCAM1 et 26 sur
   IPCAM2 depuis le démarrage, chaque fois à côté d'une ligne `stream stopped` (arrêt du serveur vidéo ou bascule
   jour/nuit). Aucun effet constaté. Voir côté pilote ISP s'il est sans conséquence, et le faire taire si c'est le cas.
 - [ ] **Signature des mises à jour : décision du propriétaire** (point ci-dessous dans « Suivi post-3.2.2 »).
