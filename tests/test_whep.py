@@ -120,6 +120,8 @@ esac
     def run_cgi(self, method='GET', query='', body='', **env):
         e = {'PATH': os.environ['PATH'], 'REQUEST_METHOD': method, 'QUERY_STRING': query, 'CONTENT_LENGTH': str(len(body)),
              'STUB_BODY': str(self.tmp / 'body.seen')}
+        if method == 'POST' and not query:
+            e['CONTENT_TYPE'] = 'application/sdp'	# what the live view sends (src/webui/index/30-live-view.js)
         e.update(env)
         r = subprocess.run(SHELL + [str(self.cgi)], input=body.encode(), capture_output=True, env=e, timeout=20)
         head, _, rest = r.stdout.decode().partition('\r\n\r\n')
@@ -190,6 +192,38 @@ esac
             self.assertTrue(head.startswith('Status: 400'), (bad, head))
         head, _ = self.run_cgi('GET', 'stop=0123456789abcdef')
         self.assertTrue(head.startswith('Status: 405'), head)
+
+    @unittest.skipUnless(Path('/proc').is_dir(), 'needs /proc')
+    def test_offer_needs_the_sdp_content_type(self):
+        """[cgi-1203] no CSRF token on this endpoint: an offer must be application/sdp, which a form or a no-cors fetch
+        of another site cannot send; refused before the daemon is started on demand"""
+        offer = 'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n'
+        self.pid(self.sleeper.pid)
+        for ctype in ('', 'text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x',
+                      'application/sdpx', 'text/plain; application/sdp'):
+            with self.subTest(ctype=ctype):
+                head, body = self.run_cgi('POST', body=offer, CONTENT_TYPE=ctype)
+                self.assertTrue(head.startswith('Status: 415'), head)
+                self.assertFalse((self.tmp / 'body.seen').exists(), 'nothing reached the daemon')
+        for ctype in ('application/sdp', 'Application/SDP', 'application/sdp; charset=utf-8'):
+            with self.subTest(ctype=ctype):
+                head, _ = self.run_cgi('POST', body=offer, CONTENT_TYPE=ctype)
+                self.assertTrue(head.startswith('Status: 201'), head)
+        # daemon not running: the wrong type does not start it
+        (self.tmp / 'run/whep.pid').unlink()
+        head, _ = self.run_cgi('POST', body=offer, CONTENT_TYPE='text/plain')
+        self.assertTrue(head.startswith('Status: 415'), head)
+        # the stop POST has no body and no type
+        self.pid(self.sleeper.pid)
+        head, _ = self.run_cgi('POST', 'stop=0123456789abcdef')
+        self.assertTrue(head.startswith('Status: 200'), head)
+
+    def test_every_caller_sends_application_sdp(self):
+        js = read('src/webui/index/30-live-view.js')
+        posts = re.findall(r'fetch\("cgi-bin/whep\.cgi", \{ method: "POST"([^}]*)\}', js)
+        self.assertTrue(posts)
+        for opts in posts:
+            self.assertIn('"Content-Type": "application/sdp"', opts)
 
 
 @unittest.skipUnless(os.name != 'nt' and Path('/proc').is_dir(), 'needs a POSIX shell and /proc')

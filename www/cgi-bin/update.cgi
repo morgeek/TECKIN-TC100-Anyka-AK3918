@@ -7,10 +7,16 @@
 #                       &nobackup=1 after the user confirmed (review 2026-11-06, owner's decision)
 #   POST ?cmd=discard   drop the uploaded package
 # POSTs need the X-CSRF-Token header.
+# Without a card the upload may stop the video, recording and ONVIF services to make room in RAM (/tmp/update66.stopped):
+# they come back with a restart of the camera (restart_stopped) when the upload fails or the package is refused
+# ("restarting":true in the answer), after a discard, and when a staged package is not installed within
+# UPDATE66_IDLE_S seconds (900; "idle_restart":N in the answer of the upload). Nothing is written to the flash then.
 U=/mnt/v3/install/update66.sh
 if grep -q ' /mnt/sd vfat ' /proc/mounts; then WORK=/mnt/sd/tc100-3/update; else WORK=/tmp/update66; fi
 MAX_BYTES=$((12 * 1024 * 1024))
 SIGST=${UPDATE66_SIGST:-/tmp/update66.sig}
+IDLE_S=${UPDATE66_IDLE_S:-900}
+case "$IDLE_S" in ''|*[!0-9]*) IDLE_S=900 ;; esac
 
 printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 js() { printf '%s' "$1" | awk '{ gsub(/[\\"]/, ""); gsub(/[\001-\037]/, " "); printf "%s", $0 }'; }
@@ -62,6 +68,56 @@ busy_or_failed() {
 	[ -e /tmp/update66.failed ] && { echo '{"ok":false,"error":"failed","message":"The last install failed half way: start the camera from the SD card (tc100test/c66.img), then Settings -> Install to flash."}'; exit 0; }
 	[ -e /tmp/update66.running ] && { echo '{"ok":false,"error":"busy","message":"Already installing."}'; exit 0; }
 }
+# restart_stopped WHY: the services stopped for a package in RAM (/tmp/update66.stopped) come back with a restart of the
+# camera, in the background (audit 2026-12-03: a refused package left the camera without video until a manual restart).
+# Nothing has been written to the flash: only the package in RAM is lost. Never during an install or after one that failed
+# half way (B1: no automatic restart then): the install lock is taken first (atomic mkdir, as the install command), so
+# an install can no longer start either; the pid of the restarting subshell keeps the lock live for update-locked.sh.
+# 0 = a restart is on its way; 1 = nothing to do or not now.
+restart_stopped() {
+	[ -e /tmp/update66.stopped ] || return 1
+	[ -e /tmp/update66.failed ] && return 1
+	mkdir /tmp/update66.running 2>/dev/null || return 1
+	read -r _up _r < /proc/uptime; echo "${_up%.*}" > /tmp/update66.running/ts
+	( trap '' HUP; sh /mnt/scripts/reboot-tracker.sh intent "$1" >/dev/null 2>&1; sleep 2; reboot ) </dev/null >/dev/null 2>&1 &
+	echo $! > /tmp/update66.running/pid
+	return 0
+}
+# fail_upload ERROR MESSAGE [EXTRA_JSON]: an upload that is refused after the old package was removed. The services stopped
+# for it (now or by an earlier upload since the camera started) come back with a restart.
+fail_upload() {
+	rm -rf "$WORK"; rm -f "$STAGED_MARK" /tmp/update66.idle
+	if restart_stopped "web UI update: package refused ($1), services restarted"; then
+		printf '{"ok":false,"error":"%s","message":"%s The camera restarts now to bring the video back."%s,"restarting":true}\n' "$1" "$(js "$2")" "$3"
+	else
+		printf '{"ok":false,"error":"%s","message":"%s"%s}\n' "$1" "$(js "$2")" "$3"
+	fi
+	exit 0
+}
+# idle_watch: a staged package with the services stopped and nobody installing it: the camera restarts after IDLE_S
+# seconds (the services come back, the package in RAM is dropped). Each upload writes a new token to /tmp/update66.idle;
+# a watcher whose token is gone (new upload, discard) ends. While an install runs, restart_stopped does nothing and the
+# watcher waits: an install that ends without restarting the camera (refused before any write) leaves the services
+# stopped, so the watcher restarts it then; an install that failed half way (/tmp/update66.failed) ends the watcher.
+idle_watch() {
+	[ -e /tmp/update66.stopped ] || return 0
+	_tok="$$.$(cut -d' ' -f1 /proc/uptime)"
+	echo "$_tok" > /tmp/update66.idle
+	(
+		trap '' HUP
+		_left=$IDLE_S
+		while :; do
+			_n=60; [ "$_left" -gt 0 ] && [ "$_left" -lt 60 ] && _n=$_left
+			sleep "$_n"
+			_left=$((_left - _n))
+			[ "$(cat /tmp/update66.idle 2>/dev/null)" = "$_tok" ] || exit 0
+			[ -e /tmp/update66.failed ] && exit 0
+			[ "$_left" -le 0 ] || continue
+			stale_lock
+			restart_stopped "web UI update: package not installed within $((IDLE_S / 60)) min, services restarted" && exit 0
+		done
+	) </dev/null >/dev/null 2>&1 &
+}
 
 case "${REQUEST_METHOD:-GET}:$_cmd" in
 GET:status|GET:)
@@ -78,11 +134,13 @@ POST:upload)
 	n=${CONTENT_LENGTH:-0}
 	case "$n" in ''|*[!0-9]*) n=0 ;; esac
 	[ "$n" -gt 0 ] && [ "$n" -le $MAX_BYTES ] || { echo '{"ok":false,"error":"size","message":"Not a valid firmware update package (size)."}'; exit 0; }
-	rm -rf "$WORK"; mkdir -p "$WORK" || { echo '{"ok":false,"error":"space","message":"Cannot store the package."}'; exit 0; }
+	rm -rf "$WORK"; rm -f /tmp/update66.idle
+	mkdir -p "$WORK" || fail_upload space "Cannot store the package."
 	# Without a card the package is kept in RAM, which holds about 6 MB next to the running services: it is unpacked
 	# as it arrives (no copy of the tar), and when the free memory is still short the services that need the most
-	# are stopped first (the camera restarts after the install, or after a discard). Without that the kernel ran
-	# out of memory and restarted the camera half way through the upload.
+	# are stopped first (the camera restarts after the install, after a discard, when the package is refused, or when
+	# it is not installed within IDLE_S seconds). Without that the kernel ran out of memory and restarted the camera half
+	# way through the upload.
 	if [ "$WORK" = /tmp/update66 ]; then
 		need=$(( n / 1024 + 3072 )); avail=$(awk '$1 == "MemAvailable:" { print $2 }' /proc/meminfo)
 		if [ "${avail:-0}" -lt "$need" ]; then
@@ -96,21 +154,21 @@ POST:upload)
 			killall tc100_rtsp tc100-onvifd 2>/dev/null; sleep 2; sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
 			avail=$(awk '$1 == "MemAvailable:" { print $2 }' /proc/meminfo)
 			[ "${avail:-0}" -ge "$need" ] || {
-				rm -rf "$WORK"; head -c "$n" > /dev/null
-				printf '{"ok":false,"error":"memory","message":"Not enough free memory for the package (%s KB free, %s KB needed): put a FAT32 card in the camera and upload again. The camera restarts now."}\n' "${avail:-0}" "$need"
-				( sh /mnt/scripts/reboot-tracker.sh intent "web UI update: not enough memory for the package, services restarted" >/dev/null 2>&1; sleep 2; reboot ) </dev/null >/dev/null 2>&1 &
-				exit 0
+				head -c "$n" > /dev/null
+				fail_upload memory "Not enough free memory for the package (${avail:-0} KB free, $need KB needed): put a FAT32 card in the camera and upload again."
 			}
 		fi
 	fi
 	head -c "$n" | ( cd "$WORK" && tar xf - VERSION stack.sqfs c66.img c66rd.gz MD5SUMS SHA256SUMS SHA256SUMS.sig 2>/dev/null )
 	t=0; for f in VERSION stack.sqfs c66.img c66rd.gz MD5SUMS; do [ -f "$WORK/$f" ] && t=$((t + $(wc -c < "$WORK/$f"))); done
-	[ "$t" -gt 0 ] || { rm -rf "$WORK"; echo '{"ok":false,"error":"upload","message":"Upload incomplete or not a valid firmware update package."}'; exit 0; }
+	[ "$t" -gt 0 ] || fail_upload upload "Upload incomplete or not a valid firmware update package."
 	rm -f "$SIGST"
 	r=$(sh $U check "$WORK" 2>&1)
-	if [ "$r" != ok ]; then rm -rf "$WORK"; printf '{"ok":false,"error":"invalid","message":"%s"%s}\n' "$(js "$r")" "$(sig_json)"; exit 0; fi
+	[ "$r" = ok ] || fail_upload invalid "$r" "$(sig_json)"
 	: > "$WORK/ok"; printf '%s' "$WORK" > "$STAGED_MARK"
-	printf '{"ok":true,"kind":"linux66","version":"%s","current":"%s"%s}\n' "$(js "$(cat "$WORK/VERSION")")" "$cur" "$(sig_json)" ;;
+	# services stopped (now or by an earlier upload): the camera restarts by itself if the package is not installed in time
+	ij=; [ -e /tmp/update66.stopped ] && { idle_watch; ij=",\"idle_restart\":$IDLE_S"; }
+	printf '{"ok":true,"kind":"linux66","version":"%s","current":"%s"%s%s}\n' "$(js "$(cat "$WORK/VERSION")")" "$cur" "$(sig_json)" "$ij" ;;
 POST:install)
 	staged_ok || { echo '{"ok":false,"error":"state","message":"Upload a package first."}'; exit 0; }
 	new=$(js "$(cat "$WORK/VERSION")")
@@ -134,9 +192,9 @@ POST:install)
 POST:discard)
 	# never during an install: it would delete the package being written, and the restart below would cut a flash erase
 	busy_or_failed
-	rm -rf "$WORK"; rm -f "$STAGED_MARK"; echo '{"ok":true}'
+	rm -rf "$WORK"; rm -f "$STAGED_MARK" /tmp/update66.idle
 	# services stopped to make room for the package: back to normal with a restart
-	[ -e /tmp/update66.stopped ] && ( sh /mnt/scripts/reboot-tracker.sh intent "web UI update discarded, services restarted" >/dev/null 2>&1; sleep 2; reboot ) </dev/null >/dev/null 2>&1 & ;;
+	if restart_stopped "web UI update discarded, services restarted"; then echo '{"ok":true,"restarting":true}'; else echo '{"ok":true}'; fi ;;
 POST:rollback)
 	echo '{"ok":false,"error":"unsupported","message":"No rollback on 3.0: install the previous package."}' ;;
 *)
