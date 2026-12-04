@@ -176,6 +176,9 @@ if [ -r /mnt/config/boot.conf ]; then
     eval "BC_$_k=\$_v"
   done < /mnt/config/boot.conf
 fi
+# svc_on (scripts/service-switch.sh) takes the boot.conf keys from these variables from here on, instead of reading
+# the file again for each service (ash reads it one byte per system call)
+SW_BC=1
 on() { case "$1" in 1|true|yes|on|enabled) return 0 ;; esac; return 1; }
 # item 42: BOOT_STEALTH=1 (a baby's room, a bedroom): no startup chime, no LED aiming blinks, LEDs off while booting;
 # FRONT_LED / RED_LED apply at the end of the boot as usual
@@ -254,33 +257,9 @@ TB=/mnt/tc100test
 if [ "$SAFE" = 1 ]; then
   echo "[tc100-v3] SAFE MODE ($(cat /tmp/safemode 2>/dev/null)): the video server is not started" > /dev/console
 elif [ -x $TB/tc100_rtsp ] && [ -c /dev/uio0 ]; then
-  if [ ! -s /vendor/isp.conf ]; then
-    case "${BC_SD_FLASH_VENDOR:-1}" in
-      0|no|off|false) ;;
-      *)
-        mkdir -p /vendor 2>/dev/null
-        for _vd in /sys/class/mtd/mtd[0-9]*; do
-          case $_vd in *ro) continue ;; esac
-          [ "$(cat "$_vd/name" 2>/dev/null)" = vendor ] && {
-            mount -t squashfs -o ro "/dev/mtdblock${_vd##*/mtd}" /vendor 2>/dev/null &&
-              echo "[tc100-v3] mounted flash vendor partition read-only at /vendor (SD trial)" > /dev/console
-            break
-          }
-        done ;;
-    esac
-  fi
-  mkdir -p /lib/firmware/anyka
-  # sensor tuning of this camera: the vendor partition (flash), else the card (copied there by the install hook)
-  ISPN=$(sed -n 's/^ISP_CONF=//p' /tmp/board.conf 2>/dev/null | head -n 1)
-  _isp_src=
-  for f in /vendor/isp.conf ${ISPN:+/mnt/config/$ISPN /mnt/sd/config/$ISPN} /mnt/config/isp_f23_mipi_2lane.conf /mnt/sd/config/isp_f23_mipi_2lane.conf $TB/isp_f23_mipi_2lane.conf $TB/isp_f23_mipi2lane.conf /mnt/config/isp.conf; do
-    [ -s "$f" ] && { cp "$f" /lib/firmware/anyka/isp.conf && chmod 644 /lib/firmware/anyka/isp.conf 2>/dev/null; _isp_src=$f; break; }
-  done
-  if [ -s /lib/firmware/anyka/isp.conf ]; then
-    echo "[tc100-v3] ISP tuning: $_isp_src ($(wc -c < /lib/firmware/anyka/isp.conf 2>/dev/null) bytes) -> /lib/firmware/anyka/isp.conf" > /dev/console
-  else
-    echo "[tc100-v3] ISP tuning missing (/lib/firmware/anyka/isp.conf): ISP will use defaults" > /dev/console
-  fi
+  # the sensor tuning of this camera (the flash vendor partition, SD_FLASH_VENDOR, else the card) is chosen and copied
+  # to /lib/firmware/anyka/isp.conf by rtsp-launch.sh below, before it starts tc100_rtsp, the file's only reader (AU-44:
+  # this step did the same a second time, in another order)
   if [ -f /tmp/flashmode ]; then
     ln -sf $TB/tc100_rtsp /tmp/tc100_rtsp
   else
@@ -322,7 +301,7 @@ elif [ -x $TB/tc100_rtsp ] && [ -c /dev/uio0 ]; then
     fi
   fi
   # privacy mode kept over the restart (controlscripts/privacy): the flag exists before the first picture
-  grep -q '^PRIVACY_SCREEN=1' /mnt/config/boot.conf 2>/dev/null && : > /tmp/tc100_privacy
+  [ "$BC_PRIVACY_SCREEN" = 1 ] && : > /tmp/tc100_privacy
   # 3D noise reduction (boot.conf NR3D=1, its one switch): ak39_vi.nr3d (0644) takes the 6 MB reference frame from CMA
   # while nothing streams yet (tc100_rtsp, the first user of the video device, starts just below) and turns 3D-NR on.
   # A refusal (-ENOMEM: no room, -EBUSY: already streaming) leaves 3D-NR off. If the 6 MB taken first leaves no room
@@ -389,7 +368,6 @@ bt step_8
 # 8. Steps 8 onwards run the control scripts (/tmp/linux66, created at the top of this script, tells shared scripts
 #    they run on 3.0). Files from the repository may lack the execute bit: always run
 #    them with sh.
-: > /tmp/linux66
 CS=/mnt/controlscripts
 # One resident loop for the slow periodic jobs (scripts/housekeeper.sh: web guard, network guard, SD panel, and the jobs
 # the control scripts register: RTSP/MQTT watchdogs, health snapshot, log persistence) instead of one shell process each.
@@ -545,7 +523,7 @@ on "$BC_WIFI_AIM" && ( exec sh /mnt/scripts/wifi-aim.sh run ) </dev/null >/dev/n
 on "$BC_WIFI_ROAM" && sh /mnt/scripts/housekeeper.sh job add wifi-roam bg 60 120 - sh /mnt/scripts/wifi-roam.sh once </dev/null >/dev/null 2>&1
 # IR-cut re-assert (2026-11-14): the latching filter coil gets its current position pulsed again every IRCUT_REASSERT_MIN
 # minutes (boot.conf, default 30, 0 = off): the .11's filter was found out of the day position with the state file at day
-_ira=$(sed -n 's/^IRCUT_REASSERT_MIN="\{0,1\}\([0-9]*\)"\{0,1\}$/\1/p' /mnt/config/boot.conf 2>/dev/null | tail -n 1)
+_ira=$BC_IRCUT_REASSERT_MIN
 case "${_ira:=30}" in ''|*[!0-9]*) _ira=30 ;; esac
 [ "$_ira" -gt 0 ] && sh /mnt/scripts/housekeeper.sh job add ircut-reassert bg $((_ira * 60)) $((_ira * 60)) - sh /mnt/scripts/ircut-reassert.sh </dev/null >/dev/null 2>&1
 # item 28: the logs in RAM that do not cap themselves, every 10 minutes (scripts/log-cap.sh, LOG_CAP_KB)
