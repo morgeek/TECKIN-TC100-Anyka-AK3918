@@ -13,9 +13,12 @@ import re
 import shutil
 import subprocess
 import tempfile
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tests'))
+import test_rtsp_launch_run as rl  # noqa: E402
 SH = ['busybox', 'ash'] if shutil.which('busybox') else ['sh']
 
 
@@ -232,20 +235,18 @@ class LowLightFps(unittest.TestCase):
         self.assertIn('[ "$_lv0" = "$_lv" ]', v)
 
     def test_launch_exports_only_15_or_20(self):
+        """the real launcher (tests/test_rtsp_launch_run.py runs it in a sandbox)"""
         s = text('v3/linux66-sd/rtsp-launch.sh')
-        i = s.index('dnc() {')
-        frag = s[i:s.index('\n', s.index('RTSP_LOWLIGHT_FPS_VALUE', i))]
-        self.assertIn('15|20) export RTSP_LOWLIGHT_FPS_VALUE=', frag)
-        for stored, want in ((None, ''), ('10', ''), ('15', '15'), ('20', '20'), ('12', ''), ('abc', ''), ('1520', '')):
-            t = Path(tempfile.mkdtemp())
+        self.assertIn('15|20) export RTSP_LOWLIGHT_FPS_VALUE=', s)
+        for stored, want in ((None, None), ('10', None), ('15', '15'), ('20', '20'), ('12', None), ('abc', None), ('1520', None)):
+            lr = rl.Launcher()
             try:
-                (t / 'daynight.conf').write_text('LOWLIGHT_FPS=1\n' + ('LOWLIGHT_FPS_VALUE=%s\n' % stored if stored else ''))
-                code = frag.replace('/mnt/config/daynight.conf', (t / 'daynight.conf').as_posix()) + '\nprintf %s "${RTSP_LOWLIGHT_FPS_VALUE:-}|${RTSP_LOWLIGHT_FPS:-}"'
-                env = {k: v for k, v in os.environ.items() if not k.startswith('RTSP_')}
-                out = subprocess.run(SH + ['-c', code], capture_output=True, text=True, env=env).stdout
-                self.assertEqual(out, want + '|1', stored)
+                lr.conf('daynight.conf', 'LOWLIGHT_FPS=1\n' + ('LOWLIGHT_FPS_VALUE=%s\n' % stored if stored else ''))
+                env = lr.run()[1]
+                self.assertEqual(env.get('RTSP_LOWLIGHT_FPS_VALUE'), want, stored)
+                self.assertIsNone(env.get('RTSP_LOWLIGHT_FPS'), stored)          # on: the default of tc100_rtsp (AU-09)
             finally:
-                shutil.rmtree(t)
+                lr.close()
 
     def test_state_validation_and_exchange_know_the_key(self):
         st = text('www/cgi-bin/state.cgi')
