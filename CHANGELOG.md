@@ -54,6 +54,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`tc100-3/backup/flash-stock.bin`, `env-stock.bin`, a `flash-stock.bin`), also when the card is not mounted (a
   read-only check mount under `/tmp`, always removed); update backups alone and cards that do not mount (new,
   corrupt, foreign file system) are formatted. Test-queue `INSTALL-LOCK`; `tests/test_install_lock.py`.
+- **HTTPS front `tc100-httpsd` (audit 2026-12-03 AU-02, -03, -04, -15):** a request whose headers are not complete
+  10 s after their first byte is answered 408 (a partly sent request held its slot for ever: one LAN host could block
+  HTTPS), and when every slot is taken a host under its share (half the slots) gets in by closing an idle
+  keep-alive connection of a host over it, so one host cannot keep them all with idle connections; the login
+  lockout never evicts a locked address and refuses new ones when its table is full of locked addresses (65 rotating
+  addresses guessed without limit), on the monotonic clock; a chunked request body gets 411 instead of being lost;
+  the CGIs see the client's address over HTTPS (`X-Forwarded-For` from httpsd, trusted only from 127.0.0.1) instead
+  of `127.0.0.1` for everyone (shared rate limits, `audit.log`), and httpfront no longer applies its per-address limit
+  to 127/8. Test-queue `HTTPSD-1203`.
 
 ### Changed
 - **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched

@@ -2,7 +2,8 @@
 
 Skipped where the cross compiler or qemu-arm is missing; `sh tests/docker/local-ci.sh cross` installs both and runs it.
 - "GET /" and "GET /metrics" are redirected;
-- audit 2026-11-04 R2: at most 8 connections at once from one address (then "503"), a silent connection is closed
+- audit 2026-11-04 R2: at most 8 connections at once from one address (then "503"; 127/8 only bounded by the 16
+  slots since AU-04 of 2026-12-03), a silent connection is closed
   after 2 s, finished children are reaped (the slots come back);
 - audit 2026-11-04 W2: TC100_NET_ALLOW (boot.conf NET_LAN_ONLY) closes connections from other networks, 127/8 always
   allowed.
@@ -76,12 +77,27 @@ class HttpFront(unittest.TestCase):
         self.assertIn(b'302 Found\r\nLocation: /index.html\r\n', self.ask(b'GET / HTTP/1.0\r\n\r\n'))
         self.assertIn(b'Location: /cgi-bin/metrics.cgi\r\n', self.ask(b'GET /metrics HTTP/1.0\r\n\r\n'))
 
+    @staticmethod
+    def lan_address():
+        u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            u.connect(('192.0.2.1', 9))
+            return u.getsockname()[0]
+        except OSError:
+            return '127.0.0.1'
+        finally:
+            u.close()
+
     def test_eight_per_address_then_503_and_slots_come_back(self):
+        # a LAN address: 127/8 has no per-address limit since AU-04 (httpsd forwards every HTTPS client from there)
+        me = self.lan_address()
+        if me.startswith('127.'):
+            self.skipTest('no address but loopback')
         self.start()
-        silent = [socket.create_connection(('127.0.0.1', self.PORT), timeout=5) for _ in range(8)]
+        silent = [socket.create_connection((me, self.PORT), timeout=5) for _ in range(8)]
         try:
             time.sleep(0.3)
-            self.assertIn(b'503 Service Unavailable', self.ask(b'GET / HTTP/1.0\r\n\r\n'))
+            self.assertIn(b'503 Service Unavailable', self.ask(b'GET / HTTP/1.0\r\n\r\n', me))
             t = time.time()
             self.assertEqual(silent[0].recv(10), b'')       # a silent connection is closed after ~2 s
             self.assertLess(time.time() - t, 3.5)
@@ -89,6 +105,23 @@ class HttpFront(unittest.TestCase):
             for s in silent:
                 s.close()
         time.sleep(0.5)
+        self.assertIn(b'302 Found', self.ask(b'GET / HTTP/1.0\r\n\r\n', me))
+
+    def test_loopback_has_no_per_address_limit_but_maxkids(self):
+        # [httpsd-1203] AU-04: every HTTPS client reaches httpfront from tc100-httpsd on 127.0.0.1: no PERIP (8) for
+        # 127/8, MAXKIDS (16) still bounds it
+        self.start()
+        silent = [socket.create_connection(('127.0.0.1', self.PORT), timeout=5) for _ in range(9)]
+        try:
+            time.sleep(0.3)
+            self.assertIn(b'302 Found', self.ask(b'GET / HTTP/1.0\r\n\r\n'))
+            silent += [socket.create_connection(('127.0.0.1', self.PORT), timeout=5) for _ in range(7)]
+            time.sleep(0.3)
+            self.assertIn(b'503 Service Unavailable', self.ask(b'GET / HTTP/1.0\r\n\r\n'))
+        finally:
+            for s in silent:
+                s.close()
+        time.sleep(2.5)
         self.assertIn(b'302 Found', self.ask(b'GET / HTTP/1.0\r\n\r\n'))
 
     def test_lan_only(self):

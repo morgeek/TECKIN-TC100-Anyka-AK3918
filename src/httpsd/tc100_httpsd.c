@@ -65,6 +65,7 @@ struct conn {
 	uint32_t ip;
 	char ip_str[20];
 	uint64_t t_last, t_idle;
+	uint64_t t_hdr;		/* first byte of the request being read (S_REQ_HDR): header deadline, AU-02 */
 	int ssl_on, hs_counted, hs_want;
 	mbedtls_ssl_context ssl;
 
@@ -387,6 +388,7 @@ static void conn_reset_ka(struct conn *c, uint64_t now)
 	c->chunk_done = 0;
 	c->t_last = now;
 	c->t_idle = now;
+	c->t_hdr = now;		/* a pipelined tail left in ibuf is the start of the next request */
 	c->state = S_REQ_HDR;
 }
 
@@ -432,6 +434,18 @@ static int active_handshakes(void)
 	return n;
 }
 
+/* waiting for a request with nothing received: no header byte, nothing buffered in TLS (decrypted or a partly read
+ * record) or in the socket. Only such a keep-alive connection may be closed to make room (AU-02). */
+static int conn_idle(struct conn *c)
+{
+	char b;
+
+	if (c->state != S_REQ_HDR || c->ibuf_len > 0 || c->tx_len > 0) return 0;
+	if (c->ssl_on && (mbedtls_ssl_get_bytes_avail(&c->ssl) > 0 || mbedtls_ssl_check_pending(&c->ssl))) return 0;
+	if (c->cfd >= 0 && recv(c->cfd, &b, 1, MSG_PEEK | MSG_DONTWAIT) > 0) return 0;
+	return 1;
+}
+
 static void accept_clients(uint64_t now)
 {
 	for (;;) {
@@ -439,7 +453,7 @@ static void accept_clients(uint64_t now)
 		socklen_t al = sizeof a;
 		int cfd = accept(G.lfd, (struct sockaddr *)&a, &al);
 		uint32_t ip;
-		int i, free_slot = -1, per_ip = 0;
+		int i, free_slot = -1;
 
 		if (cfd < 0) break;
 		ip = ntohl(a.sin_addr.s_addr);
@@ -447,17 +461,34 @@ static void accept_clients(uint64_t now)
 			close(cfd);
 			continue;
 		}
-		if (G.lockout_on && httpsd_lockout_blocked(&G.lockout, ip, (uint64_t)time(NULL))) {
+		if (G.lockout_on && httpsd_lockout_blocked(&G.lockout, ip, now / 1000ULL)) {
 			close(cfd);
 			continue;
 		}
-		for (i = 0; i < G.max_conns; i++) {
-			if (G.conns[i].state == S_FREE && free_slot < 0) free_slot = i;
-			else if (G.conns[i].state != S_FREE && G.conns[i].ip == ip) per_ip++;
-		}
-		if (free_slot < 0 || per_ip >= HTTPSD_PER_IP) {
-			close(cfd);
-			continue;
+		for (i = 0; i < G.max_conns && free_slot < 0; i++)
+			if (G.conns[i].state == S_FREE) free_slot = i;
+		if (free_slot < 0) {
+			/* a free slot goes to anyone; with the table full the per-address share applies (AU-02): an idle
+			 * keep-alive connection of an address over its share, or of this address when it holds its share,
+			 * makes room; otherwise refused */
+			uint32_t ips[8];
+			int idle[8], v;
+			uint64_t ti[8];
+
+			for (i = 0; i < G.max_conns; i++) {
+				ips[i] = G.conns[i].ip;
+				idle[i] = conn_idle(&G.conns[i]);
+				ti[i] = G.conns[i].t_idle;
+			}
+			v = httpsd_pick_reclaim(ips, idle, ti, G.max_conns, ip);
+			if (v < 0) {
+				close(cfd);
+				continue;
+			}
+			DBG("conn[%d] (%s) idle, closed for a new connection from %08x", v, G.conns[v].ip_str, ip);
+			(void)mbedtls_ssl_close_notify(&G.conns[v].ssl);
+			conn_free(&G.conns[v]);
+			free_slot = v;
 		}
 		set_nonblock(cfd);
 		set_nodelay(cfd);
@@ -551,6 +582,11 @@ static void handle_conn(struct conn *c, uint64_t now)
 
 			if (c->ibuf_len > 0) {
 				pr = httpsd_parse_req(c->ibuf, c->ibuf_len, &c->req);
+				if (pr > 0 && httpsd_req_reject(&c->req) == 411) {
+					/* chunked request body: never forwarded (AU-15) */
+					send_http_err(c, 411, "Length Required");
+					break;
+				}
 				if (pr > 0) {
 					c->req_hdr_len = (size_t)pr;
 					c->req_body_rem = c->req.has_cl ? c->req.content_length : 0;
@@ -564,6 +600,7 @@ static void handle_conn(struct conn *c, uint64_t now)
 			if (c->ibuf_len >= HTTPSD_MAX_HDR) { send_http_err(c, 431, "Headers Too Large"); break; }
 			r = mbedtls_ssl_read(&c->ssl, (unsigned char *)c->ibuf + c->ibuf_len, HTTPSD_MAX_HDR - c->ibuf_len);
 			if (r > 0) {
+				if (c->ibuf_len == 0) c->t_hdr = now;	/* the header deadline starts at the first byte */
 				c->ibuf_len += (size_t)r;
 				c->t_last = now;
 			} else if (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) {
@@ -677,7 +714,7 @@ static void handle_conn(struct conn *c, uint64_t now)
 								     c->txbuf, sizeof c->txbuf, &c->body_mode);
 					if (rw < 0) { conn_close_be(c); send_http_err(c, 502, "Bad Gateway"); break; }
 					if (G.lockout_on && c->resp.status == 401)
-						httpsd_lockout_fail(&G.lockout, c->ip, (uint64_t)time(NULL));
+						httpsd_lockout_fail(&G.lockout, c->ip, now / 1000ULL);
 					c->resp_hdr_len = (size_t)pr;
 					c->resp_body_rem = (c->body_mode == HTTPSD_BODY_CL) ? c->resp.content_length : 0;
 					c->tx_off = 0;
@@ -931,9 +968,18 @@ int main(int argc, char **argv)
 			if (c->state == S_FREE) continue;
 			handle_conn(c, now);
 			if (c->state == S_FREE) continue;
-			if (c->state == S_REQ_HDR && c->ibuf_len == 0 && (now - c->t_idle) > 30000ULL) {
-				c->state = S_CLOSE;
-				handle_conn(c, now);
+			if (c->state == S_REQ_HDR) {
+				int t = httpsd_hdr_timeout(c->ibuf_len, c->t_idle, c->t_hdr, now);
+
+				if (t == 1) {
+					c->state = S_CLOSE;
+					handle_conn(c, now);
+				} else if (t == 2) {
+					/* headers still incomplete HTTPSD_HDR_MS after their first byte (AU-02, slowloris) */
+					DBG("request headers from %s not complete in time", c->ip_str);
+					send_http_err(c, 408, "Request Timeout");
+					handle_conn(c, now);
+				}
 			} else if (c->state == S_HS && (now - c->t_last) > 5000ULL) {
 				conn_free(c);
 			} else if (c->state != S_REQ_HDR && (now - c->t_last) > 30000ULL) {
