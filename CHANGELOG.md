@@ -63,6 +63,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the CGIs see the client's address over HTTPS (`X-Forwarded-For` from httpsd, trusted only from 127.0.0.1) instead
   of `127.0.0.1` for everyone (shared rate limits, `audit.log`), and httpfront no longer applies its per-address limit
   to 127/8. Test-queue `HTTPSD-1203`.
+- **Web UI (AU-47):** Multi-View was written in French in its source, so English users saw French: it is English now
+  and the French comes from `fr.js` like every other page; its eight fields, the three of the settings push (Backup)
+  and the address of the latency test (Diagnostics) carry a label for screen readers. Multi-View no longer opens a
+  live stream for every camera when the page opens: *Start all videos*, or the *Smooth video* button of a tile.
+  `src/webui/i18n-strings.py --unused` lists the `fr.js` entries nothing uses (checked by the tests); 195 dead
+  entries removed. Test-queue `WEB-1204`.
 
 ### Changed
 - **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
