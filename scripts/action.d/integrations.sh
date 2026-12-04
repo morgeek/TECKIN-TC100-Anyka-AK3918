@@ -286,7 +286,7 @@ _integ_san_topic() {
           /mnt/controlscripts/onvif stop >/dev/null 2>&1 || true
         fi
 
-        # (the bridge always starts at boot and follows MQTT_ENABLE of mqtt.conf, its one switch: no autostart file)
+        # (the bridge starts at boot when MQTT_ENABLE=1 in mqtt.conf, its one switch: no autostart file)
         rm -f /mnt/config/autostart/mqtt-bridge >/dev/null 2>&1 || true
         if [ -x /mnt/controlscripts/mqtt-bridge ]; then
           /mnt/controlscripts/mqtt-bridge stop >/dev/null 2>&1 || true

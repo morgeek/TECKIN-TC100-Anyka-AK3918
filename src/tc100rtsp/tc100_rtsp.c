@@ -10,13 +10,18 @@
  * Two streams: main 1920x1080 (or 1280x720, RTSP_WIDTH) and a 640x360 sub-stream (second encoder channel, fed from the scaled picture that
  * also makes the web UI's stream.jpg). Paths with "video1" in them, or starting with /ch1 or /sub, serve the
  * sub-stream; every other path the main stream (also the sub paths when the sub-stream is off or did not open).
- * Sound: the microphone (an arecord child, the only ALSA capture reader) feeds the RTSP audio track, the recordings (rec.c,
- * REC_AUDIO), the sound level and the web UI's Listen button (alisten.c: FIFOs); a client that asks for the ONVIF backchannel
+ * Sound: the microphone (read by this process, acap.c, or an arecord child with RTSP_ALSA_DIRECT=0: the only ALSA capture
+ * reader) feeds the RTSP audio track, the recordings (rec.c, REC_AUDIO), the sound level and the web UI's Listen button
+ * (alisten.c: FIFOs); a client that asks for the ONVIF backchannel
  * (go2rtc, Frigate, Home Assistant) can play its sound on the speaker (talk.c, RTSP_LITE_TALK, password required).
  * Also here: the web UI pictures (hardware JPEG), motion detection with ignored zones (/tmp/rec_control), the
  * microphone level for the sound detection (/var/run/sound_level) and the local recording (rec.c, fragmented MP4 files
  * on the SD card). Settings are read from /mnt/config while running (boot.conf, rtspserver.conf, isp_tune.conf,
  * sound_detection.conf, motion_zones.conf, frigate_live.conf).
+ * AU-09 (audit 2026-12-03): the validated switches are on unless their variable starts with '0' (RTSP_ALSA_DIRECT,
+ * RTSP_AUDIO_HPF, RTSP_AUDIO_AGC, RTSP_AUDIO_DUCK, RTSP_ABR, RTSP_MD_ENC, RTSP_REC_AAC, RTSP_NIGHTSTYLE,
+ * RTSP_LOWLIGHT_FPS): the defaults are here, not in rtsp-launch.sh, so a start by hand or by v3/dev/try-rtsp.sh runs
+ * the same chain as the camera. rtsp-launch.sh passes =0 for what daynight.conf turns off; rtsp.env may set =0.
  *
  * usage: tc100_rtsp [-c h264|h265] [-p PORT] [-b KBPS] [-f FPS] [-q QMIN] [-Q QMAX] [-d VIDEODEV] [-L LIBDIR] [-A libakuio.so]
  *            [-u USER] [-w PASSWORD_FILE]   (Digest or Basic when the file holds a password)
@@ -1329,8 +1334,8 @@ masks_done:
 
 /* R12-01: the tuning file holds two complete parameter sets, day (0) and night (1: no colour, 2.5 x the exposure,
  * its own noise filters, 10 fps). The stock app reloads the whole set at every switch (ak_vi_switch_mode); 3.0 used
- * the day set at night with the colour turned off. RTSP_NIGHTSTYLE=1: AK_ISP_SET_TUNING_STYLE 1 when black and white
- * starts (night), 0 when it ends. The set replaces the modules the bases were read from: they are read again and the
+ * the day set at night with the colour turned off. RTSP_NIGHTSTYLE (on unless 0; daynight.conf NIGHT_STYLE=0 gives 0):
+ * AK_ISP_SET_TUNING_STYLE 1 when black and white starts (night), 0 when it ends. The set replaces the modules the bases were read from: they are read again and the
  * settings applied on top; by day the sensor goes back to the stream rate. Refused (one set only): stays off. */
 #define ISP_SET_TUNING_STYLE _IOW('I', 129, unsigned int)
 static int night_style = -1;	/* -1 not read, 0 off, 1 on */
@@ -1385,7 +1390,7 @@ static void style_switch(int night)
 {
 	unsigned int s = night ? 1 : 0;
 
-	if (night_style < 0) { const char *e = getenv("RTSP_NIGHTSTYLE"); night_style = e && e[0] == '1'; }
+	if (night_style < 0) { const char *e = getenv("RTSP_NIGHTSTYLE"); night_style = !(e && e[0] == '0'); }
 	if (night_style != 1 || ispx_open() < 0) return;
 	if (ioctl(ispx_fd, ISP_SET_TUNING_STYLE, &s) < 0) {
 		LOG("ISP: the %s parameter set was refused (%s): the day set stays, colour off at night\n", night ? "night" : "day", strerror(errno));
@@ -1408,7 +1413,7 @@ static int ae_gain(const struct isp_ae_run *r)
 /* R12-02: by day in low light the stock app drops the sensor to 10 fps and lets the exposure run 2.5 x longer
  * (change_fps_pthread: total gain above 14 x -> 10 fps, exposure up to 2812 lines; under 5 x -> back to 25 fps and
  * 1125 lines; 5 s between changes). A brighter, cleaner picture in a dim room, and the light metric of the stock
- * day / night switch assumes it. RTSP_LOWLIGHT_FPS=1; not at night (the night set has its own rate), not with an
+ * day / night switch assumes it. RTSP_LOWLIGHT_FPS (on unless 0; daynight.conf LOWLIGHT_FPS=0 gives 0); not at night (the night set has its own rate), not with an
  * exposure cap (EXPOSURE_MAX_PCT). The exposure step keeps one lamp pulse (exp_step is in lines, the line rate
  * does not change with the frame rate).
  * RTSP_LOWLIGHT_FPS_VALUE (10, 15 or 20; anything else = 10) is the low-light rate. The exposure limit follows the
@@ -1426,7 +1431,7 @@ static void lowlight_check(double tn, const struct isp_ae_run *r)
 		const char *e = getenv("RTSP_LOWLIGHT_FPS"), *v = getenv("RTSP_LOWLIGHT_FPS_VALUE");
 		int n = v && v[0] == '1' && v[1] == '5' && !v[2] ? 15 : v && v[0] == '2' && v[1] == '0' && !v[2] ? 20 : 10;	/* no atoi on uClibc */
 
-		on = e && e[0] == '1';
+		on = !(e && e[0] == '0');
 		lowlight_fps = n;
 		lowlight_exp = (unsigned int)(LOWLIGHT_EXP * 10 / lowlight_fps);
 		if (on) LOG("low light: %d fps, exposure up to %u lines when the gain is high\n", lowlight_fps, lowlight_exp);
@@ -2564,15 +2569,15 @@ static int aud_resume;		/* the microphone was reopened after a gap: the next pac
 static uint64_t now_us64(void);
 static unsigned char aud_buf[160 * 2];
 static int aud_n;
-/* item 11: RTSP_ALSA_DIRECT=1 reads the microphone with the kernel's PCM ioctls (acap.c) instead of an arecord child;
- * RTSP_AUDIO_HPF / RTSP_AUDIO_AGC / RTSP_AUDIO_DUCK=1 process the sound that leaves the camera (adsp.c). All off by
- * default until checked on the camera (test-queue [audio-native]). */
+/* item 11: RTSP_ALSA_DIRECT reads the microphone with the kernel's PCM ioctls (acap.c) instead of an arecord child;
+ * RTSP_AUDIO_HPF / RTSP_AUDIO_AGC / RTSP_AUDIO_DUCK process the sound that leaves the camera (adsp.c). All on unless
+ * set to 0 (validated on the camera, test-queue [audio-native]; the C default since AU-09). */
 static int aud_direct_cfg, aud_direct;
 static const char *aud_dev = "/dev/snd/pcmC0D0c";
 static struct adsp aud_dsp;
 /* RTSP_AUDIO_AEC=1 (default 0): echo cancellation of the two-way audio (aec.c, apb.c, talk.c): the speaker is played by this
  * process, its samples are the reference, the microphone goes through the filter between the high-pass and the level control.
- * NULL: nothing of it runs. Needs the direct microphone (RTSP_ALSA_DIRECT=1). */
+ * NULL: nothing of it runs. Needs the direct microphone (RTSP_ALSA_DIRECT, on unless 0). */
 static struct aec *aud_aec;
 
 /* ---- sound level for the sound detection (the meter of the 2.x branch, libtc100fix, same file format) ----
@@ -2644,7 +2649,7 @@ static unsigned char alaw(int s)
 	return (((e << 4) | m) ^ mask) & 0xff;
 }
 
-/* start the capture: the ALSA device itself (RTSP_ALSA_DIRECT=1), else arecord on a pipe (vfork + exec, no shell; the
+/* start the capture: the ALSA device itself (RTSP_ALSA_DIRECT, on unless 0), else arecord on a pipe (vfork + exec, no shell; the
  * child closes our sockets and devices) */
 static void aud_open(void)
 {
@@ -3516,13 +3521,13 @@ static void md_frame(const unsigned char *sy, double tn)
 	if (md_motion && tn - md_tlast > 8.0) { md_motion = 0; wfile("/tmp/rec_control", "0\n", 2); }
 }
 
-/* ---- motion from the encoder (RTSP_MD_ENC=1, item 19 of the implementer list) ----
+/* ---- motion from the encoder (RTSP_MD_ENC, on unless 0, item 19 of the implementer list) ----
  * A second detector on top of the luma grid, from what the encoder already computes: in VBR a still scene gives
  * small P frames, motion makes them several times bigger. Each main-stream P frame is compared with a slow running
  * mean of the P frame sizes; 3 frames in a row above x2 (sensitivity 100) .. x6 (sensitivity 1), x3.6 at the default
  * 60, count as motion (as the grid: /tmp/rec_control, MQTT, recording, idle frame rate). The motion zones do not apply
  * to it (the whole picture). In CBR the encoder evens the frame sizes out: it stays nearly silent there. No pixel is
- * read: no CPU cost. Off by default until checked on the camera (test-queue [md-enc]).
+ * read: no CPU cost. On unless RTSP_MD_ENC=0 (validated on the camera, test-queue [md-enc]; the C default since AU-09).
  * R1 (audit 2026-11-24): the mean learns calm frames only, so a new budget per picture that makes every P frame
  * bigger without motion (the capture rate in use going down: night set, low light, idle rate; an ABR step up; a main
  * encoder reopened at the configured rate after ABR lowered it) left it below them for good: motion all night.
@@ -3644,11 +3649,11 @@ static void rec_reload(void)
 	rc.ring_kb = cfg_num(bc, "REC_RING_KB", 1024);
 	rc.audio = cfg_num(bc, "REC_AUDIO", 1) != 0;
 	rc.keep_events = cfg_num(bc, "REC_KEEP_EVENTS", 1) != 0;	/* boot.conf.dist and migrate-rc28-defaults.sh: 1 */
-	{	/* rtsp.env: RTSP_REC_AAC=1 makes the recorded sound AAC-LC (browsers play it); RTSP_REC_AAC_KBPS its mean bit rate */
+	{	/* rtsp.env: the recorded sound is AAC-LC (browsers play it) unless RTSP_REC_AAC=0 (A-law); RTSP_REC_AAC_KBPS its mean bit rate */
 		const char *ea = getenv("RTSP_REC_AAC"), *ek = getenv("RTSP_REC_AAC_KBPS");
 		int kb = ek && *ek ? num(ek) : 0;
 
-		rc.aac = ea && ea[0] == '1';
+		rc.aac = !(ea && ea[0] == '0');
 		rc.aac_bps = (kb >= 8 && kb <= 48 ? kb : 24) * 1000;
 	}
 	rec_sub = cfg_get(bc, "", "REC_STREAM", v, sizeof v) && !strcmp(v, "sub");
@@ -3733,13 +3738,13 @@ static int direct_setup(int vfd, void **vb, unsigned n, unsigned len)
 static void dclean(void *a, unsigned long n) { (void)a; (void)n; }
 #endif
 
-/* ---- automatic bit rate (RTSP_ABR=1, item 18 of the implementer list) ----
+/* ---- automatic bit rate (RTSP_ABR, on unless 0, item 18 of the implementer list) ----
  * Every STAT tick (5 s): when TCP clients of the stream had to skip 3 frames or more (their queue full: the Wi-Fi or
  * the network cannot carry the bit rate), the main stream's bit rate goes down by 30 %, not below RTSP_ABR_MIN
  * (default a quarter of the setting, 200 kbit/s at least); after 30 s without a skipped frame it goes back up by a
  * tenth of the setting, up to the setting. Through the encoder library's ak_venc_set_br(handle, kbit/s) (the Anyka
- * SDK's call; its result is logged, a refusal turns the regulation off). UDP clients give no such signal. Off by
- * default until checked on the camera (test-queue [abr]). */
+ * SDK's call; its result is logged, a refusal turns the regulation off). UDP clients give no such signal. On unless
+ * RTSP_ABR=0 (validated on the camera, test-queue [abr]; the C default since AU-09). */
 static int abr_on, abr_cur, abr_base, abr_min, abr_calm;
 static unsigned long abr_last_dr;
 static void *abr_enc;
@@ -4389,19 +4394,19 @@ int main(int argc, char **argv)
 	long logmax = lm && *lm ? num(lm) : 262144;
 
 	dbg_on = getenv("RTSP_DEBUG") != NULL;
-	{ const char *ab = getenv("RTSP_ABR"); abr_on = ab && ab[0] == '1'; }
+	{ const char *ab = getenv("RTSP_ABR"); abr_on = !(ab && ab[0] == '0'); }
 	if (getenv("TC100_PRIV_FILE")) priv_path = getenv("TC100_PRIV_FILE");
 	{	/* motion from the encoder's frame sizes (item 19) */
 		const char *me = getenv("RTSP_MD_ENC"), *vb = getenv("RTSP_VBR");
 
-		md_enc_on = me && me[0] == '1';
+		md_enc_on = !(me && me[0] == '0');
 		if (md_enc_on) LOG("motion from the encoder frame sizes: on%s\n", vb && vb[0] == '1' ? "" : " (the bit rate is constant: it will see little, VBR is needed)");
 	}
 	{	/* microphone: direct ALSA capture and processing (item 11) */
 		const char *ad = getenv("RTSP_ALSA_DIRECT"), *dv = getenv("TC100_ALSA_DEV");
 		const char *h = getenv("RTSP_AUDIO_HPF"), *a = getenv("RTSP_AUDIO_AGC"), *d = getenv("RTSP_AUDIO_DUCK");
 
-		aud_direct_cfg = ad && ad[0] == '1';
+		aud_direct_cfg = !(ad && ad[0] == '0');
 		{	/* echo cancellation of the two-way audio (RTSP_AUDIO_AEC=1; _TAPS 32..512, _RATIO speaker/microphone clock as
 			 * "625/624" or ppm, _DELAY ms from the speaker queue to the microphone) */
 			const char *ae = getenv("RTSP_AUDIO_AEC"), *at = getenv("RTSP_AUDIO_AEC_TAPS"), *ar = getenv("RTSP_AUDIO_AEC_RATIO");
@@ -4418,7 +4423,7 @@ int main(int argc, char **argv)
 			}
 		}
 		if (dv && *dv) aud_dev = dv;
-		adsp_init(&aud_dsp, h && h[0] == '1', a && a[0] == '1', d && d[0] == '1');
+		adsp_init(&aud_dsp, !(h && h[0] == '0'), !(a && a[0] == '0'), !(d && d[0] == '0'));
 		if (adsp_on(&aud_dsp))
 			LOG("audio: processing: high-pass %s, gate and level %s, muted while the speaker plays %s\n",
 			    aud_dsp.hpf ? "on" : "off", aud_dsp.agc ? "on" : "off", aud_dsp.duck ? "on" : "off");
@@ -5290,7 +5295,6 @@ int main(int argc, char **argv)
 
 						if (d_str) {
 							wfile("/tmp/stream.jpg", jp, n);
-							wfile("/tmp/frame_ch0.jpg", jp, n);
 							t_str = tn;
 						}
 						if (want_thumb) rec_thumb(jp, n, ts_us);

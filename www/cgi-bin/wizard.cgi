@@ -66,6 +66,9 @@ set_conf() {
     if [ "$_sc_found" -eq 0 ]; then
         printf '%s=%s\n' "$_sc_key" "$_sc_val" >> "$_sc_tmp"
     fi
+    # owner, group and mode before the rename (scripts/secret-modes.sh): mqtt.conf and telegram.conf stay 600, as
+    # rewrite_config keeps them; any other file keeps those of the file it replaces
+    command -v secret_file_attrs >/dev/null 2>&1 && secret_file_attrs "$_sc_tmp" "$_sc_file"
     mv -f "$_sc_tmp" "$_sc_file" || { rm -f "$_sc_tmp"; return 1; }
 }
 
@@ -190,6 +193,9 @@ if [ "$METHOD" = "POST" ]; then
         exit 0
     fi
 
+    # secret_file_attrs for set_conf (the modes of mqtt.conf and telegram.conf)
+    [ -r "$SCRIPTS/secret-modes.sh" ] && . "$SCRIPTS/secret-modes.sh"
+
     _cl="${CONTENT_LENGTH:-0}"
     case "$_cl" in ''|*[!0-9]*) _cl=0 ;; esac
     [ "$_cl" -gt 8192 ] && _cl=8192
@@ -281,11 +287,12 @@ if [ "$METHOD" = "POST" ]; then
         [ ${#_password} -lt 4 ] && { echo '{"ok":false,"error":"invalid_password"}'; exit 0; }
     fi
 
-    # Decode and sanitize MQTT fields (awk, not tr -cd — see get_field above)
-    _mqtt_host="$(urldecode "$_mqtt_host_raw" | awk '{ gsub(/[^a-zA-Z0-9.:_-]/, ""); print }')"
-    _mqtt_port="$(urldecode "$_mqtt_port_raw" | awk '{ gsub(/[^0-9]/, ""); print }')"
+    # Decode and sanitize MQTT fields (awk, not tr -cd — see get_field above). The first line only, as the other fields:
+    # awk filters line by line, so "x%0Areboot" kept its newline and wrote a line of its own into the sourced mqtt.conf.
+    _mqtt_host="$(urldecode "$_mqtt_host_raw" | awk 'NR == 1 { gsub(/[^a-zA-Z0-9.:_-]/, ""); print }')"
+    _mqtt_port="$(urldecode "$_mqtt_port_raw" | awk 'NR == 1 { gsub(/[^0-9]/, ""); print }')"
     # mqtt.conf is sourced by the bridge: no ( ) either (an unquoted "a(b" is a shell syntax error there)
-    _mqtt_user="$(urldecode "$_mqtt_user_raw" | awk '{ gsub(/[^a-zA-Z0-9._@!#%^*=+-]/, ""); print }')"
+    _mqtt_user="$(urldecode "$_mqtt_user_raw" | awk 'NR == 1 { gsub(/[^a-zA-Z0-9._@!#%^*=+-]/, ""); print }')"
     # The MQTT password is refused when it holds a character outside the set below (it used to be stripped
     # silently, so the broker got another password than the one typed).
     _mqtt_pass_in="$(urldecode "$_mqtt_pass_raw" | awk 'NR == 1 { sub(/\r$/, ""); print }')"
