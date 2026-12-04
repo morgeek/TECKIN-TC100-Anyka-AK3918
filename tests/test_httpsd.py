@@ -58,13 +58,14 @@ class HttpsdAudit1203Tests(unittest.TestCase):
 
     def test_daemon_uses_the_fixed_helpers(self):
         src = read('src/httpsd/tc100_httpsd.c')
-        # AU-02: per-address share below the slots, header deadline from the first byte, own idle connection reclaimed
-        self.assertIn('per_ip >= httpsd_per_ip_max(G.max_conns)', src)
+        # AU-02: free slots to anyone, the per-address share only with the table full, header deadline from the first byte
+        self.assertIn('httpsd_pick_reclaim(ips, idle, ti, G.max_conns, ip)', src)
+        self.assertIn('mbedtls_ssl_check_pending(&c->ssl)', src)
         self.assertNotIn('HTTPSD_PER_IP', src + read('src/httpsd/httpsd_http.h'))
         self.assertIn('httpsd_hdr_timeout(c->ibuf_len, c->t_idle, c->t_hdr, now)', src)
         self.assertIn('if (c->ibuf_len == 0) c->t_hdr = now;', src)
         self.assertIn('send_http_err(c, 408, "Request Timeout")', src)
-        self.assertIn('idle_slot_of(ip)', src)
+        self.assertIn('idle[i] = conn_idle(&G.conns[i]);', src)
         # AU-03: monotonic lockout clock (time(NULL) moves with an NTP step)
         self.assertNotIn('time(NULL)', src)
         self.assertEqual(src.count('now / 1000ULL'), 2)
