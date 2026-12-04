@@ -37,7 +37,7 @@ without a recorded result or an owner's decision.
 6. **The other `to test` entries** (each says what it needs): AUDIT-1116-UPDATE, -INSTALL, -WIFI, B2B3-CONF, R1-MDENC,
    POLISH-01, ENC-01, ENC-02, IDLE-MIC-01, RTSP-UDP-NB, and the owner's list of 2026-11-10 near the end.
 7. **Branch `DEV`, SD card first (owner, 01/12: everything is tried from the SD card):** W1-PRIVFILL, ISP-PAUSE,
-   WIFI-RESCUE-F2, I2C-RESET, AMPDU-DEFAULT, FLASH-F6 (its partition writes only with the owner's agreement).
+   WIFI-RESCUE-F2, I2C-RESET, AMPDU-DEFAULT, VI-GPHYS, FLASH-F6 (its partition writes only with the owner's agreement).
 8. **The owner, on GitHub or as a decision:** UP32-SBOM (read `cve-report.md` of a `main` run), CI-PIN (two runs of one
    commit give the same SHA-256), and the signature policy: both cameras run with `UPDATE_REQUIRE_SIG=1` and the key
    `b0b2065e` (shipped in `v3/install/update-keys/`), `config/boot.conf.dist` still says `0`.
@@ -1070,6 +1070,30 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      `cat .../ampdu_tx` = `N` only if a camera is in rescue mode for another reason.
 - **Pass:** `N` from boot without a write or a reassociation; no BlockAck session and no stall in 30 min;
   `WIFI_AMPDU_TX=1` turns sessions on again.
+
+### VI-GPHYS — `AK39_VI_G_PHYS` refuses a buffer that is not MMAP instead of an oops (`[vi-gphys]`, kernel patch 0030, branch `DEV`) — to test (SD kernel)
+
+- **What:** audit 2026-12-03 AU-07. The private ioctl `AK39_VI_G_PHYS` (`vi_default`, patch 0006) read the plane's
+  DMA address through `vb2_dma_contig_plane_dma_addr()`, which dereferences the plane cookie without a check. After a
+  `REQBUFS` with USERPTR or DMABUF memory a buffer has no plane memory until `QBUF`: NULL dereference with `vdev->lock`
+  held, and the video device stayed locked until a reboot (root only). Patch 0030 returns `-EINVAL` unless the queue
+  uses MMAP memory and the plane has its memory (`vb2_plane_cookie()` not NULL). USERPTR and DMABUF capture stay
+  accepted (their removal is a later, separate change). `tc100_rtsp` and the `h265enc` tools use MMAP: unchanged for
+  them. Compiled by CI and by `local-ci.sh kernel` only, never run. One kernel change at a time: after AMPDU-DEFAULT,
+  not in the same boot test.
+- **Switch / way back:** none (a switch back to a NULL dereference would serve nothing); boot the previous CI kernel
+  from the SD card.
+- **Test (SD kernel in RAM, nothing written to the flash):**
+  1. Boot the SD kernel of the `[vi-gphys]` run; check `/proc/cmdline`. `/tmp/logs/tc100_rtsp.log` shows four lines
+     `direct capture: buffer N at 0x... (... bytes, from the driver)`, no `copy mode`; picture on both streams and a
+     snapshot.
+  2. `sh /tmp/recette.sh --out /tmp/r --only AUDIT-1116-KERNEL --disruptive` (`stream-cycles`: 20 stop/start cycles)
+     and one day/night switch: the four `direct capture` lines come back at each start; `dmesg` without an oops.
+  3. Optional, the refused case (needs a small program, not shipped: video server stopped, `open("/dev/video0")`,
+     `VIDIOC_S_FMT` as `tc100_rtsp`, `VIDIOC_REQBUFS` count 4 with `V4L2_MEMORY_USERPTR`, then `AK39_VI_G_PHYS` index 0):
+     the ioctl fails with `EINVAL`, `dmesg` without an oops, and the video server starts normally afterwards.
+- **Pass:** direct capture from the driver at every start, 20/20 cycles, no oops; step 3 (if run) `EINVAL` and the
+  video still works without a reboot.
 
 ### HW-COMPAT — compatibility report and guided check of the TC100 family (`[hw-compat]`) — to test
 

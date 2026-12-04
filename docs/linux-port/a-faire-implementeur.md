@@ -70,6 +70,9 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   jusqu'au redémarrage (déclenchable par root seulement). Correction : `-EINVAL` si `q.memory != VB2_MEMORY_MMAP`, et
   retirer `VB2_USERPTR` (patch `0011`, dont le seul utilisateur, `RTSP_ZEROCOPY`, a été retiré le 24/11) et
   `VB2_DMABUF` (`src/` n'utilise que MMAP). Effort S, `DEV`, noyau SD. Vérifié en lisant le code.
+  **Correction minimale sur `DEV` le 03/12 (patch `0030`), à tester sur carte SD (`test-queue.md` VI-GPHYS) :**
+  `-EINVAL` sauf en MMAP avec un plan qui a sa mémoire (`vb2_plane_cookie()` non NULL). Le retrait de `VB2_USERPTR` et
+  `VB2_DMABUF` reste à faire (à part, un patch à la fois).
 - [ ] **AU-08. `ampdu_tx` : la valeur validée n'est pas le défaut du C (règle 1 d'AGENTS.md ; patch `0023`).** Le
   code a `rtl8xxxu_ampdu_tx = true`, alors que `WIFI_AMPDU_TX=0` est le défaut validé depuis le 14/11. `autorun`
   écrit 0 après une éventuelle association, puis force `wpa_cli reassociate` (quelques secondes sans réseau). Et le
