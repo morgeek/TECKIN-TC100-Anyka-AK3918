@@ -2282,7 +2282,8 @@ int main(void)
 	/* 2. -2 twice: one unit step */
 	feed(AWB_AVG, 120, 126, 126, 128); printf("DAMP hw=%d b=%d\n", hw_writes, ex_b);
 	/* 3. the AWB_HOLD samples after a change are not acted on, whatever they read */
-	feed(AWB_HOLD, 120, 148, 148, 108); printf("HOLD hw=%d b=%d r=%d\n", hw_writes, ex_b, ex_r);
+	/* AU-25 (2026-12-04): the hold returns before the sampling loop: the frame is not read (u/v stay those of step 2) */
+	feed(AWB_HOLD, 120, 148, 148, 108); printf("HOLD hw=%d b=%d r=%d tu=%d tv=%d\n", hw_writes, ex_b, ex_r, awb_last_tu, awb_last_tv);
 	/* 4. three good decisions (6 samples) -> settled, saved, no write */
 	hw_writes = 0; feed(AWB_SETTLE * AWB_AVG, 120, 129, 129, 127); printf("SETTLED saves=%d hw=%d\n", state_saves, hw_writes);
 	/* 5. +-3 noise keeps the lock */
@@ -2316,7 +2317,7 @@ int main(void)
         self.assertIn('ROUND_A tu=0 hw=0', out)
         self.assertIn('ROUND_B tu=-1 hw=0 b=556', out)
         self.assertIn('DAMP hw=1 b=557', out)
-        self.assertIn('HOLD hw=1 b=557 r=256', out)
+        self.assertIn('HOLD hw=1 b=557 r=256 tu=-2 tv=0', out)
         self.assertIn('SETTLED saves=1 hw=0', out)
         self.assertIn('LOCKED hw=0 b=557', out)
         self.assertIn('WAKE hw=1 b=551', out)

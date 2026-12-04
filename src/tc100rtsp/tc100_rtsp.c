@@ -1503,7 +1503,7 @@ static void osd_tick(void)
 #endif
 static void post_awb_sample(const unsigned char *uv, int bw)
 {
-	static int last_my = -1, settled, hold, acc_u, acc_v, acc_n;
+	static int last_my = -1, settled, hold, acc_u, acc_v, acc_n, chk;
 	const unsigned char *y_plane = uv - W * H;
 	long su = 0, sv = 0, sy = 0, gu = 0, gv = 0;
 	int n = 0, ng = 0, i, uv_col = 0, y_off = 0;	/* y_off: the luma byte above chroma byte i (awb_grid_next, W2) */
@@ -1518,6 +1518,14 @@ static void post_awb_sample(const unsigned char *uv, int bw)
 		return;
 	}
 	if (awb_hw == 1 && awb_paused) awb_day_resume();
+	if (awb_hw == 1 && hold > 0) {	/* AU-25: during the hold after a gain change the sample is not used: no 8100 reads of */
+		/* uncached memory for it. The two counters below run as before; the brightness reference starts again after
+		 * the hold (the luma of the hold is not measured, so no jump can be seen across it) */
+		if (++chk >= 20) { chk = 0; awb_attr_apply(); }	/* every 10 s (AWB-04) */
+		if (awb_manual && !mwb_r) { if (++awb_warm >= AWB_MANUAL_AFTER) awb_manual_start(); }	/* AWB-05 */
+		hold--; last_my = -1;
+		return;
+	}
 	for (i = 0; i < W * H / 2 - 2; i += 64) {	/* U V U V: one 32-bit read (capture memory is uncached) gives both samples */
 		uint32_t w = *(const volatile uint32_t *)(uv + i);
 		int u0 = (int)(w & 255), v0 = (int)((w >> 8) & 255);
@@ -1551,9 +1559,9 @@ static void post_awb_sample(const unsigned char *uv, int bw)
 		/* AWB-03 (2026-11-14): the ISP shows a gain change only two or three samples later. Acting on every sample
 		 * overshot and kept the tint pumping on the .11 (error changing sign at nearly every sample, gains moved 20
 		 * times in 40 s): after a change, wait AWB_HOLD samples, and move half as far (the step below is /512). */
-		{ static int chk; if (++chk >= 20) { chk = 0; awb_attr_apply(); } }	/* every 10 s (AWB-04) */
+		if (++chk >= 20) { chk = 0; awb_attr_apply(); }	/* every 10 s (AWB-04) */
 		if (awb_manual && !mwb_r) { if (++awb_warm >= AWB_MANUAL_AFTER) awb_manual_start(); }	/* AWB-05 */
-		if (hold > 0) { hold--; return; }
+		/* (the hold, AWB_HOLD samples after a gain change, returns above the sampling loop) */
 		/* and decide on the mean of AWB_AVG samples: the error of a still scene wanders by +-4 from one sample to the
 		 * next, more than the +-3 lock below */
 		acc_u += tu; acc_v += tv;
