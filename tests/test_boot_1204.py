@@ -95,7 +95,7 @@ class Au21BootConfOnce(unittest.TestCase):
         self.assertEqual(self.svc('svc_on https-server', True), 1)
         self.assertEqual(self.svc('BC_HTTPS=1; svc_on https-server', True), 0)
         self.assertEqual(self.svc('BC_HTTPS=1; svc_on https-server', False), 1)      # no SW_BC: the file
-        self.assertEqual(self.svc('unset BC_HTTPS; svc_on https-server', True), 0)   # missing key: default on
+        self.assertEqual(self.svc('unset BC_HTTPS; svc_on https-server', True), 1)   # empty BC_: the file (HTTPS=0)
         self.assertEqual(self.svc("BC_HTTPS=\"'0'\"; svc_on https-server", True), 1)  # quotes removed as svc_kv does
         # a key of another file is always read from that file
         self.assertEqual(self.svc('BC_MQTT_ENABLE=1; svc_on mqtt-bridge', True, {'mqtt.conf': 'MQTT_ENABLE=0\n'}), 1)
@@ -104,7 +104,8 @@ class Au21BootConfOnce(unittest.TestCase):
     def test_svc_on_same_answer_with_and_without_the_parse(self):
         names = ('syslog-forward', 'memory-guard', 'wifi-rescue', 'https-server', 'recording', 'whep')
         for content in ('', 'SYSLOG_ENABLE=1\nMEM_GUARD_ENABLE=0\n', 'WIFI_RESCUE=0\nHTTPS="0"\nREC_LOCAL=yes\n',
-                        'WIFI_RESCUE=\nHTTPS=1\nHTTPS=0\nWHEP=off\n', 'SYSLOG_ENABLE="1"\nMEM_GUARD_ENABLE=on\n'):
+                        'WIFI_RESCUE=\nHTTPS=1\nHTTPS=0\nWHEP=off\n', 'SYSLOG_ENABLE="1"\nMEM_GUARD_ENABLE=on\n',
+                        'HTTPS="0" # off\nWHEP="0" # hand edit\n'):
             self.conf.write_text(content)
             for n in names:
                 self.assertEqual(self.svc('svc_on %s' % n, True), self.svc('svc_on %s' % n, False), (content, n))
