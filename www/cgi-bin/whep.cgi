@@ -46,6 +46,21 @@ whep_alive()
   return 1
 }
 
+# An offer is Content-Type: application/sdp (WHEP, RFC 9725; the live view sends it). A page of another site cannot send
+# that type without a CORS preflight, which this endpoint never answers, and a plain HTML form cannot send it at all:
+# this stands for the CSRF token here (the stop POST carries no body and only ends a viewer whose 16-hex id it knows).
+# Checked before the daemon is started on demand.
+if [ "$REQUEST_METHOD" = POST ]; then
+  case "$QUERY_STRING" in
+    stop=*) ;;
+    *)
+      case "${CONTENT_TYPE:-}" in
+        [Aa][Pp][Pp][Ll][Ii][Cc][Aa][Tt][Ii][Oo][Nn]/[Ss][Dd][Pp]|[Aa][Pp][Pp][Ll][Ii][Cc][Aa][Tt][Ii][Oo][Nn]/[Ss][Dd][Pp]\;*) ;;
+        *) reply 415 "Unsupported Media Type" text/plain "Content-Type must be application/sdp" ;;
+      esac ;;
+  esac
+fi
+
 _alive=0
 whep_alive && _alive=1
 
