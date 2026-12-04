@@ -29,14 +29,14 @@ status()
 start()
 {
   : > "$FLAG"
-  pv_save 1
+  pv_save 1 || { echo "privacy on, but PRIVACY_SCREEN=1 not saved (boot.conf busy or not writable)" >&2; return 1; }	# AU-18: the caller reports it
   logger -t tc100-event -p user.notice "privacy mode on" 2>/dev/null
 }
 
 stop()
 {
   rm -f "$FLAG"
-  pv_save 0
+  pv_save 0 || { echo "privacy off, but PRIVACY_SCREEN=0 not saved (boot.conf busy or not writable)" >&2; return 1; }
   logger -t tc100-event -p user.notice "privacy mode off" 2>/dev/null
 }
 
