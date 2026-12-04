@@ -22,13 +22,14 @@
 
           2)
             echo "Content of dmesg (tail -n ${LOG_DMESG_TAIL_LINES})<br/>"
-            /bin/dmesg 2>/dev/null | tail -n "$LOG_DMESG_TAIL_LINES"
+            # escaped as emit_log_tail_dir does: a log line is text, never HTML of the page (audit 2026-12-03)
+            /bin/dmesg 2>/dev/null | tail -n "$LOG_DMESG_TAIL_LINES" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
             ;;
 
           3)
             echo "Content of ${_vlog##*/} (tail -n ${LOG_VIDEO_TAIL_LINES})<br/>"
             if [ -f $_vlog ]; then
-              tail -n "$LOG_VIDEO_TAIL_LINES" $_vlog
+              tail -n "$LOG_VIDEO_TAIL_LINES" $_vlog | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
             else
               echo "Log file not found: $_vlog"
             fi

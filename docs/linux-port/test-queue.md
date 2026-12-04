@@ -56,6 +56,39 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### CGI-1203 Shell CGI fixes of the audit of 2026-12-03 (`[cgi-1203]`, branch `main`) — `to test` (one camera, web page + ssh; no flash write)
+- **What:**
+  - `update.cgi`: without an SD card, an upload that stopped the services for room (`/tmp/update66.stopped`) and is
+    then refused (incomplete, not a package, bad signature, not enough memory) restarts the camera
+    (`"restarting":true`, the page waits and reloads); a discard does the same (as before); a staged package not
+    installed within 15 min (`UPDATE66_IDLE_S`, 900) restarts it too (`"idle_restart":900`). The restart takes the
+    install lock first: never during an install, never after a failed one (`/tmp/update66.failed`). Nothing is written
+    to the flash by any of these paths.
+  - `configeditor.cgi`: a save goes through `tc_validate_candidate` (the import validator); secret files keep 600 / 640
+    (`secret_file_attrs`); the read escapes tab, CR and every control byte.
+  - `wizard.cgi`: `set_conf` keeps the mode of `mqtt.conf` / `telegram.conf`; MQTT host, port and user take the first
+    line only.
+  - `action.cgi`: `set_http_password` = `set_all_password` (no password in the reply, no second URL decode).
+  - `whep.cgi`: an offer without `Content-Type: application/sdp` gets 415 and does not start the daemon.
+  - `func.cgi` `json_escape`: control bytes as `\u00XX`; `showlog` 2 (dmesg) and 3 (video log) HTML-escaped.
+- **Switch:** none (fixes). Way back: the previous `www/` and `scripts/` from the installed release.
+- **Test:**
+  1. Without a card (free memory short, so the upload stops the services: `ls /tmp/update66.stopped` after it), upload
+     a file that is not a package (any `.tar` or a truncated update tar): the page says the package is rejected and
+     the camera restarts; it comes back with video and recording. The reboot history (`/mnt/config/log`) shows
+     `package refused`.
+  2. Same, with a valid signed package, then leave the page without installing: about 15 min later the camera
+     restarts by itself (`not installed within 15 min` in the reboot history). With a card: no stop, no restart.
+  3. Config editor: save `onvif.conf` with `ONVIF_PORT=99999` and `notify.conf` with an unterminated quote: both refused
+     with `Invalid configuration syntax or value (...)`, file unchanged. Save `mqtt.conf` unchanged but one comment
+     added: `ls -l /mnt/config/mqtt.conf` shows `-rw-------`.
+  4. Settings -> System -> password change still works (web, RTSP, ONVIF login with the new password); the reply holds
+     no password.
+  5. Live view: WebRTC still starts (console, `tc100-whep` running). `curl -u root:... -X POST -H 'X-CSRF-Token: x'
+     --data 'v=0' http://CAM/cgi-bin/whep.cgi` answers 415.
+  6. Logs page: dmesg and the video log display as before.
+- **Pass:** 1-6, and no other change of behaviour in the web pages.
+
 ### HW-ANYKA8 SD install on the Anyka U-Boot forks with the 8-byte environment (`[hw-anyka8]`, issues #17/#18) — `to test` (an owner of such a camera)
 - **What:** `v3/install/envtool.c` recognises the Anyka 8-byte header (`ff ff ff ff` + CRC-32/BZIP2 little-endian over
   bytes 8..end) besides the mainline 4-byte one, and writes back the format it found (never converts). `stock-hook.sh`

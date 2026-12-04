@@ -158,6 +158,19 @@ class AuditShellQuotingEscapingRejection(unittest.TestCase):
         # the MQTT check comes before anything is written
         self.assertLess(src.index('"error":"invalid_mqtt_password"'), src.index('set_conf "$MQTT_CONF" MQTT_PASSWORD'))
 
+    def test_wizard_mqtt_host_and_user_take_the_first_line_only(self):
+        # [cgi-1203] awk filters line by line: without NR == 1, mqtt_user=x%0Areboot wrote a line of its own into the
+        # sourced mqtt.conf (run in tests/test_cgi_1203.py WizardMqttAndModes)
+        src = (ROOT / "www/cgi-bin/wizard.cgi").read_text(encoding="utf-8")
+        for var in ("_mqtt_host", "_mqtt_port", "_mqtt_user"):
+            line = next(l for l in src.splitlines() if l.strip().startswith(var + '="$(urldecode'))
+            self.assertIn("awk 'NR == 1 {", line, var)
+        if ASH:
+            line = next(l for l in src.splitlines() if l.strip().startswith('_mqtt_user="$(urldecode'))
+            code = shfunc("www/cgi-bin/wizard.cgi", "urldecode") + '\n_mqtt_user_raw="$1"\n' + line.strip() + '\nprintf "[%s]" "$_mqtt_user"'
+            r = subprocess.run([ASH, "ash", "-c", code, "_", "x%0Areboot"], capture_output=True, text=True, timeout=20)
+            self.assertEqual(r.stdout, "[x]")
+
 
 
 if __name__ == "__main__":
