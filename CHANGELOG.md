@@ -71,6 +71,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   gives their pages back to the kernel; a request body announced by `Content-Length` must arrive within 10 s + 1 s
   per 32 KiB (394 s for a 12 MiB firmware package, ~63 s needed at 200 KB/s), else 408 and close (before, only the
   30 s inactivity limit bounded a body sent slowly). Test-queue `HTTPSD-1204`.
+- **Web UI (AU-47):** Multi-View was written in French in its source, so English users saw French: it is English now
+  and the French comes from `fr.js` like every other page; its eight fields, the three of the settings push (Backup)
+  and the address of the latency test (Diagnostics) carry a label for screen readers. Multi-View no longer opens a
+  live stream for every camera when the page opens: *Start all videos*, or the *Smooth video* button of a tile.
+  `src/webui/i18n-strings.py --unused` lists the `fr.js` entries nothing uses (checked by the tests); 195 dead
+  entries removed. Test-queue `WEB-1204`.
 
 ### Changed
 - **Boot cleanups (AU-21, AU-27, AU-44, AU-49):** autorun takes `PRIVACY_SCREEN`, `IRCUT_REASSERT_MIN` and the
