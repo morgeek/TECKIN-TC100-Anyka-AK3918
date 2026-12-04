@@ -136,12 +136,12 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   `configeditor.cgi`. Correction possible : 421/403 si `Host` n'est ni une adresse IP, ni le nom de la caméra, ni
   `nom.local`, ni un nom d'une liste de `boot.conf` (proxy inverse). Risque : couper un accès par un autre nom ;
   d'où la décision. Effort S-M. Plausible (Chrome bloque déjà en partie, Firefox et Safari non).
-- [ ] **AU-18. Fichiers de réglages modifiés sans verrou.** `rewrite_config`, `mqtt-bridge.sh`, `presence-mode.sh`,
+- [x] **AU-18. (fait le 04/12 sur `main`, `[cfglock-1204]`, relu par `reviewer` ; un refus remonte à la page et à MQTT ; reste : import des réglages et `auto-night-detection` sans verrou ; à tester : `CFGLOCK-1204`) Fichiers de réglages modifiés sans verrou.** `rewrite_config`, `mqtt-bridge.sh`, `presence-mode.sh`,
   `rwconf`, `set_conf` de l'assistant et l'éditeur réécrivent les mêmes fichiers sans verrou commun : deux écritures
   simultanées perdent une modification, et l'éditeur réécrit le fichier entier lu au chargement de la page.
   Correction : un verrou `mkdir` par fichier (reprise d'un verrou périmé comme `SavesOneAtATime`), et l'éditeur
   refuse si le fichier a changé depuis sa lecture. Effort M. Plausible.
-- [ ] **AU-19. Petits restes des corrections du 04/12.** (a) `update66.sh` relance toujours le bouton reset après
+- [ ] **AU-19. ((a) et (b) faits le 04/12 sur `main` (`BOOT-1204`, `HTTPSD-1204`) ; (c), (d), (e) ouverts) Petits restes des corrections du 04/12.** (a) `update66.sh` relance toujours le bouton reset après
   une mise à jour, même s'il était coupé (`install66.sh` et `restore-stock.sh` ne le font plus) ; (b) httpsd : un
   *corps* de requête envoyé lentement n'est borné que par l'inactivité de 30 s ; (c) une copie de la flash d'origine
   réduite aux sauvegardes par partition de la première installation (si `flash-stock.bin` a été effacé) ne bloque
@@ -161,7 +161,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   attendu ≥ 1 s) ; puis, derrière un interrupteur 0644, remplacer les 500 ms par une attente bornée sur
   `ISP_UNDER_WORKING`, et garder le réglage analysé d'une session à l'autre. Effort S (doc) / M (code), `DEV`, noyau
   SD ; le `msleep(500)` protège peut-être un DMA en cours : risque moyen.
-- [ ] **AU-21. (partie MQTT faite le 04/12 sur `main`, `[fix-1203]`, à tester : `AU21-MQTT-OFF` ; le reste ouvert) Démarrage : environ 3 s perdues à l'étape 10 quand MQTT est coupé (le défaut).** `tc100-mqttd` sort
+- [x] **AU-21. (partie MQTT faite le 04/12 (`AU21-MQTT-OFF`) ; `BC_*` pour `PRIVACY_SCREEN`, `IRCUT_REASSERT_MIN` et `svc_on` faits le 04/12 (`BOOT-1204`) ; laissés exprès : les deux lectures de début de démarrage, les deux `inventory` (le premier sert avant la vidéo), le `sleep 0.2`) Démarrage : environ 3 s perdues à l'étape 10 quand MQTT est coupé (le défaut).** `tc100-mqttd` sort
   avant d'écrire son pidfile, et `controlscripts/mqtt-bridge` l'attend 30 × 0,1 s. Correction : `svc_on mqtt-bridge &&`
   dans `autorun`, et arrêter d'attendre dès que le processus est sorti. Même section : `boot.conf` relu par
   `sed`/`grep`/`svc_on` alors que `autorun` a déjà les variables `BC_*` ; `inventory.sh --quick` et `hwcheck` lancés
@@ -178,17 +178,17 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   estimation 80 à 150 Ko de xz, non mesurée. Correction : un hook post-configure `scripts/config.py unset …` dans
   `v3/buildroot/external.mk`. Garder RSA et ECDSA, SHA-384, GCM et ChaCha pour `fetch`, et ce que WebRTC demande aux
   navigateurs. Effort M, `DEV`, risque d'interopérabilité : essais `FETCH-01` et `WHEP` avant.
-- [ ] **AU-24. `tc100-httpsd` : environ 59 Ko de RAM par place, tous rendus résidents par un `memset`**
+- [x] **AU-24. (fait le 04/12 sur `main`, `[httpsd-1204]`, relu : 59,9 -> 51,2 Ko par place, tampons non résidents au repos ; tampon TLS de 16 Ko inchangé (option de compilation de Mbed TLS) ; à tester : `HTTPSD-1204`) `tc100-httpsd` : environ 59 Ko de RAM par place, tous rendus résidents par un `memset`**
   (`tc100_httpsd.c:71-82`, `467`), plus les tampons de 16 Ko de Mbed TLS. Correction : ne mettre à zéro que les
   en-têtes, réduire `obuf` / `txbuf`, et prendre un tampon de sortie TLS de 4 Ko. Gain possible ~100 Ko, à mesurer
   (PSS mesurée 1,2 Mo). Effort S.
-- [ ] **AU-25. `tc100_rtsp` : lectures octet par octet de la mémoire de capture non cachée pour les statistiques.**
+- [ ] **AU-25. (partie sûre faite le 04/12 (test `hold` avant la boucle, `RTSP-1204`) ; grille et lectures par mots non faites (contrôle AWB sur caméra)) `tc100_rtsp` : lectures octet par octet de la mémoire de capture non cachée pour les statistiques.**
   `post_awb_sample` fait 32 400 lectures toutes les 0,5 s, et la boucle tourne avant le test `hold`, donc pour rien
   pendant les 2 s qui suivent chaque changement de gain. `qp_skip_update` (opt-in T1) fait 8 160 lectures par image.
   Correction : test `hold` avant la boucle, grille AWB plus grossière, lectures de la luma par mots alignés. Estimation
   ~1 % de CPU (AWB) et 1 à 3 % (QP_SKIP), à mesurer avec `RTSP_PROFILE`. Effort S ; un contrôle de la balance des
   blancs sur caméra est nécessaire.
-- [ ] **AU-26. ((b) fait le 04/12 sur `main`, `[fix-1203]`, à tester : `AU26B-FRAMECH0` ; (a), (c)-(f) ouverts) Petits gains de `tc100_rtsp` (S chacun, faible risque) :**
+- [x] **AU-26. ((a), (b), (c), (d), (f) et une partie de (e) faits les 03-04/12 sur `main` (`AU26B-FRAMECH0`, `RTSP-1204`, relu) ; restent les relectures de répertoires toutes les 400 ms) fait le 04/12 sur `main`, `[fix-1203]`, à tester : `AU26B-FRAMECH0` ; (a), (c)-(f) ouverts) Petits gains de `tc100_rtsp` (S chacun, faible risque) :**
   - (a) l'anneau d'enregistrement (≥ 1 Mio) et son thread ne sont jamais libérés après une séance d'enregistrement
     (`rec.c:904-916`) ;
   - (b) `/tmp/frame_ch0.jpg` est écrit (jusqu'à 4 fois par seconde) pour personne, en remplaçant le lien posé par
@@ -199,10 +199,10 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   - (e) environ 30 `clock_gettime` par image, un `gettimeofday` inutile par attente d'encodeur (`libakuio.c:572`), et
     deux répertoires relus toutes les 400 ms même sans auditeur ;
   - (f) une trame entrelacée de plus de 4095 octets ferme le client avec le motif trompeur « peer closed » (`:3351`).
-- [ ] **AU-27. En mode flash, la recherche `isp-from-stock` parcourt la flash pour rien** (`rtsp-launch.sh:33-34`) :
+- [x] **AU-27. (fait le 04/12 sur `main`, `[boot-1204]`, à tester : `BOOT-1204`) En mode flash, la recherche `isp-from-stock` parcourt la flash pour rien** (`rtsp-launch.sh:33-34`) :
   5,7 Mio copiés en RAM et environ 1 460 blocs sondés, alors que le `/usr` d'origine est écrasé. Correction : la
   sauter si `/tmp/flashmode` existe. Effort S. Plausible (état anormal seulement).
-- [ ] **AU-28. CI : environ 90 % des compilations du noyau (12 à 19 min) sont inutiles.**
+- [x] **AU-28. (fait le 04/12 sur `main`, `[ci-1204]` : cache du noyau, horodatage des entrées du noyau, CVE sur tags / lundi / à la main, artefact réduit, CI sans docs ; filtres par job non faits ; à surveiller au premier passage GitHub) CI : environ 90 % des compilations du noyau (12 à 19 min) sont inutiles.**
   - Seuls 11 des 130 commits qui déclenchent le job depuis le 19/11 touchaient le noyau.
   - `KBUILD_BUILD_TIMESTAMP` change à chaque commit : le prendre dans `git log -1 --format=%ct -- patches/kernel-6.6
     .github/ci-pins.sh`.
@@ -217,7 +217,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
 
 ### 3. Simplification et dette
 
-- [ ] **AU-40. Le code et les compilations vendor / uClibc sont morts.**
+- [ ] **AU-40. (`try-rtsp.sh` corrigé le 04/12 (`[rtsp-1204]`) ; retrait des cibles uClibc et du chemin vendor : décision du propriétaire) Le code et les compilations vendor / uClibc sont morts.**
   - Le chemin vendor de `tc100_rtsp` (`RTSP_FREE_ENC=0` finit en `exit(2)` dans le binaire musl livré).
   - `RTSP_SUB_CHN` / `RTSP_SUB_GROUP` sont lus mais jamais utilisés, tout comme `-A` / `-L`.
   - Une fd `/dev/uio0` fuit dans `fe_setup`.
@@ -252,7 +252,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   `test_privdrop.py` vérifie qu'elles sont identiques), le filtre réseau (httpfront, onvifd, httpsd, netacl), Base64
   (5 à 6 copies), MD5 et SHA-1. Un en-tête commun sans libc (`src/common/`, `static inline`). Gain flash faible ; le
   vrai gain est d'avoir un seul endroit à corriger. Effort S-M.
-- [ ] **AU-44. Le choix de `isp.conf` et le montage vendor sont faits deux fois, dans un ordre différent**
+- [x] **AU-44. (fait le 04/12 sur `main`, `[boot-1204]`, relu ; sur `DEV`, `rtsp-launch.sh` garde `vendor-mount` (F6) ; à tester : `BOOT-1204`) Le choix de `isp.conf` et le montage vendor sont faits deux fois, dans un ordre différent**
   (`autorun-linux66.sh:264-284` et `rtsp-launch.sh:13-44`, avec deux lectures différentes de `SD_FLASH_VENDOR`).
   Correction : supprimer le bloc d'`autorun`, puisque le lanceur fait tout. Effort S.
 - [ ] **AU-45. Des binaires périmés et non durcis sont suivis par git : `bin/isp_flip`, `bin/tc100-logfwd`,
@@ -260,7 +260,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   `build-stack.sh:48-53` les copie : la CI les reconstruit d'abord, mais une compilation locale ou SD livre les vieux.
   Correction (accord du propriétaire) : ne plus les suivre et les ignorer comme `rwconf` / `tc100-pcm` /
   `tc100-sigcheck`, puis faire échouer `build-stack.sh` s'ils n'ont pas été compilés. Effort S.
-- [ ] **AU-46. `local-ci.sh` et les workflows ont divergé.**
+- [ ] **AU-46. ((a), (b), (c) faits le 04/12 (`[ci-1204]`) ; script commun `tests/ci-steps.sh` non fait) `local-ci.sh` et les workflows ont divergé.**
   - `test_harden` (classe `Built`) ne tourne qu'en local : sur GitHub, il se saute sans bruit, faute de qemu et de
     musl au moment du `discover`.
   - `local-ci kernel` n'a pas le contrôle de taille 0x1ce000 (88 Ko de marge).
@@ -268,7 +268,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   - Les lignes de compilation des programmes autonomes existent en trois exemplaires, avec des options différentes.
 
   Correction : un `tests/ci-steps.sh <étape>` commun aux deux. Effort M.
-- [ ] **AU-47. Interface web.**
+- [x] **AU-47. (fait le 04/12 sur `main`, `[web-1204]` : Multi-View en anglais, champs étiquetés, flux sur un clic, 195 entrées de `fr.js` retirées, `--unused` testé ; lecteurs MSE en double non fusionnés ; à tester : `WEB-1204`) Interface web.**
   - `multiview.html` est écrit en français dans la source (les anglophones voient du français), et 8 de ses champs
     n'ont pas d'étiquette ; même défaut dans `backup.html` (3 champs) et `diagnostics.html` (`lat_host`).
   - `fr.js` a environ 182 entrées mortes (~19 Ko) : ajouter `--unused` à `i18n-strings.py`, avec un test.
@@ -283,7 +283,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   message « utiliser `sh tests/docker/local-ci.sh tests` », et ajouter `encoding='utf-8'`. Par ailleurs, regrouper
   par fonction les tests nommés d'après un audit ou une date (`test_audit_20261104`, `test_rc27_findings`,
   `test_feat30`…) au prochain passage. Effort M.
-- [ ] **AU-49. Restes :**
+- [ ] **AU-49. (`wifi-stall-watch.sh` hors de l'image et `/tmp/linux66` faits le 04/12 (`BOOT-1204`) ; texte du mode secours fait le 04/12 ; certificat : décision du propriétaire) Restes :**
   - `v3/initrd-rescue:135` dit encore 2,7 Mio pour `stack` ;
   - `scripts/wifi-stall-watch.sh` (outil de banc appelé par personne) est livré dans la flash ;
   - `: > /tmp/linux66` est écrit deux fois dans `autorun` ;
@@ -308,7 +308,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   supervisord) sont faits.
 - [x] (fait le 03/12) `audit-2026-11-24-optim.md` : B1-B5, R1-R3, W1 et W3 n'ont pas de statut dans le tableau, et les lignes W4 et W8
   y sont en double.
-- [x] (fait le 04/12, sauf le commentaire de `fr.js` : le modifier change son empreinte de cache et oblige à re-tamponner trois fichiers ; à faire avec la prochaine modification de `fr.js`) `flash-budget.md` : l'en-tête dit « checked 2026-11-16 » malgré la table F6, et la ligne 54 renvoie aux lignes
+- [x] (fait le 04/12, le commentaire de `fr.js` aussi, le 04/12 avec `[web-1204]`) `flash-budget.md` : l'en-tête dit « checked 2026-11-16 » malgré la table F6, et la ligne 54 renvoie aux lignes
   20/174 de `build-stack.sh` (aujourd'hui 24/222). `build-base-rootfs.yml:4` cite encore `jq`. Le `_comment` de
   `fr.js` parle d'une copie `.gz` qui n'est plus livrée.
 - [ ] **Git (décision du propriétaire) :**
