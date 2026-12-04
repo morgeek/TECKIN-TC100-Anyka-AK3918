@@ -46,14 +46,15 @@ svc_on()
 {
   svc_switch "$1" || return 1
   # SW_BC=1 (set by v3/autorun-linux66.sh once it has parsed boot.conf into BC_<KEY>): a boot.conf key comes from that
-  # variable, without reading the file again; every other caller reads the file
+  # variable, without reading the file again; every other caller reads the file. An empty BC_<KEY> (key absent, or a
+  # hand-edited line the parse skipped, e.g. HTTPS="0" # off) reads the file as before: never the default instead of
+  # what the file says (review 2026-12-04)
+  _sw_v=
   if [ "${SW_BC:-0}" = 1 ] && [ "$SW_FILE" = "${SW_CONF_DIR:-/mnt/config}/boot.conf" ]; then
     eval "_sw_v=\${BC_$SW_KEY-}"
     _sw_v=${_sw_v#[\"\']}; _sw_v=${_sw_v%[\"\']}
-    [ -n "$_sw_v" ] || _sw_v=$SW_DEF
-  else
-    svc_kv "$SW_FILE" "$SW_KEY" "$SW_DEF" var
   fi
+  [ -n "$_sw_v" ] || svc_kv "$SW_FILE" "$SW_KEY" "$SW_DEF" var
   case "$_sw_v" in 1|true|yes|on|enabled) return 0 ;; esac
   return 1
 }

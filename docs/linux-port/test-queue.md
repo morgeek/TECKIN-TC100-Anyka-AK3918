@@ -267,6 +267,10 @@ The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audi
   test runs it); a normal web update still ends with the restart, and after it the reset button is on or off as
   set in Services.
 - **Pass:** the six parts; the boot not slower.
+- **Known limit (review 2026-12-04):** a service switch (HTTPS, WHEP, syslog, memory guard, Wi-Fi rescue, local
+  recording) saved from the web page in the few seconds between the web server start (step 6) and step 12b is applied
+  at the next restart, not at this boot (step 12b uses the value parsed at the start). An empty or hand-edited value
+  (`HTTPS="0" # off`) is read from the file as before.
 
 ## Acceptance of the 3.0.2 final (`[recette]`)
 
