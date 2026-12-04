@@ -389,6 +389,26 @@ class Recorder(unittest.TestCase):
                     self.assertIn('codec=%s' % codec, st)
                     self.assertIn('thumbs=3', st)
 
+    def test_idle_ring_released_and_reused(self):
+        """AU-26 (a): the mode off for the idle time with an empty ring: its pages go back to the kernel (mincore sees
+        none resident), and the next recording uses the same ring again (a second file, every frame in it)"""
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            r = subprocess.run([str(SRC / 'test_rec'), str(d), 'h264', '10', '12', '24', '30'],
+                               env=dict(os.environ, REC_TEST_ANY_FS='1', REC_TEST_IDLE='1'), capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            m = re.search(r'ring resident before (-?\d+) after release (-?\d+) after restart (-?\d+) \((\d+) frames', r.stdout)
+            self.assertTrue(m, r.stdout + r.stderr)
+            before, after, again, n2 = (int(x) for x in m.groups())
+            self.assertGreater(before, 10, 'the ring was used (about 100 KB of frames)')
+            self.assertEqual(after, 0, r.stderr)
+            self.assertGreater(again, 0)
+            self.assertEqual(n2, 48)
+            self.assertIn('queue memory released', r.stderr)
+            files = sorted(d.glob('*.mp4'))
+            self.assertEqual(len(files), 2, files)
+            self.assertEqual([len(Mp4(f).samples()) for f in files], [120, 48])
+
     def check_audio(self, files, hole):
         """two tracks (video, 'alaw' 8 kHz mono), audio interleaved in every fragment, on the video clock"""
         total = 0

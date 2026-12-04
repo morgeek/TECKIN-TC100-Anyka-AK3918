@@ -4,7 +4,9 @@
  * REC_TEST_AUDIO=1: also feeds 20 ms A-law chunks (a 440 Hz tone, then 0.4 s of silence every 10 s) like tc100_rtsp does;
  * REC_TEST_AAC=1: the audio track is AAC-LC (c.aac) instead of A-law; the input is still the A-law tone.
  * REC_TEST_AUDIO_HOLE=<second>: leave out one second of audio there (arecord restarted: the chunk after it has the gap flag).
- * REC_TEST_INPUT=file.h264: an Annex B stream (ffmpeg -bsf h264_mp4toannexb, with AUDs) instead of the synthetic frames. */
+ * REC_TEST_INPUT=file.h264: an Annex B stream (ffmpeg -bsf h264_mp4toannexb, with AUDs) instead of the synthetic frames.
+ * REC_TEST_IDLE=1 (AU-26 a): then the mode off until the ring's pages are released (0.3 s instead of 60), and recording
+ * again: two more GOPs go into a new file. Prints "ring resident before/after release/after restart". */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +16,8 @@
 #include "rec.h"
 
 void rec_test_drop(void);
+void rec_test_ring_idle(unsigned ms);
+int rec_test_ring_resident(void);
 int rec_test_delete(const char *dir, int keep_events);
 
 static unsigned char alaw_enc(int s)
@@ -188,6 +192,44 @@ int main(int argc, char **argv)
 	}
 	for (n = 0; n < 1000 && !rec_idle(); n++) usleep(10000);
 	usleep(200000);
+	if (getenv("REC_TEST_IDLE")) {		/* AU-26 a: off, released once idle, then recording again */
+		int before = rec_test_ring_resident(), after, k, f0 = f;
+
+		rec_test_ring_idle(300);
+		c.mode = REC_OFF;
+		rec_config(&c);
+		for (n = 0; n < 100; n++) { rec_inputs(0, 0); usleep(50000); }	/* 5 s: once a second in tc100_rtsp */
+		after = rec_test_ring_resident();
+		sleep(1);			/* the new file gets another name (local time, seconds) */
+		c.mode = REC_ALWAYS;
+		rec_config(&c);
+		rec_inputs(0, 0);
+		for (n = 0; n < 200 && !rec_active(); n++) usleep(10000);
+		if (!rec_active()) { fprintf(stderr, "recorder not active again\n"); return 1; }
+		for (k = 0; k < 2 * gop; k++, f++) {
+			unsigned long long ts = 5000000ULL + (unsigned long long)(f + 10 * fps) * 1000000ULL / fps;
+			int key = k % gop == 0, m = 0, pl;
+			unsigned char h[2];
+
+			if (key) {
+				if (hevc) { memcpy(au + m, vps, vpsn); m += vpsn; }
+				memcpy(au + m, sps, spsn); m += spsn;
+				memcpy(au + m, pps, ppsn); m += ppsn;
+			}
+			pl = payload(tmp, key ? 6000 : 700, f);
+			if (hevc) { h[0] = (key ? 19 : 1) << 1; h[1] = 1; }
+			else h[0] = key ? 0x65 : 0x41;
+			au[m++] = 0; au[m++] = 0; au[m++] = 1;
+			memcpy(au + m, h, hevc ? 2 : 1); m += hevc ? 2 : 1;
+			memcpy(au + m, tmp, pl); m += pl;
+			if (rec_frame(au, m, ts, key, hevc)) { fprintf(stderr, "frame %d not queued after the restart\n", f); return 1; }
+			if (key) rec_thumb(jpg, 20, ts);
+		}
+		for (n = 0; n < 1000 && !rec_idle(); n++) usleep(10000);
+		usleep(200000);
+		printf("ring resident before %d after release %d after restart %d (%d frames after it)\n", before, after,
+		       rec_test_ring_resident(), f - f0);
+	}
 	rec_shutdown();
 	printf("pushed %d frames\n", f);
 	return 0;
