@@ -54,6 +54,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   through the controls the firmware already uses. Report in `tc100-3/gpio-check.txt`. Test-queue `HW-TS100-GPIO`;
   `tests/test_gpio_check.py`.
 
+### Fixed
+- **Web update without an SD card (CGI-1203):** when the upload had stopped the video, recording and ONVIF services
+  to make room in RAM, a refused package (upload incomplete, bad signature, not a package) left the camera without
+  video until a manual restart. The camera now restarts by itself (nothing is written to the flash), the page says so
+  and reloads; a staged package that is not installed within 15 minutes restarts it too (`UPDATE66_IDLE_S`). Never
+  during an install or after one that failed half way.
+- **Config editor:** a save is checked by the validator of the settings import (shell syntax of `notify.conf`,
+  `onvif.conf`, `tamper.conf`, `presence.conf`, `sound_detection.conf`..., value ranges, required keys); a refused
+  file is not written. The editor and the wizard keep the secret files (`mqtt.conf`, `rtspserver.conf`,
+  `telegram.conf`, `notify.conf`) mode 600 instead of 644.
+- **Password:** `set_http_password` is now `set_all_password` (it wrote only `/etc/httpd.conf`, undone at the next
+  boot, and printed the password back in the page); the password is no longer URL-decoded a second time.
+- **WebRTC endpoint:** `whep.cgi` refuses an offer whose `Content-Type` is not `application/sdp` (415), before the
+  daemon is started: a page of another site can no longer post one.
+- **Wizard:** the MQTT host and user take their first line only (a `%0A` wrote a line of its own into the sourced
+  `mqtt.conf`).
+- **JSON and logs:** `json_escape` and the config editor escape every control byte (`\u00XX`); the dmesg and video
+  logs of the Logs page are HTML-escaped like the other logs.
+
 ## [3.2.3-rc2] - 2026-11-30
 
 The TS100 of issue #18 streams from the SD trial after the GPIO 49 pulse and the stock sensor tuning file

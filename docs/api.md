@@ -1220,7 +1220,7 @@ curl -X POST "http://root:pass@192.168.1.50/cgi-bin/action.cgi?cmd=service_trim_
 
 ### cmd=set_http_password
 
-Sets the web login password (busybox httpd, user `root`): `scripts/common_functions.sh` `http_password` runs `v3/linux66-sd/web-auth`, which rewrites `/etc/httpd.conf` (MD5 crypt hash when httpd can make one). It applies at once and does not touch `config/user.pwd`, RTSP, FTP or telnet; use `set_all_password` for those too.
+The same command as `set_all_password` (below), kept for older clients: one password for the web interface, the system `root` account, RTSP, FTP and telnet, with the same rules. It used to write only `/etc/httpd.conf`, which the next boot replaced with `config/user.pwd` (web-auth), and printed the password back in its reply; the reply no longer contains it.
 
 **Parameters (one required):**
 
@@ -1229,7 +1229,7 @@ Sets the web login password (busybox httpd, user `root`): `scripts/common_functi
 | `password` | New password |
 | `httppassword` | Alternative parameter name for new password |
 
-**Response:** JSON or HTML
+**Response:** JSON or HTML, as `set_all_password`
 
 ```sh
 curl -X POST "http://root:pass@192.168.1.50/cgi-bin/action.cgi" \
@@ -1242,7 +1242,7 @@ curl -X POST "http://root:pass@192.168.1.50/cgi-bin/action.cgi" \
 
 ### cmd=set_all_password
 
-Sets one password for the web interface, the system `root` account, RTSP, FTP and telnet (writes `config/user.pwd` and `rtspserver.conf`, restarts FTP, telnet and RTSP). Refused: fewer than 4 characters, or spaces, quotes, `%`, `$`, backquote or backslash.
+Sets one password for the web interface, the system `root` account, RTSP, FTP and telnet (writes `config/user.pwd` and `rtspserver.conf`, restarts FTP, telnet and RTSP). Refused: fewer than 4 characters, or spaces, quotes, `%`, `$`, backquote or backslash. The value is URL-decoded once (form encoding, as `--data-urlencode` sends it): a `%` in the password reaches the check and is refused, it is never decoded a second time.
 
 **Parameters (one required):**
 
@@ -2338,7 +2338,7 @@ In-browser editor for individual config files.
 
 Returns the file content as JSON.
 
-**Allowed files:** `boot.conf`, `mqtt.conf`, `rtspserver.conf`, `recording.conf`, `onvif.conf`, `hostname.conf`, `ntp_srv.conf`, `timezone.conf`, `telegram.conf`, `dns.conf`, `motion.conf`, `pttvolume.conf`
+**Allowed files:** `boot.conf`, `mqtt.conf`, `rtspserver.conf`, `recording.conf`, `onvif.conf`, `hostname.conf`, `ntp_srv.conf`, `timezone.conf`, `telegram.conf`, `dns.conf`, `motion.conf`, `pttvolume.conf`, `sound_detection.conf`, `notify.conf`, `tamper.conf`, `presence.conf`
 
 **Response:**
 ```json
@@ -2357,6 +2357,8 @@ Returns the file content as JSON.
 Saves new content to the config file. CSRF required. Rate limit: 5 per 60 s.
 
 - Body: raw text content of the file
+- Checked first with the validator of a settings import (`tc_validate_candidate`, `scripts/config-transaction.sh`): shell syntax of the sourced files, value ranges, required keys, the structure of `rtspserver.conf`. A refused file is not written: `{"ok":false,"error":"Invalid configuration syntax or value (<file>:<key>); original preserved"}`.
+- A secret file (`mqtt.conf`, `rtspserver.conf`, `telegram.conf`, `notify.conf`: `scripts/secret-modes.sh`) keeps its mode (600, or 640 with the service group); any other file keeps the owner and mode of the file it replaces.
 
 **Response:**
 ```json
@@ -2516,6 +2518,8 @@ Firmware update (Settings, Update & backup). POSTs need CSRF; answers are JSON.
 
 Errors: `csrf_invalid`, `sd_mode`, `size`, `space`, `memory`, `upload`, `invalid`, `state`, `busy`.
 
+Without an SD card the upload may stop the video, recording, MQTT and ONVIF services to make room in RAM. They come back with a restart of the camera (nothing is written to the flash): when the upload is refused (`"restarting":true` in the error), after `discard` (`{"ok":true,"restarting":true}`), and when a staged package is not installed within 15 minutes (the upload answer then carries `"idle_restart":900`, in seconds). Never while an install runs or after one failed half way.
+
 ### GET/POST/DELETE /cgi-bin/whep.cgi
 
 WHEP endpoint of the WebRTC live view; it forwards to `tc100-whep` on 127.0.0.1:8889.
@@ -2523,7 +2527,7 @@ WHEP endpoint of the WebRTC live view; it forwards to `tc100-whep` on 127.0.0.1:
 | Request | Description |
 |---|---|
 | `GET` | `{"viewers":N,"max":M,...}`; 503 `{"enabled":0}` when the daemon does not run (`WHEP=0` in `boot.conf`) |
-| `POST` | body = SDP offer (12000 bytes at most, else 413); answers 201 + SDP answer + `Location: /cgi-bin/whep.cgi?stop=ID` (also 400, 415, 429, 500, 503; 502 when the daemon fails) |
+| `POST` | body = SDP offer with `Content-Type: application/sdp` (anything else: 415, before the daemon is started; 12000 bytes at most, else 413); answers 201 + SDP answer + `Location: /cgi-bin/whep.cgi?stop=ID` (also 400, 415, 429, 500, 503; 502 when the daemon fails) |
 | `POST ?stop=ID` or `DELETE ?stop=ID` | ends that viewer (ID is 16 hex characters); 200, or 404 for an unknown viewer |
 
 ### GET/POST /cgi-bin/flashinstall.cgi

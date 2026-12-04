@@ -1597,8 +1597,13 @@
                         up.classList.remove('is-loading'); up.disabled = false; show(bar, false);
                         var d; try { d = JSON.parse(xhr.responseText); } catch (e) { d = null; }
                         showSig(d);
-                        if (d && d.ok && d.kind === 'linux66') {
-                            say('Firmware ' + d.version + ' is valid: the flash memory will be rewritten (installed: ' + d.current + '). Settings, Wi-Fi and the camera\'s own libraries are kept.');
+                        if (d && d.restarting) {
+                            // refused after the services were stopped to make room (no SD card): the camera restarts to bring them back
+                            up.disabled = true;
+                            waitForReboot('Package rejected: ' + (d.message || d.error));
+                        } else if (d && d.ok && d.kind === 'linux66') {
+                            say('Firmware ' + d.version + ' is valid: the flash memory will be rewritten (installed: ' + d.current + '). Settings, Wi-Fi and the camera\'s own libraries are kept.' +
+                                (d.idle_restart ? ' The video is paused until the install: install within ' + Math.round(d.idle_restart / 60) + ' minutes, otherwise the camera restarts and drops the package.' : ''));
                             refresh();
                         } else if (d && d.ok && d.kind === 'system') {
                             say('System package ' + d.version + ' is valid: the programs in the flash memory (/usr) and the code will be replaced (installed: ' + d.current + '). The video is paused until the install.');
