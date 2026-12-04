@@ -4,16 +4,26 @@
 # Formats the microSD card partition as FAT32 (32 KB cluster size, label TC100_SD).
 # Safety rules (AGENTS.md):
 #   - Refuses if the camera is currently running from the SD card.
-#   - Refuses if the card is not mounted (vfat or exfat on /mnt/sd): what it holds cannot be checked then.
-#   - Refuses if the card carries boot/install files (wifitest, uImage, tc100test...) or the copy of the original
-#     flash (tc100-3/backup/ not empty, flash-stock.bin): the only way back to the stock firmware (AU-11).
+#   - Refuses if the card carries boot/install files (wifitest, uImage, tc100test...) or the backup of the original
+#     (stock) firmware that the stock-firmware hook saves (v3/install/stock-hook.sh): tc100-3/backup/flash-stock.bin
+#     (the whole flash, the only way back to the stock firmware: v3/install/restore-stock.sh) and
+#     tc100-3/backup/env-stock.bin (its U-Boot environment), or a flash-stock.bin at the root or in tc100-3/ (AU-11).
+#     The partition backups of the installs and updates (tc100-3/backup/<partition>-<date>.bin) do not block: they are
+#     erased with the rest (the page warns that everything on the card is deleted).
+#   - The card is checked where it is mounted (vfat or exfat on /mnt/sd). When it is not (ejected, never mounted, a
+#     file system the camera does not mount there), its partition (else the whole device) is mounted read-only on a
+#     private directory under /tmp for the check, then unmounted (trap: never left behind). A card that does not mount
+#     at all (new, corrupt, no file system) cannot hold a readable backup: it is formatted.
 #   - Pauses local recording and unmounts cleanly before writing.
 #   - Remounts and recreates /mnt/sd/DCIM on success.
 
-# test hooks: SD_FORMAT_MNT, SD_FORMAT_REC_STORAGE, SD_FORMAT_DEV, SD_FORMAT_PROC_MOUNTS, TC100_STORAGE_FILE
+# test hooks: SD_FORMAT_MNT, SD_FORMAT_REC_STORAGE, SD_FORMAT_DEV, SD_FORMAT_PROC_MOUNTS, SD_FORMAT_TMP,
+# SD_FORMAT_MOUNT / SD_FORMAT_UMOUNT (the mount and umount commands), TC100_STORAGE_FILE
 MNT_SD="${SD_FORMAT_MNT:-/mnt/sd}"
 REC_STORAGE="${SD_FORMAT_REC_STORAGE:-/mnt/scripts/rec-storage.sh}"
 PROC_MOUNTS="${SD_FORMAT_PROC_MOUNTS:-/proc/mounts}"
+MOUNT="${SD_FORMAT_MOUNT:-mount}"
+UMOUNT="${SD_FORMAT_UMOUNT:-umount}"
 
 find_card_dev() {
   if [ -n "$SD_FORMAT_DEV" ]; then
@@ -33,28 +43,64 @@ card_runs_firmware() {
   [ ! -f /tmp/flashmode ] && [ "$(cat "${TC100_STORAGE_FILE:-/tmp/tc100-storage}" 2>/dev/null)" != flash ]
 }
 
-# the card itself is mounted on MNT_SD (rec-storage.sh puts a small tmpfs there when the card is out or ejected): only
-# then can its files be checked below
+# the card itself is mounted on MNT_SD (rec-storage.sh puts a small tmpfs there when the card is out or ejected)
 card_mounted() {
   grep -qE "^[^ ]+ $MNT_SD (vfat|exfat) " "$PROC_MOUNTS" 2>/dev/null
 }
 
-card_boot_file() {
-  for f in wifitest uImage uimage root.sqsh4 usr.sqsh4 usr.jffs2 tc100test flash-stock.bin tc100-3/flash-stock.bin; do
-    if [ -e "$MNT_SD/$f" ]; then
+# the read-only check mount of a card that is not mounted on MNT_SD; tmp_cleanup unmounts and removes it (EXIT trap)
+TMP_MNT=
+tmp_cleanup() {
+  [ -n "$TMP_MNT" ] || return 0
+  $UMOUNT "$TMP_MNT" 2>/dev/null || $UMOUNT -l "$TMP_MNT" 2>/dev/null
+  rmdir "$TMP_MNT" 2>/dev/null
+  TMP_MNT=
+  return 0
+}
+trap tmp_cleanup EXIT
+# tmp_mount DEV: 0 = mounted read-only on TMP_MNT; 1 = it does not mount (no file system the kernel reads);
+# 2 = no private directory could be made (nothing checked: refuse)
+tmp_mount() {
+  TMP_MNT=$(mktemp -d "${SD_FORMAT_TMP:-/tmp}/sd-format.XXXXXX" 2>/dev/null) || { TMP_MNT=; return 2; }
+  [ -d "$TMP_MNT" ] || { TMP_MNT=; return 2; }
+  $MOUNT -o ro "$1" "$TMP_MNT" 2>/dev/null && return 0
+  tmp_cleanup
+  return 1
+}
+
+# card_stock_backup DIR: the backup of the original firmware on the card mounted at DIR (relative path), if any
+card_stock_backup() {
+  for f in tc100-3/backup/flash-stock.bin tc100-3/backup/env-stock.bin flash-stock.bin tc100-3/flash-stock.bin; do
+    if [ -e "$1/$f" ]; then
       echo "$f"
       return 0
     fi
   done
-  # the copy of the original flash (tc100-3/backup/flash-stock.bin) and the partition backups of the installs and
-  # updates (tc100-3/backup/*.bin): the only way back to the stock firmware, or to the previous version
-  for f in "$MNT_SD"/tc100-3/backup/* "$MNT_SD"/tc100-3/backup/.[!.]*; do
-    if [ -e "$f" ]; then
-      echo "tc100-3/backup"
+  return 1
+}
+
+# card_boot_file DIR: a boot or install file of the card mounted at DIR, if any
+card_boot_file() {
+  for f in wifitest uImage uimage root.sqsh4 usr.sqsh4 usr.jffs2 tc100test; do
+    if [ -e "$1/$f" ]; then
+      echo "$f"
       return 0
     fi
   done
   return 1
+}
+
+# check_card DIR: prints the refusal (JSON) and returns 1 when the card mounted at DIR must not be formatted
+check_card() {
+  if _bf="$(card_stock_backup "$1")"; then
+    printf '{"ok":false,"error":"MicroSD card holds the backup of the original firmware (%s): formatting is refused, it is the only way back to the stock firmware. Copy it to a computer and remove it first."}\n' "$_bf"
+    return 1
+  fi
+  if _bf="$(card_boot_file "$1")"; then
+    printf '{"ok":false,"error":"MicroSD card contains boot or firmware files (%s): formatting is refused to prevent data loss."}\n' "$_bf"
+    return 1
+  fi
+  return 0
 }
 
 format_card() {
@@ -69,21 +115,23 @@ format_card() {
     return 1
   fi
 
-  # The files below can only be checked on the mounted card: an ejected or unreadable card is never formatted blind
-  if ! card_mounted; then
-    printf '{"ok":false,"error":"The microSD card is not mounted, so its content cannot be checked: formatting is refused. Mount it first (Resume recording, or restart with the card in)."}\n'
-    return 1
-  fi
-
-  # Check for boot/stock files before touching anything
-  if _bf="$(card_boot_file)"; then
-    case "$_bf" in
-      tc100-3/backup|*flash-stock.bin)
-        printf '{"ok":false,"error":"MicroSD card holds the backup of the original firmware (%s): formatting is refused, it is the only way back to the stock firmware. Copy it to a computer and remove it first."}\n' "$_bf"
+  # Check for boot/stock files before touching anything: where the card is mounted, else on a read-only check mount
+  if card_mounted; then
+    check_card "$MNT_SD" || return 1
+  else
+    tmp_mount "$DEV"; _tm=$?
+    case $_tm in
+      0)
+        # INT / TERM / HUP (the web server gives up) still unmount it
+        trap 'exit 1' INT TERM HUP
+        check_card "$TMP_MNT" || return 1
+        tmp_cleanup
+        trap - INT TERM HUP ;;
+      1) ;;	# no file system the camera can read: nothing on it is a backup
+      *)
+        printf '{"ok":false,"error":"The microSD card is not mounted and could not be checked (no temporary directory): formatting is refused."}\n'
         return 1 ;;
     esac
-    printf '{"ok":false,"error":"MicroSD card contains boot or firmware files (%s): formatting is refused to prevent data loss."}\n' "$_bf"
-    return 1
   fi
 
   # Check if mkfs tool is available
@@ -106,7 +154,7 @@ format_card() {
   # Pause recording and unmount
   [ -x "$REC_STORAGE" ] && "$REC_STORAGE" eject >/dev/null 2>&1
   sleep 1
-  umount "$MNT_SD" 2>/dev/null || true
+  $UMOUNT "$MNT_SD" 2>/dev/null || true
   sleep 1
 
   # Format with 32 KB clusters (-s 64 for 512B sectors) and label
@@ -117,7 +165,7 @@ format_card() {
   if [ -x "$REC_STORAGE" ]; then
     "$REC_STORAGE" mount >/dev/null 2>&1 || "$REC_STORAGE" resume >/dev/null 2>&1
   else
-    mount -t vfat -o noatime,nodiratime,utf8 "$DEV" "$MNT_SD" 2>/dev/null || true
+    $MOUNT -t vfat -o noatime,nodiratime,utf8 "$DEV" "$MNT_SD" 2>/dev/null || true
   fi
 
   # Recreate DCIM directory

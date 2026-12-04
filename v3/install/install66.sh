@@ -127,12 +127,15 @@ killall tc100_rtsp tc100-onvifd 2>/dev/null
 # a flash write: both stop with the services (the camera restarts at the end of the run; a failed run puts them back
 # (restore_guards, EXIT trap))
 CROND_WAS=$(pidof crond)
+# the reset button is put back only if it ran (the user can turn it off: no config/autostart entry)
+BUTTON_WAS=$(sh /mnt/controlscripts/button-actions status 2>/dev/null)
+[ -n "$BUTTON_WAS" ] || BUTTON_WAS=$(ps 2>/dev/null | awk '/button-watch\.sh/ && !/awk/ { print $1 }')
 GUARDS_OFF=1
 # a failed install (fail(), any exit but the final restart) puts them back, best effort; every exit releases the lock
 restore_guards() {
 	if [ -n "$GUARDS_OFF" ] && [ -z "$INSTALL_DONE" ]; then
 		[ -n "$CROND_WAS" ] && crond -c /mnt/config/cron/crontabs </dev/null >/dev/null 2>&1
-		sh /mnt/controlscripts/button-actions start >/dev/null 2>&1
+		[ -n "$BUTTON_WAS" ] && sh /mnt/controlscripts/button-actions start >/dev/null 2>&1
 	fi
 	flash_lock_release
 }

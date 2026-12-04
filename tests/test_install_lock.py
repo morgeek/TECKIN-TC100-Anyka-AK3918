@@ -6,8 +6,8 @@ the web restart / shutdown, the reset button and the scheduled-reboot cron line 
 lock is released on every exit (EXIT trap, INT / TERM); both stop the same services as update66.sh before the first
 write (housekeeper, web-guard included). What is written, the offsets, the backups and the order of the writes do not
 change.
-AU-11: scripts/sd-format.sh refuses a card that holds the copy of the original flash (tc100-3/backup/ not empty,
-flash-stock.bin) or that is not mounted, with a stub mkfs.fat.
+AU-11: scripts/sd-format.sh refuses a card that holds the backup of the original firmware (tc100-3/backup/flash-stock.bin,
+env-stock.bin, a flash-stock.bin), also when the card is not mounted (read-only check mount), with a stub mkfs.fat.
 Run: python3 -m unittest tests.test_install_lock -v
 """
 import json
@@ -45,8 +45,9 @@ class Tmp(unittest.TestCase):
         f.write_bytes(('#!/bin/sh\n' + body).encode())
         f.chmod(0o755)
 
-    def sh(self, code, **kw):
-        return subprocess.run(SHELL + ['-c', code], capture_output=True, text=True, env=self.env, timeout=30, **kw)
+    def sh(self, code, extra=None):
+        return subprocess.run(SHELL + ['-c', code], capture_output=True, text=True, env=dict(self.env, **(extra or {})),
+                              timeout=30)
 
     def locked(self):
         """scripts/update-locked.sh, as the web reboot, the button and the cron line call it: 0 = a live write"""
@@ -139,6 +140,11 @@ def stub_functions(log, guard_pid=None):
     f = 'ps() { %s; }\npidof() { [ "$1" = crond ] && echo 4242; return 0; }\n' % ps
     for n in ('killall', 'sleep', 'sync', 'crond'):
         f += '%s() { echo "%s $*" >> "%s"; }\n' % (n, n, log.as_posix())
+    # the controlscripts and housekeeper of the camera (/mnt/...): logged; "button-actions status" prints a pid when
+    # BTN_ON is set (the button ran before the script); any other sh call runs the real shell
+    f += ('sh() { case "$1" in /mnt/*) echo "sh $*" >> "%s"\n'
+          '  [ "$1 $2" = "/mnt/controlscripts/button-actions status" ] && [ -n "$BTN_ON" ] && echo "PID: 77"\n'
+          '  return 0 ;; esac; command sh "$@"; }\n' % log.as_posix())
     return f
 
 
@@ -192,14 +198,24 @@ class Install66(Tmp):
         code = (stub_functions(log, guard.pid) + '. "%s"\nsay() { :; }\nfail() { echo "FAILED: $*"; exit 1; }\n' % LIB + take + stops +
                 '[ -d "$FLASH_LOCK" ] && [ "$(cat "$FLASH_LOCK/pid")" = $$ ] && echo HELD\n'
                 'fail "writing stack"\n')
-        r = self.sh(code)
+        r = self.sh(code, extra={'BTN_ON': '1'})
         self.assertIn('HELD', r.stdout, r.stderr)
         self.assertIn('FAILED: writing stack', r.stdout)
         self.assertFalse(self.lock.exists())                       # released by restore_guards (EXIT)
         guard.wait(5)                                               # web-guard was killed
         lg = log.read_text()
+        self.assertIn('sh /mnt/scripts/housekeeper.sh stop', lg)
         self.assertIn('killall crond', lg)
         self.assertIn('crond -c /mnt/config/cron/crontabs', lg)     # a failed run puts crond back
+        self.assertIn('sh /mnt/controlscripts/button-actions stop', lg)
+        self.assertIn('sh /mnt/controlscripts/button-actions start', lg)   # it ran before: back
+        # the button was off (the user's choice): a failed run leaves it off
+        log.unlink()
+        r = self.sh(code)
+        self.assertIn('FAILED: writing stack', r.stdout)
+        lg = log.read_text()
+        self.assertIn('sh /mnt/controlscripts/button-actions stop', lg)
+        self.assertNotIn('button-actions start', lg)
         # a run that finds the lock live writes nothing and leaves it
         self.lock.mkdir()
         r = self.sh(code)
@@ -235,15 +251,23 @@ class RestoreStock(Tmp):
         log = self.d / 'log'
         pre = stub_functions(log) + '. "%s"\nfail() { echo "restore-stock: $*"; exit 1; }\n' % LIB
         for tail, rc in (('echo Done; exit 0', 0), ('fail "writing stack failed"', 1), ('kill -TERM $$; :', 1)):
-            if log.exists():
-                log.unlink()
-            r = self.sh(pre + body + '[ -d "$FLASH_LOCK" ] && echo HELD\n' + tail + '\n')
-            self.assertIn('HELD', r.stdout, (tail, r.stderr))
-            self.assertEqual(r.returncode, rc, tail)
-            self.assertFalse(self.lock.exists(), tail)
-            lg = log.read_text()
-            self.assertIn('killall crond', lg)
-            self.assertIn('crond -c /mnt/config/cron/crontabs', lg, tail)
+            for btn in ('1', ''):
+                if log.exists():
+                    log.unlink()
+                r = self.sh(pre + body + '[ -d "$FLASH_LOCK" ] && echo HELD\n' + tail + '\n', extra={'BTN_ON': btn})
+                self.assertIn('HELD', r.stdout, (tail, r.stderr))
+                self.assertEqual(r.returncode, rc, tail)
+                self.assertFalse(self.lock.exists(), tail)
+                lg = log.read_text()
+                self.assertIn('sh /mnt/scripts/housekeeper.sh stop', lg)
+                self.assertIn('killall crond', lg)
+                self.assertIn('crond -c /mnt/config/cron/crontabs', lg, tail)
+                self.assertIn('sh /mnt/controlscripts/button-actions stop', lg)
+                # the button comes back only if it ran before (the user may have turned it off)
+                if btn:
+                    self.assertIn('sh /mnt/controlscripts/button-actions start', lg, tail)
+                else:
+                    self.assertNotIn('button-actions start', lg, tail)
         self.lock.mkdir()
         r = self.sh(pre + body + 'echo HELD\n')
         self.assertIn('restore-stock: another flash write is under way', r.stdout)
@@ -252,23 +276,42 @@ class RestoreStock(Tmp):
 
 
 class SdFormat(unittest.TestCase):
-    """AU-11: scripts/sd-format.sh with a stub mkfs.fat, the card as a directory and a /proc/mounts of our own"""
+    """AU-11: scripts/sd-format.sh with a stub mkfs.fat, mount and umount (SD_FORMAT_MOUNT / SD_FORMAT_UMOUNT: the
+    busybox-static ash runs its own applets before the PATH), the card as a directory and a /proc/mounts of our own.
+    The stub mount copies the directory SDF_IMAGE (the content of an unmounted card) into the check mount; without
+    SDF_IMAGE the card does not mount (no file system, corrupt, foreign)."""
 
     def setUp(self):
         self.d = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         self.card = self.d / 'sd'
         self.card.mkdir()
+        self.tmp = self.d / 'tmp'
+        self.tmp.mkdir()
+        self.image = self.d / 'image'
         (self.d / 'bin').mkdir()
+        self.order = self.d / 'order.log'
         self.mkfs_log = self.d / 'mkfs.log'
-        self.stub('mkfs.fat', 'echo "$*" >> "%s"\n' % self.mkfs_log.as_posix())
-        for n in ('umount', 'mount', 'sleep'):
-            self.stub(n, 'exit 0\n')
+        o = self.order.as_posix()
+        self.stub('mkfs.fat', 'echo "$*" >> "%s"\necho "mkfs $*" >> "%s"\n' % (self.mkfs_log.as_posix(), o))
+        self.stub('fake-mount',
+                  'echo "mount $*" >> "%s"\n'
+                  'if [ "$1" = -o ] && [ "$2" = ro ]; then\n'
+                  '  [ -n "$SDF_IMAGE" ] && [ -d "$SDF_IMAGE" ] || exit 32\n'
+                  '  cp -r "$SDF_IMAGE"/. "$4"/ && exit 0\n'
+                  'fi\nexit 0\n' % o)
+        # unmounting the check mount empties it (as a real umount would); the card directory itself is left alone
+        self.stub('fake-umount',
+                  'echo "umount $*" >> "%s"\n'
+                  'case "$1" in "%s"/*) rm -rf "$1"/* "$1"/.[!.]* ;; esac\nexit 0\n' % (o, self.tmp.as_posix()))
         (self.d / 'storage').write_text('flash\n')
         self.mounts(True)
         self.env = dict(os.environ, SD_FORMAT_MNT=self.card.as_posix(), SD_FORMAT_DEV='/dev/mmcblk0p1',
                         SD_FORMAT_PROC_MOUNTS=(self.d / 'mounts').as_posix(),
                         SD_FORMAT_REC_STORAGE=(self.d / 'no-rec-storage').as_posix(),
+                        SD_FORMAT_TMP=self.tmp.as_posix(),
+                        SD_FORMAT_MOUNT=(self.d / 'bin/fake-mount').as_posix(),
+                        SD_FORMAT_UMOUNT=(self.d / 'bin/fake-umount').as_posix(),
                         TC100_STORAGE_FILE=(self.d / 'storage').as_posix(),
                         PATH=(self.d / 'bin').as_posix() + os.pathsep + os.environ['PATH'])
 
@@ -283,10 +326,26 @@ class SdFormat(unittest.TestCase):
                      % (self.card.as_posix(), fs if card else 'tmpfs'))
         (self.d / 'mounts').write_text('\n'.join(lines) + '\n')
 
+    def unmounted(self, files=None):
+        """the card is not mounted on /mnt/sd (rec-storage.sh's RAM placeholder); files: its content if it mounts"""
+        self.mounts(False)
+        if files is not None:
+            self.image.mkdir()
+            for rel in files:
+                (self.image / rel).parent.mkdir(parents=True, exist_ok=True)
+                (self.image / rel).write_bytes(b'x')
+            self.env['SDF_IMAGE'] = self.image.as_posix()
+
+    def put(self, *rels):
+        for rel in rels:
+            (self.card / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.card / rel).write_bytes(b'x')
+
     def run_fmt(self):
         r = subprocess.run(SHELL + [str(ROOT / 'scripts/sd-format.sh'), 'format'], capture_output=True, text=True,
                            env=self.env, timeout=20)
         res = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(list(self.tmp.iterdir()), [])             # the check mount never stays behind
         return res, self.mkfs_log.exists()
 
     def test_plain_mounted_card_is_formatted(self):
@@ -295,40 +354,42 @@ class SdFormat(unittest.TestCase):
         self.assertTrue(res['ok'], res)
         self.assertTrue(mkfs)
         self.assertEqual(self.mkfs_log.read_text().split(), ['-F', '32', '-s', '64', '-n', 'TC100_SD', '/dev/mmcblk0p1'])
+        self.assertNotIn('mount -o ro', self.order.read_text())     # a mounted card is checked where it is
 
     def test_exfat_card_is_mounted_too(self):
         self.mounts(True, 'exfat')
         res, mkfs = self.run_fmt()
         self.assertTrue(res['ok'], res)
 
-    def test_card_with_only_the_backup_is_refused(self):
-        (self.card / 'tc100-3' / 'backup').mkdir(parents=True)
-        (self.card / 'tc100-3' / 'backup' / 'flash-stock.bin').write_bytes(b'\xff' * 16)
+    def test_mounted_card_with_the_stock_backup_is_refused(self):
+        self.put('tc100-3/backup/flash-stock.bin', 'tc100-3/backup/flash-stock.bin.md5')
         res, mkfs = self.run_fmt()
         self.assertFalse(res['ok'])
         self.assertFalse(mkfs)
-        self.assertIn('tc100-3/backup', res['error'])
+        self.assertIn('(tc100-3/backup/flash-stock.bin)', res['error'])
         self.assertIn('only way back', res['error'])
 
-    def test_partition_backups_alone_are_refused(self):
-        (self.card / 'tc100-3' / 'backup').mkdir(parents=True)
-        (self.card / 'tc100-3' / 'backup' / 'stack-20261203.bin').write_bytes(b'x')
+    def test_stock_environment_backup_is_refused(self):
+        self.put('tc100-3/backup/env-stock.bin')
         res, mkfs = self.run_fmt()
         self.assertFalse(res['ok'])
         self.assertFalse(mkfs)
+        self.assertIn('(tc100-3/backup/env-stock.bin)', res['error'])
 
-    def test_empty_backup_folder_does_not_block(self):
-        (self.card / 'tc100-3' / 'backup').mkdir(parents=True)
+    def test_update_backups_alone_do_not_block(self):
+        # what every web update / reinstall with a card leaves (flashw -b): erased with the rest
+        self.put('tc100-3/backup/stack-20261203-101010.bin', 'tc100-3/backup/kernel-20261203-101010.bin',
+                 'tc100-3/backup/initrd-20261203-101010.bin', 'tc100-3/backup/vendor-20261203-101010.bin')
         res, mkfs = self.run_fmt()
         self.assertTrue(res['ok'], res)
         self.assertTrue(mkfs)
 
     def test_flash_stock_at_the_root_is_refused(self):
-        (self.card / 'flash-stock.bin').write_bytes(b'x')
+        self.put('flash-stock.bin')
         res, mkfs = self.run_fmt()
         self.assertFalse(res['ok'])
         self.assertFalse(mkfs)
-        self.assertIn('flash-stock.bin', res['error'])
+        self.assertIn('(flash-stock.bin)', res['error'])
 
     def test_boot_files_are_still_refused(self):
         (self.card / 'wifitest').mkdir()
@@ -337,17 +398,59 @@ class SdFormat(unittest.TestCase):
         self.assertFalse(mkfs)
         self.assertIn('wifitest', res['error'])
 
-    def test_card_not_mounted_is_refused(self):
-        # rec-storage.sh leaves a small tmpfs on /mnt/sd when the card is ejected: the backup on the card is invisible
-        self.mounts(False)
+    def test_unmounted_card_that_does_not_mount_is_formatted(self):
+        # a new, corrupt, NTFS or ext4 card: the usual reason to format; nothing readable can be a backup
+        self.unmounted()
+        res, mkfs = self.run_fmt()
+        self.assertTrue(res['ok'], res)
+        self.assertTrue(mkfs)
+        o = self.order.read_text()
+        self.assertIn('mount -o ro /dev/mmcblk0p1 %s/sd-format.' % self.tmp.as_posix(), o)
+        self.assertLess(o.index('mount -o ro'), o.index('mkfs'))
+
+    def test_unmounted_fat_card_with_the_stock_backup_is_refused(self):
+        self.unmounted(['DCIM/a.mp4', 'tc100-3/backup/flash-stock.bin'])
         res, mkfs = self.run_fmt()
         self.assertFalse(res['ok'])
         self.assertFalse(mkfs)
-        self.assertIn('not mounted', res['error'])
-        (self.d / 'mounts').write_text('/dev/root / squashfs ro 0 0\n')      # nothing at all on /mnt/sd
+        self.assertIn('(tc100-3/backup/flash-stock.bin)', res['error'])
+        o = self.order.read_text()
+        self.assertIn('umount %s/sd-format.' % self.tmp.as_posix(), o)   # unmounted again (EXIT trap)
+
+    def test_unmounted_fat_card_without_backup_is_checked_unmounted_then_formatted(self):
+        self.unmounted(['DCIM/a.mp4', 'tc100-3/backup/stack-20261203-101010.bin'])
+        res, mkfs = self.run_fmt()
+        self.assertTrue(res['ok'], res)
+        self.assertTrue(mkfs)
+        o = self.order.read_text()
+        um = o.index('umount %s/sd-format.' % self.tmp.as_posix())
+        self.assertLess(o.index('mount -o ro'), um)
+        self.assertLess(um, o.index('mkfs'))                         # the check mount is gone before the format
+
+    def test_unmounted_card_with_boot_files_is_refused(self):
+        self.unmounted(['wifitest/wifi_test.sh'])
         res, mkfs = self.run_fmt()
         self.assertFalse(res['ok'])
         self.assertFalse(mkfs)
+        self.assertIn('wifitest', res['error'])
+
+    def test_no_private_directory_refuses(self):
+        self.unmounted()
+        self.env['SD_FORMAT_TMP'] = (self.d / 'missing').as_posix()
+        res, mkfs = self.run_fmt()
+        self.assertFalse(res['ok'])
+        self.assertFalse(mkfs)
+        self.assertIn('could not be checked', res['error'])
+
+    def test_no_card_device_is_refused(self):
+        if os.path.exists('/dev/mmcblk0') or os.path.exists('/dev/mmcblk0p1'):
+            self.skipTest('this host has an SD card device')
+        self.env['SD_FORMAT_DEV'] = ''
+        self.unmounted()
+        res, mkfs = self.run_fmt()
+        self.assertFalse(res['ok'])
+        self.assertFalse(mkfs)
+        self.assertIn('No microSD card', res['error'])
 
     def test_running_from_the_card_is_refused(self):
         if os.path.exists('/tmp/flashmode'):
