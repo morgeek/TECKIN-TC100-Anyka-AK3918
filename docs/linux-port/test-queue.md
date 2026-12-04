@@ -1121,7 +1121,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Pass:** picture after every restart with the same `isp.conf` md5, no step writes anything outside the four
   partitions it names, the downgrade refused. Then the next release raises `STACK_MAX` to 3747840.
 
-### ISP-PAUSE — stream stop without the 100 ms wait and the `request irq set isp pause fail` warning (`[isp-pause]`, kernel patch 0027, branch `DEV`) — to test (SD kernel)
+### ISP-PAUSE — stream stop without the 1-2 s pause wait and the `request irq set isp pause fail` warning (`[isp-pause]`, kernel patch 0027, branch `DEV`) — to test (SD kernel)
 
 - **What:** `stop_streaming` of `ak39_vi` disables the ISP interrupt, then called the vendor pause, which asks that same
   interrupt to clear the ISP enable bit at a frame end and waits 100 ms for it. With the interrupt disabled it never
@@ -1129,6 +1129,10 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   warning: request irq set isp pause fail` (23 and 26 times since boot on the two cameras, 30/11) and then cleared the
   bit itself. Patch 0027 clears it at once (`ak_isp_set_isp_capturing(-1)`, same registers in the same order). The
   start path is unchanged. Compiled by CI and by `local-ci.sh kernel` only, never run.
+  **Correction of 2026-12-04 (audit AU-20):** the wait was not 100 ms but 100 x `msleep(1)`, and `msleep(1)` sleeps 2
+  jiffies at HZ=100 without `CONFIG_HIGH_RES_TIMERS`: 10-20 ms each, so **1-2 s per stop**. The gain to look for is
+  therefore ~1 s or more between a stop and the first picture of the next start. Unchanged by 0027 and still to
+  measure: the `msleep(500)` of `isp2_module_fini` at every stop and the reload of `isp.conf` at every start (AU-20).
 - **Switch:** `echo 1 > /sys/module/ak39_vi/parameters/pause_wait` (0644, read at every stop) brings back the old wait
   and warning; `echo 0` (default) the fix. Or boot the previous CI kernel from the SD card.
 - **Test (SD kernel in RAM, nothing written to the flash):**
@@ -1138,7 +1142,10 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   3. `dmesg | grep -c 'isp pause fail'` = 0; every cycle of `stream-cycles.stats` ok; the picture comes back after
      each start, the 3D-NR still on (`cat /sys/module/ak39_vi/parameters/nr3d_overflow` does not grow).
   4. Control: `echo 1 > .../pause_wait`, 3 restarts of the video server: the warning comes back once per stop; `echo 0`.
-- **Pass:** no warning, 20/20 cycles, picture and 3D-NR normal, no oops; the switch brings the old behaviour back.
+  5. Timing: for 5 restarts of the video server with `pause_wait=0` and 5 with `pause_wait=1`, note the time from the
+     `stream stopped` line to the first frame of the new start (video log / `dmesg` timestamps).
+- **Pass:** no warning, 20/20 cycles, picture and 3D-NR normal, no oops; the switch brings the old behaviour back;
+  step 5 shows the stop-to-picture time about 1 s shorter (or more) with `pause_wait=0`.
 
 ### I2C-RESET — the I2C controller is re-initialised after a transfer timeout (`[i2c-reset]`, kernel patch 0028, branch `DEV`) — to test (SD kernel)
 
