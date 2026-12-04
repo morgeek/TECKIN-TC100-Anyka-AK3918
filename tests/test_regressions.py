@@ -414,7 +414,8 @@ class Regressions(unittest.TestCase):
         env = dict(os.environ, REQUEST_METHOD=method, QUERY_STRING='cmd=save&file=boot.conf',
                    CONTENT_LENGTH=str(len(data) if length is None else length), HTTP_X_CSRF_TOKEN='aabbcc',
                    CONFIG_TX_LIB=str(ROOT / 'scripts/config-transaction.sh'),
-                   TC100_SECRET_MODES=str(ROOT / 'scripts/secret-modes.sh'))
+                   TC100_SECRET_MODES=str(ROOT / 'scripts/secret-modes.sh'),
+                   TC100_CFG_LOCK_LIB=str(ROOT / 'scripts/cfg-lock.sh'), CFG_LOCK_DIR=str(self.base))
         return run(s, data, env)
 
     def test_editor_preserves_exact_body_and_bounded_backup(self):

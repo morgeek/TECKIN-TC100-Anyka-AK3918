@@ -71,6 +71,44 @@ Rules that apply to every entry:
   a screen reader (or the browser's accessibility tree) names every field; no English text appeared in FR on the
   other pages.
 
+### CFGLOCK-1204 One lock per settings file; the editor refuses a stale save (`[cfglock-1204]`, AU-18, branch `main`) — `to test` (one camera, web page + MQTT + ssh; no flash write)
+- **What:** `scripts/cfg-lock.sh` (new, sourced by `common_functions.sh`): `cfg_lock FILE` / `cfg_unlock FILE`, an
+  atomic `mkdir /tmp/cfglock.<basename>` holding `pid` and the uptime `ts`; taken over at once when the pid is gone or
+  still without pid after the wait, a live pid only when the lock is older than 120 s (`CFG_LOCK_MAX_S`; hold times
+  are milliseconds); a writer waits at most 5 s (`CFG_LOCK_WAIT`), then writes nothing and reports the error (never
+  writes without the lock). Taken by `rewrite_config` (so the MQTT bridge, `presence-mode.sh`, the privacy switch...),
+  the wizard's `set_conf`, `presence-mode.sh` save (copy + rewrites + rename of `presence.conf`, no sync inside:
+  `CFG_NO_SYNC=1`), `configeditor.cgi` (its private `/tmp/configeditor-<file>.lock` is gone) and `rwconf w` (same
+  directory and rules in C). Released before the `sync` and before any service restart. A refused write reaches the
+  user: the web actions answer `CONFIG_WRITE_FAILED` before anything restarts (`rewrite_config` through
+  `CFG_REFUSED_HOOK` in `action.cgi`, every `rwconf w` of `scripts/action.d` with `|| config_write_failed`; the factory
+  reset keeps going), the MQTT bridge publishes `failed` instead of `applied`, `controlscripts/privacy` and
+  `recording` exit 1 when their setting was not saved. The editor's read gives `rev` (md5 of the file, `none` for the
+  template); the page sends it with the save, which is refused (`"code":"stale"`, "the file changed since it was
+  loaded, reload it") when the file changed since. An old page sends no rev: no check. Host tests:
+  `tests/test_cfglock_1204.py` (12 concurrent writers lose nothing, rwconf and `rewrite_config` mixed, stale locks
+  taken over, a presence save and a waiting writer both kept, the editor refuses a stale save, the action error and
+  the MQTT `failed`).
+- **Races left (rare, need a writer that died holding the lock):** three writers at a stale lock at once can overlap
+  once (the put-back of a lock moved aside by mistake fails); a holder's pid write can land while a waiter moves its
+  pid-less lock aside. Both heal within one 5 s wait; at worst one change is lost, as before (`scripts/cfg-lock.sh`
+  header).
+- **Switch:** none (a lock that cannot be taken refuses one write; `rm -rf /tmp/cfglock.*` clears a stuck one, which
+  the takeover rules make unnecessary). Way back: the previous `scripts/` and `www/` files.
+- **Test:** (1) the configuration editor page: open `boot.conf`, change a comment line, do not save.
+  From MQTT (or ssh: `sh -c '. /mnt/scripts/common_functions.sh; rewrite_config /mnt/config/boot.conf
+  SYSLOG_ENABLE 1'`) change another setting of `boot.conf`; then press Save in the editor: it must answer "The file
+  changed since it was loaded..." and `boot.conf` keeps the MQTT change. Reload, edit, Save: saved, both changes there.
+  (2) In the web page change a stream setting (Video page, writes `rtspserver.conf` through `rwconf`) while an MQTT
+  command changes another setting of the same file (e.g. motion sensitivity); both values are in
+  `/mnt/config/rtspserver.conf` afterwards. (3) `ls /tmp/cfglock.*` after each step: nothing left. (4) `logread` /
+  `/tmp/logs`: no "is being written by another process" line in normal use. (5) Refused write, by hand over ssh:
+  `mkdir /tmp/cfglock.rtspserver.conf; sh -c 'echo $$ > /tmp/cfglock.rtspserver.conf/pid; sleep 30' &` (a live
+  holder), then change the flip in the web page: after ~5 s it answers "Settings write failed (busy...)", and an MQTT `flip` command gives
+  `command/result` `failed`; `rm -rf /tmp/cfglock.rtspserver.conf` and retry: both work.
+- **Pass:** no lost change in (1) and (2), the stale save refused with the message, no lock left, the web pages and MQTT
+  answer as before (no added delay a person notices).
+
 ### CGI-1203 Shell CGI fixes of the audit of 2026-12-03 (`[cgi-1203]`, branch `main`) — `to test` (one camera, web page + ssh; no flash write)
 - **What:**
   - `update.cgi`: without an SD card, an upload that stopped the services for room (`/tmp/update66.stopped`) and is
