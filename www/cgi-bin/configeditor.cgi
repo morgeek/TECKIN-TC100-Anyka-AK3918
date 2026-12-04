@@ -12,6 +12,10 @@ fi
 
 CONFIG_ROOT="/mnt/config"
 MAX_WRITE_BYTES=65536
+# The checks of a settings import (tc_validate_candidate: shell syntax, ranges, required keys) and the modes of the secret
+# files (secret_file_attrs: mqtt.conf, rtspserver.conf, telegram.conf, notify.conf stay 600 / 640), as every other writer.
+CONFIG_TX_LIB="${CONFIG_TX_LIB:-/mnt/scripts/config-transaction.sh}"
+SECRET_MODES_LIB="${TC100_SECRET_MODES:-/mnt/scripts/secret-modes.sh}"
 
 # Whitelist of editable config files (base names only)
 is_allowed_file() {
@@ -77,8 +81,9 @@ case "${F_cmd:-read}" in
       _source="config"
     fi
     # Emit JSON with content as escaped string
+    # json_escape (func.cgi): tab, CR and the other control bytes too (\t, \r, \u00XX), lines joined with \n
     printf '{"ok":true,"file":"%s","source":"%s","content":"%s"}\n' \
-      "$_file" "$_source" "$(printf '%s' "$_content" | sed 's/\\/\\\\/g; s/"/\\"/g; s/$/\\n/' | tr -d '\n' | sed 's/\\n$//')"
+      "$_file" "$_source" "$(json_escape "$_content")"
     ;;
 
   save)
@@ -100,26 +105,40 @@ case "${F_cmd:-read}" in
     fi
     trap 'rm -f "$_tmp"; rmdir "$_lock" 2>/dev/null' EXIT
     trap 'exit 1' INT TERM
+    [ -r "$SECRET_MODES_LIB" ] && . "$SECRET_MODES_LIB"
+    # a secret file is never readable by others, not even as the temporary file or the backup copy (secret_file_attrs
+    # sets its policy before the rename)
+    _secret=0; _umask=$(umask)
+    case " ${SECRET_FILES:-} " in *" $_file "*) _secret=1; umask 077 ;; esac
     if ! head -c "$_cl" > "$_tmp" || [ "$(wc -c < "$_tmp")" -ne "$_cl" ]; then
       printf '{"ok":false,"error":"Incomplete upload; original configuration preserved"}\n'
       exit 0
     fi
-    # Only these files use shell assignments; RTSP/ONVIF and one-line files do not.
-    case "$_file" in
-      boot.conf|mqtt.conf|recording.conf|telegram.conf|dns.conf|motion.conf)
-        if ! sh -n "$_tmp" 2>/dev/null; then
-          printf '{"ok":false,"error":"Invalid configuration syntax; original preserved"}\n'
-          exit 0
-        fi ;;
-    esac
+    # The same checks as a settings import (scripts/config-transaction.sh): shell syntax of every sourced file (notify,
+    # onvif, tamper, presence, sound_detection... too), value ranges, required keys, the structure of rtspserver.conf.
+    # Without the validator nothing is saved.
+    if ! [ -r "$CONFIG_TX_LIB" ] || ! . "$CONFIG_TX_LIB"; then
+      printf '{"ok":false,"error":"Configuration validator missing; original preserved"}\n'
+      exit 0
+    fi
+    TC_CONFIG_ERROR=""
+    if ! tc_validate_candidate "$_file" "$_tmp"; then
+      printf '{"ok":false,"error":"Invalid configuration syntax or value (%s); original preserved"}\n' "$(json_escape "${TC_CONFIG_ERROR:-$_file}")"
+      exit 0
+    fi
     if [ -f "$_path" ] && cmp -s "$_tmp" "$_path"; then
       printf '{"ok":true,"file":"%s","message":"Unchanged"}\n' "$_file"
       exit 0
     fi
+    [ "$_secret" = 1 ] && rm -f "/tmp/configeditor-backup-${_file}"	# an older copy may be 644: made again under umask 077
     if [ -f "$_path" ] && ! cp "$_path" "/tmp/configeditor-backup-${_file}"; then
       printf '{"ok":false,"error":"Cannot create backup; original preserved"}\n'
       exit 0
     fi
+    umask "$_umask"	# what runs after the save (presence-mode.sh) creates its files as before
+    # owner, group and mode before the rename: a secret file of scripts/secret-modes.sh gets its policy (600, or 640 with
+    # the service group), any other file keeps those of the file it replaces
+    command -v secret_file_attrs >/dev/null 2>&1 && secret_file_attrs "$_tmp" "$_path"
     if mv "$_tmp" "$_path"; then
       sync
       case "$_file" in

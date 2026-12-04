@@ -1,7 +1,7 @@
 name: Build base root filesystem (Buildroot, musl)
 
 # Our own replacement for the OpenIPC root filesystem: Buildroot 2025.02 LTS,
-# external tree v3/buildroot, BusyBox, dropbear, wpa_supplicant, curl, jq, alsa-utils.
+# external tree v3/buildroot, BusyBox, dropbear, wpa_supplicant, curl, alsa-utils (jq was removed).
 on:
   workflow_dispatch:
   workflow_call:

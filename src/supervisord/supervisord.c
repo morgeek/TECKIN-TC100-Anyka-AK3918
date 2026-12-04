@@ -1045,7 +1045,8 @@ static ll sd_uptime(void)	/* integer seconds of /proc/uptime (a file of its own 
 }
 
 /* the script of the same name in $SD_SCRIPTS; need_x: only when it is executable (the shell tests -x first) */
-static int sd_script(const char *name, int need_x, int bg, const char *a1, const char *a2, const char *a3, const char *a4)
+static int sd_script(const char *name, int need_x, int bg, const char *a1, const char *a2, const char *a3, const char *a4,
+		     const char *a5)
 {
 	char path[300];
 	const char *argv[8];
@@ -1058,13 +1059,14 @@ static int sd_script(const char *name, int need_x, int bg, const char *a1, const
 	if (a2) argv[n++] = a2;
 	if (a3) argv[n++] = a3;
 	if (a4) argv[n++] = a4;
+	if (a5) argv[n++] = a5;
 	argv[n] = NULL;
 	return bg ? run(argv, 0) : run_to(argv, env_num("SD_TIMEOUT", 30), 1);
 }
 
 static void sd_state_pub(const char *topic, const char *val)	/* mqtt-bridge.sh publish TOPIC VAL 1 */
 {
-	sd_script("mqtt-bridge.sh", 1, 0, "publish", topic, val, "1");
+	sd_script("mqtt-bridge.sh", 1, 0, "publish", topic, val, "1", NULL);
 }
 
 static void sd_vox_off(void)
@@ -1203,15 +1205,15 @@ static void sd_publish_event(const char *level, const char *threshold, const cha
 
 	if (!*ts) { snprintf(tsb, sizeof tsb, "%lld", (ll)time(NULL)); ts = tsb; }
 	snprintf(payload, sizeof payload, "{\"type\":\"sound\",\"ts\":%s,\"level_db\":%s,\"threshold_db\":%s}", ts, level, threshold);
-	sd_script("mqtt-bridge.sh", 1, 0, "publish", "event", payload, "0");
+	sd_script("mqtt-bridge.sh", 1, 0, "publish", "event", payload, "0", NULL);
 	if (sd.vox_mode) {
 		sd_state_pub("babyphone/state", "ON");
 		wfile(envs("SD_VOX", "/tmp/vox_state"), "ON\n");
 	}
 	if (sd_prefix_line(envs("SD_MQTTCONF", "/mnt/config/mqtt.conf"), "MQTT_SNAPSHOT_ON_EVENT=1"))
-		sd_script("mqtt-bridge.sh", 0, 1, "snapshot-event", "sound", NULL, NULL);
+		sd_script("mqtt-bridge.sh", 0, 1, "snapshot-event", "sound", NULL, NULL, NULL);
 	snprintf(msg, sizeof msg, "Sound alert: level %s dBFS (threshold %s dBFS)", level, threshold);
-	sd_script("notify.sh", 1, 1, "sound", msg, "", level);
+	sd_script("notify.sh", 1, 1, "sound", msg, "", level, NULL);
 	if (sd_rec_motion()) {
 		const char *m = envs("SD_MOTION", "/tmp/motion_detected");
 		int f = open(m, O_WRONLY | O_CREAT | O_NOCTTY, 0644);
@@ -1262,12 +1264,18 @@ static int sound_iteration(void)
 				if (sd.vox_mode) { SD_VOX_ACTIVE = 1; SD_VOX_UNTIL = sd_uptime() + sd.vox_hold; }
 			}
 			if (sd.alarm_detect && SD_STREAK >= 3) {	/* loud sound continuous for 3+ seconds */
-				SD_ALARM_ACTIVE = 1;
 				SD_ALARM_UNTIL = sd_uptime() + sd.alarm_hold;
-				wfile(envs("SD_ALARM", "/tmp/sound_alarm_state"), "ON\n");
-				sd_state_pub("alarm/state", "ON");
-				snprintf(msg, sizeof msg, "Alarm sound pattern detected (loudness: %llds)", SD_STREAK);
-				sd_script("notify.sh", 1, 1, "sound", msg, "", w[5]);
+				/* AU-14: state, MQTT and notification on the off -> on change only; a long sound only extends
+				 * the end time (it re-ran a synchronous mqtt-bridge.sh and a notify.sh every turn). The
+				 * notification has a cooldown of its own ("alarm"), not the one of the sound notification
+				 * sent just before it. */
+				if (!SD_ALARM_ACTIVE) {
+					SD_ALARM_ACTIVE = 1;
+					wfile(envs("SD_ALARM", "/tmp/sound_alarm_state"), "ON\n");
+					sd_state_pub("alarm/state", "ON");
+					snprintf(msg, sizeof msg, "Alarm sound pattern detected (loudness: %llds)", SD_STREAK);
+					sd_script("notify.sh", 1, 1, "sound", msg, "", w[5], "alarm");
+				}
 			}
 		} else SD_STREAK = 0;
 		if (sd.vox_mode && SD_VOX_ACTIVE && sd_uptime() >= SD_VOX_UNTIL) sd_vox_off();

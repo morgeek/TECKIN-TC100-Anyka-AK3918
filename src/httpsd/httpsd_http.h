@@ -11,8 +11,9 @@
 #define HTTPSD_MAX_HDR    16384
 #define HTTPSD_MAX_BODY   (12U * 1024U * 1024U)
 #define HTTPSD_MAX_CONNS  6
-#define HTTPSD_PER_IP     4
 #define HTTPSD_MAX_HS     2
+#define HTTPSD_IDLE_MS    30000ULL	/* keep-alive connection without a request byte, from accept or the last response */
+#define HTTPSD_HDR_MS     10000ULL	/* request headers complete within this, from their first byte (AU-02) */
 #define HTTPSD_LOCK_FAILS 10
 #define HTTPSD_LOCK_WIN   300
 #define HTTPSD_LOCK_SEC   300
@@ -61,6 +62,8 @@ struct httpsd_lock_ent {
 
 struct httpsd_lockout {
 	struct httpsd_lock_ent e[HTTPSD_NLOCK];
+	uint64_t full_until;	/* every entry was locked when a new address failed: addresses not in the table are refused
+				 * until then (AU-03, the rule of httpfront lock_note) */
 };
 
 static inline int httpsd_lc(int c) { return (c >= 'A' && c <= 'Z') ? c + 32 : c; }
@@ -95,6 +98,70 @@ static inline int httpsd_is_tchar(unsigned char c)
 {
 	if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) return 1;
 	return strchr("!#$%&'*+-.^_`|~", (int)c) != NULL;
+}
+
+/* name equal to want the way busybox httpd turns a request header into a CGI variable: letters in upper case, digits
+ * kept, any other byte '_' ("X_Forwarded-For" is HTTP_X_FORWARDED_FOR to a CGI as well); want is upper case and '_' */
+static inline int httpsd_cgi_name_eq(const char *name, size_t len, const char *want)
+{
+	size_t i;
+
+	if (len != strlen(want)) return 0;
+	for (i = 0; i < len; i++) {
+		unsigned char c = (unsigned char)name[i];
+
+		if (c >= 'a' && c <= 'z') c = (unsigned char)(c - 32);
+		else if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) c = '_';
+		if (c != (unsigned char)want[i]) return 0;
+	}
+	return 1;
+}
+
+/* share of one address when every slot is taken: fewer than the slots, so that one host cannot keep them all against
+ * the others (AU-02) */
+static inline int httpsd_per_ip_max(int max_conns)
+{
+	return max_conns / 2 < 1 ? 1 : max_conns / 2;
+}
+
+/* Every one of the n slots is taken (AU-02): the slot a new connection from ip may take, -1 to refuse it. ips[i] is the
+ * address of slot i, idle[i] whether it waits for a request with nothing received, t_idle[i] since when. An address
+ * under its share takes the oldest idle connection of an address over its share; an address at or over its share only
+ * its own oldest idle connection. A free slot is not decided here: it goes to anyone. */
+static inline int httpsd_pick_reclaim(const uint32_t *ips, const int *idle, const uint64_t *t_idle, int n, uint32_t ip)
+{
+	int share = httpsd_per_ip_max(n), mine = 0, i, j, best = -1;
+
+	for (i = 0; i < n; i++) mine += ips[i] == ip;
+	for (i = 0; i < n; i++) {
+		int cnt = 0;
+
+		if (!idle[i]) continue;
+		if (mine >= share) {
+			if (ips[i] != ip) continue;
+		} else {
+			for (j = 0; j < n; j++) cnt += ips[j] == ips[i];
+			if (cnt <= share) continue;
+		}
+		if (best < 0 || t_idle[i] < t_idle[best]) best = i;
+	}
+	return best;
+}
+
+/* A connection waiting for a request (S_REQ_HDR), times in ms: 0 keep waiting; 1 no request byte for HTTPSD_IDLE_MS
+ * since accept or the last response (idle keep-alive: closed quietly); 2 headers not complete HTTPSD_HDR_MS after their
+ * first byte (AU-02: absolute, not renewed by each read, so a client sending one byte at a time cannot hold the slot). */
+static inline int httpsd_hdr_timeout(size_t ibuf_len, uint64_t t_idle, uint64_t t_hdr, uint64_t now)
+{
+	if (!ibuf_len) return now - t_idle > HTTPSD_IDLE_MS ? 1 : 0;
+	return now - t_hdr > HTTPSD_HDR_MS ? 2 : 0;
+}
+
+/* status to answer instead of forwarding a parsed request, 0 to forward it. A chunked request body would not be
+ * forwarded (the body length comes from Content-Length only, and busybox httpd reads no chunked body): 411 (AU-15). */
+static inline int httpsd_req_reject(const struct httpsd_req *req)
+{
+	return req->is_chunked ? 411 : 0;
 }
 
 static inline int httpsd_find_hdr_end(const char *buf, size_t len)
@@ -286,8 +353,9 @@ static inline int httpsd_rewrite_req(const char *buf, size_t hdr_len, const char
 		    !httpsd_ieq_n(buf + pos, colon - pos, "Connection") &&
 		    !httpsd_ieq_n(buf + pos, colon - pos, "Keep-Alive") &&
 		    !httpsd_ieq_n(buf + pos, colon - pos, "Proxy-Connection") &&
-		    !httpsd_ieq_n(buf + pos, colon - pos, "X-Forwarded-For") &&
-		    !httpsd_ieq_n(buf + pos, colon - pos, "X-Forwarded-Proto")) {
+		    /* any spelling busybox httpd would pass to the CGIs as HTTP_X_FORWARDED_* (AU-04) */
+		    !httpsd_cgi_name_eq(buf + pos, colon - pos, "X_FORWARDED_FOR") &&
+		    !httpsd_cgi_name_eq(buf + pos, colon - pos, "X_FORWARDED_PROTO")) {
 			size_t line_n = lend - pos + 2;
 			if (op + line_n >= out_cap) return -1;
 			memcpy(out + op, buf + pos, line_n);
@@ -493,21 +561,21 @@ static inline void httpsd_lockout_init(struct httpsd_lockout *l)
 	memset(l, 0, sizeof *l);
 }
 
+/* now_s: CLOCK_MONOTONIC seconds (an NTP step must not shorten or stretch a lockout) */
 static inline int httpsd_lockout_blocked(const struct httpsd_lockout *l, uint32_t host_ip, uint64_t now_s)
 {
 	int i;
 
-	if ((host_ip >> 24) == 127u) return 0;
+	if ((host_ip >> 24) == 127u || !host_ip) return 0;
 	for (i = 0; i < HTTPSD_NLOCK; i++) {
-		if (l->e[i].ip == host_ip && l->e[i].blocked_until > now_s) return 1;
+		if (l->e[i].ip == host_ip) return l->e[i].blocked_until > now_s;
 	}
-	return 0;
+	return l->full_until > now_s;
 }
 
 static inline void httpsd_lockout_fail(struct httpsd_lockout *l, uint32_t host_ip, uint64_t now_s)
 {
-	int i, free_idx = -1, oldest_idx = 0;
-	uint64_t oldest_t = ~(uint64_t)0;
+	int i, free_idx = -1, oldest_idx = -1;
 
 	if ((host_ip >> 24) == 127u || !host_ip) return;
 	for (i = 0; i < HTTPSD_NLOCK; i++) {
@@ -524,10 +592,22 @@ static inline void httpsd_lockout_fail(struct httpsd_lockout *l, uint32_t host_i
 			}
 			return;
 		}
-		if (!l->e[i].ip && free_idx < 0) free_idx = i;
-		if (l->e[i].win_start < oldest_t) { oldest_t = l->e[i].win_start; oldest_idx = i; }
+		if (!l->e[i].ip) {
+			if (free_idx < 0) free_idx = i;
+		} else if (l->e[i].blocked_until <= now_s &&
+			   (oldest_idx < 0 || l->e[i].win_start < l->e[oldest_idx].win_start)) {
+			/* the oldest entry that is not locked now: evicting a locked address would unlock it, and more
+			 * guessing addresses than entries would then guess without limit (AU-03) */
+			oldest_idx = i;
+		}
 	}
 	i = (free_idx >= 0) ? free_idx : oldest_idx;
+	if (i < 0) {
+		/* every entry is locked: fail closed as httpfront does, no address outside the table gets in for
+		 * HTTPSD_LOCK_SEC (the entries already there are untouched; 127/8 is never counted nor refused) */
+		l->full_until = now_s + HTTPSD_LOCK_SEC;
+		return;
+	}
 	l->e[i].ip = host_ip;
 	l->e[i].fails = 1;
 	l->e[i].win_start = now_s;

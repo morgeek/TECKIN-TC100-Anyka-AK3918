@@ -59,8 +59,9 @@
 
     reboot)
       csrf_check
-      # a flash write under way (web update, /tmp/update66.running) must never be cut by a restart: refused. A stale lock
-      # (dead pid, older than 30 min: scripts/update-locked.sh) does not count, so a hung update never blocks for ever.
+      # a flash write under way (web update, SD install, restore to stock: /tmp/update66.running) must never be cut by a
+      # restart: refused. A stale lock (dead pid, older than 30 min: scripts/update-locked.sh) does not count, so a hung
+      # update never blocks for ever.
       if [ -e /tmp/update66.running ] && { [ ! -f /mnt/scripts/update-locked.sh ] || sh /mnt/scripts/update-locked.sh; }; then
         if wants_json_response; then
           json_body_err "UPDATE_RUNNING" "A firmware update is being written to the flash: wait until it has finished."
@@ -239,22 +240,13 @@
       fi
     ;;
 
-    set_http_password)
-      password_raw="${F_password}"
-      [ -n "$password_raw" ] || password_raw="${F_httppassword}"
-      password=$(printf '%b' "${password_raw//%/\\x}")
-      if [ -z "$password" ] || [ "$password" = "*****" ]; then
-        echo "<p>Refusing empty/placeholder HTTP password.</p>"
-        exit 0
-      fi
-      echo "<p>Setting http password to : $password</p>"
-      http_password "$password"
-    ;;
-
-    set_all_password)
-      password_raw="${F_password}"
-      [ -n "$password_raw" ] || password_raw="${F_allpassword}"
-      password=$(printf '%b' "${password_raw//%/\\x}")
+    # set_http_password is the same command (audit 2026-12-03): the web login alone, written to /etc/httpd.conf only, was
+    # undone at the next boot (web-auth reloads config/user.pwd) and the reply printed the password back in the page.
+    set_http_password|set_all_password)
+      # F_* are decoded once by func.cgi: no second decode (a typed "%41" became "A" and passed the % check)
+      password="${F_password}"
+      [ -n "$password" ] || password="${F_allpassword}"
+      [ -n "$password" ] || password="${F_httppassword}"
       # Characters that the passwd/htdigest/rtspserver.conf writers cannot
       # carry safely are refused (the form says so too).
       case "$password" in

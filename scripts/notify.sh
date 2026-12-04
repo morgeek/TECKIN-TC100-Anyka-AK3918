@@ -1,6 +1,6 @@
 #!/bin/sh
 # scripts/notify.sh — Multi-channel notification dispatcher (Webhook, Ntfy, Telegram)
-# Usage: notify.sh <event_type> <message> [snapshot_path] [detail]
+# Usage: notify.sh <event_type> <message> [snapshot_path] [detail] [cooldown_key]
 #
 # Item 34 of the implementer list (pictures out of the camera on a serious alert, so that they survive a camera torn
 # down or a card taken out):
@@ -68,8 +68,12 @@ _up=0
 now_s="${_up%.*}"
 case "$now_s" in ''|*[!0-9]*) now_s=0 ;; esac
 
-# Cooldown per event type
-cooldown_file="${NOTIFY_STATE_DIR:-/tmp}/.notify_${event_type}.last"
+# Cooldown per event type; $5 (optional, lower-case letters) gives one of its own inside the type: the alarm tone of
+# the sound detection (sound ... alarm) is not hidden by the sound notification sent 2 s before it (AU-14). The event
+# filter, the titles and the payloads still use the type.
+cooldown_key="$event_type"
+case "$5" in ''|*[!a-z]*) ;; *) cooldown_key="${event_type}_$5" ;; esac
+cooldown_file="${NOTIFY_STATE_DIR:-/tmp}/.notify_${cooldown_key}.last"
 if [ "$NOTIFY_COOLDOWN_SECONDS" -gt 0 ] 2>/dev/null && [ -r "$cooldown_file" ]; then
   read -r last_s < "$cooldown_file" 2>/dev/null
   case "$last_s" in ''|*[!0-9]*) last_s=0 ;; esac

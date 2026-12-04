@@ -12,6 +12,61 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   58 pictures per 5 s with privacy on (about 40 ms of CPU fill per 1080p picture). The black is now one full-frame
   mask per channel in the ISP; the CPU paints only the first pictures after the switch; the luma and white balance
   samples are frozen meanwhile. `RTSP_PRIVISP=0` (rtsp.env) keeps the CPU fill.
+- **`NIGHT_720P=1` never gave 720p at night (AU-05):** `rtsp-launch.sh` called `dnc()` before defining it, so the test
+  was always false and the server restarted at each switch in 1080p. `tests/test_rtsp_launch_run.py` now runs the
+  whole launcher in a sandbox. Test-queue `AU05-NIGHT720`.
+- **Sound detection, alarm tone (AU-14):** during a long loud sound the alarm re-published `alarm/state ON` (a
+  synchronous `mqtt-bridge.sh`) and re-sent its notification at every turn; now only on the off -> on change, the
+  end time moving with the sound (C supervisor and shell fallback). The alarm notification has a cooldown of its own
+  (`notify.sh` fifth argument `alarm`), so the sound notification just before it no longer hides it. Test-queue
+  `AU14-ALARM`.
+- **MQTT off (the default) cost ~3 s of boot and pings at every event (AU-21, AU-22):** the boot starts the MQTT
+  bridge only when `MQTT_ENABLE=1` (its service switch), `mqtt-bridge start` no longer waits 3 s for the pid file
+  of a `tc100-mqttd` that has already exited, and `mqtt-bridge.sh publish` (and the other modes that leave when MQTT
+  is off) checks `MQTT_ENABLE` before the broker search (`ping homeassistant`, `hassio`, `home-assistant`, the
+  gateway). Unchanged with MQTT on. Test-queue `AU21-MQTT-OFF`.
+- **`/tmp/frame_ch0.jpg` (AU-26 b):** `tc100_rtsp` no longer writes this second copy of the live-view picture (up to
+  4 times a second, read by nothing) and the boot no longer links it. Test-queue `AU26B-FRAMECH0`.
+- **`tc100_rtsp` defaults (AU-09):** the nine validated switches (`RTSP_ALSA_DIRECT`, `RTSP_AUDIO_HPF`, `_AGC`,
+  `_DUCK`, `RTSP_ABR`, `RTSP_MD_ENC`, `RTSP_REC_AAC`, `RTSP_NIGHTSTYLE`, `RTSP_LOWLIGHT_FPS`) are on in the server
+  itself unless set to `0`, instead of only through `rtsp-launch.sh` (a start by hand ran without them); the
+  launcher passes `0` where `daynight.conf` turns the night set or the low-light rate off. Same behaviour with the
+  shipped launcher and settings; `rtsp.env` `=0` still turns each off (a value such as `off` or empty now means on).
+  Test-queue `AU09-RTSP-DEFAULTS`.
+- **Web update without an SD card (CGI-1203):** when the upload had stopped the video, recording and ONVIF services
+  to make room in RAM, a refused package (upload incomplete, bad signature, not a package) left the camera without
+  video until a manual restart. The camera now restarts by itself (nothing is written to the flash), the page says so
+  and reloads; a staged package that is not installed within 15 minutes restarts it too (`UPDATE66_IDLE_S`). Never
+  during an install or after one that failed half way.
+- **Config editor:** a save is checked by the validator of the settings import (shell syntax of `notify.conf`,
+  `onvif.conf`, `tamper.conf`, `presence.conf`, `sound_detection.conf`..., value ranges, required keys); a refused
+  file is not written. The editor and the wizard keep the secret files (`mqtt.conf`, `rtspserver.conf`,
+  `telegram.conf`, `notify.conf`) mode 600 instead of 644.
+- **Password:** `set_http_password` is now `set_all_password` (it wrote only `/etc/httpd.conf`, undone at the next
+  boot, and printed the password back in the page); the password is no longer URL-decoded a second time.
+- **WebRTC endpoint:** `whep.cgi` refuses an offer whose `Content-Type` is not `application/sdp` (415), before the
+  daemon is started: a page of another site can no longer post one.
+- **Wizard:** the MQTT host and user take their first line only (a `%0A` wrote a line of its own into the sourced
+  `mqtt.conf`).
+- **JSON and logs:** `json_escape` and the config editor escape every control byte (`\u00XX`); the dmesg and video
+  logs of the Logs page are HTML-escaped like the other logs.
+- **SD install and restore to stock protected like the web update (AU-06):** `install66.sh` and `restore-stock.sh`
+  hold the flash-write lock `/tmp/update66.running` (`v3/install/flash-lock.sh`, released on every exit), so the web
+  restart and shutdown, the reset button, the scheduled reboot and a web update refuse while they write; both stop
+  the same services as `update66.sh` first (housekeeper and `web-guard` included), and restart the reset button
+  only if it ran. **SD format (AU-11):** `sd-format.sh` refuses a card holding the stock-firmware backup
+  (`tc100-3/backup/flash-stock.bin`, `env-stock.bin`, a `flash-stock.bin`), also when the card is not mounted (a
+  read-only check mount under `/tmp`, always removed); update backups alone and cards that do not mount (new,
+  corrupt, foreign file system) are formatted. Test-queue `INSTALL-LOCK`; `tests/test_install_lock.py`.
+- **HTTPS front `tc100-httpsd` (audit 2026-12-03 AU-02, -03, -04, -15):** a request whose headers are not complete
+  10 s after their first byte is answered 408 (a partly sent request held its slot for ever: one LAN host could block
+  HTTPS), and when every slot is taken a host under its share (half the slots) gets in by closing an idle
+  keep-alive connection of a host over it, so one host cannot keep them all with idle connections; the login
+  lockout never evicts a locked address and refuses new ones when its table is full of locked addresses (65 rotating
+  addresses guessed without limit), on the monotonic clock; a chunked request body gets 411 instead of being lost;
+  the CGIs see the client's address over HTTPS (`X-Forwarded-For` from httpsd, trusted only from 127.0.0.1) instead
+  of `127.0.0.1` for everyone (shared rate limits, `audit.log`), and httpfront no longer applies its per-address limit
+  to 127/8. Test-queue `HTTPSD-1203`.
 
 ### Changed
 - **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
