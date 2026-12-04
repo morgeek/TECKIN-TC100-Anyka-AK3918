@@ -1,9 +1,21 @@
 name: CI
 
 on:
+  # [ci-1204] AU-28: a push or pull request that changes only docs (Markdown files, docs/) does not run this workflow.
+  # Some host tests read the docs (test-queue entries, README facts): tests/docker/local-ci.sh tests still runs them
+  # before every push (AGENTS.md). A v3* tag always runs it (path filters do not apply to tags): the release step of
+  # build-kernel-linux66.yml waits for a passed CI run of the tagged commit, which may be a docs-only commit
+  # (v3/install/RELEASE-NOTES.md).
   push:
     branches: [main]
+    tags: ['v3*']
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
@@ -57,7 +69,9 @@ jobs:
       - name: Busybox (the scripts run under busybox ash on the camera; the tests use it when present, else dash)
         # squashfs-tools: tests/test_isp_from_stock.py builds squashfs images (skipped without it: the 3.2.3-rc1 bug of
         # issue #18 went through unseen)
-        run: sudo apt-get install -y -qq -o Acquire::Retries=3 busybox-static squashfs-tools
+        # [ci-1204] AU-46: the packages of tests/docker/local-ci.sh tests, so that the same tests run here: ffmpeg (the
+        # recording and stream tests) and gawk, mawk, original-awk (the awk portability tests skip a missing awk)
+        run: sudo apt-get install -y -qq -o Acquire::Retries=3 busybox-static squashfs-tools ffmpeg gawk mawk original-awk
       - name: Python regressions
         run: |
           set -o pipefail
@@ -78,6 +92,8 @@ jobs:
       # 2026-11-07: tc100-mqttd, -onvifd, -supervisord, -logfwd, rwconf and libnetacl-musl are musl programs (the camera's
       # libc): build musl 1.2.6 and run the ARM builds under qemu with the real musl loader. A step of its own, after the
       # regressions above (which run without qemu-arm, as before).
+      # [ci-1204] AU-46: tests.test_harden too (its class Built skipped silently in the regressions above: no qemu-arm and
+      # no musl sysroot yet), as local-ci.sh cross does; a skip here fails the step
       - name: Cached musl sysroot
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
@@ -87,7 +103,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq -o Acquire::Retries=3 qemu-user
           sh v3/musl/build-musl.sh
-          python3 -m unittest -v tests.test_musl_programs_qemu tests.test_uclibc_standin_qemu 2>&1 | tee /tmp/musl.log
+          python3 -m unittest -v tests.test_musl_programs_qemu tests.test_uclibc_standin_qemu tests.test_harden 2>&1 | tee /tmp/musl.log
           grep -q '^OK' /tmp/musl.log && ! grep -q 'skipped' /tmp/musl.log
       # audit 2026-11-24 T1: the native routes of httpfront (status line, dash, daynight, hw_state, health, isp_tune)
       # against their CGIs under busybox ash, as local-ci.sh cross. They skip without qemu-arm (the "Python regressions"
