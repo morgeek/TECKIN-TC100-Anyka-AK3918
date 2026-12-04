@@ -987,6 +987,23 @@ class InterleavedFrame(Server):
         c = self.client()
         self.assertIn('m=video', self.describe(c, require=False))
 
+    def test_an_interleaved_frame_larger_than_the_buffer_is_skipped(self):
+        """AU-26 (f): a '$' frame of more than 4095 bytes never fit the buffer: the client was ended as "peer closed".
+        Its bytes are now dropped as they arrive (in pieces here), the connection goes on, the log names the reason"""
+        c = self.client()
+        self.describe(c, require=False)
+        big = bytes(range(256)) * 40                               # 10240 bytes, '$' and CR LF CR LF inside
+        frame = b'$\x01' + len(big).to_bytes(2, 'big') + big
+        for i in range(0, len(frame), 3000):
+            c.s.sendall(frame[i:i + 3000])
+            time.sleep(0.05)
+        c.interleaved(1, b'\x80' * 40)                             # a small one still goes the old way
+        self.assertIn('m=video', self.describe(c, require=False))
+        self.assertIsNone(self.proc.poll(), 'the server died')
+        log = Path(self.log.name).read_text()
+        self.assertIn('interleaved frame of 10244 bytes on channel 1 is larger than the 4095-byte buffer: discarded', log)
+        self.assertNotRegex(log, r'client 1 \(.*closed')           # (client 0: the start probe of setUp)
+
 
 class IdleClients(Server):
     """Audit 2026-11-04 R1: 4 slots; connections that sent nothing (or only failed the password) used to keep them

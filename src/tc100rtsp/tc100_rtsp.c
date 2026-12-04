@@ -2274,6 +2274,8 @@ struct cli {
 	time_t nonce_t;			/* when it was made */
 	char buf[4096];
 	int blen;
+	int skip;			/* bytes still to discard of an interleaved frame larger than buf (AU-26 f) */
+	unsigned long nbig;		/* such frames discarded (the first one is logged) */
 	time_t last;			/* last accepted request (an unauthenticated one does not count) */
 	time_t t_acc;			/* accepted at */
 	int authed;			/* a request passed the password check (or none is set) */
@@ -3313,9 +3315,25 @@ static void cli_read(struct cli *c)
 		char *e;
 		int used;
 
+		if (c->skip) {	/* the rest of an oversize interleaved frame: dropped as it arrives */
+			int k = c->blen < c->skip ? c->blen : c->skip;
+
+			memmove(c->buf, c->buf + k, c->blen - k);
+			c->blen -= k; c->skip -= k;
+			c->buf[c->blen] = 0;
+			if (!c->blen) return;
+			continue;
+		}
 		if (c->blen >= 4 && (unsigned char)c->buf[0] == '$') {
 			int len = 4 + ((unsigned char)c->buf[2] << 8 | (unsigned char)c->buf[3]);
 
+			if (len > (int)sizeof c->buf - 1) {	/* AU-26 f: it can never fit (the buffer filled up and the next */
+				/* recv of 0 bytes ended the client as "peer closed"): skip its len bytes, header included */
+				if (!c->nbig++) LOG("rtsp: client %d: interleaved frame of %d bytes on channel %u is larger than the %d-byte buffer: discarded\n",
+						    (int)(c - cl), len, (unsigned char)c->buf[1], (int)sizeof c->buf - 1);
+				c->skip = len;
+				continue;
+			}
 			if (c->blen < len) return;
 			if (c->b_ok && c->b_tcp && c->playing && (unsigned char)c->buf[1] == c->b_ch)
 				talk_rtp((int)(c - cl), (const unsigned char *)c->buf + 4, len - 4, now_us64());
