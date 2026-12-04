@@ -389,6 +389,26 @@ class Recorder(unittest.TestCase):
                     self.assertIn('codec=%s' % codec, st)
                     self.assertIn('thumbs=3', st)
 
+    def test_idle_ring_released_and_reused(self):
+        """AU-26 (a): the mode off for the idle time with an empty ring: its pages go back to the kernel (mincore sees
+        none resident), and the next recording uses the same ring again (a second file, every frame in it)"""
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            r = subprocess.run([str(SRC / 'test_rec'), str(d), 'h264', '10', '12', '24', '30'],
+                               env=dict(os.environ, REC_TEST_ANY_FS='1', REC_TEST_IDLE='1'), capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            m = re.search(r'ring resident before (-?\d+) after release (-?\d+) after restart (-?\d+) \((\d+) frames', r.stdout)
+            self.assertTrue(m, r.stdout + r.stderr)
+            before, after, again, n2 = (int(x) for x in m.groups())
+            self.assertGreater(before, 10, 'the ring was used (about 100 KB of frames)')
+            self.assertEqual(after, 0, r.stderr)
+            self.assertGreater(again, 0)
+            self.assertEqual(n2, 48)
+            self.assertIn('queue memory released', r.stderr)
+            files = sorted(d.glob('*.mp4'))
+            self.assertEqual(len(files), 2, files)
+            self.assertEqual([len(Mp4(f).samples()) for f in files], [120, 48])
+
     def check_audio(self, files, hole):
         """two tracks (video, 'alaw' 8 kHz mono), audio interleaved in every fragment, on the video clock"""
         total = 0
@@ -966,6 +986,23 @@ class InterleavedFrame(Server):
         self.assertIsNone(self.proc.poll(), 'the server died')
         c = self.client()
         self.assertIn('m=video', self.describe(c, require=False))
+
+    def test_an_interleaved_frame_larger_than_the_buffer_is_skipped(self):
+        """AU-26 (f): a '$' frame of more than 4095 bytes never fit the buffer: the client was ended as "peer closed".
+        Its bytes are now dropped as they arrive (in pieces here), the connection goes on, the log names the reason"""
+        c = self.client()
+        self.describe(c, require=False)
+        big = bytes(range(256)) * 40                               # 10240 bytes, '$' and CR LF CR LF inside
+        frame = b'$\x01' + len(big).to_bytes(2, 'big') + big
+        for i in range(0, len(frame), 3000):
+            c.s.sendall(frame[i:i + 3000])
+            time.sleep(0.05)
+        c.interleaved(1, b'\x80' * 40)                             # a small one still goes the old way
+        self.assertIn('m=video', self.describe(c, require=False))
+        self.assertIsNone(self.proc.poll(), 'the server died')
+        log = Path(self.log.name).read_text()
+        self.assertIn('interleaved frame of 10244 bytes on channel 1 is larger than the 4095-byte buffer: discarded', log)
+        self.assertNotRegex(log, r'client 1 \(.*closed')           # (client 0: the start probe of setUp)
 
 
 class IdleClients(Server):
@@ -1562,6 +1599,25 @@ class AudioTrack(Server):
         self.assertGreater(len(fr), 40)
         self.assertTrue(all(p[1] & 0x7f == 8 and len(p) == 172 for _, p in fr))
 
+    def test_tcp_audio_is_flushed_once_per_pump_in_order(self):
+        """AU-26 (c): over TCP aud_send only queues; aud_flush sends once at the end of aud_pump. Nothing is lost or
+        reordered: RTP sequence numbers step by 1 and timestamps by 160 (20 ms)"""
+        src = (SRC / 'tc100_rtsp.c').read_text()
+        body = src[src.index('static void aud_send('):src.index('static void aud_flush(')]
+        self.assertNotIn('qflush', body)
+        pump = src[src.index('static void aud_pump('):src.index('static int send_pkt(')]
+        self.assertIn('aud_flush();', pump)
+        c = self.client()
+        self.describe(c, require=False)
+        _, hd, _ = c.request('SETUP', self.URL + '/track2', 'Transport: RTP/AVP/TCP;unicast;interleaved=2-3')
+        c.request('PLAY', self.URL, 'Session: ' + hd['session'].split(';')[0])
+        fr = [p for ch, p in c.frames(3) if ch == 2]
+        self.assertGreater(len(fr), 40)
+        seq = [struct.unpack('>H', p[2:4])[0] for p in fr]
+        ts = [struct.unpack('>I', p[4:8])[0] for p in fr]
+        self.assertEqual([(b - a) & 0xffff for a, b in zip(seq, seq[1:])], [1] * (len(fr) - 1))
+        self.assertTrue(all((b - a) & 0xffffffff == 160 for a, b in zip(ts, ts[1:])), ts[:10])
+
 
 class AudioTrackDirectFallback(AudioTrack):
     """Item 11: RTSP_ALSA_DIRECT=1 where the capture device does not open: arecord takes over, the track still streams"""
@@ -2095,6 +2151,17 @@ class RtpPath(Server):
         seqs = [struct.unpack('>H', p[2:4])[0] for p in pkts]
         self.assertEqual(seqs, [(seqs[0] + i) & 0xffff for i in range(len(seqs))], 'sequence numbers count up with no hole')
 
+    def test_an_idr_that_carries_its_parameter_sets_gets_no_second_copy(self):
+        """AU-26 (d): the free encoder puts SPS/PPS in front of every IDR; the server's stored copy is then not sent
+        before it (once, not twice): the client sees SPS, PPS, SEI, slice as for a bare IDR, also in the GOP burst"""
+        for tcp in (False, True):
+            self.start(TC100_RTP_TEST='24,20000,3000,50,12', TC100_RTP_TEST_PS='1')
+            try:
+                pk = self.play(tcp)
+            finally:
+                self.stop()
+            self.check_content(pk, 24, 20000, 3000, 12)
+
     def test_the_two_paths_send_the_same_packets_over_udp_and_over_the_connection(self):
         feed = '24,20000,3000,50,12'
         got = {}
@@ -2282,7 +2349,8 @@ int main(void)
 	/* 2. -2 twice: one unit step */
 	feed(AWB_AVG, 120, 126, 126, 128); printf("DAMP hw=%d b=%d\n", hw_writes, ex_b);
 	/* 3. the AWB_HOLD samples after a change are not acted on, whatever they read */
-	feed(AWB_HOLD, 120, 148, 148, 108); printf("HOLD hw=%d b=%d r=%d\n", hw_writes, ex_b, ex_r);
+	/* AU-25 (2026-12-04): the hold returns before the sampling loop: the frame is not read (u/v stay those of step 2) */
+	feed(AWB_HOLD, 120, 148, 148, 108); printf("HOLD hw=%d b=%d r=%d tu=%d tv=%d\n", hw_writes, ex_b, ex_r, awb_last_tu, awb_last_tv);
 	/* 4. three good decisions (6 samples) -> settled, saved, no write */
 	hw_writes = 0; feed(AWB_SETTLE * AWB_AVG, 120, 129, 129, 127); printf("SETTLED saves=%d hw=%d\n", state_saves, hw_writes);
 	/* 5. +-3 noise keeps the lock */
@@ -2316,7 +2384,7 @@ int main(void)
         self.assertIn('ROUND_A tu=0 hw=0', out)
         self.assertIn('ROUND_B tu=-1 hw=0 b=556', out)
         self.assertIn('DAMP hw=1 b=557', out)
-        self.assertIn('HOLD hw=1 b=557 r=256', out)
+        self.assertIn('HOLD hw=1 b=557 r=256 tu=-2 tv=0', out)
         self.assertIn('SETTLED saves=1 hw=0', out)
         self.assertIn('LOCKED hw=0 b=557', out)
         self.assertIn('WAKE hw=1 b=551', out)

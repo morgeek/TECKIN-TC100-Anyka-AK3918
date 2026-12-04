@@ -416,9 +416,10 @@ class Places(unittest.TestCase):
         self.assertLess(s.index('if f6_layout && ! vendor_moved; then'), s.index('for p in stack:stack.sqfs kernel:c66.img'
                                                                                    ' initrd:c66rd.gz; do\n\tf=$D'))
 
-    def test_the_three_vendor_mounts_use_the_helper(self):
-        for p, call in (('v3/autorun-linux66.sh', 'sh /mnt/v3/linux66-sd/vendor-mount /vendor'),
-                        ('v3/linux66-sd/rtsp-launch.sh', 'sh /mnt/v3/linux66-sd/vendor-mount /vendor'),
+    def test_the_vendor_mounts_use_the_helper(self):
+        # autorun no longer mounts /vendor itself (AU-44, 2026-12-04): rtsp-launch.sh and flashmode-prep.sh do
+        self.assertNotIn('vendor-mount', text('v3/autorun-linux66.sh'))
+        for p, call in (('v3/linux66-sd/rtsp-launch.sh', 'sh /mnt/v3/linux66-sd/vendor-mount /vendor'),
                         ('v3/linux66-sd/flashmode-prep.sh', 'sh $R/v3/linux66-sd/vendor-mount /vendor')):
             s = text(p)
             self.assertIn(call, s, p)

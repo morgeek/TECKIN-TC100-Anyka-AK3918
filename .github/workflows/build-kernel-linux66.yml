@@ -41,6 +41,10 @@ on:
       - '.github/workflows/build-base-rootfs.yml'
       - 'tests/ci-vendor-budget.sh'
       - '.github/workflows/build-kernel-linux66.yml'
+  # [ci-1204] AU-28: the weekly CVE report. The CVE step runs only on v3* tags, on this schedule and on manual runs. A
+  # scheduled run builds main (refs/heads/main) and never publishes: the publish step wants refs/tags/v3*
+  schedule:
+    - cron: '23 4 * * 1'
   workflow_dispatch:
     inputs:
       venc_pool:
@@ -84,24 +88,67 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # full history: the kernel build time below is the time of the last commit that touched the kernel inputs
+          # (in a shallow clone every path looks changed by HEAD)
+          fetch-depth: 0
 
       - name: Build time of this commit (SOURCE_DATE_EPOCH)
         run: |
           echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
-          echo "KBUILD_BUILD_TIMESTAMP=$(date -u -d "@$(git log -1 --format=%ct)" '+%a %b %e %H:%M:%S UTC %Y')" >> "$GITHUB_ENV"
+          # [ci-1204] AU-28: the kernel build stamp (uname -v) and the uImage header time come from the last commit that
+          # touched the kernel inputs, not from HEAD: the kernel of a user-space-only commit is byte for byte the same
+          # (and can come from the cache below). The rest of the build keeps SOURCE_DATE_EPOCH (the time of HEAD).
+          KT=
+          [ "$(git rev-parse --is-shallow-repository)" = true ] || KT=$(git log -1 --format=%ct -- patches/kernel-6.6 .github/ci-pins.sh)
+          [ -n "$KT" ] || KT=$(git log -1 --format=%ct)
+          echo "KERNEL_SOURCE_DATE_EPOCH=$KT" >> "$GITHUB_ENV"
+          echo "KBUILD_BUILD_TIMESTAMP=$(date -u -d "@$KT" '+%a %b %e %H:%M:%S UTC %Y')" >> "$GITHUB_ENV"
 
       - name: Install Build Dependencies
         run: |
           sudo apt-get update -o Acquire::Retries=3
           sudo apt-get install -y -o Acquire::Retries=3 build-essential bc libncurses5-dev libssl-dev libelf-dev u-boot-tools gcc-arm-linux-gnueabi flex bison device-tree-compiler squashfs-tools zip
 
+      # [ci-1204] AU-28: about 9 pushes in 10 change no kernel input. The kernel outputs (oipc.img, System.map, .config,
+      # vmlinux.gz in kernel-out/) are cached on the hash of the series, the defconfig, the pins and this workflow, and
+      # on the package versions of the runner's cross compiler, binutils, mkimage and dtc. A hit skips the clone, the
+      # patches, the configuration, the compilation and the uImage; the flash budget gates still run on the cached
+      # oipc.img. Test kernels (manual run with venc_pool or test_hrtimers) never use the cache, to read or to save.
+      - name: Kernel cache key (toolchain versions)
+        id: kkey
+        run: |
+          echo "tools=$(dpkg-query -W -f='${Version}-' gcc-arm-linux-gnueabi binutils-arm-linux-gnueabi u-boot-tools device-tree-compiler | tr -c 'A-Za-z0-9.' '_')" >> "$GITHUB_OUTPUT"
+
+      - name: Kernel cache
+        id: kcache
+        if: ${{ !github.event.inputs.venc_pool && github.event.inputs.test_hrtimers != 'true' }}
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: kernel-out
+          key: kernel-${{ steps.kkey.outputs.tools }}-${{ hashFiles('patches/kernel-6.6/series/**', 'patches/kernel-6.6/defconfig_cma', '.github/ci-pins.sh', '.github/workflows/build-kernel-linux66.yml') }}
+
+      - name: Kernel from the cache
+        if: steps.kcache.outputs.cache-hit == 'true'
+        run: |
+          set -e
+          ls -l kernel-out
+          (cd kernel-out && md5sum -c oipc.img.md5)
+          mkdir -p output
+          cp kernel-out/oipc.img output/
+          # the same line as the uImage step writes (run there from linux-src)
+          echo "$(md5sum < output/oipc.img | cut -d' ' -f1)  ../output/oipc.img" > output/oipc.img.md5
+          echo "### Kernel from the cache (no kernel input changed): oipc.img md5 $(cut -c1-32 kernel-out/oipc.img.md5)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Clone Linux 6.6 Stable Tree (tag pinned in .github/ci-pins.sh)
+        if: steps.kcache.outputs.cache-hit != 'true'
         run: |
           # pinned: the tag must be this commit (.github/ci-pins.sh)
           . .github/ci-pins.sh
           git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT" linux-src $LINUX_URLS
 
       - name: Apply Anyka AK3918 Hardware, CMA 16MB & ALSA Audio Patches
+        if: steps.kcache.outputs.cache-hit != 'true'
         run: |
           cd linux-src
           echo "[+] Applying the Anyka AK3918 patch series (per subsystem)..."
@@ -121,6 +168,7 @@ jobs:
           fi
 
       - name: Configure Kernel with CMA and ALSA
+        if: steps.kcache.outputs.cache-hit != 'true'
         run: |
           cd linux-src
           # RTL8188FU firmware (embedded in the kernel): from linux-firmware, pinned tag and checksum (.github/ci-pins.sh)
@@ -146,6 +194,7 @@ jobs:
           grep -E "CONFIG_CMA|CONFIG_SOUND|CONFIG_SND_AK_PCM|CONFIG_CODEC_AK39|CONFIG_ZRAM|CONFIG_ZSMALLOC|CONFIG_BLK_DEV" .config
 
       - name: Compile zImage and Device Tree
+        if: steps.kcache.outputs.cache-hit != 'true'
         run: |
           set -eo pipefail
           cd linux-src
@@ -157,6 +206,7 @@ jobs:
           tail -n 120 build.log || true
 
       - name: Append DTB & Generate uImage (oipc.img)
+        if: steps.kcache.outputs.cache-hit != 'true'
         run: |
           cd linux-src
           echo "[+] Locating compiled DTB files in arch/arm/boot/:"
@@ -171,11 +221,18 @@ jobs:
           echo "[+] Selected DTB: $DTB_PATH"
           ls -lh "$DTB_PATH"
           cat arch/arm/boot/zImage "$DTB_PATH" > arch/arm/boot/zImage-dtb
-          mkimage -A arm -O linux -T kernel -C none -a 0x80008000 -e 0x80008000 -n "Linux 6.6 True V3 CMA16+ALSA" -d arch/arm/boot/zImage-dtb oipc.img
+          # the header time is the kernel input time too (build time step): a rebuild gives the cached image again
+          SOURCE_DATE_EPOCH="$KERNEL_SOURCE_DATE_EPOCH" mkimage -A arm -O linux -T kernel -C none -a 0x80008000 -e 0x80008000 -n "Linux 6.6 True V3 CMA16+ALSA" -d arch/arm/boot/zImage-dtb oipc.img
           ls -lh oipc.img
           mkdir -p ../output
           cp oipc.img ../output/
           md5sum ../output/oipc.img > ../output/oipc.img.md5
+          # what the later steps take from the kernel tree, kept in kernel-out/ (the kernel cache)
+          mkdir -p ../kernel-out
+          cp oipc.img System.map ../kernel-out/
+          cp .config ../kernel-out/config
+          gzip -n -c vmlinux > ../kernel-out/vmlinux.gz
+          (cd ../kernel-out && md5sum oipc.img > oipc.img.md5)
 
       - name: Flash budget gate (kernel must fit the 2 MiB KERNEL region)
         run: |
@@ -275,18 +332,22 @@ jobs:
       # the NVD data pkg-stats downloads (about 20 minutes from scratch) is kept for the ISO week: the first build of a
       # week refreshes it, the others reuse it
       - name: NVD data week
+        if: startsWith(github.ref, 'refs/tags/v3') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         id: nvdweek
         run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
 
       - name: NVD data cache
+        if: startsWith(github.ref, 'refs/tags/v3') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: cve-work/nvd
           key: nvd-${{ steps.nvdweek.outputs.week }}
           restore-keys: nvd-
 
-      # non-blocking: a network problem or a finding never fails the build; the report says what it could not fetch
+      # non-blocking: a network problem or a finding never fails the build; the report says what it could not fetch.
+      # [ci-1204] AU-28: up to 25 min, so only on v3* tags, the weekly schedule and manual runs (the NVD steps above too)
       - name: CVE report (non-blocking)
+        if: startsWith(github.ref, 'refs/tags/v3') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
         run: |
           # Buildroot's pkg-stats needs aiohttp (and ijson for the NVD feed): from the runner's distribution, failure ignored
@@ -350,19 +411,26 @@ jobs:
           PRE=; case "$GITHUB_REF_NAME" in *-rc*|*-beta*|*-alpha*) PRE=--prerelease ;; esac
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" $PRE             --title "TC100 firmware $GITHUB_REF_NAME" --notes-file "$GITHUB_WORKSPACE/v3/install/RELEASE-NOTES.md"             *.zip *.tar MD5SUMS.txt SHA256SUMS.txt $EXTRA
 
+      # [ci-1204] AU-28: only what the testers take (oipc.img, tc100test/*); the release files (their own artifact above),
+      # output/stack and envtool were uploaded a second time here
       - name: Upload Kernel Artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: tc100-linux66-cma16-kernel${{ github.event.inputs.venc_pool && format('-pool{0}', github.event.inputs.venc_pool) || '' }}
-          path: output/
+          path: |
+            output/oipc.img
+            output/oipc.img.md5
+            output/tc100test/
 
       - name: Pack kernel symbols (to decode Oops traces)
         run: |
           mkdir -p symbols
-          cp linux-src/System.map linux-src/.config symbols/
+          # from kernel-out/ (written by the uImage step or restored by the kernel cache)
+          cp kernel-out/System.map symbols/
+          cp kernel-out/config symbols/.config
           # unstripped user-space programs (the shipped ones are stripped)
           cp src/tc100rtsp/tc100_rtsp-musl.dbg src/mqttd/tc100-mqttd.dbg src/onvifd/tc100-onvifd.dbg src/supervisord/tc100-supervisord.dbg symbols/ 2>/dev/null || true
-          gzip -n -c linux-src/vmlinux > symbols/vmlinux.gz
+          cp kernel-out/vmlinux.gz symbols/
 
       - name: Upload kernel symbols
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

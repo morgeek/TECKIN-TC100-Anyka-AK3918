@@ -85,6 +85,59 @@ Rules that apply to every entry:
   in a follow-up: make it final and remove `curl`, `libcurl`, `libz`, `libatomic` from the image (about 310 KB).
 - Host tests: `tests/test_fetch.py` (local HTTP and TLS servers compared with curl; wrapper; fallback).
 
+### WEB-1204 Multi-View in English, labelled fields, streams on a click, `fr.js` pruned (`[web-1204]`, AU-47, branch `main`) — `to test` (a browser; no flash write)
+- **What:** `www/multiview.html` is written in English (the French comes from `www/i18n/fr.js`); its 8 address/name
+  fields, the 3 fields of *Push to Remote Camera* (`backup.html`) and `lat_host` (`diagnostics.html`) have an
+  `aria-label`; Multi-View starts no live stream when it opens (*Start all videos* button, or *Smooth video* per tile);
+  195 entries of `fr.js` that nothing used are removed (`src/webui/i18n-strings.py --unused`). Off switch: none (web
+  pages only; revert the commit).
+- **Test:** install the web pages (SD or update package), then in a browser, once with the page language EN and once
+  FR (FR/EN button at the top): open Multi-View, Configure the cameras (one or two other cameras), Save; Start all
+  videos; Stop one tile; open Backup and Diagnostics → Latency. In FR also walk through Settings, Status, Logs and
+  Backup and look for English left on screen (a removed entry that was still in use).
+- **Pass:** EN shows no French on Multi-View and FR no English (titles, buttons, tags "En attente"/"Connectée",
+  placeholders, the error alerts); opening Multi-View shows still pictures only, the streams start on the click;
+  a screen reader (or the browser's accessibility tree) names every field; no English text appeared in FR on the
+  other pages.
+
+### CFGLOCK-1204 One lock per settings file; the editor refuses a stale save (`[cfglock-1204]`, AU-18, branch `main`) — `to test` (one camera, web page + MQTT + ssh; no flash write)
+- **What:** `scripts/cfg-lock.sh` (new, sourced by `common_functions.sh`): `cfg_lock FILE` / `cfg_unlock FILE`, an
+  atomic `mkdir /tmp/cfglock.<basename>` holding `pid` and the uptime `ts`; taken over at once when the pid is gone or
+  still without pid after the wait, a live pid only when the lock is older than 120 s (`CFG_LOCK_MAX_S`; hold times
+  are milliseconds); a writer waits at most 5 s (`CFG_LOCK_WAIT`), then writes nothing and reports the error (never
+  writes without the lock). Taken by `rewrite_config` (so the MQTT bridge, `presence-mode.sh`, the privacy switch...),
+  the wizard's `set_conf`, `presence-mode.sh` save (copy + rewrites + rename of `presence.conf`, no sync inside:
+  `CFG_NO_SYNC=1`), `configeditor.cgi` (its private `/tmp/configeditor-<file>.lock` is gone) and `rwconf w` (same
+  directory and rules in C). Released before the `sync` and before any service restart. A refused write reaches the
+  user: the web actions answer `CONFIG_WRITE_FAILED` before anything restarts (`rewrite_config` through
+  `CFG_REFUSED_HOOK` in `action.cgi`, every `rwconf w` of `scripts/action.d` with `|| config_write_failed`; the factory
+  reset keeps going), the MQTT bridge publishes `failed` instead of `applied`, `controlscripts/privacy` and
+  `recording` exit 1 when their setting was not saved. The editor's read gives `rev` (md5 of the file, `none` for the
+  template); the page sends it with the save, which is refused (`"code":"stale"`, "the file changed since it was
+  loaded, reload it") when the file changed since. An old page sends no rev: no check. Host tests:
+  `tests/test_cfglock_1204.py` (12 concurrent writers lose nothing, rwconf and `rewrite_config` mixed, stale locks
+  taken over, a presence save and a waiting writer both kept, the editor refuses a stale save, the action error and
+  the MQTT `failed`).
+- **Races left (rare, need a writer that died holding the lock):** three writers at a stale lock at once can overlap
+  once (the put-back of a lock moved aside by mistake fails); a holder's pid write can land while a waiter moves its
+  pid-less lock aside. Both heal within one 5 s wait; at worst one change is lost, as before (`scripts/cfg-lock.sh`
+  header).
+- **Switch:** none (a lock that cannot be taken refuses one write; `rm -rf /tmp/cfglock.*` clears a stuck one, which
+  the takeover rules make unnecessary). Way back: the previous `scripts/` and `www/` files.
+- **Test:** (1) the configuration editor page: open `boot.conf`, change a comment line, do not save.
+  From MQTT (or ssh: `sh -c '. /mnt/scripts/common_functions.sh; rewrite_config /mnt/config/boot.conf
+  SYSLOG_ENABLE 1'`) change another setting of `boot.conf`; then press Save in the editor: it must answer "The file
+  changed since it was loaded..." and `boot.conf` keeps the MQTT change. Reload, edit, Save: saved, both changes there.
+  (2) In the web page change a stream setting (Video page, writes `rtspserver.conf` through `rwconf`) while an MQTT
+  command changes another setting of the same file (e.g. motion sensitivity); both values are in
+  `/mnt/config/rtspserver.conf` afterwards. (3) `ls /tmp/cfglock.*` after each step: nothing left. (4) `logread` /
+  `/tmp/logs`: no "is being written by another process" line in normal use. (5) Refused write, by hand over ssh:
+  `mkdir /tmp/cfglock.rtspserver.conf; sh -c 'echo $$ > /tmp/cfglock.rtspserver.conf/pid; sleep 30' &` (a live
+  holder), then change the flip in the web page: after ~5 s it answers "Settings write failed (busy...)", and an MQTT `flip` command gives
+  `command/result` `failed`; `rm -rf /tmp/cfglock.rtspserver.conf` and retry: both work.
+- **Pass:** no lost change in (1) and (2), the stale save refused with the message, no lock left, the web pages and MQTT
+  answer as before (no added delay a person notices).
+
 ### CGI-1203 Shell CGI fixes of the audit of 2026-12-03 (`[cgi-1203]`, branch `main`) — `to test` (one camera, web page + ssh; no flash write)
 - **What:**
   - `update.cgi`: without an SD card, an upload that stopped the services for room (`/tmp/update66.stopped`) and is
@@ -280,6 +333,38 @@ The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audi
   ONVIF `GetSnapshotUri` work as before; `ls /tmp/frame_ch0.jpg` finds nothing.
 - **Pass:** all pictures as before.
 
+### RTSP-1204 Small gains of `tc100_rtsp` (`[rtsp-1204]`, AU-25 safe part, AU-26 a/c/d/e/f, AU-40 tool, branch `main`) — `to test` (one camera, VLC + ssh; no flash write)
+- **What:** (1) AU-25: the AWB hold after a gain change (2 s) returns before the sampling loop: no 8100 reads of
+  uncached capture memory for a sample that was thrown away (grid and AWB maths unchanged; the luma reference restarts
+  after the hold). (2) AU-26 a: the recording ring (`REC_RING_KB`, 1 MiB) goes back to the kernel (`madvise`) when the
+  recording has been off for 60 s and the ring is empty; the next recording uses it again (log: `rec: off for 60 s,
+  queue empty: ... KB of queue memory released`). (3) AU-26 c: audio over TCP is queued per 20 ms packet and sent once
+  per microphone read instead of one `send()` per packet (UDP unchanged). (4) AU-26 d: the stored VPS/SPS/PPS go
+  before an IDR only when the IDR does not carry them; the free encoder puts them in every IDR, so each IDR carried
+  them twice. (5) AU-26 e: `libakuio` reads the clock before each encoder wait only with `AKUIO_IRQDBG`; one clock read
+  for the timeouts of all the clients per loop. (6) AU-26 f: an interleaved `$` frame larger than 4095 bytes is
+  skipped (log: `interleaved frame of N bytes ... discarded`) instead of ending the client as "peer closed".
+  (7) AU-40: `v3/dev/try-rtsp.sh` takes the musl build and starts it with the running server's environment.
+  Not done: the 400 ms rescans of the Listen and live-view FIFO folders (they are how a new listener is found).
+  Host tests: `tests/test_tc100rtsp.py` (`Sources` AWB harness, `Recorder.test_idle_ring_released_and_reused`,
+  `AudioTrack.test_tcp_audio_is_flushed_once_per_pump_in_order`, `RtpPath.test_an_idr_that_carries_its_parameter_sets_gets_no_second_copy`,
+  `InterleavedFrame.test_an_interleaved_frame_larger_than_the_buffer_is_skipped`, `Util`).
+- **Switch:** none; the previous `tc100_rtsp` (or `try-rtsp.sh` with the old binary) is the way back.
+- **Test:** with `v3/dev/try-rtsp.sh CAMERA src/tc100rtsp/tc100_rtsp-musl` (CI artifact of `[rtsp-1204]`), or the
+  binary in place and `controlscripts/rtsp-h26x restart`:
+  1. CPU: `scripts/cpu-profile.sh 60` and the `STAT` lines, old build then this one, same scene, one RTSP client in
+     VLC over TCP with audio (`rtsp://<ip>/video0`, Tools > Preferences > Input/Codecs > RTP over RTSP (TCP)).
+  2. Audio over TCP: VLC plays sound without gaps or drift for 10 min; `ffprobe -rtsp_transport tcp` shows the
+     `pcm_alaw` track; the stream starts with a picture (the first IDR decodes: parameter sets present), H.264 and
+     H.265 (`-c`), main and `/video1`.
+  3. Recording memory: start a recording (`REC_LOCAL=1`, `REC_WHEN=always`, card in) for 2 min, stop it, note PSS and
+     RSS of `tc100_rtsp` (`awk '/^(Pss|Rss):/' /proc/$(pidof tc100_rtsp)/smaps_rollup`) right away and 70 s later;
+     `grep 'queue memory released' /tmp/logs/tc100_rtsp.log`; start a recording again: a new file plays.
+  4. AWB: the day picture keeps its colour balance as before (the `AWB` lines with `RTSP_DEBUG=1`, no pumping).
+- **Pass:** CPU of `tc100_rtsp` equal or lower than the old build (expect about 1 % less with audio over TCP);
+  sound in VLC over TCP as before; first picture at once on H.264 and H.265; RSS about 1 MB lower 70 s after the
+  recording stopped, the log line present, the next recording fine; AWB unchanged; no new `closed` reasons in the log.
+
 ### AU09-RTSP-DEFAULTS The nine validated `tc100_rtsp` switches are the defaults of the C (`[fix-1203]`, AU-09) — `to test`
 - **What:** `RTSP_ALSA_DIRECT`, `RTSP_AUDIO_HPF`, `RTSP_AUDIO_AGC`, `RTSP_AUDIO_DUCK`, `RTSP_ABR`, `RTSP_MD_ENC`,
   `RTSP_REC_AAC`, `RTSP_NIGHTSTYLE` and `RTSP_LOWLIGHT_FPS` were on only because `rtsp-launch.sh` exported them as 1
@@ -298,6 +383,38 @@ The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audi
   Then `NIGHT_STYLE=0` in Settings -> Day / night: at the next switch no `night parameter set` line. Then
   `RTSP_ABR=0` in `rtsp.env` and a restart: no ABR step in the log when a client lags.
 - **Pass:** the same behaviour as 3.2.x with the shipped settings, each switch still turns its feature off.
+
+### BOOT-1204 Boot and script cleanups (`[boot-1204]`, AU-21 rest, AU-27, AU-44, AU-49, AU-19 a, branch `main`) — `to test` (one camera from the flash, one SD trial if possible; no flash write by the test)
+- **What:** `v3/autorun-linux66.sh`: (AU-21) `PRIVACY_SCREEN` and `IRCUT_REASSERT_MIN` come from the `BC_*` values
+  of the one boot.conf parse (no `grep` / `sed | tail` any more), and `svc_on` (`scripts/service-switch.sh`) takes the
+  boot.conf keys (`SYSLOG_ENABLE`, `MEM_GUARD_ENABLE`, `WIFI_RESCUE`, `HTTPS`) from them during the boot (`SW_BC=1`,
+  autorun only; the CGIs still read the file); (AU-44) the vendor mount and the `isp.conf` choice are no longer done
+  in step 4a: `rtsp-launch.sh` does them once, in the order autorun used (the card's `config/isp_f23_mipi_2lane.conf`
+  before the files of `tc100test/`), and prints `rtsp-launch: ISP tuning: <file> (<n> bytes) -> ...`; (AU-49) the
+  second `: > /tmp/linux66` is gone. `rtsp-launch.sh` (AU-27): no `isp-from-stock` flash scan in flash mode
+  (`/tmp/flashmode`). `v3/build-stack.sh` (AU-49): `scripts/wifi-stall-watch.sh` (bench tool) left out of
+  `stack.sqfs` (still in the SD package; `recette.sh` says SKIP for it on a flash camera). `v3/install/update66.sh`
+  (AU-19 a): a failed update puts the reset button back only if it ran before (as `install66.sh` and
+  `restore-stock.sh`). Not changed (see the commit): `WIFI_AMPDU_TX` / `VM_TUNE` reads (before boot.conf is final),
+  the two `inventory.sh --quick` runs, the `sleep 0.2` spacing. Host tests: `tests/test_boot_1204.py`.
+- **Switch:** none (same settings, same behaviour); the way back is the previous `stack`.
+- **Test:** (1) before updating, save `/tmp/boot-trace.txt` of a normal boot; after the update and a reboot, compare
+  it (`step_4a` -> `step_5`, `step_12b` -> `step_12b2`, the last line): the same or shorter. (2) `dmesg` / console:
+  one `rtsp-launch: ISP tuning: /vendor/isp.conf (... bytes)` line on a flash camera, no `[tc100-v3] ISP tuning`
+  line, a normal picture with the usual colours; `ls -l /lib/firmware/anyka/isp.conf` is the vendor file's size.
+  (3) SD trial on a flash camera (`SD_FLASH_VENDOR=1`): `/vendor` is mounted read-only, the same ISP line.
+  (4) Services: with `HTTPS=1` httpsd runs after the boot; with Wi-Fi rescue, syslog forward and memory guard on or
+  off as set, `ps` shows the same as before; `PRIVACY_SCREEN=1` (privacy on, then reboot): the picture stays masked
+  from the first frame; `IRCUT_REASSERT_MIN=15`: `housekeeper.sh job list` shows `ircut-reassert` every 900 s.
+  (5) `ls /mnt/scripts/wifi-stall-watch.sh` on the flash camera: absent. (6) AU-19 a is not provoked on a camera:
+  the path runs only when an update fails after the services were stopped, i.e. during the flash writes (the host
+  test runs it); a normal web update still ends with the restart, and after it the reset button is on or off as
+  set in Services.
+- **Pass:** the six parts; the boot not slower.
+- **Known limit (review 2026-12-04):** a service switch (HTTPS, WHEP, syslog, memory guard, Wi-Fi rescue, local
+  recording) saved from the web page in the few seconds between the web server start (step 6) and step 12b is applied
+  at the next restart, not at this boot (step 12b uses the value parsed at the start). An empty or hand-edited value
+  (`HTTPS="0" # off`) is read from the file as before.
 
 ## Acceptance of the 3.0.2 final (`[recette]`)
 
@@ -1344,7 +1461,46 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   oldest idle one; a second address gets in on a full table by taking an idle connection of the first; trickled
   headers on every slot refuse the second address, then 408 after ~10 s; 411; forwarded spellings stripped).
 - **Not changed:** a slow request *body* (Content-Length announced, sent slowly) is still bounded only by the 30 s
-  inactivity limit and the per-address share.
+  inactivity limit and the per-address share (done in `HTTPSD-1204`).
+
+### HTTPSD-1204 — HTTPS front: less resident RAM per connection, deadline for a slow request body (`[httpsd-1204]`, AU-24, AU-19 b) — to test (one camera, `main`)
+
+- **What:**
+  - AU-24, `src/httpsd/tc100_httpsd.c`, `httpsd_http.h`: a connection slot was ~59 KB and the `memset` of the whole
+    slot at every accept made all of it resident. Now the three buffers are last in `struct conn`, accept zeroes only
+    the fields above them (~1 KB), and a closed slot gives the whole pages of its buffers back to the kernel
+    (`madvise(MADV_DONTNEED)`, they read as zero when touched again), so an idle slot holds no buffer page. Sizes:
+    `ibuf` 17 -> 16 KiB (only 16 KiB was ever read into it), `obuf` 20 -> 16 KiB (response headers stay limited to
+    16 KiB; a body piece is now one full 16 KiB TLS record instead of 16 + 4 KiB), `txbuf` 20.5 -> 17 KiB (largest
+    rewritten request header + 160-byte tail, a body piece + chunk framing; compile-time asserts). Host build
+    (x86_64): `sizeof(struct conn)` 59936 -> 51240 bytes, zeroed at accept 59936 -> 1064. Behaviour unchanged except
+    that a backend response header near 16 KiB with more than ~860 bare-LF lines now gets 502 (before ~4400; real
+    CGI headers are a few lines).
+  - AU-19 (b): a request body announced by `Content-Length` must arrive within 10 s + 1 s per 32 KiB, counted from the
+    end of the headers (absolute, not renewed by each read): 408 and close otherwise, the backend connection is
+    closed first (the CGI sees a short body). 12 MiB (update.cgi `MAX_BYTES`): 394 s, i.e. an average of 32 KiB/s;
+    a firmware package at 200 KB/s takes ~63 s. The 30 s inactivity limit is unchanged.
+  - Not done: a smaller Mbed TLS output buffer (16 KiB in + 16 KiB out per connection, heap). `MBEDTLS_SSL_OUT_CONTENT_LEN`
+    is compile-time in the shared Buildroot `mbedtls` package (also used by `tc100-whep`, DTLS); the run-time
+    options (max_fragment_length, record_size_limit) are asked by the client, which browsers do not do, and
+    record_size_limit is TLS 1.3 only in Mbed TLS 3.6.
+- **Switch off:** `HTTPS=0` in `boot.conf` (the whole proxy); no separate switch.
+- **Test (one camera, after the update):**
+  1. Before and after the update, with the web UI open over HTTPS on two browsers for 5 min (live view, settings
+     pages): `grep -E 'VmRSS|RssAnon' /proc/$(pidof tc100-httpsd)/status` and `Pss` from
+     `/proc/$(pidof tc100-httpsd)/smaps_rollup`; then close the browsers, wait 35 s, read them again.
+  2. A firmware upload over HTTPS from the web UI (Firmware page, a real 3.2.x package of ~10-12 MB) over Wi-Fi:
+     accepted and staged as over HTTP, no 408; the time it took.
+  3. From a LAN host: `(printf 'POST /cgi-bin/action.cgi HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n\r\n';
+     while sleep 1; do printf y; done) | openssl s_client -quiet -connect <camera>:443` -> `HTTP/1.1 408 Request
+     Timeout` after ~10 s, then the connection closes.
+  4. The checks of `HTTPSD-1203` 1 (every page, live view, settings save) still pass.
+- **Pass:** 1: RSS/PSS after the update lower than before at the same load, and lower again after the browsers are
+  closed (the freed slots' buffers given back); 2 and 3 as described, 4 unchanged; `/tmp/logs/https-server.log`
+  without new errors, CPU of `tc100-httpsd` as before. Host tests: `src/httpsd/httpsd_test.c`
+  (`test_body_deadline_and_buffers`), `tests/test_httpsd.py` (`test_1204_resident_buffers_and_body_deadline`),
+  `tests/httpsd_interop.py` (`test_large_post_echo_keepalive`: 300 KB both ways twice on one keep-alive connection;
+  `test_slow_body_cut_with_408`: 408 after ~10 s).
 
 ### FAILCOUNT Failure totals of the video server over a day: STAT, /tmp file, memory-hourly.csv (`[failcount]`) — `to test` (both cameras, 24 h or more)
 

@@ -158,7 +158,7 @@
             " " osdedgecolor "$edgecolor" \
             0 osdfontsize "$osdfontsize0" \
             0 osdx "$osdx0" \
-            0 osdy "$osdy0"
+            0 osdy "$osdy0" || config_write_failed
         /mnt/bin/setconf -k l -v "$osdenabled"
         /mnt/bin/setconf -k o -v "$osdtext"
         /mnt/bin/setconf -k h -v "$osdalpha"
@@ -174,7 +174,7 @@
       # Settings -> Picture posts only this field: nothing else is touched.
       if [ -n "${F_imageflip+x}" ]; then
         _flip=$(sanitize_int_range "${F_imageflip}" 0 3 0)
-        /mnt/bin/rwconf /mnt/config/rtspserver.conf w " " imageflip "$_flip"
+        /mnt/bin/rwconf /mnt/config/rtspserver.conf w " " imageflip "$_flip" || config_write_failed
         /mnt/bin/setconf -k f -v "$_flip"
       fi
 
@@ -334,7 +334,7 @@
           0  osdy "$posy0" \
           1  osdfontsize "$osdsize1" \
           1  osdx "$posx1" \
-          1  osdy "$posy1"
+          1  osdy "$posy1" || config_write_failed
 
       schedule_rtsp_restart
 
@@ -350,7 +350,7 @@
     ;;
 
     image-flip)
-      /mnt/bin/rwconf /mnt/config/rtspserver.conf w " " imageflip ${F_flipValue}
+      /mnt/bin/rwconf /mnt/config/rtspserver.conf w " " imageflip ${F_flipValue} || config_write_failed
       /mnt/bin/setconf -k f -v ${F_flipValue}
     ;;
 
@@ -479,7 +479,7 @@
           1 maxkbps      "$maxkbps1" \
           1 targetkbps   "$targetkbps1" \
           $( [ -n "${F_vbr0:-}" ] && echo "0 vbr $(sanitize_int_range "$F_vbr0" 0 1 0)" ) \
-          $( [ -n "${F_smart0:-}" ] && echo "0 smart $(sanitize_int_range "$F_smart0" 0 2 0)" )
+          $( [ -n "${F_smart0:-}" ] && echo "0 smart $(sanitize_int_range "$F_smart0" 0 2 0)" ) || config_write_failed
 
       if ! finalize_stream_apply "manual-video-settings"; then
         echo "Manual video settings were rolled back.<br/>"

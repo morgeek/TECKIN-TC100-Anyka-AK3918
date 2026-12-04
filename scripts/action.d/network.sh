@@ -15,8 +15,8 @@
       
       _old_rtsp=$(LD_LIBRARY_PATH=/mnt/lib /mnt/bin/rwconf /mnt/config/rtspserver.conf r " " PORT 2>/dev/null)
       _old_telnet=$(LD_LIBRARY_PATH=/mnt/lib /mnt/bin/rwconf /mnt/config/telnetd.conf r " " TELNET_PORT 2>/dev/null)
-      /mnt/bin/rwconf /mnt/config/rtspserver.conf w " " PORT "$rtsp_port"
-      /mnt/bin/rwconf /mnt/config/telnetd.conf w " " TELNET_PORT "$telnet_port"
+      /mnt/bin/rwconf /mnt/config/rtspserver.conf w " " PORT "$rtsp_port" || config_write_failed
+      /mnt/bin/rwconf /mnt/config/telnetd.conf w " " TELNET_PORT "$telnet_port" || config_write_failed
 
       # a service restarts only when its port changed (the host name applies at once)
       _net_msg="Network settings updated."

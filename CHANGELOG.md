@@ -12,6 +12,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   58 pictures per 5 s with privacy on (about 40 ms of CPU fill per 1080p picture). The black is now one full-frame
   mask per channel in the ISP; the CPU paints only the first pictures after the switch; the luma and white balance
   samples are frozen meanwhile. `RTSP_PRIVISP=0` (rtsp.env) keeps the CPU fill.
+- **Web update, reset button (AU-19 a):** a failed update put the reset button back even when it was off in
+  Services; it is now restarted only if it ran before, as the SD install and the stock restore do. Test-queue
+  `BOOT-1204`.
+- **RTSP, an interleaved frame larger than 4095 bytes (AU-26 f):** it ended the client with the misleading reason
+  "peer closed"; it is now skipped and logged, the connection goes on. Test-queue `RTSP-1204`.
+- **Two settings writes at the same moment lost one change (AU-18):** `rewrite_config` (MQTT, presence mode), `rwconf`,
+  the wizard and the config editor now take one lock per file (`scripts/cfg-lock.sh`, `/tmp/cfglock.<file>`, bounded
+  5 s wait, stale lock taken over, a busy file refuses the write instead of losing it; the web actions answer an
+  error and MQTT reports `failed`). The config editor refuses to
+  save a file that changed since the page loaded it ("reload it"). Test-queue `CFGLOCK-1204`.
 - **`NIGHT_720P=1` never gave 720p at night (AU-05):** `rtsp-launch.sh` called `dnc()` before defining it, so the test
   was always false and the server restarted at each switch in 1080p. `tests/test_rtsp_launch_run.py` now runs the
   whole launcher in a sandbox. Test-queue `AU05-NIGHT720`.
@@ -67,8 +77,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the CGIs see the client's address over HTTPS (`X-Forwarded-For` from httpsd, trusted only from 127.0.0.1) instead
   of `127.0.0.1` for everyone (shared rate limits, `audit.log`), and httpfront no longer applies its per-address limit
   to 127/8. Test-queue `HTTPSD-1203`.
+- **HTTPS front `tc100-httpsd`, less RAM and slow bodies (AU-24, AU-19 b):** a connection slot is no longer zeroed
+  whole at every accept (that made its ~59 KB resident), its buffers are smaller (51 KB in all) and a closed slot
+  gives their pages back to the kernel; a request body announced by `Content-Length` must arrive within 10 s + 1 s
+  per 32 KiB (394 s for a 12 MiB firmware package, ~63 s needed at 200 KB/s), else 408 and close (before, only the
+  30 s inactivity limit bounded a body sent slowly). Test-queue `HTTPSD-1204`.
+- **Web UI (AU-47):** Multi-View was written in French in its source, so English users saw French: it is English now
+  and the French comes from `fr.js` like every other page; its eight fields, the three of the settings push (Backup)
+  and the address of the latency test (Diagnostics) carry a label for screen readers. Multi-View no longer opens a
+  live stream for every camera when the page opens: *Start all videos*, or the *Smooth video* button of a tile.
+  `src/webui/i18n-strings.py --unused` lists the `fr.js` entries nothing uses (checked by the tests); 195 dead
+  entries removed. Test-queue `WEB-1204`.
 
 ### Changed
+- **Boot cleanups (AU-21, AU-27, AU-44, AU-49):** autorun takes `PRIVACY_SCREEN`, `IRCUT_REASSERT_MIN` and the
+  boot.conf switches of `svc_on` from its one parse of boot.conf instead of reading the file again; the vendor mount
+  and the `isp.conf` choice are done once, by `rtsp-launch.sh` (same order of files as before at boot), which no
+  longer scans the flash for the stock `isp.conf` in flash mode; `/tmp/linux66` is written once;
+  `scripts/wifi-stall-watch.sh` (a bench tool) is no longer in the flash image. Test-queue `BOOT-1204`.
+- **`tc100_rtsp`, small gains (AU-25, AU-26 a/c/d/e):** the AWB hold after a gain change no longer reads the picture
+  it throws away; the recording queue (1 MiB) goes back to the kernel 60 s after the recording stopped; audio over TCP
+  is sent once per microphone read instead of one `send()` per 20 ms packet; the stored parameter sets are sent only
+  before an IDR that does not carry them (the free encoder's IDRs carried them twice); fewer clock reads (encoder wait,
+  client timeouts). Test-queue `RTSP-1204`.
 - **White balance, a short day at night (AWB-SHORTDAY):** a day of less than 15 min after a night (a lamp switched
   on in the room: IPCAM2 on 2026-12-01, 4 min of day, the loop tuned to the lamp) no longer replaces the day gains
   kept for the morning; the log says `AWB-05: day of Ns after a night, its gains (...) are not kept`.
@@ -99,6 +130,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Kernel patch 0030 (branch `DEV`):** the `AK39_VI_G_PHYS` ioctl of the capture driver returns `-EINVAL` for a
   buffer that is not MMAP instead of a NULL dereference that left the video device locked until a reboot (root only;
   the free programs use MMAP buffers). Audit 2026-12-03 AU-07; VI-GPHYS.
+- **CI (AU-28, AU-46; no change to the camera files):** the kernel job caches the kernel (`oipc.img`, `System.map`,
+  `.config`, `vmlinux.gz`) on the hash of the kernel series, `defconfig_cma`, `ci-pins.sh`, the workflow and the
+  runner's toolchain versions, and takes the kernel build stamp and the uImage header time from the last commit that
+  touched `patches/kernel-6.6` or `ci-pins.sh` (so a user-space commit gives the same kernel bytes). The CVE report
+  runs on `v3*` tags, weekly (Monday schedule, which never publishes) and on manual runs. The artifact
+  `tc100-linux66-cma16-kernel` holds only `oipc.img`, `oipc.img.md5` and `tc100test/`. `ci.yml` skips docs-only
+  pushes and pull requests (always runs on `v3*` tags), installs the awk variants and `ffmpeg` as `local-ci.sh tests`
+  does, and runs `tests.test_harden` after qemu and musl are installed (a skip fails). `local-ci.sh kernel` builds
+  the uImage and applies the kernel flash budget gate (at most 0x1ce000 bytes).
 
 ### Added
 - **`tc100-pcm` (flash item F4, branch `DEV`):** one small musl program (`src/pcm`) does what the scripts use of `aplay`,
@@ -339,6 +379,9 @@ in `v3/install/RELEASE-NOTES.md`.
 ## [Unreleased]
 
 ### Docs
+- **`v3/dev/try-rtsp.sh` (AU-40):** documents the musl build the camera runs (`tc100_rtsp-musl`) and starts the test
+  binary with the running server's environment (`/proc/<pid>/environ`) plus the `VAR=value` given; measures taken with
+  it before were of the uClibc build without the launcher's settings (`performance.md`).
 - **`SECURITY.md`** (supported versions, private reporting, scope and known limits) and the security audit
   `docs/linux-port/audit-2026-11-27-security.md` (findings SEC-1 to SEC-11, ETSI EN 303 645 mapping, upgrade options
   for a 3.1 / 4.0 decision), and the upgrade proposal `docs/linux-port/plan-upgrade-3.1.md` (what replaces each

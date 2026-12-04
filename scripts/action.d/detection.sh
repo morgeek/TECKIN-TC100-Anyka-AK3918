@@ -50,7 +50,7 @@
       # Settings → Motion & Sound. The form posts motion_trigger_led (checkbox:
       # "on" or absent) and sound_det_*; older pages posted motionBlink.
       mdsens=$(sanitize_int_range "${F_mdsens}" 1 100 50)
-      /mnt/bin/rwconf /mnt/config/rtspserver.conf w " " mdsens "$mdsens"
+      /mnt/bin/rwconf /mnt/config/rtspserver.conf w " " mdsens "$mdsens" || config_write_failed
       /mnt/bin/setconf -k m -v "$mdsens"
       motion_led="$(normalize_bool "${F_motion_trigger_led:-${F_motionBlink:-0}}")"
       rewrite_config /mnt/config/motion.conf motion_trigger_led "$motion_led"
