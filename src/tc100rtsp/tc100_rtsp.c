@@ -2910,8 +2910,10 @@ static int send_ps(struct cli *c, uint32_t ts)
 	return send_nal(c, ts, s->sps, s->sps_len, 0) || send_nal(c, ts, s->pps, s->pps_len, 0) ? -1 : 0;
 }
 
-/* tab: the NALs of the frame already found once (nal_scan of the cached copy), NULL: scan d here */
-static int send_frame(struct cli *c, const unsigned char *d, int n, uint32_t ts, const struct nal_tab *tab)
+/* tab: the NALs of the frame already found once (nal_scan of the cached copy), NULL: scan d here.
+ * ps: the frame is an IDR: the parameter sets go before it unless its own NALs carry them (AU-26 d: the free encoder puts
+ * VPS/SPS/PPS in front of every IDR, freeenc.h fe_encode; the stored copy was a second one, before each IDR) */
+static int send_frame(struct cli *c, const unsigned char *d, int n, uint32_t ts, const struct nal_tab *tab, int ps)
 {
 	const struct strm *st = &S[c->si];
 	int pos = 0, l, s;
@@ -2930,6 +2932,12 @@ static int send_frame(struct cli *c, const unsigned char *d, int n, uint32_t ts,
 		pos = s + l;
 		if (t == (st->hevc ? 35 : 9)) continue;		/* access unit delimiter */
 		nl[k].s = s; nl[k].l = l; k++;
+	}
+	if (ps && HAVE_PS(st)) {
+		unsigned char h[16];
+
+		for (i = 0; i < k; i++) h[i] = d[nl[i].s];
+		if (!nal_hdrs_have_ps(h, k, st->hevc) && send_ps(c, ts)) return -1;
 	}
 	for (i = 0; i < k; i++)
 		if (send_nal(c, ts, d + nl[i].s, nl[i].l, i == k - 1)) return -1;
@@ -2965,10 +2973,8 @@ static void bcast_x(int si, const unsigned char *d, int n, uint32_t ts, int idr,
 			}
 			c->wait_idr = 0;
 			errno = 0;
-			if (idr && HAVE_PS(&S[si])) {	/* parameter sets in band before every IDR that lacks them */
-				if (send_ps(c, ts)) { if (in_snd) { c->kerr = errno; c->kill = 1; } else cli_end(c, "send failed (queue limit if errno=0, errno=%d)", errno); break; }
-			}
-			if (send_frame(c, d, n, ts, tab) || (c->tcp && qflush(c))) {
+			/* idr: parameter sets in band before every IDR that lacks them (send_frame) */
+			if (send_frame(c, d, n, ts, tab, idr) || (c->tcp && qflush(c))) {
 				if (in_snd) { c->kerr = errno; c->kill = 1; } else cli_end(c, "send failed (queue limit if errno=0, errno=%d)", errno);
 			}
 		} while (0);
@@ -3067,9 +3073,8 @@ static void play_burst(struct cli *c)
 
 	if (cok && s->ncache && (!c->tcp || qfree(c) > need)) {
 		c->wait_idr = 0;	/* before the burst: an unpaced UDP GOP that hits backpressure sets it again (udp_err_ok) and must stay set */
-		if (HAVE_PS(s) && send_ps(c, s->cache[0].ts)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
 		for (int i = 0; i < s->ncache; i++)
-			if (send_frame(c, s->cache[i].d, s->cache[i].len, s->cache[i].ts, NULL)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
+			if (send_frame(c, s->cache[i].d, s->cache[i].len, s->cache[i].ts, NULL, i == 0)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
 		if (c->tcp && qflush(c)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
 	} else if (qburst_on && c->tcp && cok && s->ncache && qfree(c) > 400 + frame_need(s->cache[0].len)) {
 		/* the whole GOP does not fit the (smaller) queue: send the IDR and the P frames that fit, then wait for the next
@@ -3077,9 +3082,8 @@ static void play_burst(struct cli *c)
 		int k = 0, sum = 400;
 
 		while (k < s->ncache && sum + frame_need(s->cache[k].len) < qfree(c)) sum += frame_need(s->cache[k++].len);
-		if (HAVE_PS(s) && send_ps(c, s->cache[0].ts)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
 		for (int i = 0; i < k; i++)
-			if (send_frame(c, s->cache[i].d, s->cache[i].len, s->cache[i].ts, NULL)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
+			if (send_frame(c, s->cache[i].d, s->cache[i].len, s->cache[i].ts, NULL, i == 0)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
 		if (qflush(c)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
 		c->wait_idr = 1; want_idr(c->si);
 	} else {
@@ -4270,10 +4274,11 @@ static void cfg_reload(double tn)
  * many access units of stream 0 (AUD + SEI + slice, filler bytes derived from the frame number, timestamp frame * 6000, an
  * IDR every gop frames) through cache_add / bcast like the capture loop does, starting at the first IDR after a client plays.
  * With TC100_RTP_TEST_REPEAT=1 the sequence goes on after the last frame (a late joiner test). The slice starts with the
- * frame number (two bytes, 0x11 + n / 100 and 0x11 + n % 100) so that a client can tell which frame it got. */
+ * frame number (two bytes, 0x11 + n / 100 and 0x11 + n % 100) so that a client can tell which frame it got.
+ * TC100_RTP_TEST_PS=1: each IDR carries the stream's SPS and PPS after the AUD, as the free encoder makes it (AU-26 d). */
 static void rtp_test_feed(void)
 {
-	static int nfr = -1, idr_b = 20000, p_b = 3000, fps = 15, gop = 15, next, playing_seen, repeat;
+	static int nfr = -1, idr_b = 20000, p_b = 3000, fps = 15, gop = 15, next, playing_seen, repeat, inps;
 	static struct timespec t0;
 	struct timespec tn;
 	int playing = 0;
@@ -4294,6 +4299,7 @@ static void rtp_test_feed(void)
 			if (gop < 1) gop = 15;
 		}
 		repeat = getenv("TC100_RTP_TEST_REPEAT") != NULL;
+		inps = getenv("TC100_RTP_TEST_PS") != NULL;
 	}
 	if (!nfr) return;
 	for (int i = 0; i < MAXCLI; i++) if (cl[i].fd >= 0 && cl[i].playing && !cl[i].si) playing = 1;
@@ -4309,9 +4315,13 @@ static void rtp_test_feed(void)
 		uint32_t ts = (uint32_t)next * 6000;
 
 		if ((long)next * 1000000L / fps > due) break;
-		f = malloc(size + 64);
+		f = malloc(size + 64 + 2 * sizeof s->sps);
 		if (!f) break;
 		f[n++] = 0; f[n++] = 0; f[n++] = 1; f[n++] = 0x09; f[n++] = 0xf0;
+		if (idr && inps) {
+			f[n++] = 0; f[n++] = 0; f[n++] = 0; f[n++] = 1; memcpy(f + n, s->sps, s->sps_len); n += s->sps_len;
+			f[n++] = 0; f[n++] = 0; f[n++] = 0; f[n++] = 1; memcpy(f + n, s->pps, s->pps_len); n += s->pps_len;
+		}
 		f[n++] = 0; f[n++] = 0; f[n++] = 1; f[n++] = 0x06; f[n++] = 0x05; f[n++] = 0x20;
 		f[n++] = 0; f[n++] = 0; f[n++] = 0; f[n++] = 1; f[n++] = idr ? 0x65 : 0x41;
 		f[n++] = (unsigned char)(0x11 + (next / 100) % 100); f[n++] = (unsigned char)(0x11 + next % 100);

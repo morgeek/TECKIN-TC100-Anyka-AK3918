@@ -226,6 +226,19 @@ int main(void)
 		  CHECK(nal_scan(&t, big, z) == NALT_MAX && t.len[NALT_MAX - 1] == 3); }
 	}
 
+	/* AU-26 d: the parameter sets of a frame (send_frame skips its own copy when the IDR carries them) */
+	{
+		static const unsigned char h264_idr[] = { 0x67, 0x68, 0x65 }, h264_bare[] = { 0x65 }, h264_nopps[] = { 0x67, 0x65 },
+			h264_p[] = { 0x41 }, h265_idr[] = { 0x40, 0x42, 0x44, 0x26 }, h265_novps[] = { 0x42, 0x44, 0x26 },
+			h265_bare[] = { 0x26 }, h265_sei[] = { 0x4e, 0x40, 0x42, 0x44, 0x28 };
+
+		CHECK(nal_hdrs_have_ps(h264_idr, 3, 0) && !nal_hdrs_have_ps(h264_bare, 1, 0) && !nal_hdrs_have_ps(h264_nopps, 2, 0));
+		CHECK(!nal_hdrs_have_ps(h264_p, 1, 0) && !nal_hdrs_have_ps(h264_idr, 0, 0));
+		CHECK(nal_hdrs_have_ps(h265_idr, 4, 1) && !nal_hdrs_have_ps(h265_novps, 3, 1) && !nal_hdrs_have_ps(h265_bare, 1, 1));
+		CHECK(nal_hdrs_have_ps(h265_sei, 5, 1));
+		CHECK(!nal_hdrs_have_ps(h264_idr, 3, 1));	/* H.264 bytes read as H.265 types: none of them */
+	}
+
 	printf(fails ? "%d FAILED\n" : "util: all OK\n", fails);
 	return fails != 0;
 }

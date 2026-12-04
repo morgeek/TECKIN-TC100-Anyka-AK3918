@@ -2134,6 +2134,17 @@ class RtpPath(Server):
         seqs = [struct.unpack('>H', p[2:4])[0] for p in pkts]
         self.assertEqual(seqs, [(seqs[0] + i) & 0xffff for i in range(len(seqs))], 'sequence numbers count up with no hole')
 
+    def test_an_idr_that_carries_its_parameter_sets_gets_no_second_copy(self):
+        """AU-26 (d): the free encoder puts SPS/PPS in front of every IDR; the server's stored copy is then not sent
+        before it (once, not twice): the client sees SPS, PPS, SEI, slice as for a bare IDR, also in the GOP burst"""
+        for tcp in (False, True):
+            self.start(TC100_RTP_TEST='24,20000,3000,50,12', TC100_RTP_TEST_PS='1')
+            try:
+                pk = self.play(tcp)
+            finally:
+                self.stop()
+            self.check_content(pk, 24, 20000, 3000, 12)
+
     def test_the_two_paths_send_the_same_packets_over_udp_and_over_the_connection(self):
         feed = '24,20000,3000,50,12'
         got = {}
