@@ -272,17 +272,21 @@ run_daemon()
                         vox_until=$(( ${_v_up%.*} + vox_hold ))
                     fi
                 fi
-                # Alarm tone detector: loud sound continuous for 3+ seconds
+                # Alarm tone detector: loud sound continuous for 3+ seconds. State, MQTT and notification on the
+                # off -> on change only; a long sound only extends the end time (AU-14). The notification has a
+                # cooldown of its own ("alarm"), not the one of the sound notification sent just before it.
                 if [ "$alarm_detect" = "1" ] && [ "$streak" -ge 3 ]; then
-                    alarm_active=1
                     read -r _a_up _ < /proc/uptime 2>/dev/null
                     alarm_until=$(( ${_a_up%.*} + alarm_hold ))
-                    echo "ON" > /tmp/sound_alarm_state 2>/dev/null
-                    if [ -x /mnt/scripts/mqtt-bridge.sh ]; then
-                        /mnt/scripts/mqtt-bridge.sh publish alarm/state "ON" 1 >/dev/null 2>&1 || true
-                    fi
-                    if [ -x /mnt/scripts/notify.sh ]; then
-                        /mnt/scripts/notify.sh sound "Alarm sound pattern detected (loudness: ${streak}s)" "" "$m_last_db" >/dev/null 2>&1 &
+                    if [ "$alarm_active" != "1" ]; then
+                        alarm_active=1
+                        echo "ON" > /tmp/sound_alarm_state 2>/dev/null
+                        if [ -x /mnt/scripts/mqtt-bridge.sh ]; then
+                            /mnt/scripts/mqtt-bridge.sh publish alarm/state "ON" 1 >/dev/null 2>&1 || true
+                        fi
+                        if [ -x /mnt/scripts/notify.sh ]; then
+                            /mnt/scripts/notify.sh sound "Alarm sound pattern detected (loudness: ${streak}s)" "" "$m_last_db" alarm >/dev/null 2>&1 &
+                        fi
                     fi
                 fi
             else

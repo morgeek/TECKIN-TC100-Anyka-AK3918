@@ -130,6 +130,83 @@ Rules that apply to every entry:
 - **Switch:** none on the camera (build step only; the CVE step never fails the build, the SBOM step only warns).
 - **Pass:** both files present in the artifact, the kernel listed as 6.6.163, no unexplained critical finding.
 
+## Audit of 2026-12-03 (`[fix-1203]`): script, supervisor and RTSP server fixes (branch `main`)
+
+The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audit détaillé du 2026-12-03").
+
+### AU05-NIGHT720 `NIGHT_720P=1` gives a 720p main stream at night (`[fix-1203]`, AU-05) — `to test`
+- **What:** `v3/linux66-sd/rtsp-launch.sh`: `dnc()` (reads `daynight.conf`) was defined after its first use, the
+  `NIGHT_720P` test; in ash the call failed and the test was always false, so the server restarted at each day / night
+  switch but stayed in 1080p. The definition now comes first. Host test: `tests/test_rtsp_launch_run.py` runs the
+  whole launcher in a sandbox.
+- **Switch:** `NIGHT_720P=0` in `daynight.conf` (Settings -> Day / night; the default), the 1080p of before.
+- **Test:** `NIGHT_720P=1`; at the next switch to night, `tc100_rtsp` is restarted and `/tmp/logs/tc100_rtsp.log` has
+  `free encoder: H.265 1280x720` (VLC of the main stream reads 1280x720); back to day, 1920x1080 again.
+- **Pass:** 720p at night, the configured size by day, no other change.
+
+### AU14-ALARM One alarm-tone event per alarm, with its own notification cooldown (`[fix-1203]`, AU-14) — `to test`
+- **What:** sound detection with `ALARM_DETECT=1` (`src/supervisord/supervisord.c` `sound_iteration`, the shell
+  fallback `controlscripts/sound-detection`): during a long loud sound the alarm branch re-ran every turn (every
+  `INTERVAL` s): `alarm/state ON` by a synchronous `mqtt-bridge.sh publish` and a `notify.sh`. Now only the off -> on
+  change does that; further loud turns only move the end time (`ALARM_HOLD_SECONDS` after the last loud turn). The
+  alarm notification is `notify.sh sound MSG "" DB alarm`: its 15 s cooldown is its own (`/tmp/.notify_sound_alarm.last`),
+  so the sound notification sent 2 s before no longer hides it; the event filter (`NOTIFY_EVENTS` "sound") and the
+  titles are unchanged. Host tests: `tests/test_supervisord.py` (C and shell parity, `test_long_alarm_tone_...`),
+  `tests/test_notify_burst.py`.
+- **Switch:** `ALARM_DETECT=0` in `sound_detection.conf` (the default); no switch for the old repetition.
+- **Test:** sound detection on with `ALARM_DETECT=1`, MQTT and one notification channel (Ntfy) on; play a continuous
+  loud tone for 30 s near the camera. MQTT (`mosquitto_sub -t '<root>/alarm/state' -v`): one `ON`, then one `OFF`
+  `ALARM_HOLD_SECONDS` after the tone stops; Ntfy: the "Sound alert" and the "Alarm sound pattern detected" message,
+  once each. `ps` during the tone: no `mqtt-bridge.sh publish alarm/state` every 2 s.
+- **Pass:** one ON / one OFF per tone, both notifications received, nothing repeated during the tone.
+
+### AU21-MQTT-OFF No MQTT work at boot or per event when MQTT is off (`[fix-1203]`, AU-21 MQTT part, AU-22) — `to test`
+- **What:** (AU-21) step 10 of `v3/autorun-linux66.sh` starts `controlscripts/mqtt-bridge` only when `svc_on
+  mqtt-bridge` (`mqtt.conf MQTT_ENABLE`, default 0); and `mqtt-bridge start` stops waiting for the pid file of
+  `tc100-mqttd` as soon as the started process has exited (it waited 30 x 0.1 s, ~3 s of the boot with MQTT off).
+  (AU-22) `scripts/mqtt-bridge.sh publish` (motion, sound, day / night, tamper, restart events) and the other modes
+  that leave when MQTT is off (`snapshot-event`, `discovery`, `startup`, `health-cycle`, `run`) look at `MQTT_ENABLE`
+  before the broker search (up to four `ping` and their DNS queries per event). With MQTT on nothing changes.
+  Host tests: `tests/test_fix_1203.py`, `tests/test_audit_fixes.py` (`MqttBridgeControlStopsTheDaemon`).
+- **Switch:** none (MQTT on behaves as before; turning MQTT on in Settings -> MQTT starts the bridge at once, as
+  before, and at every boot after).
+- **Test:** (1) MQTT off (the default): in `/tmp/boot-trace.txt` the gap from `step_10` to `step_11` is well under
+  a second (it was ~3 s); `ps` shows no `tc100-mqttd`; walk in front of the camera with motion detection on:
+  no `ping` process and no DNS query for `homeassistant` from the camera (router log or `tcpdump` port 53 on the
+  LAN). (2) MQTT on, `MQTT_BRIDGE_IMPL=c`: after a reboot `tc100-mqttd` runs, `/var/run/mqtt-bridge.pid` holds its
+  pid, Home Assistant sees the camera online, a motion event arrives as before. (3) Settings -> MQTT, Enabled off
+  then on: the bridge stops, then starts.
+- **Pass:** the three parts.
+
+### AU26B-FRAMECH0 `/tmp/frame_ch0.jpg` no longer written (`[fix-1203]`, AU-26 b) — `to test` (with any `tc100_rtsp` entry)
+- **What:** `tc100_rtsp` wrote each live-view picture twice, to `/tmp/stream.jpg` and to `/tmp/frame_ch0.jpg` (up to
+  4 times a second, replacing the link to `stream.jpg` that `v3/autorun-linux66.sh` made); nothing in the firmware reads
+  `frame_ch0.jpg` (`git grep` over `src`, `www`, `scripts`, `controlscripts`, `v3`, `config`, `docs/api.md`). Both are
+  removed. Host test: `tests/test_fix_1203.py` (`NoFrameCh0Picture`).
+- **Switch:** none (the previous `tc100_rtsp` and `autorun` bring it back).
+- **Test:** the live view of the web UI, the dashboard picture, a snapshot (`snapshot.cgi`), the MQTT snapshot and
+  ONVIF `GetSnapshotUri` work as before; `ls /tmp/frame_ch0.jpg` finds nothing.
+- **Pass:** all pictures as before.
+
+### AU09-RTSP-DEFAULTS The nine validated `tc100_rtsp` switches are the defaults of the C (`[fix-1203]`, AU-09) — `to test`
+- **What:** `RTSP_ALSA_DIRECT`, `RTSP_AUDIO_HPF`, `RTSP_AUDIO_AGC`, `RTSP_AUDIO_DUCK`, `RTSP_ABR`, `RTSP_MD_ENC`,
+  `RTSP_REC_AAC`, `RTSP_NIGHTSTYLE` and `RTSP_LOWLIGHT_FPS` were on only because `rtsp-launch.sh` exported them as 1
+  (the C took only `1`, its comments said "off by default"); a start by hand or by `v3/dev/try-rtsp.sh` ran without
+  them. `src/tc100rtsp/tc100_rtsp.c` now takes each as on unless its value starts with `0`; `rtsp-launch.sh` exports
+  nothing for them, except `RTSP_NIGHTSTYLE=0` / `RTSP_LOWLIGHT_FPS=0` when `daynight.conf` has `NIGHT_STYLE=0` /
+  `LOWLIGHT_FPS=0`; `rtsp.env` (read after) still turns each off with `=0`. Same result with the shipped launcher and
+  settings. Host tests: `tests/test_rtsp_launch_run.py` (the launcher run for real), `tests/test_rc28_defaults.py`,
+  `tests/test_tc100rtsp.py`.
+- **Switch:** `=0` in `/mnt/config/rtsp.env` for each, as before. A value other than `0...` now means on (`RTSP_ABR=off`
+  or an empty `RTSP_ABR=` used to mean off: use `0`).
+- **Test:** after the update, `cat /proc/$(pidof tc100_rtsp)/environ | tr '\0' '\n' | grep RTSP_` shows none of the
+  nine (with no `rtsp.env`); the log has the same start lines as before: `audio: processing: high-pass on, gate and
+  level on, muted while the speaker plays on`, `motion from the encoder frame sizes: on`, `low light: 10 fps ...`,
+  no `arecord` process, a new SD recording plays its sound in the browser (AAC), at night `ISP: night parameter set`.
+  Then `NIGHT_STYLE=0` in Settings -> Day / night: at the next switch no `night parameter set` line. Then
+  `RTSP_ABR=0` in `rtsp.env` and a restart: no ABR step in the log when a client lags.
+- **Pass:** the same behaviour as 3.2.x with the shipped settings, each switch still turns its feature off.
+
 ## Acceptance of the 3.0.2 final (`[recette]`)
 
 ### RECETTE-BENCH Acceptance bench: the scriptable checks of the readiness, one command per camera (`[recette]`) — `testing` (safe runs passed on both cameras on 3.2.1, 29/11; the run with the password, MQTT and `--disruptive --wifi` on 3.2.x is left)

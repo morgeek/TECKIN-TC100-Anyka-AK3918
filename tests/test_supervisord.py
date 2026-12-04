@@ -1315,6 +1315,38 @@ class SoundParity(unittest.TestCase):
         self.assertIn('[publish] [alarm/state] [ON] [1]', out[0])
         self.assertIn('[publish] [alarm/state] [OFF] [1]', out[0])
         self.assertIn('Alarm sound pattern detected (loudness: 3s)', out[0])
+        # AU-14: 4 turns with a streak of 3 or more, one alarm: ON, the notification (cooldown key "alarm") once
+        self.assertEqual(out[0].count('[publish] [alarm/state] [ON] [1]'), 1)
+        self.assertEqual(out[0].count('Alarm sound pattern detected'), 1)
+        self.assertIn('notify [sound] [Alarm sound pattern detected (loudness: 3s)] [] [-15] [alarm]', out[0])
+
+    def test_long_alarm_tone_extends_and_a_new_one_fires_again(self):
+        """AU-14: a long loud sound keeps one alarm (its end moves with each loud turn), it ends ALARM_HOLD_SECONDS
+        after the last loud turn, and the next loud sound is a new alarm"""
+        sc = SoundScenario(self.d)
+        sc.add('conf', self.CONF + '\nALARM_DETECT=1\nALARM_HOLD_SECONDS=5')
+        sc.add('level', self.lv(5000, 1))
+        sc.add('iter')
+        t, ev, up = 5000, 1, 300
+        for burst in range(2):
+            for i in range(10):                                   # 20 s of loud sound
+                t += 2; ev += 1; up += 2
+                sc.add('up', up)
+                sc.add('level', self.lv(t, ev, t, -12))
+                sc.add('iter')
+            for i in range(5):                                    # 10 s of silence: the alarm ends
+                t += 2; up += 2
+                sc.add('up', up)
+                sc.add('level', self.lv(t, ev, t - 2 * (i + 1)))
+                sc.add('iter')
+        out = self.compare(sc, 'long alarm', env={'EVENT_COOLDOWN_SECONDS': '0'})
+        self.assertEqual(out[0].count('[publish] [alarm/state] [ON] [1]'), 2)
+        self.assertEqual(out[0].count('[publish] [alarm/state] [OFF] [1]'), 2)
+        self.assertEqual(out[0].count('Alarm sound pattern detected'), 2)
+        # the end moved with each loud turn: still on 4 s after the last one, off at 6 s (hold 5 s)
+        blocks = out[0].split('---\n')
+        first_off = next(i for i, b in enumerate(blocks) if '[alarm/state] [OFF]' in b)
+        self.assertEqual(first_off, 1 + 10 + 2)
 
     def test_disabled_publishes_off_and_waits_five_minutes(self):
         sc = SoundScenario(self.d)

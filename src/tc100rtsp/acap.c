@@ -6,7 +6,7 @@
  * whose period is a fixed 512 bytes: forcing one gave I/O errors with arecord -F/-B), prepare, start, then
  * READI_FRAMES on a non-blocking descriptor that select() watches. An overrun (-EPIPE) is prepared and started again.
  * Closing the descriptor stops the capture (the driver's 300 ms delayed start is cancelled there, patch 0007).
- * RTSP_ALSA_DIRECT=1 turns it on (tc100_rtsp falls back to arecord when the device does not open).
+ * On unless RTSP_ALSA_DIRECT=0 (then arecord); tc100_rtsp also falls back to arecord when the device does not open.
  */
 #include <errno.h>
 #include <fcntl.h>
