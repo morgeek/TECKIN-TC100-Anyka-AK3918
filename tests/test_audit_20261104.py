@@ -96,7 +96,8 @@ class RtspInterleavedFrame(unittest.TestCase):
     def test_buffer_ended_after_a_consumed_frame(self):
         src = text('src/tc100rtsp/tc100_rtsp.c')
         body = src[src.index('static void cli_read(struct cli *c)'):src.index('/* ---- motion detection')]
-        frame = body[body.index("== '$'"):body.index('continue;')]
+        start = body.index('if (c->blen < len) return;', body.index("== '$'"))   # a whole frame (AU-26 f: a larger one is skipped above)
+        frame = body[start:body.index('continue;', start)]
         self.assertIn('c->buf[c->blen] = 0;', frame)
         self.assertIn('if (used > c->blen) { cli_end(c, "malformed request"); return; }', body)
 

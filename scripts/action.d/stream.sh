@@ -203,7 +203,7 @@
           1 smartquality "$smartq1" \
           1 smartstatic  "$smartstatic1" \
           1 maxkbps      "$maxkbps1" \
-          1 targetkbps   "$targetkbps1"
+          1 targetkbps   "$targetkbps1" || config_write_failed
 
       if ui_finalize_stream_apply "rtsp-preset:${preset}"; then
         if ! wants_json_response; then echo "RTSP preset applied: $preset (fps max 25)<br/>"; fi
@@ -276,7 +276,7 @@
           1 smartquality "$smartq1" \
           1 smartstatic  "$smartstatic1" \
           1 maxkbps      "$maxkbps1" \
-          1 targetkbps   "$targetkbps1"
+          1 targetkbps   "$targetkbps1" || config_write_failed
 
       rewrite_config /mnt/config/boot.conf RTSP_SUBSTREAM "$rtsp_substream"
       rewrite_config /mnt/config/boot.conf RTSP_AUDIO "$rtsp_audio"
@@ -325,7 +325,7 @@
           1 smartquality "$smartq1" \
           1 smartstatic  "$smartstatic1" \
           1 maxkbps      "$maxkbps1" \
-          1 targetkbps   "$targetkbps1"
+          1 targetkbps   "$targetkbps1" || config_write_failed
 
       # RTSP_AUDIO controls publication of the audio tracks. Keep the configured
       # codec values: codec=0 prevents rtsp-h26x startup on the AK3918 firmware.

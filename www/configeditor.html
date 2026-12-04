@@ -82,6 +82,7 @@
   // registered once and only warns while the editor is still on screen.
   window.__cfgEditorDirty = false;
   var lastFile = '';
+  var lastRev = '';
   var loadSeq = 0;
   var T = function (s) { return window.tc100T ? window.tc100T(s) : s; };
 
@@ -153,6 +154,8 @@
         area.disabled = false;
         saveBtn.disabled = false;
         lastFile = file;
+        // AU-18: sent back with the save, which is refused when the file changed in the meantime (MQTT, another page)
+        lastRev = typeof d.rev === 'string' ? d.rev : '';
         setStatus(d.source === 'dist' ? 'Showing .dist template (no active config found)' : '', false);
       })
       .catch(function (e) {
@@ -172,7 +175,8 @@
     withToken(function (tok) {
       var headers = { 'Content-Type': 'text/plain; charset=utf-8' };
       if (tok) headers['X-CSRF-Token'] = tok;
-      return fetch('cgi-bin/configeditor.cgi?cmd=save&file=' + encodeURIComponent(file), {
+      return fetch('cgi-bin/configeditor.cgi?cmd=save&file=' + encodeURIComponent(file) +
+          (lastRev ? '&rev=' + encodeURIComponent(lastRev) : ''), {
         method: 'POST',
         headers: headers,
         body: area.value,
@@ -187,6 +191,11 @@
       try { d = parseCgiJson(o.text); } catch (e) { /* not JSON */ }
       if (!d) { setStatus(o.ok ? 'Unexpected response' : 'Save failed (HTTP ' + o.status + ')', true); return; }
       if (d.ok) window.__cfgEditorDirty = false;
+      if (d.ok && typeof d.rev === 'string') lastRev = d.rev;	// the next save compares with what was just written
+      if (d.code === 'stale') {
+        setStatus(T('The file changed since it was loaded (another page or MQTT). Copy your changes, press Reload, then edit again.'), true);
+        return;
+      }
       setStatus(d.ok ? (d.message === 'Unchanged' ? 'Unchanged' : 'Saved successfully.') : ('Save failed: ' + (d.error || 'unknown')), !d.ok);
     })
     .catch(function (e) { setStatus('Save error: ' + e, true); })

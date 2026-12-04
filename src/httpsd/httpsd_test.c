@@ -281,6 +281,44 @@ static void test_forwarded_spellings_stripped(void)
 	assert(httpsd_cgi_name_eq("X-Forwarded-Fox", 15, "X_FORWARDED_FOR") == 0);
 }
 
+/* AU-19 (b): body deadline proportional to Content-Length; AU-24: the smaller txbuf still holds what it held */
+static void test_body_deadline_and_buffers(void)
+{
+	const uint64_t t0 = 1000;
+	const size_t mb12 = 12U * 1024U * 1024U;
+	static char big[HTTPSD_MAX_HDR], out[HTTPSD_TXBUF];
+	struct httpsd_req r;
+	size_t n;
+	int rw;
+
+	/* small body: the 10 s grace */
+	assert(httpsd_body_budget_ms(0) == HTTPSD_BODY_MS);
+	assert(httpsd_body_timeout(100, t0, t0 + HTTPSD_BODY_MS) == 0);
+	assert(httpsd_body_timeout(100, t0, t0 + HTTPSD_BODY_MS + 4) == 1);
+	/* proportional: 1 s more per 32 KiB */
+	assert(httpsd_body_budget_ms(32768) == HTTPSD_BODY_MS + 1000);
+	assert(httpsd_body_budget_ms(65536) == HTTPSD_BODY_MS + 2000);
+	/* a 12 MiB firmware package (update.cgi MAX_BYTES): 394 s, never cut at 200 KB/s (63 s) nor at 40 KB/s (315 s) */
+	assert(mb12 == HTTPSD_MAX_BODY);
+	assert(httpsd_body_budget_ms(mb12) == 394000ULL);
+	assert(httpsd_body_timeout(mb12, t0, t0 + (uint64_t)mb12 * 1000ULL / 200000ULL) == 0);
+	assert(httpsd_body_timeout(mb12, t0, t0 + (uint64_t)mb12 * 1000ULL / 40000ULL) == 0);
+	assert(httpsd_body_timeout(mb12, t0, t0 + 394001ULL) == 1);
+	/* capped at HTTPSD_MAX_BODY (the parser refuses more with 413 anyway) */
+	assert(httpsd_body_budget_ms((size_t)HTTPSD_MAX_BODY * 4U) == 394000ULL);
+	/* clock values near the start of CLOCK_MONOTONIC */
+	assert(httpsd_body_timeout(10, 0, 0) == 0);
+
+	/* the largest request header ibuf can hold (HTTPSD_MAX_HDR) still fits txbuf once rewritten */
+	n = (size_t)snprintf(big, sizeof big, "POST /cgi-bin/x.cgi HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\nX-Pad: ");
+	memset(big + n, 'p', sizeof big - n - 4);
+	memcpy(big + sizeof big - 4, "\r\n\r\n", 4);
+	assert(httpsd_parse_req(big, sizeof big, &r) == (int)sizeof big && r.has_cl && r.content_length == 5);
+	rw = httpsd_rewrite_req(big, sizeof big, "255.255.255.255", out, sizeof out);
+	assert(rw > (int)sizeof big - 4 && rw <= (int)sizeof out);
+	assert(memcmp(out + rw - 4, "\r\n\r\n", 4) == 0);
+}
+
 int main(void)
 {
 	test_req_parsing_and_smuggling();
@@ -291,6 +329,7 @@ int main(void)
 	test_header_deadline_and_share();
 	test_full_table_reclaim();
 	test_forwarded_spellings_stripped();
+	test_body_deadline_and_buffers();
 	printf("httpsd_test: all checks passed\n");
 	return 0;
 }
