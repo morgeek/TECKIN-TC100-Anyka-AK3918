@@ -56,6 +56,21 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### WEB-1204 Multi-View in English, labelled fields, streams on a click, `fr.js` pruned (`[web-1204]`, AU-47, branch `main`) — `to test` (a browser; no flash write)
+- **What:** `www/multiview.html` is written in English (the French comes from `www/i18n/fr.js`); its 8 address/name
+  fields, the 3 fields of *Push to Remote Camera* (`backup.html`) and `lat_host` (`diagnostics.html`) have an
+  `aria-label`; Multi-View starts no live stream when it opens (*Start all videos* button, or *Smooth video* per tile);
+  195 entries of `fr.js` that nothing used are removed (`src/webui/i18n-strings.py --unused`). Off switch: none (web
+  pages only; revert the commit).
+- **Test:** install the web pages (SD or update package), then in a browser, once with the page language EN and once
+  FR (FR/EN button at the top): open Multi-View, Configure the cameras (one or two other cameras), Save; Start all
+  videos; Stop one tile; open Backup and Diagnostics → Latency. In FR also walk through Settings, Status, Logs and
+  Backup and look for English left on screen (a removed entry that was still in use).
+- **Pass:** EN shows no French on Multi-View and FR no English (titles, buttons, tags "En attente"/"Connectée",
+  placeholders, the error alerts); opening Multi-View shows still pictures only, the streams start on the click;
+  a screen reader (or the browser's accessibility tree) names every field; no English text appeared in FR on the
+  other pages.
+
 ### CGI-1203 Shell CGI fixes of the audit of 2026-12-03 (`[cgi-1203]`, branch `main`) — `to test` (one camera, web page + ssh; no flash write)
 - **What:**
   - `update.cgi`: without an SD card, an upload that stopped the services for room (`/tmp/update66.stopped`) and is
