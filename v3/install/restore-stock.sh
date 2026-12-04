@@ -10,6 +10,10 @@
 # so boot_normal starts the stock firmware), and the 3.0 card still starts the trial mode.
 # The copy must be this camera's: its U-Boot and mac areas (never written by 3.0) must equal the flash.
 # --check: only the checks of the copy (size, md5, this camera), nothing written; prints "ok ..." and exits 0.
+# The writes hold the flash-write lock /tmp/update66.running (v3/install/flash-lock.sh, AU-06): the web restart and
+# shutdown, the reset button, the scheduled reboot, a web update and an SD install refuse until the run ends. The same
+# services as the web update are stopped first; crond and the reset button come back at the end (the camera still runs
+# the 3.0 card: the button can restart it), the other services with the restart.
 CHECK=; [ "$1" = --check ] && { CHECK=1; shift; }
 F=${1:-/mnt/sd/tc100-3/backup/flash-stock.bin}
 FLASHW=/mnt/v3/linux66-sd/flashw
@@ -29,6 +33,39 @@ for p in boot:0:57 mac:569:1; do	# name:first 4 KiB sector:sectors
 		fail "the $n area of $F is not this camera's: it is the copy of another camera"
 done
 [ -n "$CHECK" ] && { echo "ok: tc100-3/backup/flash-stock.bin, md5 $sum, U-Boot and mac of this camera"; exit 0; }
+. "${RESTORE_STOCK_LIB:-/mnt/v3/install}/flash-lock.sh"
+flash_lock_take || fail "another flash write is under way (web update or SD install): nothing written"
+GUARDS_OFF=; CROND_WAS=; BUTTON_WAS=
+# every exit (a failure, INT / TERM, the end) puts crond and the reset button back if they ran, best effort, then
+# releases the lock
+restore_guards() {
+	if [ -n "$GUARDS_OFF" ]; then
+		[ -n "$CROND_WAS" ] && crond -c /mnt/config/cron/crontabs </dev/null >/dev/null 2>&1
+		[ -n "$BUTTON_WAS" ] && sh /mnt/controlscripts/button-actions start >/dev/null 2>&1
+	fi
+	flash_lock_release
+}
+trap restore_guards EXIT
+trap 'exit 1' INT TERM HUP
+# the same list as update66.sh and install66.sh: what restarts services (housekeeper; net-guard, one of its jobs, may
+# reboot) and what reads the card or the flash heavily. halt, not stop, for the services whose stop is a setting.
+sh /mnt/scripts/housekeeper.sh stop >/dev/null 2>&1
+for p in $(ps 2>/dev/null | awk '/web-guard\.sh run/ && !/awk/ { print $1 }'); do kill "$p" 2>/dev/null; done
+for s in recording motion-detection auto-night-detection; do sh /mnt/controlscripts/$s halt >/dev/null 2>&1; done
+for s in rtsp-h26x mqtt-bridge onvif; do sh /mnt/controlscripts/$s stop >/dev/null 2>&1; done
+killall tc100_rtsp tc100-onvifd 2>/dev/null
+# the scheduled-reboot entry of crond and the reset button (hold 8 s = reboot) would restart the camera in the middle of
+# a flash write
+CROND_WAS=$(pidof crond)
+# the reset button is put back only if it ran (the user can turn it off: no config/autostart entry)
+BUTTON_WAS=$(sh /mnt/controlscripts/button-actions status 2>/dev/null)
+[ -n "$BUTTON_WAS" ] || BUTTON_WAS=$(ps 2>/dev/null | awk '/button-watch\.sh/ && !/awk/ { print $1 }')
+GUARDS_OFF=1
+killall crond 2>/dev/null
+sh /mnt/controlscripts/button-actions stop >/dev/null 2>&1
+for p in $(ps 2>/dev/null | awk '/button-watch\.sh/ && !/awk/ { print $1 }'); do kill "$p" 2>/dev/null; done
+sleep 2; sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
+for p in $(pidof watchdog); do echo -1000 > /proc/$p/oom_score_adj 2>/dev/null; done
 mkdir -p "$W"
 cut_part() { dd if="$F" of="$W/$1.bin" bs=4096 skip=$(( $2 / 4096 )) count=$(( $3 / 4096 )) 2>/dev/null; }
 cut_part kernel 0x39000 0x200000
@@ -39,6 +76,7 @@ dd if=/dev/zero bs=4096 count=9 2>/dev/null | tr '\000' '\377' > "$W/blank.bin"
 [ "$(wc -c < "$W/blank.bin")" -eq 36864 ] || fail "could not make the blank slot image"
 echo "Writing the stock firmware back (about 10 minutes). Do not unplug the camera."
 for p in kernel stack vendor initrd; do
+	flash_lock_touch
 	FLASHW_ALLOW="kernel initrd stack vendor" sh $FLASHW -m "$(md5sum < "$W/$p.bin" | cut -d' ' -f1)" "$p" "$W/$p.bin" || fail "writing $p failed (the 3.0 card still starts the camera)"
 done
 for p in cfga cfgb; do sh $FLASHW "$p" "$W/blank.bin" || echo "restore-stock: $p not erased (harmless)"; done
