@@ -35,12 +35,13 @@ done
 [ -n "$CHECK" ] && { echo "ok: tc100-3/backup/flash-stock.bin, md5 $sum, U-Boot and mac of this camera"; exit 0; }
 . "${RESTORE_STOCK_LIB:-/mnt/v3/install}/flash-lock.sh"
 flash_lock_take || fail "another flash write is under way (web update or SD install): nothing written"
-GUARDS_OFF=; CROND_WAS=
-# every exit (a failure, INT / TERM, the end) puts crond and the reset button back, best effort, then releases the lock
+GUARDS_OFF=; CROND_WAS=; BUTTON_WAS=
+# every exit (a failure, INT / TERM, the end) puts crond and the reset button back if they ran, best effort, then
+# releases the lock
 restore_guards() {
 	if [ -n "$GUARDS_OFF" ]; then
 		[ -n "$CROND_WAS" ] && crond -c /mnt/config/cron/crontabs </dev/null >/dev/null 2>&1
-		sh /mnt/controlscripts/button-actions start >/dev/null 2>&1
+		[ -n "$BUTTON_WAS" ] && sh /mnt/controlscripts/button-actions start >/dev/null 2>&1
 	fi
 	flash_lock_release
 }
@@ -56,6 +57,9 @@ killall tc100_rtsp tc100-onvifd 2>/dev/null
 # the scheduled-reboot entry of crond and the reset button (hold 8 s = reboot) would restart the camera in the middle of
 # a flash write
 CROND_WAS=$(pidof crond)
+# the reset button is put back only if it ran (the user can turn it off: no config/autostart entry)
+BUTTON_WAS=$(sh /mnt/controlscripts/button-actions status 2>/dev/null)
+[ -n "$BUTTON_WAS" ] || BUTTON_WAS=$(ps 2>/dev/null | awk '/button-watch\.sh/ && !/awk/ { print $1 }')
 GUARDS_OFF=1
 killall crond 2>/dev/null
 sh /mnt/controlscripts/button-actions stop >/dev/null 2>&1

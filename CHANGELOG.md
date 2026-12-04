@@ -35,9 +35,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **SD install and restore to stock protected like the web update (AU-06):** `install66.sh` and `restore-stock.sh`
   hold the flash-write lock `/tmp/update66.running` (`v3/install/flash-lock.sh`, released on every exit), so the web
   restart and shutdown, the reset button, the scheduled reboot and a web update refuse while they write; both stop
-  the same services as `update66.sh` first (housekeeper and `web-guard` included). **SD format (AU-11):**
-  `sd-format.sh` refuses a card holding `tc100-3/backup/` or `flash-stock.bin` (the way back to stock) and a card
-  that is not mounted. Test-queue `INSTALL-LOCK`; `tests/test_install_lock.py`.
+  the same services as `update66.sh` first (housekeeper and `web-guard` included), and restart the reset button
+  only if it ran. **SD format (AU-11):** `sd-format.sh` refuses a card holding the stock-firmware backup
+  (`tc100-3/backup/flash-stock.bin`, `env-stock.bin`, a `flash-stock.bin`), also when the card is not mounted (a
+  read-only check mount under `/tmp`, always removed); update backups alone and cards that do not mount (new,
+  corrupt, foreign file system) are formatted. Test-queue `INSTALL-LOCK`; `tests/test_install_lock.py`.
 
 ## [3.2.3-rc2] - 2026-11-30
 
