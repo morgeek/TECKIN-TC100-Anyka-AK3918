@@ -105,7 +105,7 @@
           1 smartquality "$smartq1" \
           1 smartstatic  "$smartstatic1" \
           1 maxkbps      "$maxkbps1" \
-          1 targetkbps   "$targetkbps1"
+          1 targetkbps   "$targetkbps1" || config_write_failed
 
       # RTSP_AUDIO controls publication of the audio tracks. Keep the configured
       # codec values: codec=0 prevents rtsp-h26x startup on the AK3918 firmware.
