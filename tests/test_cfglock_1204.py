@@ -290,7 +290,7 @@ class Wiring(unittest.TestCase):
         cf = text("scripts/common_functions.sh")
         rc = cf[cf.index("rewrite_config(){"):cf.index("install_config()")]
         self.assertLess(rc.index('cfg_lock "$cfg_path"'), rc.index('grep -q "^[[:space:]]*${cfg_key}='))
-        self.assertLess(rc.index('cfg_unlock "$cfg_path"'), rc.index("  sync\n"))
+        self.assertLess(rc.index('cfg_unlock "$cfg_path"'), rc.index('[ "${CFG_NO_SYNC:-0}" = 1 ] || sync'))
         self.assertIn("/mnt/scripts/cfg-lock.sh", cf[:cf.index("rewrite_config(){")])
         pm = text("scripts/presence-mode.sh")
         ps = pm[pm.index("presence_configure()"):pm.index("presence_apply()")]
@@ -301,6 +301,104 @@ class Wiring(unittest.TestCase):
         sv = ce[ce.index("  save)"):]
         self.assertLess(sv.index('cfg_unlock "$_path"'), sv.index("sh /mnt/scripts/presence-mode.sh current"))
         self.assertIn("cfg_unlock_all", text("scripts/mqtt-bridge.sh"))
+
+    def test_every_rwconf_write_of_the_actions_is_checked(self):
+        """a busy (or failed) rwconf write ends the web action with an error, never a silent success"""
+        for f in sorted((ROOT / "scripts/action.d").glob("*.sh")):
+            lines = f.read_text(encoding="utf-8").split("\n")
+            for i, line in enumerate(lines):
+                if "/mnt/bin/rwconf" not in line or " w " not in line + " " or line.lstrip().startswith("#"):
+                    continue
+                if " r " in line:
+                    continue
+                j = i
+                while lines[j].rstrip().endswith("\\"):
+                    j += 1
+                with self.subTest(file=f.name, line=i + 1):
+                    self.assertTrue("if ! /mnt/bin/rwconf" in line or lines[j].rstrip().endswith("|| config_write_failed"),
+                                    lines[i])
+
+
+class RefusedWrites(Base):
+    """AU-18 follow-up: a refused write reaches the user (web action error, MQTT "failed"); presence keeps the lock short"""
+
+    def test_action_answers_an_error_and_stops(self):
+        a = text("www/cgi-bin/action.cgi")
+        fn = a[a.index("  config_write_failed() {"):]
+        fn = fn[:fn.index("\n  }\n") + 5]
+        f = self.t / "boot.conf"
+        f.write_text("A=1\n")
+        lib = self.t / "act.sh"
+        lib.write_text("wants_json_response() { true; }\n"
+                       "json_body_err() { printf '{\"ok\":false,\"code\":\"%s\",\"error\":\"%s\"}\\n' \"$1\" \"$2\"; }\n"
+                       + fn + "CFG_REFUSED_HOOK=config_write_failed\n")
+        self.hold("boot.conf", os.getpid())
+        cf = ROOT / "scripts/common_functions.sh"
+        r = self.ash('. %s; . %s; rewrite_config %s A 2; echo AFTER-REWRITE' % (cf, lib, f), CFG_LOCK_WAIT="0")
+        self.assertIn('"code":"CONFIG_WRITE_FAILED"', r.stdout)
+        self.assertNotIn("AFTER-REWRITE", r.stdout)
+        self.assertEqual(f.read_text(), "A=1\n")
+        # a busy rwconf: the same answer, nothing after it runs (no restart scheduled)
+        r = self.ash('. %s; . %s; false || config_write_failed; echo RESTART' % (cf, lib))
+        self.assertIn('"code":"CONFIG_WRITE_FAILED"', r.stdout)
+        self.assertNotIn("RESTART", r.stdout)
+
+    def test_mqtt_not_applied_when_a_write_was_refused(self):
+        m = text("scripts/mqtt-bridge.sh")
+        fn = m[m.index("publish_command_result()\n{"):]
+        fn = fn[:fn.index("\n}\n") + 3]
+        log = self.t / "pub.log"
+        lib = self.t / "pub.sh"
+        lib.write_text("_get_now_ts() { _gts_now=1; }\njson_escape() { JSON_ESCAPE_VAL=$1; }\n"
+                       "mqtt_publish_topic_suffix() { printf '%%s %%s\\n' \"$1\" \"$2\" >> %s; }\n%s" % (log, fn))
+        r = self.ash('. %s; command_rc=0; CFG_WRITE_REFUSED=1; publish_command_result flip applied "Applied flip=on." 1 '
+                     'mqtt command; echo "rc=$command_rc"' % lib)
+        self.assertIn("rc=1", r.stdout)
+        res = json.loads(log.read_text().split("\n")[0].split(" ", 1)[1])
+        self.assertEqual((res["status"], res["ok"]), ("failed", 0))
+        log.unlink()
+        self.ash('. %s; CFG_WRITE_REFUSED=; publish_command_result flip applied "Applied flip=on." 1 mqtt command' % lib)
+        res = json.loads(log.read_text().split("\n")[0].split(" ", 1)[1])
+        self.assertEqual((res["status"], res["ok"]), ("applied", 1))
+        self.assertIn("CFG_WRITE_REFUSED=\t", m[m.index("handle_command_payload()"):])
+        self.assertIn('imageflip "$_fm_new" || CFG_WRITE_REFUSED=1', m)
+
+    def test_presence_save_keeps_the_lock_short_and_loses_nothing(self):
+        conf = self.t / "presence.conf"
+        conf.write_text(text("config/presence.conf.dist") + "OTHER=old\n")
+        boot, rtsp = self.t / "boot.conf", self.t / "rtspserver.conf"
+        boot.write_text("PRIVACY_SCREEN=0\nREC_LOCAL=0\n")
+        rtsp.write_text("mdenabled=0\n")
+        log = self.t / "sync.log"
+        wrap = self.t / "presence-run.sh"
+        # each inner rewrite takes 0.4 s (secret_file_attrs), so the save holds the presence.conf lock for ~2 s; a
+        # sync while that lock is held is logged
+        wrap.write_text('. %s\nsecret_file_attrs() { sleep 0.4; }\n'
+                        'sync() { _cfg_lock_self; _sp=; read -r _sp < "$CFG_LOCK_DIR/cfglock.presence.conf/pid" 2>/dev/null; '
+                        '[ "$_sp" = "$CFG_LOCK_PID" ] && echo UNDER-LOCK >> %s; :; }\n'
+                        'set -- configure away 1 0 0 0\n. %s\n' % (ROOT / "scripts/common_functions.sh", log,
+                                                                  ROOT / "scripts/presence-mode.sh"))
+        env = dict(self.env, PRESENCE_CONFIG=str(conf), PRESENCE_DEFAULTS=str(self.t / "none.dist"),
+                   PRESENCE_LOCK=str(self.t / "presence.lock"), PRESENCE_BOOT_CONFIG=str(boot),
+                   PRESENCE_RTSP_CONFIG=str(rtsp))
+        p = subprocess.Popen([ASH, "ash", str(wrap)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True)
+        time.sleep(0.6)
+        self.assertTrue((self.locks / "cfglock.presence.conf").exists(), "the save holds the lock")
+        # another writer (MQTT) waits for it, then writes: neither change is lost and no lock is robbed
+        r = self.ash('. %s; rewrite_config %s OTHER new' % (ROOT / "scripts/common_functions.sh", conf),
+                     CFG_LOCK_WAIT="5")
+        out, err = p.communicate(timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("taken over", r.stderr + err)
+        self.assertIn('"saved":true', out, err)
+        body = conf.read_text()
+        self.assertIn("OTHER=new", body)
+        self.assertIn("PRESENCE_AWAY_CONFIGURED=1", body)
+        self.assertIn("PRESENCE_AWAY_MOTION=0", body)
+        self.assertIn("PRESENCE_AWAY_PRIVACY=1", body)
+        self.assertFalse(log.exists(), "no sync while the presence.conf lock is held")
+        self.assertEqual(list(self.locks.iterdir()), [])
 
 
 if __name__ == "__main__":

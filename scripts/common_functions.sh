@@ -150,10 +150,14 @@ rewrite_config(){
 
   # AU-18: the read-modify-write below holds the file's lock (scripts/cfg-lock.sh) so that a writer at the same moment
   # (the web page, MQTT, rwconf, the editor) cannot lose this change or have its own lost; busy after the bounded wait =
-  # nothing written, status 1. Released before the sync. Without the helper (a partial copy) the write goes on as before.
+  # nothing written, status 1, CFG_WRITE_REFUSED=1, and CFG_REFUSED_HOOK (action.cgi: answers the error and ends the
+  # request) is called. Released before the sync. Without the helper (a partial copy) the write goes on as before.
   _rc_lk=0
   if command -v cfg_lock >/dev/null 2>&1; then
-    cfg_lock "$cfg_path" || return 1
+    if ! cfg_lock "$cfg_path"; then
+      [ -n "${CFG_REFUSED_HOOK:-}" ] && "$CFG_REFUSED_HOOK" "$cfg_path"
+      return 1
+    fi
     _rc_lk=1
   fi
   if grep -q "^[[:space:]]*${cfg_key}=" "$cfg_path"; then
@@ -175,8 +179,9 @@ rewrite_config(){
     printf '%s=%s\n' "$cfg_key" "$new_value" >> "$cfg_path"
   fi
   [ "$_rc_lk" = 1 ] && cfg_unlock "$cfg_path"
-  # Flush FAT metadata promptly; config writes are rare so this is cheap.
-  sync
+  # Flush FAT metadata promptly; config writes are rare so this is cheap. Not while the caller holds a settings lock
+  # itself (CFG_NO_SYNC=1, presence-mode.sh: a sync can take seconds with a recording on the card); it syncs after.
+  [ "${CFG_NO_SYNC:-0}" = 1 ] || sync
 }
 
 install_config()

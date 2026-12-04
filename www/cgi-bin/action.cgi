@@ -1235,6 +1235,19 @@ if [ -n "$F_cmd" ]; then
     rm -f "$_az_tmp" "$_az_body" "$_az_cache_tmp"
     exit 0
   fi
+  # AU-18: a settings write that is refused (the file stayed locked by another writer for the 5 s wait of
+  # scripts/cfg-lock.sh, or rwconf could not write) ends the request with an error, before anything restarts: the
+  # same answer as conf_video / conf_audioin. rewrite_config calls it through CFG_REFUSED_HOOK; the rwconf writes of
+  # action.d say "|| config_write_failed". What was written before the refusal stays written.
+  config_write_failed() {
+    if wants_json_response; then
+      json_body_err "CONFIG_WRITE_FAILED" "Settings could not be written (busy or SD card error); nothing restarted, retry."
+    else
+      echo "Settings write failed (busy or SD card error); nothing restarted, retry.<br/>"
+    fi
+    exit 0
+  }
+  CFG_REFUSED_HOOK=config_write_failed
   # Each command lives in scripts/action.d/<group>.sh: only that file is
   # parsed (the whole list took ~0.3 s per request on the camera).
   case "$F_cmd" in

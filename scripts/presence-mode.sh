@@ -138,6 +138,7 @@ presence_current()
   fi
   if [ "$_pr_mismatch" = 1 ]; then
     if command -v rewrite_config >/dev/null 2>&1 && [ -f "$PRESENCE_CONFIG" ]; then
+      # || true on purpose: only the stored label; this read answers "custom" anyway and the next read writes it again
       rewrite_config "$PRESENCE_CONFIG" PRESENCE_MODE custom >/dev/null 2>&1 || true
     fi
     _pr_mode=custom
@@ -211,13 +212,17 @@ presence_configure()
   if ! cp "$PRESENCE_CONFIG" "$_pr_tmp"; then
     [ "$_pr_cl" = 1 ] && cfg_unlock "$PRESENCE_CONFIG"; presence_unlock; presence_fail save_failed; return 1
   fi
+  # no sync inside the five rewrites (CFG_NO_SYNC): the lock is held for milliseconds, one sync after the release
+  CFG_NO_SYNC=1
   rewrite_config "$_pr_tmp" "PRESENCE_${_pr_prefix}_PRIVACY" "$_pr_privacy" &&
   rewrite_config "$_pr_tmp" "PRESENCE_${_pr_prefix}_MOTION" "$_pr_motion" &&
   rewrite_config "$_pr_tmp" "PRESENCE_${_pr_prefix}_RECORDING" "$_pr_recording" &&
   rewrite_config "$_pr_tmp" "PRESENCE_${_pr_prefix}_NOTIFICATIONS" "$_pr_notifications" &&
   rewrite_config "$_pr_tmp" "PRESENCE_${_pr_prefix}_CONFIGURED" 1 || {
+    CFG_NO_SYNC=0
     rm -f "$_pr_tmp"; [ "$_pr_cl" = 1 ] && cfg_unlock "$PRESENCE_CONFIG"; presence_unlock; presence_fail save_failed; return 1;
   }
+  CFG_NO_SYNC=0
   mv -f "$_pr_tmp" "$PRESENCE_CONFIG" || {
     rm -f "$_pr_tmp"; [ "$_pr_cl" = 1 ] && cfg_unlock "$PRESENCE_CONFIG"; presence_unlock; presence_fail save_failed; return 1;
   }

@@ -22,8 +22,8 @@
  * Not kept: a NUL byte inside the file ends its line (the original keeps it inside the string).
  * Added (AU-18): a write holds the settings file lock of scripts/cfg-lock.sh from the read to the rename, the same
  * directory $CFG_LOCK_DIR/cfglock.<basename> (default /tmp) and the same rules (pid + uptime ts inside, taken over when
- * the pid is gone, when older than CFG_LOCK_MAX_S = 20 s or still without pid at the end of the wait; wait at most
- * CFG_LOCK_WAIT = 5 s): a write from a web page cannot lose, or be lost by, a write of MQTT or the editor at the same
+ * the pid is gone or still without pid at the end of the wait, a live pid only when older than CFG_LOCK_MAX_S = 120 s;
+ * wait at most CFG_LOCK_WAIT = 5 s): a write from a web page cannot lose, or be lost by, a write of MQTT or the editor at the same
  * moment. Still busy after the wait: status 1, nothing written. A read takes no lock (the writers rename whole files).
  * Built against musl (src/musl.mk) like the other 3.0 programs. */
 #include <stdio.h>
@@ -245,7 +245,7 @@ static int lock_stale(int end, long *pid)
 	if (kill((pid_t)*pid, 0) && errno == ESRCH) return 1;
 	t = lock_file_num(lockdir, "ts");
 	if (t < 0) return 0;
-	return uptime_s() - t > env_num("CFG_LOCK_MAX_S", 20);
+	return uptime_s() - t > env_num("CFG_LOCK_MAX_S", 120);
 }
 
 static void rm_lockdir(const char *d)
