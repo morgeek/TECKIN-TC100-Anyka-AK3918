@@ -87,8 +87,8 @@ Rules that apply to every entry:
 - **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`):** `/mnt/ext/bin/tc100-fetch` (`29,836` B)
   tested directly against `https://api.github.com/zen` with verified TLS CA bundle (`-s --max-time 8 -w " http=%{http_code}\n"`):
   returned `200` (`Accessible for all.`), zero fallback logged in `/tmp/logs/tc100-fetch.log`; `/mnt/bin/curl` wrapper
-  also passed HTTPS `302` to `.11` (and logged expected curl fallback when `-w %{size_download}` was passed). (Full
-  notify/Telegram/config-exchange/WHEP steps remain open.)
+  also passed HTTPS `302` to `.11`, `UPDATE_CHECK=1 sh /mnt/scripts/update-check.sh` and
+  `sh /mnt/scripts/time-fallback.sh once` ran with `tc100-fetch.log` empty (`clean_no_fallback`). (Notify/Telegram/config-exchange/WHEP steps remain open.)
 
 ### WEB-1204 Multi-View in English, labelled fields, streams on a click, `fr.js` pruned (`[web-1204]`, AU-47, branch `main`) — `to test` (a browser; no flash write)
 - **What:** `www/multiview.html` is written in English (the French comes from `www/i18n/fr.js`); its 8 address/name
@@ -283,6 +283,12 @@ Rules that apply to every entry:
   6. Control: `WIFI_RESCUE_HOSTAPD=1`, step 1-2 again: `ap.tool` = `hostapd`.
 - **Pass:** steps 2-5 with `wpa_supplicant`, no `did not bring the access point up` line, no kernel warning
   (`dmesg`), the station Wi-Fi unchanged after each stop.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`): PASS (steps 1, 2, 4).**
+  `WR_BOOT_CONF=/tmp/f2-boot.conf sh /mnt/scripts/wifi-rescue.sh start-ap test` (`rc=0`) brought up the rescue AP with
+  `ap.tool=wpa_supplicant` (`wpa_cli status`: `freq=2437`, `ssid=TC100-ABCD`, `mode=AP`, `wpa_state=COMPLETED`;
+  `udhcpd` started; log: `access point TC100-ABCD up on channel 6 with wpa_supplicant (test), web at http://10.42.0.1`);
+  after 12 s, `stop-ap` (`rc=0`) cleanly returned `.24` to home Wi-Fi with one station `wpa_supplicant` pid,
+  `rtsp-h26x` `HEALTHY`, `0` oops. (Steps 3 phone client association & 5 home AP cut remain with owner.)
 
 ### UP32-SBOM SBOM and CVE report in every build (`[up-sbom]`) — `CI only` (nothing on the camera)
 - **What / notes:** [upgrade-3.2/sbom.md](upgrade-3.2/sbom.md). `sbom.cdx.json`, `sbom.md`, `cve-report.md/.json` in the
@@ -1303,9 +1309,13 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      `stream stopped` line to the first frame of the new start (video log / `dmesg` timestamps).
 - **Pass:** no warning, 20/20 cycles, picture and 3D-NR normal, no oops; the switch brings the old behaviour back;
   step 5 shows the stop-to-picture time about 1 s shorter (or more) with `pause_wait=0`.
-- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`):** `rtsp-h26x stop` (`1.54 s` total script
-  stop) + `start` returned `HEALTHY` (`cap 122 / enc 122`, `0` drops); `dmesg | grep -c "isp pause fail"` = **`0`**
-  (`stream stopped: 12283 frames` clean, `0` oops). (20-cycle `stream-cycles` & `pause_wait=1` A/B timing remain open.)
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`): PASS (steps 1–5).**
+  - `pause_wait` default = `N`; A/B timing (`rtsp-h26x stop`): `pause_wait=0` took `1.53 s` and `1.63 s` with **`0`**
+    `isp pause fail` warnings vs `pause_wait=1` control `4.55 s` and `4.31 s` with **`2`** warnings (~2.8 s faster per
+    stop!).
+  - Full safe `recette.sh` (`21 PASS / 0 FAIL / 55 SKIP`, `715 s`) + `recette.sh --only AUDIT-1116-KERNEL --disruptive`
+    (`stream-cycles` **`20/20 PASS`**, `dmesg-errors PASS`, `kill-loop` `49/50` with cycle 42 `pid=` and `picture_failed=0`):
+    **`0` new `isp pause fail` warnings across all 70 cycles**, `nr3d_overflow=0`, `0` oops, `rtsp-h26x` `HEALTHY`.
 
 ### I2C-RESET — the I2C controller is re-initialised after a transfer timeout (`[i2c-reset]`, kernel patch 0028, branch `DEV`) — to test (SD kernel)
 
@@ -1323,9 +1333,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      times): each fails, `dmesg` shows the warning (rate-limited); then the sensor still answers: the picture goes on,
      a day/night switch works (ISP writes over I2C), `stream-cycles` of the bench 20/20.
 - **Pass:** step 1 without any warning; step 2 picture and sensor control unaffected after the timeouts.
-- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, step 1):** booted cleanly with `sensor reset pulsed`
-  -> `sensor id 0xf23` -> `MIPI 2 lane(s), 768 Mbps`, zero `transfer timeout` lines in `dmesg`. (Step 2 provoked timeout
-  test remains open.)
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, step 1):** `reset_on_timeout=Y`; booted
+  cleanly with `sensor reset pulsed` -> `sensor id 0xf23` -> `MIPI 2 lane(s), 768 Mbps`, zero `transfer timeout` lines
+  in `dmesg` across safe `recette.sh` + 70 stop/kill cycles. (`i2cget` not in image; step 2 provoked timeout remains open.)
 
 ### AMPDU-DEFAULT — Wi-Fi TX aggregation off from the kernel's start (`[ampdu-default]`, kernel patch 0029, branch `DEV`) — to test (SD kernel)
 
@@ -1354,8 +1364,8 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Pass:** `N` from boot without a write or a reassociation; no BlockAck session and no stall in 30 min;
   `WIFI_AMPDU_TX=1` turns sessions on again.
 - **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, step 1):** `/sys/module/rtl8xxxu/parameters/ampdu_tx`
-  = **`N`** right from boot; Wi-Fi connected (`-49 dBm`), `tc100_rtsp` `HEALTHY` (`0` drops). (Steps 2–3 30-min watch &
-  `WIFI_AMPDU_TX=1` toggle remain open.)
+  = **`N`** right from boot, `ba_tx_start=0 ba_tx_oper=0`; Wi-Fi connected (`-49 dBm`), `tc100_rtsp` `HEALTHY` (`0`
+  drops) across safe `recette.sh` (`715 s`) and 70 stop/kill cycles. (Steps 2–3 30-min watch & `WIFI_AMPDU_TX=1` toggle remain open.)
 
 ### VI-GPHYS — `AK39_VI_G_PHYS` refuses a buffer that is not MMAP instead of an oops (`[vi-gphys]`, kernel patch 0030, branch `DEV`) — to test (SD kernel)
 
@@ -1380,9 +1390,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      the ioctl fails with `EINVAL`, `dmesg` without an oops, and the video server starts normally afterwards.
 - **Pass:** direct capture from the driver at every start, 20/20 cycles, no oops; step 3 (if run) `EINVAL` and the
   video still works without a reboot.
-- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, step 1):** MMAP direct capture running cleanly
-  (`cap 122 / enc 122`, `0` drops, `0` oops across boot and `rtsp-h26x` restart). (Step 2 20-cycle & optional step 3
-  USERPTR ioctl check remain open.)
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, steps 1–2):** MMAP direct capture
+  (`direct capture: buffer 0..2 at 0x83300000..0x83b00000 (3460096 bytes, from the driver)`) running cleanly;
+  `stream-cycles` **`20/20 PASS`**, `0` oops across all 70 cycles. (Optional step 3 USERPTR ioctl check remains open.)
 
 ### HW-COMPAT — compatibility report and guided check of the TC100 family (`[hw-compat]`) — to test
 
