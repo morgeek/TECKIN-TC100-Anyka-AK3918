@@ -1,0 +1,50 @@
+From 1111111111111111111111111111111111111111 Mon Sep 17 00:00:00 2001
+From: morgeek <morgeek@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 17:55:00 +0000
+Subject: [PATCH] i2c: ak39: fix SDA delay clear mask so clock divider is not
+ clobbered
+
+Audit 2026-12-03 AU-01 (confirmed on hardware 2026-12-05: devmem 0x20150000
+returned 0x000383FF): when no sda-delay property is set in the device tree,
+ak39_i2c_clockrate() sets sda_delay = ~AK39_I2C_CLR_DELAY and ORs it into
+i2c_val, forcing TXDIV_512=1, TX_CLK_DIV=0xF (~7.3 kHz instead of ~100 kHz),
+NOSTOP=1 and NACKEN=1. Clear the SDA delay bits with &= ~AK39_I2C_CLR_DELAY
+instead.
+
+i2c_ak39.legacy_sda_mask=1 (0644) restores the old |= ~AK39_I2C_CLR_DELAY
+behaviour if needed for comparison or rollback.
+---
+diff --git a/drivers/i2c/busses/i2c-ak39.c b/drivers/i2c/busses/i2c-ak39.c
+index 9985aae..c2c3c88 100644
+--- a/drivers/i2c/busses/i2c-ak39.c
++++ b/drivers/i2c/busses/i2c-ak39.c
+@@ -514,6 +514,12 @@ static bool reset_on_timeout = true;
+ module_param(reset_on_timeout, bool, 0644);
+ MODULE_PARM_DESC(reset_on_timeout, "re-initialise the controller after a transfer timeout (default 1)");
+ 
++/* Audit 2026-12-03 AU-01: clear SDA delay bits with &= instead of |= ~mask (which clobbered TXDIV_512/CLK_DIV).
++ * i2c_ak39.legacy_sda_mask=1 (0644) restores the old |= behaviour. */
++static bool legacy_sda_mask = false;
++module_param(legacy_sda_mask, bool, 0644);
++MODULE_PARM_DESC(legacy_sda_mask, "restore legacy |= ~AK39_I2C_CLR_DELAY mask (default 0)");
++
+ static int ak39_i2c_init(struct ak39_i2c *i2c);
+ 
+ /* ak39_i2c_xfer
+@@ -647,10 +653,13 @@ static int ak39_i2c_clockrate(struct ak39_i2c *i2c, unsigned int *got)
+ 			sda_delay = AK39_I2C_CLR_DELAY;
+ 
+ 		sda_delay |= AK39_I2C_SDA_DELAY;
+-	} else
++		i2c_val |= sda_delay;
++	} else if (legacy_sda_mask) {
+ 		sda_delay = ~AK39_I2C_CLR_DELAY;
+-
+-	i2c_val |= sda_delay;
++		i2c_val |= sda_delay;
++	} else {
++		i2c_val &= ~AK39_I2C_CLR_DELAY;
++	}
+ 	writel(i2c_val, i2c->regs + AK39_I2C_CTRL_OFF);
+ 
+ 	return 0;

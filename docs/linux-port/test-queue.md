@@ -58,6 +58,14 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### DEV-3.4.0 — 3.4.0-dev1 bundle on branch `DEV` (`AU-01`, `AU-25`, `F3`, `AU-23`, `AU-49`, `AU-17`, `AU-45`) — `to test` (SD card first)
+- **`AU01-I2C-CLK` (kernel patch `0031`, branch `DEV`):** fixes `i2c_val |= ~AK39_I2C_CLR_DELAY` -> `&= ~AK39_I2C_CLR_DELAY` in `drivers/i2c/busses/i2c-ak39.c`. **Switch:** `i2c_ak39.legacy_sda_mask=1` (0644) restores the old `|=` behaviour. **Test (SD kernel):** check `devmem 0x20150000 32` (no longer `0x000383FF`, `TXDIV_512=0`), verify JX-F23 probes cleanly, image + AE/AWB work, 0 I2C timeouts in `dmesg`.
+- **`AU25-SIMD-LUMA` (`tc100_rtsp.c`, branch `DEV`):** 128-byte AWB grid step and aligned 32-bit luma reads in `qp_skip_update`. **Test:** day/night AWB converges normally; `RTSP_QP_SKIP=1` keeps 0 drops and lower CPU.
+- **`FLASH-F3-FINAL` (`v3/build-stack.sh`, `action.cgi`, `state.cgi`, branch `DEV`):** `ext/bin/curl`, `libcurl.so.4`, `libz.so.1`, `libatomic.so.1` dropped from `stack.sqfs` (~310 KB saved; kept on SD card for `FETCH_CURL=1`); RTSP DESCRIBE probes use BusyBox `nc`. **Test:** `update-check.sh`, `time-fallback.sh`, `whep.cgi`, `state.cgi` RTSP health check, `action.cgi` video change all pass without `/mnt/ext/bin/curl`.
+- **`AU23-MBEDTLS` (`v3/buildroot/external.mk`, branch `DEV`):** drops unused Mbed TLS ciphers/curves (~80-150 KB saved). **Test:** HTTPS login/live view in Safari/Firefox/Chrome, WHEP WebRTC stream, `tc100-fetch` HTTPS GET to GitHub.
+- **`AU49-HTTPS-CERT` & `AU17-HOST-GUARD` (`src/httpsd/`, branch `DEV`):** leaf cert (`CA:FALSE`, `digitalSignature`, `EKU serverAuth`, 820-day validity) and DNS-rebinding `Host` guard (`421 Misdirected Request`; switch `HTTPSD_HOST_CHECK=0` or `HTTPSD_ALLOWED_HOSTS=...`). **Test:** delete `/mnt/config/https-*.pem` on SD trial, restart `tc100-httpsd`, verify cert fields with `openssl x509 -text`, verify `curl -k -H 'Host: evil.example' https://<cam>/` returns `421` while IP/hostname/`.local` return `200`/`401`.
+- **`UPDATE_REQUIRE_SIG=1` default (`config/boot.conf.dist`, branch `DEV`):** signed updates required by default when a public key is installed.
+
 ### FETCH-01 `tc100-fetch` replaces `curl` in the scripts (`[flash-f3]`, item F3) — `to test` (SD card, both cameras)
 - **What changed:** new small client `src/fetch` (`tc100-fetch`, Mbed TLS, IPv4, no heap allocation) shipped next to `curl`.
   `/mnt/bin/curl` is now a wrapper (`v3/curl-wrapper.sh`): it runs `tc100-fetch` by default and the real curl when

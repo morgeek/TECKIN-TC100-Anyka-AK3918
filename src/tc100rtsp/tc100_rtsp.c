@@ -1612,7 +1612,7 @@ static void post_awb_sample(const unsigned char *uv, int bw)
 		hold--; last_my = -1;
 		return;
 	}
-	for (i = 0; i < W * H / 2 - 2; i += 64) {	/* U V U V: one 32-bit read (capture memory is uncached) gives both samples */
+	for (i = 0; i < W * H / 2 - 2; i += 128) {	/* AU-25: 128-byte step (8100 samples at 1080p), 32-bit read on uncached memory */
 		uint32_t w = *(const volatile uint32_t *)(uv + i);
 		int u0 = (int)(w & 255), v0 = (int)((w >> 8) & 255);
 
@@ -1626,7 +1626,7 @@ static void post_awb_sample(const unsigned char *uv, int bw)
 				gu += u0; gv += v0; ng++;
 			}
 		}
-		awb_grid_next(&uv_col, &y_off, 64, W);
+		awb_grid_next(&uv_col, &y_off, 128, W);
 	}
 	if (!n) return;
 	if (awb_grey) {
@@ -4238,10 +4238,18 @@ static void qp_skip_update(struct fe_enc *fe, const unsigned char *y, int w, int
 			if (y0 >= h) y0 = h - 1;
 			if (y1 >= h) y1 = h - 1;
 			for (cx = 0; cx < cols; cx++, idx++) {
-				int x0 = cx * 32 + 8, x1 = cx * 32 + 24;
-				if (x0 >= w) x0 = w - 1;
-				if (x1 >= w) x1 = w - 1;
-				qp_prev[idx] = (uint8_t)(((unsigned)y[y0 * w + x0] + y[y0 * w + x1] + y[y1 * w + x0] + y[y1 * w + x1]) >> 2);
+				int x0 = cx * 32 + 8;
+				if (x0 + 3 < w && ((uintptr_t)(y + y0 * w + x0) & 3) == 0 && ((uintptr_t)(y + y1 * w + x0) & 3) == 0) {
+					/* AU-25: two 32-bit aligned reads instead of four byte reads on uncached capture memory */
+					uint32_t w0 = *(const uint32_t *)(y + y0 * w + x0);
+					uint32_t w1 = *(const uint32_t *)(y + y1 * w + x0);
+					qp_prev[idx] = (uint8_t)(((w0 & 0xff) + ((w0 >> 16) & 0xff) + (w1 & 0xff) + ((w1 >> 16) & 0xff)) >> 2);
+				} else {
+					int x1 = cx * 32 + 24;
+					if (x0 >= w) x0 = w - 1;
+					if (x1 >= w) x1 = w - 1;
+					qp_prev[idx] = (uint8_t)(((unsigned)y[y0 * w + x0] + y[y0 * w + x1] + y[y1 * w + x0] + y[y1 * w + x1]) >> 2);
+				}
 				qp_hold[idx] = 0;
 			}
 		}
@@ -4254,12 +4262,19 @@ static void qp_skip_update(struct fe_enc *fe, const unsigned char *y, int w, int
 		if (y0 >= h) y0 = h - 1;
 		if (y1 >= h) y1 = h - 1;
 		for (cx = 0; cx < cols; cx++, idx++) {
-			int x0 = cx * 32 + 8, x1 = cx * 32 + 24;
+			int x0 = cx * 32 + 8;
 			uint8_t avg;
 			int d;
-			if (x0 >= w) x0 = w - 1;
-			if (x1 >= w) x1 = w - 1;
-			avg = (uint8_t)(((unsigned)y[y0 * w + x0] + y[y0 * w + x1] + y[y1 * w + x0] + y[y1 * w + x1]) >> 2);
+			if (x0 + 3 < w && ((uintptr_t)(y + y0 * w + x0) & 3) == 0 && ((uintptr_t)(y + y1 * w + x0) & 3) == 0) {
+				uint32_t w0 = *(const uint32_t *)(y + y0 * w + x0);
+				uint32_t w1 = *(const uint32_t *)(y + y1 * w + x0);
+				avg = (uint8_t)(((w0 & 0xff) + ((w0 >> 16) & 0xff) + (w1 & 0xff) + ((w1 >> 16) & 0xff)) >> 2);
+			} else {
+				int x1 = cx * 32 + 24;
+				if (x0 >= w) x0 = w - 1;
+				if (x1 >= w) x1 = w - 1;
+				avg = (uint8_t)(((unsigned)y[y0 * w + x0] + y[y0 * w + x1] + y[y1 * w + x0] + y[y1 * w + x1]) >> 2);
+			}
 			d = (int)avg - (int)qp_prev[idx]; if (d < 0) d = -d;
 			qp_prev[idx] = avg;
 			if (d > qp_skip_thr) {

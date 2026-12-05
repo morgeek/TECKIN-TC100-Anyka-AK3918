@@ -548,7 +548,7 @@ class Wiring(unittest.TestCase):
 
     def test_switch_documented_once(self):
         d = (ROOT / 'config/boot.conf.dist').read_text()
-        self.assertEqual(d.count('\nUPDATE_REQUIRE_SIG=0\n'), 1)
+        self.assertEqual(d.count('\nUPDATE_REQUIRE_SIG=1\n'), 1)
         for p in ROOT.glob('config/*.dist'):
             if p.name != 'boot.conf.dist':
                 self.assertNotIn('UPDATE_REQUIRE_SIG', p.read_text(), p.name)
