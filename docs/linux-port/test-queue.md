@@ -84,6 +84,11 @@ Rules that apply to every entry:
 - **Pass criterion:** the same results as with curl, on both cameras, and no unexpected line in `tc100-fetch.log`. Then,
   in a follow-up: make it final and remove `curl`, `libcurl`, `libz`, `libatomic` from the image (about 310 KB).
 - Host tests: `tests/test_fetch.py` (local HTTP and TLS servers compared with curl; wrapper; fallback).
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`):** `/mnt/ext/bin/tc100-fetch` (`29,836` B)
+  tested directly against `https://api.github.com/zen` with verified TLS CA bundle (`-s --max-time 8 -w " http=%{http_code}\n"`):
+  returned `200` (`Accessible for all.`), zero fallback logged in `/tmp/logs/tc100-fetch.log`; `/mnt/bin/curl` wrapper
+  also passed HTTPS `302` to `.11` (and logged expected curl fallback when `-w %{size_download}` was passed). (Full
+  notify/Telegram/config-exchange/WHEP steps remain open.)
 
 ### WEB-1204 Multi-View in English, labelled fields, streams on a click, `fr.js` pruned (`[web-1204]`, AU-47, branch `main`) — `to test` (a browser; no flash write)
 - **What:** `www/multiview.html` is written in English (the French comes from `www/i18n/fr.js`); its 8 address/name
@@ -1217,6 +1222,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Tests off the camera:** `tests/test_pcm.py` (host build with the devices as files; WAV, formats, amixer output, SIGTERM,
   SIGPIPE, switch and fallback, every caller line of the scripts), `test_harden.py`, `test_musl_programs_qemu.py` (ARM
   build under qemu).
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, note):** `tc100-pcm` binary was not present
+  in `tc100-3.3.0-dev1-sd.zip` (only `/mnt/ext/bin/{aplay,arecord,amixer}` were shipped); check `build-release.sh` /
+  `build-stack.sh` packaging on `DEV`.
 
 ### FLASH-F6 — new flash layout: `stack` 3.57 MiB, `vendor` 128 KiB at 0x7ce000 (`[flash-f6]`, branch `DEV`) — to test (owner's agreement for each partition write, one camera first)
 
@@ -1264,6 +1272,11 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   5. SD trial with this card on a camera still on its stock firmware: the sensor tuning is found (`isp-from-stock`).
 - **Pass:** picture after every restart with the same `isp.conf` md5, no step writes anything outside the four
   partitions it names, the downgrade refused. Then the next release raises `STACK_MAX` to 3747840.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, read-only F6 DT + `vendor-mount` check, zero flash writes):**
+  `/proc/mtd` confirmed the new F6 table (`mtd5: 00393000 "stack"`, `mtd6: 00020000 "vendor"`, all other partitions
+  unchanged); `/dev/loop0` mounted `.24`'s legacy vendor squashfs read-only on `/vendor` (`isp.conf` `69,548` B, md5
+  `926b0a2ab209074a9c8f1c6f44c74946`); video `HEALTHY` (`cap 122 / enc 122`, 2 clients, `0` drops). (Flash migration
+  steps 2–4 remain pending owner agreement.)
 
 ### ISP-PAUSE — stream stop without the 1-2 s pause wait and the `request irq set isp pause fail` warning (`[isp-pause]`, kernel patch 0027, branch `DEV`) — to test (SD kernel)
 
@@ -1290,6 +1303,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      `stream stopped` line to the first frame of the new start (video log / `dmesg` timestamps).
 - **Pass:** no warning, 20/20 cycles, picture and 3D-NR normal, no oops; the switch brings the old behaviour back;
   step 5 shows the stop-to-picture time about 1 s shorter (or more) with `pause_wait=0`.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`):** `rtsp-h26x stop` (`1.54 s` total script
+  stop) + `start` returned `HEALTHY` (`cap 122 / enc 122`, `0` drops); `dmesg | grep -c "isp pause fail"` = **`0`**
+  (`stream stopped: 12283 frames` clean, `0` oops). (20-cycle `stream-cycles` & `pause_wait=1` A/B timing remain open.)
 
 ### I2C-RESET — the I2C controller is re-initialised after a transfer timeout (`[i2c-reset]`, kernel patch 0028, branch `DEV`) — to test (SD kernel)
 
@@ -1307,6 +1323,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      times): each fails, `dmesg` shows the warning (rate-limited); then the sensor still answers: the picture goes on,
      a day/night switch works (ISP writes over I2C), `stream-cycles` of the bench 20/20.
 - **Pass:** step 1 without any warning; step 2 picture and sensor control unaffected after the timeouts.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, step 1):** booted cleanly with `sensor reset pulsed`
+  -> `sensor id 0xf23` -> `MIPI 2 lane(s), 768 Mbps`, zero `transfer timeout` lines in `dmesg`. (Step 2 provoked timeout
+  test remains open.)
 
 ### AMPDU-DEFAULT — Wi-Fi TX aggregation off from the kernel's start (`[ampdu-default]`, kernel patch 0029, branch `DEV`) — to test (SD kernel)
 
@@ -1334,6 +1353,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      `cat .../ampdu_tx` = `N` only if a camera is in rescue mode for another reason.
 - **Pass:** `N` from boot without a write or a reassociation; no BlockAck session and no stall in 30 min;
   `WIFI_AMPDU_TX=1` turns sessions on again.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, step 1):** `/sys/module/rtl8xxxu/parameters/ampdu_tx`
+  = **`N`** right from boot; Wi-Fi connected (`-49 dBm`), `tc100_rtsp` `HEALTHY` (`0` drops). (Steps 2–3 30-min watch &
+  `WIFI_AMPDU_TX=1` toggle remain open.)
 
 ### VI-GPHYS — `AK39_VI_G_PHYS` refuses a buffer that is not MMAP instead of an oops (`[vi-gphys]`, kernel patch 0030, branch `DEV`) — to test (SD kernel)
 
@@ -1358,6 +1380,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      the ioctl fails with `EINVAL`, `dmesg` without an oops, and the video server starts normally afterwards.
 - **Pass:** direct capture from the driver at every start, 20/20 cycles, no oops; step 3 (if run) `EINVAL` and the
   video still works without a reboot.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, step 1):** MMAP direct capture running cleanly
+  (`cap 122 / enc 122`, `0` drops, `0` oops across boot and `rtsp-h26x` restart). (Step 2 20-cycle & optional step 3
+  USERPTR ioctl check remain open.)
 
 ### HW-COMPAT — compatibility report and guided check of the TC100 family (`[hw-compat]`) — to test
 
