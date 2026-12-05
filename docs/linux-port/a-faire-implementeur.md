@@ -1,4 +1,4 @@
-# Liste de l'implémenteur — état courant au 2026-12-03 (`main` : 3.2.3-rc2 publiée en test ; `DEV` : 3.3.0-dev1)
+# Liste de l'implémenteur — état courant au 2026-12-05 (`main` : `3.3.0` unifiée, `DEV` alignée)
 
 **État 29/11 :** `main` porte 3.2.1 ainsi que les consolidations en vue d'une release unique `v3.2.2` : mode essai SD flexible + liste NOR 8 Mio étendue + rapport enrichi `sd-trial-report.txt` pour les issues #17/#18, `stock-hook.sh` raccourci sous 256 caractères (`AUDIT-1116-FLASHBOOT`), preuve T1 E6 vérifiée sur les deux caméras et câblée en opt-in (`RTSP_QP_SKIP=0`), plus les validations terrain (`recette.sh` 26 PASS / 0 FAIL, `NATIVE-02`, `SECRET-MODES`, `MQTT-ADMIN`, `PRES-01`, Push-to-Talk HTTPS). Le propriétaire a demandé de couper `v3.2.2` le 29/11 sans attendre les retours des issues #17 / #18 (support `anyka8` ajouté en `eed3095`, essai SD seulement) ni l'essai nocturne de `RTSP_QP_SKIP=1` (resté désactivé par défaut) : ces deux points restent à suivre après la release.
 
@@ -26,8 +26,9 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   desired frequency 100KHz ». **D'abord une mesure sans risque** : lire `devmem 0x20150000` et chronométrer une
   boucle d'`i2cget -y -f 0 0x40 <reg>`. Comparer avec le pilote 4.4 d'origine : si l'original fait la même chose,
   l'image actuelle a été validée ainsi. Ensuite seulement : un ET, avec un interrupteur 0644 qui remet l'ancienne
-  valeur (noyau SD, image seulement, pas de risque de brique). Effort S. Code vérifié ; la vitesse réelle du bus est à
-  mesurer.
+  valeur (noyau SD, image seulement, pas de risque de brique). Effort S. Code vérifié ; **mesure faite le 05/12 sur
+  `.11` (3.3.0-dev1) :** `devmem 0x20150000 32` retourne `0x000383FF` (`TXDIV_512=1`, `TX_CLK_DIV=0xF`, `NOSTOP=1`,
+  `NACKEN=1`), ce qui confirme le bug du OU sur le matériel réel (~7,3 kHz). Correction noyau réservée au cycle post-3.3.0 (carte SD d'abord).
 - [x] **AU-02. (fait le 04/12 sur `main`, `[httpsd-1203]`, à tester : `HTTPSD-1203`) `tc100-httpsd` : une requête reçue en partie n'expire jamais (`src/httpsd/tc100_httpsd.c:934-941`).**
   En `S_REQ_HDR` avec `ibuf_len > 0`, aucune des trois branches de délai ne s'applique. Avec 4 places par défaut et
   `HTTPSD_PER_IP 4`, un seul hôte du réseau local ouvre 4 sessions TLS, envoie 1 octet sur chacune, et HTTPS reste
@@ -89,7 +90,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   Tout autre lancement (`v3/dev/try-rtsp.sh`, à la main, les tests hôte) fait donc tourner la chaîne de la 3.0.
   Correction : les valeurs validées deviennent les défauts du C (`!(e && e[0]=='0')`), retirer les `export`,
   corriger les commentaires et les tests. Comportement identique sur caméra. Effort S. Vérifié.
-- [ ] **AU-10. Le nom d'utilisateur RTSP a deux sources.** `rtspserver.conf USERNAME` sert aux URL affichées (UI,
+- [x] **AU-10. (fait le 05/12 sur `main`, `[v3.3.0]` : `autorun-linux66.sh` lit `RTSP_USER` depuis `/mnt/config/rtsp.env` avant de synchroniser `rtspserver.conf` ; `scripts/action.d/video.sh` (`set_video_size`) conserve `USERNAME` et `USERPASSWORD` existants quand omis et synchronise `RTSP_USER` dans `rtsp.env`) Le nom d'utilisateur RTSP a deux sources.** `rtspserver.conf USERNAME` sert aux URL affichées (UI,
   découverte MQTT, extraits Frigate), alors que `rtsp.env RTSP_USER` sert au serveur (`-u`), à ONVIF et à WHEP.
   `autorun` réécrit `USERNAME=root` à chaque démarrage (`${RTSP_USER:-root}`, sans charger `rtsp.env`). De plus,
   `set_video_size` (documenté dans `docs/api.md`) écrit `USERNAME` et `USERPASSWORD` à vide si les champs sont
@@ -101,13 +102,13 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   test ne couvre ce script. Une carte qui ne garde que `tc100-3/backup/` est formatée, et le seul retour au firmware
   d'origine est perdu. Correction : refuser si `tc100-3/backup` ou `flash-stock.bin` existe, ou si la carte n'est pas
   montée ; ajouter un test hôte avec un faux `mkfs`. Effort S, `main`. Vérifié.
-- [ ] **AU-12. F6 : `vendor-mount` et `update66.sh` ne font pas le même choix quand les deux images ont le même
+- [x] **AU-12. (fait le 05/12 sur `main`, `[v3.3.0]` : à `mkfs_time` égal, `v3/linux66-sd/vendor-mount` compare désormais le MD5 sur `bytes_used` comme `update66.sh` `vendor_moved` et préfère l'ancien emplacement si les octets diffèrent ; couvert par `tests/test_flash_f6.py`) F6 : `vendor-mount` et `update66.sh` ne font pas le même choix quand les deux images ont le même
   `mkfs_time`.** `vendor-mount` (lignes 63-65) monte alors la nouvelle partition sans vérifier son contenu ;
   `update66.sh` (`vendor_moved`, lignes 49-56) exige deux copies identiques (md5). Après un déplacement raté qui
   continue avec un simple avertissement (`:334`), une copie abîmée mais montable peut donner un `isp.conf` faux ou
   vide, donc plus d'image. Correction : un seul helper ; à `mkfs_time` égal, comparer le md5 sur `bytes_used` ou
   préférer l'ancien emplacement. Effort S, `DEV`. Plausible (il faut une écriture ratée).
-- [ ] **AU-13. `update66.sh` sauvegarde chaque partition juste avant de l'écrire, pas toutes d'abord** (`flashw -b`
+- [x] **AU-13. (fait le 05/12 sur `main`, `[v3.3.0]` : `flashw -B DIR PART` sauvegarde + sync + drop_caches + vérifie le MD5 sans effacer ; `update66.sh` sauvegarde `stack`, `kernel`, `initrd` avant d'effacer la première partition puis efface `BK=`) `update66.sh` sauvegarde chaque partition juste avant de l'écrire, pas toutes d'abord** (`flashw -b`
   dans la boucle d'écriture, `:286` et `:342-357`). Une erreur de la carte pendant la sauvegarde du noyau arrive
   après la réécriture de `stack` : versions mélangées. Correction : lire et vérifier toutes les sauvegardes d'abord,
   puis écrire sans `-b`. Effort M, `DEV` (avec F6), relecture `reviewer`. Plausible, rare (l'espace libre est

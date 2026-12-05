@@ -392,8 +392,22 @@
       height1="$NORMALIZED_STREAM_HEIGHT"
       codec1="$NORMALIZED_STREAM_CODEC"
 
+      # AU-10: keep existing RTSP username / password when omitted; sync RTSP_USER in rtsp.env (single source)
       username=$(printf '%b' "${F_videouser//%/\\x}")
       userpassword=$(printf '%b' "${F_videopassword//%/\\x}")
+      if [ -z "$username" ]; then
+        [ -r /mnt/config/rtsp.env ] && username=$(sed -n 's/^[[:space:]]*RTSP_USER=\([A-Za-z0-9_.-]*\).*/\1/p' /mnt/config/rtsp.env 2>/dev/null | tail -n 1)
+        [ -z "$username" ] && username="$(read_config rtspserver.conf USERNAME)"
+        [ -z "$username" ] && username="root"
+      else
+        case "$username" in
+          *[!A-Za-z0-9_.-]*) ;;
+          *) rewrite_config /mnt/config/rtsp.env RTSP_USER "$username" ;;
+        esac
+      fi
+      if [ -z "$userpassword" ]; then
+        userpassword="$(read_config rtspserver.conf USERPASSWORD)"
+      fi
       videoport="$(sanitize_int_range "${F_videoport}" 1 65535 554)"
 
       bps0="$(sanitize_int_range "${F_brbitrate0}" 64 12000 2000)"
