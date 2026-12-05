@@ -19,6 +19,11 @@
 MODE=${1:-all}
 MEM=${GPIO_CHECK_MEM:-/dev/mem}
 MEMOFF=${GPIO_CHECK_MEMOFF:-0}			# tests: the fake /dev/mem starts at this address
+# Linux ARM /dev/mem refuses read() (dd) on MMIO ranges (0x08000074, 0x20170000); use devmem (mmap) on real /dev/mem
+DEVMEM=${GPIO_CHECK_DEVMEM:-}
+if [ -z "$DEVMEM" ] && [ "$MEM" = /dev/mem ] && [ "$MEMOFF" = 0 ]; then
+	DEVMEM=$(command -v devmem 2>/dev/null || true)
+fi
 SYS=${GPIO_CHECK_SYS:-/sys}
 SECONDS_BUTTON=${GPIO_CHECK_SECONDS:-15}
 PAUSE=${GPIO_CHECK_PAUSE:-4}			# seconds each output step holds its state
@@ -43,7 +48,11 @@ SHARE=0x08000074				# SYSCTRL pin-share registers 0x74, 0x78, 0x7c, 0x80
 NGPIO="32 32 22"
 
 rd32() {	# $1: physical address; prints the 32-bit word in hex (little endian, as the CPU reads it)
-	_v=$(dd if="$MEM" bs=4 count=1 skip=$(( ($1 - MEMOFF) / 4 )) 2>/dev/null | od -An -tx4 | tr -d ' \n')
+	if [ -n "$DEVMEM" ]; then
+		_v=$("$DEVMEM" "$1" 32 2>/dev/null | sed 's/^0[xX]//' | tr 'A-F' 'a-f')
+	else
+		_v=$(dd if="$MEM" bs=4 count=1 skip=$(( ($1 - MEMOFF) / 4 )) 2>/dev/null | od -An -tx4 | tr -d ' \n')
+	fi
 	[ -n "$_v" ] && echo "$_v" || echo "--------"
 }
 

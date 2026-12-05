@@ -95,6 +95,21 @@ class GpioCheck(unittest.TestCase):
         self.assertEqual(self.out.read_text(), o, 'the report file holds what the console showed')
         self.assertEqual(self.log.exists(), False, 'read mode drives nothing')
 
+    def test_read_uses_devmem_when_configured(self):
+        self.stub('fake_devmem', '''case "$1" in
+            134217844|0x08000074) echo 0x4200031C ;;
+            538378240|0x20170000) echo 0x0008E800 ;;
+            538378264|0x20170018) echo 0xE0004C31 ;;
+            *) echo 0x00000000 ;;
+        esac''')
+        r = self.run_mode('read', GPIO_CHECK_DEVMEM=str(self.t / 'fake_devmem'))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('4200031c', r.stdout)
+        self.assertIn('pin 10 (522): in level 1  - reset button', r.stdout)
+        self.assertIn('pin 14 (526): out level 1  - speaker amplifier', r.stdout)
+        self.assertIn('pin 15 (527): out level 0  - blue LED', r.stdout)
+        self.assertIn('pin 19 (531): out level 0  - IR LEDs', r.stdout)
+
     def test_button_finds_the_pin_that_moves(self):
         # each nap flips pin 5 of bank 0: a TS100 button on another pin than the TC100's 10
         flip = self.t / 'flip.py'
@@ -143,10 +158,12 @@ class Safety(unittest.TestCase):
 
     def test_never_writes_memory_flash_or_gpio_requests(self):
         c = self.code()
-        for bad in ('of=', 'devmem', 'flashw', 'flashcp', 'flash_erase', '/dev/mtd', 'mtd_debug',
+        for bad in ('of=', 'flashw', 'flashcp', 'flash_erase', '/dev/mtd', 'mtd_debug',
                     '/sys/class/gpio/export', 'gpio/unexport', '/direction', 'envtool', 'fw_setenv'):
             self.assertNotIn(bad, c)
         self.assertIn('dd if="$MEM"', c)
+        # devmem is allowed only in 2-argument read-only form ("$DEVMEM" "$1" 32), never with a 3rd write value
+        self.assertEqual(re.findall(r'"\$DEVMEM"\s+[^\]\n|;)]+', c), ['"$DEVMEM" "$1" 32 2>/dev/null '])
 
     def test_only_writes_the_report_and_the_led_files(self):
         # arithmetic shifts ($(( x >> i ))) and the "->" of the step messages are not redirections
