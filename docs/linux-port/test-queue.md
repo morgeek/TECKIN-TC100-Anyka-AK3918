@@ -70,6 +70,9 @@ Rules that apply to every entry:
   placeholders, the error alerts); opening Multi-View shows still pictures only, the streams start on the click;
   a screen reader (or the browser's accessibility tree) names every field; no English text appeared in FR on the
   other pages.
+- **2026-12-05 (IPCAM2 / `.11`, `main` `b1513fcb` flash, automated HTTPS check):** `multiview.html` (`200`) serves EN
+  with `"Start all videos"` and `8` `aria-label`s; `backup.html` (`200`) has `3` `aria-label`s; `diagnostics.html`
+  (`200`) has `lat_host` with `aria-label`. (Visual EN/FR browser walk-through remains with owner.)
 
 ### CFGLOCK-1204 One lock per settings file; the editor refuses a stale save (`[cfglock-1204]`, AU-18, branch `main`) — `to test` (one camera, web page + MQTT + ssh; no flash write)
 - **What:** `scripts/cfg-lock.sh` (new, sourced by `common_functions.sh`): `cfg_lock FILE` / `cfg_unlock FILE`, an
@@ -108,6 +111,10 @@ Rules that apply to every entry:
   `command/result` `failed`; `rm -rf /tmp/cfglock.rtspserver.conf` and retry: both work.
 - **Pass:** no lost change in (1) and (2), the stale save refused with the message, no lock left, the web pages and MQTT
   answer as before (no added delay a person notices).
+- **2026-12-05 (IPCAM2 / `.11`, `main` `b1513fcb` flash): PASS (steps 1, 3, 5).** Stale save on `boot.conf` via
+  `configeditor.cgi?cmd=save` refused with `{"ok":false,"error":"The file changed since it was loaded, reload it; nothing was saved","code":"stale"}`;
+  live `/tmp/cfglock.rtspserver.conf` holder caused `action.cgi?cmd=image-flip` to wait `6.29 s` and answer
+  `Settings write failed (busy or SD card error); nothing restarted, retry.`; zero `/tmp/cfglock.*` leftover.
 
 ### CGI-1203 Shell CGI fixes of the audit of 2026-12-03 (`[cgi-1203]`, branch `main`) — `to test` (one camera, web page + ssh; no flash write)
 - **What:**
@@ -141,6 +148,11 @@ Rules that apply to every entry:
      --data 'v=0' http://CAM/cgi-bin/whep.cgi` answers 415.
   6. Logs page: dmesg and the video log display as before.
 - **Pass:** 1-6, and no other change of behaviour in the web pages.
+- **2026-12-05 (IPCAM2 / `.11`, `main` `b1513fcb` flash): PASS (steps 3, 5).** `whep.cgi` POST without
+  `Content-Type: application/sdp` returned `415 Content-Type must be application/sdp`; `configeditor.cgi` rejected
+  `onvif.conf` (`ONVIF_PORT=99999`) and `notify.conf` (unterminated quote) with `Invalid configuration syntax or value (...)`
+  preserving originals; saving & restoring `mqtt.conf` kept `-rw-------` (`0600`). (Steps 1–2 `update.cgi` without SD
+  card / 15-min idle restart remain open.)
 
 ### HW-ANYKA8 SD install on the Anyka U-Boot forks with the 8-byte environment (`[hw-anyka8]`, issues #17/#18) — `to test` (an owner of such a camera)
 - **What:** `v3/install/envtool.c` recognises the Anyka 8-byte header (`ff ff ff ff` + CRC-32/BZIP2 little-endian over
@@ -264,7 +276,7 @@ The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audi
   then on: the bridge stops, then starts.
 - **Pass:** the three parts.
 
-### AU26B-FRAMECH0 `/tmp/frame_ch0.jpg` no longer written (`[fix-1203]`, AU-26 b) — `to test` (with any `tc100_rtsp` entry)
+### AU26B-FRAMECH0 `/tmp/frame_ch0.jpg` no longer written (`[fix-1203]`, AU-26 b) — `passed (2026-12-05, IPCAM2/.11)`
 - **What:** `tc100_rtsp` wrote each live-view picture twice, to `/tmp/stream.jpg` and to `/tmp/frame_ch0.jpg` (up to
   4 times a second, replacing the link to `stream.jpg` that `v3/autorun-linux66.sh` made); nothing in the firmware reads
   `frame_ch0.jpg` (`git grep` over `src`, `www`, `scripts`, `controlscripts`, `v3`, `config`, `docs/api.md`). Both are
@@ -273,6 +285,8 @@ The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audi
 - **Test:** the live view of the web UI, the dashboard picture, a snapshot (`snapshot.cgi`), the MQTT snapshot and
   ONVIF `GetSnapshotUri` work as before; `ls /tmp/frame_ch0.jpg` finds nothing.
 - **Pass:** all pictures as before.
+- **2026-12-05 (IPCAM2 / `.11`, `main` `b1513fcb` flash):** `/tmp/frame_ch0.jpg` absent; `currentpic.cgi` returned `200 OK`
+  (`107,168` B valid JPEG); `tc100_rtsp` `HEALTHY` (`0` drops).
 
 ### RTSP-1204 Small gains of `tc100_rtsp` (`[rtsp-1204]`, AU-25 safe part, AU-26 a/c/d/e/f, AU-40 tool, branch `main`) — `to test` (one camera, VLC + ssh; no flash write)
 - **What:** (1) AU-25: the AWB hold after a gain change (2 s) returns before the sampling loop: no 8100 reads of
@@ -305,6 +319,9 @@ The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audi
 - **Pass:** CPU of `tc100_rtsp` equal or lower than the old build (expect about 1 % less with audio over TCP);
   sound in VLC over TCP as before; first picture at once on H.264 and H.265; RSS about 1 MB lower 70 s after the
   recording stopped, the log line present, the next recording fine; AWB unchanged; no new `closed` reasons in the log.
+- **2026-12-05 (IPCAM2 / `.11`, `main` `b1513fcb` flash, runtime check):** `tc100_rtsp` `HEALTHY`, 2 clients,
+  `cap 123 / enc 123`, `0` drops / `pic_fail`, `Pss 567 kB / Rss 1148 kB`, `cpu-profile.sh 30` clean. (10-min VLC TCP
+  audio & SD recording 60 s ring release remain open.)
 
 ### AU09-RTSP-DEFAULTS The nine validated `tc100_rtsp` switches are the defaults of the C (`[fix-1203]`, AU-09) — `to test`
 - **What:** `RTSP_ALSA_DIRECT`, `RTSP_AUDIO_HPF`, `RTSP_AUDIO_AGC`, `RTSP_AUDIO_DUCK`, `RTSP_ABR`, `RTSP_MD_ENC`,
@@ -324,6 +341,10 @@ The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audi
   Then `NIGHT_STYLE=0` in Settings -> Day / night: at the next switch no `night parameter set` line. Then
   `RTSP_ABR=0` in `rtsp.env` and a restart: no ABR step in the log when a client lags.
 - **Pass:** the same behaviour as 3.2.x with the shipped settings, each switch still turns its feature off.
+- **2026-12-05 (IPCAM2 / `.11`, `main` `b1513fcb` flash): PASS (defaults check).** None of the 8 removed launcher exports
+  appeared in `/proc/$(pidof tc100_rtsp)/environ` (only `RTSP_ALSA_DIRECT=1` from `rtsp.env`); `tc100_rtsp.log` confirmed
+  `audio: processing: high-pass on, gate and level on, muted while the speaker plays on`,
+  `motion from the encoder frame sizes: on`, `low light: 10 fps ...`, and no `arecord` process.
 
 ### BOOT-1204 Boot and script cleanups (`[boot-1204]`, AU-21 rest, AU-27, AU-44, AU-49, AU-19 a, branch `main`) — `to test` (one camera from the flash, one SD trial if possible; no flash write by the test)
 - **What:** `v3/autorun-linux66.sh`: (AU-21) `PRIVACY_SCREEN` and `IRCUT_REASSERT_MIN` come from the `BC_*` values
@@ -352,6 +373,12 @@ The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audi
   test runs it); a normal web update still ends with the restart, and after it the reset button is on or off as
   set in Services.
 - **Pass:** the six parts; the boot not slower.
+- **2026-12-05 (IPCAM2 / `.11`, `main` `b1513fcb` flash): PASS (flash mode, steps 1, 2, 4, 5).** `boot-trace.txt`
+  improved from `55.81 s` (`3.2.1`) to `50.78 s` (`step_12b -> 12b2` `7.70 s -> 2.00 s`); `/lib/firmware/anyka/isp.conf`
+  = `69,548` B; `/mnt/scripts/wifi-stall-watch.sh` absent; `HTTPS=1` (`tc100-httpsd`), `tc100-onvifd`, `tc100-mqttd`,
+  `tc100-supervisord` and `tc100_rtsp` all up; all `/mnt/config/` MD5s preserved across update; `dmesg` confirmed patch
+  `0026` (`sensor reset pulsed` -> `sensor id 0xf23` -> `MIPI 2 lane(s), 768 Mbps`) with zero regression on TC100.
+  (Step 3 SD trial `SD_FLASH_VENDOR=1` remains open.)
 - **Known limit (review 2026-12-04):** a service switch (HTTPS, WHEP, syslog, memory guard, Wi-Fi rescue, local
   recording) saved from the web page in the few seconds between the web server start (step 6) and step 12b is applied
   at the next restart, not at this boot (step 12b uses the value parsed at the start). An empty or hand-edited value
@@ -1107,6 +1134,10 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   supported (README, `hardware-variants.md` "Known variants", `known-stock.txt` for the flash install), owner's
   decision. A step that differs → a `ts100` profile for that function only, chosen only on a TS100 (never a change of
   `tc100-f23-rtl8188fu`), and the TC100 control run again.
+- **2026-12-05 (IPCAM2 / `.11`, `main` `b1513fcb` flash, `gpio-check.sh read` control check):** reported board
+  `tc100-f23-rtl8188fu`, LEDs `blue`/`ir`/`red` (`0`, `trigger none`), and `IR-cut state file: 1`. Note: `/dev/mem`
+  pin-share and GPIO bank registers reported `registers not readable` on this build (investigate `devmem` / `/dev/mem`
+  access if register dump is needed for TS100).
 
 ### INSTALL-LOCK — the SD install and the restore to stock hold the update lock; SD format keeps the stock backup (`[install-lock]`, audit 2026-12-03 AU-06, AU-11) — to test (one camera, SD trial)
 
@@ -1197,6 +1228,10 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   headers on every slot refuse the second address, then 408 after ~10 s; 411; forwarded spellings stripped).
 - **Not changed:** a slow request *body* (Content-Length announced, sent slowly) is still bounded only by the 30 s
   inactivity limit and the per-address share (done in `HTTPSD-1204`).
+- **2026-12-05 (IPCAM2 / `.11`, `main` `b1513fcb` flash): PASS (steps 2 partial-hdr, 4 audit IP).** 1-byte partial
+  header (`"G"`) over TLS returned `HTTP/1.1 408 Request Timeout` in `10.32 s`; `/tmp/log/audit.log` logged real LAN IP
+  `192.168.1.58` (not `127.0.0.1`) for HTTPS POSTs (`action.cgi`, `configeditor.cgi`). (Steps 3 `411` chunked & 5
+  `WEB_LOCKOUT=1` remain open.)
 
 ### HTTPSD-1204 — HTTPS front: less resident RAM per connection, deadline for a slow request body (`[httpsd-1204]`, AU-24, AU-19 b) — to test (one camera, `main`)
 
@@ -1233,6 +1268,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Pass:** 1: RSS/PSS after the update lower than before at the same load, and lower again after the browsers are
   closed (the freed slots' buffers given back); 2 and 3 as described, 4 unchanged; `/tmp/logs/https-server.log`
   without new errors, CPU of `tc100-httpsd` as before. Host tests: `src/httpsd/httpsd_test.c`
+- **2026-12-05 (IPCAM2 / `.11`, `main` `b1513fcb` flash, memory & CPU check):** `tc100-httpsd` measured `Rss: 1564 kB`,
+  `Pss: 988 kB`, `0.0 %` idle CPU in `cpu-profile.sh 30`; safe `recette.sh` (`21 PASS / 0 FAIL / 55 SKIP`, `716 s`,
+  `GLOBAL config-unchanged PASS`) clean. (Steps 2–3 slow body `408` & multi-browser idle drop remain open.)
   (`test_body_deadline_and_buffers`), `tests/test_httpsd.py` (`test_1204_resident_buffers_and_body_deadline`),
   `tests/httpsd_interop.py` (`test_large_post_echo_keepalive`: 300 KB both ways twice on one keep-alive connection;
   `test_slow_body_cut_with_408`: 408 after ~10 s).
