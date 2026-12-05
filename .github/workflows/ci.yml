@@ -7,7 +7,7 @@ on:
   # build-kernel-linux66.yml waits for a passed CI run of the tagged commit, which may be a docs-only commit
   # (v3/install/RELEASE-NOTES.md).
   push:
-    branches: [main]
+    branches: [main, DEV]
     tags: ['v3*']
     paths-ignore:
       - '**/*.md'
@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Install busybox
-        run: sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y -o Acquire::Retries=3 busybox-static
+        run: sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y -o Acquire::Retries=3 busybox-static libmbedtls-dev
       - name: Parse every camera-side shell script with busybox ash
         run: |
           fail=0

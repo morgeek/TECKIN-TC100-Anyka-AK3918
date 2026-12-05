@@ -12,7 +12,9 @@
 #   wifi-rescue.sh status           ap=0|1, ssid, password
 #
 # Linux 6.6 (/tmp/linux66): rtl8xxxu has one interface. The access point takes wlan0 itself
-# (hostapd nl80211 + busybox udhcpd, web interface at http://10.42.0.1): the station is stopped meanwhile.
+# (wpa_supplicant in access point mode, nl80211, + busybox udhcpd, web interface at http://10.42.0.1): the station is
+# stopped meanwhile. Item F2: wpa_supplicant (mode=2, built with CONFIG_AP) replaces hostapd; hostapd is still used
+# when WIFI_RESCUE_HOSTAPD=1, and when wpa_supplicant does not bring the access point up (a build without CONFIG_AP).
 # The access point stays up WIFI_RESCUE_MANUAL_MIN minutes (and while a device uses it, up to the hard cap
 # WIFI_RESCUE_MAX_MIN from its start), then the station tries again (v3/linux66-sd/wifi-apply) for
 # WIFI_RESCUE_AFTER_MIN minutes before the next access point.
@@ -23,7 +25,8 @@
 # WIFI_RESCUE_SSID (default TC100-<last 4 hex of the MAC>), WIFI_RESCUE_PSK
 # (default: the fixed, documented "tc100rescue", owner's decision 2026-11-03;
 # changeable in Settings), WIFI_RESCUE_CHANNEL (used when the station is not
-# associated, default 6), WIFI_COUNTRY (scripts/wifi-country.sh). WPA2-PSK only, never an open network.
+# associated, default 6), WIFI_COUNTRY (scripts/wifi-country.sh), WIFI_RESCUE_HOSTAPD=1 (hostapd instead of
+# wpa_supplicant for the access point). WPA2-PSK only, never an open network.
 
 CONF="${WR_BOOT_CONF:-/mnt/config/boot.conf}"
 AP_IP=10.42.0.1
@@ -36,6 +39,13 @@ HOSTAPD="${WR_HOSTAPD:-}"
 if [ -z "$HOSTAPD" ]; then
     HOSTAPD="$(command -v hostapd 2>/dev/null)"
     [ -n "$HOSTAPD" ] || HOSTAPD=/mnt/ext/bin/hostapd
+fi
+# wpa_supplicant (initramfs) and wpa_cli (flash image) for the access point of item F2
+WPAS="${WR_WPAS:-wpa_supplicant}"
+WPA_CLI="${WR_WPA_CLI:-}"
+if [ -z "$WPA_CLI" ]; then
+    WPA_CLI="$(command -v wpa_cli 2>/dev/null)"
+    [ -n "$WPA_CLI" ] || WPA_CLI=/mnt/ext/bin/wpa_cli	# not in the initramfs: the flash image has it
 fi
 WEB_URL="http://$AP_IP"
 SYS_NET="${WR_SYS_NET:-/sys/class/net}"
@@ -55,10 +65,11 @@ _wr_pskfile()
 wr_psk()
 {
     _p="$(_wr_kv WIFI_RESCUE_PSK)"
-    if [ "${#_p}" -ge 8 ] && [ "${#_p}" -le 63 ]; then echo "$_p"; return; fi
+    # printf, not echo: a backslash in the password stays as typed with every shell
+    if [ "${#_p}" -ge 8 ] && [ "${#_p}" -le 63 ]; then printf '%s\n' "$_p"; return; fi
     _f="$(_wr_pskfile)"
     read -r _p < "$_f" 2>/dev/null
-    if [ "${#_p}" -ge 8 ] && [ "${#_p}" -le 63 ]; then echo "$_p"; return; fi
+    if [ "${#_p}" -ge 8 ] && [ "${#_p}" -le 63 ]; then printf '%s\n' "$_p"; return; fi
 
     # Default fixed and documented rescue password
     _p="tc100rescue"
@@ -120,29 +131,60 @@ _wr_channel()
 # The country of boot.conf (WIFI_COUNTRY, scripts/wifi-country.sh): the access point follows its rules too.
 _wr_country() { _c="$(_wr_kv WIFI_COUNTRY)"; case "$_c" in [A-Z][A-Z]) printf 'country_code=%s\nieee80211d=1' "$_c" ;; esac; }
 
+# The pid of the access point process, hostapd or wpa_supplicant, is in $RUN/hostapd.pid (the historical name, read
+# by net-guard.sh, wifi-try.sh and wifi-apply); $RUN/ap.tool says which program it is.
 wr_ap_up() { [ -f "$RUN/hostapd.pid" ] && kill -0 "$(cat "$RUN/hostapd.pid" 2>/dev/null)" 2>/dev/null; }
 
-# Devices on the access point: neighbours seen on wlan1 (ARP complete).
-wr_ap_clients() { awk -v d="$AP" '$6 == d && $3 == "0x2" { n++ } END { print n + 0 }' "$PROC_ARP" 2>/dev/null; }
-
-wr_start_ap()
+# _wr_wpas_ap <channel> <psk>: the access point with wpa_supplicant (mode=2). Returns 0 once wpa_cli reports the AP
+# up, 1 otherwise (the process is then stopped and the pid file removed).
+_wr_wpas_ap()
 {
-    wr_ap_up && return 0
+    command -v "$WPAS" >/dev/null 2>&1 || { _wr_log "no $WPAS"; return 1; }
+    _cc="$(_wr_kv WIFI_COUNTRY)"
+    ( umask 077; {
+        echo "ctrl_interface=$RUN/ctrl"
+        case "$_cc" in [A-Z][A-Z]) echo "country=$_cc" ;; esac
+        echo "max_num_sta=4"
+        echo "network={"
+        printf '\tssid="%s"\n' "$(wr_ssid)"
+        echo "	mode=2"
+        echo "	frequency=$((2407 + 5 * $1))"
+        echo "	key_mgmt=WPA-PSK"
+        echo "	proto=RSN"
+        echo "	pairwise=CCMP"
+        echo "	group=CCMP"
+        printf '\tpsk="%s"\n' "$2"
+        echo "	beacon_int=100"
+        echo "}"
+      } > "$RUN/wpa-ap.conf" )
+    "$WPAS" -B -D nl80211 -i "$AP" -P "$RUN/hostapd.pid" -c "$RUN/wpa-ap.conf" >> "$RUN/log" 2>&1
+    _n=0
+    while [ "$_n" -lt "${WR_AP_WAIT:-8}" ]; do
+        _st="$("$WPA_CLI" -p "$RUN/ctrl" -i "$AP" status 2>/dev/null)"
+        case "$_st" in *mode=AP*wpa_state=COMPLETED*|*wpa_state=COMPLETED*mode=AP*) echo wpa_supplicant > "$RUN/ap.tool"; return 0 ;; esac
+        sleep 1; _n=$((_n + 1))
+    done
+    _wr_log "wpa_supplicant did not bring the access point up (state: $(echo "$_st" | sed -n 's/^wpa_state=//p'))"
+    # stop it and wait for its exit (up to 3 s): hostapd cannot take wlan0 while it still holds it
+    _p="$(cat "$RUN/hostapd.pid" 2>/dev/null)"
+    rm -f "$RUN/hostapd.pid"
+    if [ -n "$_p" ] && kill "$_p" 2>/dev/null; then
+        _n=0
+        while [ "$_n" -lt 6 ] && kill -0 "$_p" 2>/dev/null; do sleep 0.5 2>/dev/null || sleep 1; _n=$((_n + 1)); done
+    fi
+    return 1
+}
+
+# _wr_hostapd_ap <channel> <psk>: the access point with hostapd (before item F2, and its fallback)
+_wr_hostapd_ap()
+{
     [ -x "$HOSTAPD" ] || { _wr_log "no hostapd ($HOSTAPD)"; return 1; }
-    [ -d "$SYS_NET/$AP" ] || { _wr_log "no $AP interface"; return 1; }
-    _psk="$(wr_psk)" || { _wr_log "no password"; return 1; }
-    mkdir -p "$RUN"; chmod 700 "$RUN"
-    # one interface: the station gives wlan0 to the access point
-    killall wpa_supplicant udhcpc 2>/dev/null
-    sleep 1
-    ip addr flush dev "$AP" 2>/dev/null
-    ip link set "$AP" down 2>/dev/null
     ( umask 077; cat > "$RUN/hostapd.conf" <<EOF
 interface=$AP
 driver=nl80211
 ctrl_interface=$RUN/ctrl
 ssid=$(wr_ssid)
-channel=$(_wr_channel)
+channel=$1
 hw_mode=g
 $(_wr_country)
 ieee80211n=1
@@ -153,9 +195,30 @@ ignore_broadcast_ssid=0
 wpa=2
 wpa_key_mgmt=WPA-PSK
 rsn_pairwise=CCMP
-wpa_passphrase=$_psk
+wpa_passphrase=$2
 EOF
     )
+    "$HOSTAPD" -B -P "$RUN/hostapd.pid" "$RUN/hostapd.conf" >> "$RUN/log" 2>&1
+    sleep 2
+    wr_ap_up && echo hostapd > "$RUN/ap.tool"
+}
+
+# Devices on the access point: neighbours seen on wlan1 (ARP complete).
+wr_ap_clients() { awk -v d="$AP" '$6 == d && $3 == "0x2" { n++ } END { print n + 0 }' "$PROC_ARP" 2>/dev/null; }
+
+wr_start_ap()
+{
+    wr_ap_up && return 0
+    [ -d "$SYS_NET/$AP" ] || { _wr_log "no $AP interface"; return 1; }
+    _psk="$(wr_psk)" || { _wr_log "no password"; return 1; }
+    mkdir -p "$RUN"; chmod 700 "$RUN"
+    # one interface: the station gives wlan0 to the access point
+    killall wpa_supplicant udhcpc 2>/dev/null
+    sleep 1
+    ip addr flush dev "$AP" 2>/dev/null
+    ip link set "$AP" down 2>/dev/null
+    _ch="$(_wr_channel)"
+    rm -f "$RUN/ap.tool"
     cat > "$RUN/udhcpd.conf" <<EOF
 start 10.42.0.10
 end 10.42.0.50
@@ -167,10 +230,11 @@ option subnet 255.255.255.0
 option lease 3600
 EOF
     : > "$RUN/udhcpd.leases"
-    "$HOSTAPD" -B -P "$RUN/hostapd.pid" "$RUN/hostapd.conf" >> "$RUN/log" 2>&1
-    sleep 2
+    if [ "$(_wr_kv WIFI_RESCUE_HOSTAPD)" = 1 ] || ! _wr_wpas_ap "$_ch" "$_psk"; then
+        _wr_hostapd_ap "$_ch" "$_psk"
+    fi
     if ! wr_ap_up; then
-        _wr_log "hostapd did not start"
+        _wr_log "the access point did not start"
         ( sh "${WR_WIFI_APPLY:-/mnt/v3/linux66-sd/wifi-apply}" 0 ) </dev/null >/dev/null 2>&1 &
         return 1
     fi
@@ -180,17 +244,17 @@ EOF
     udhcpd -f "$RUN/udhcpd.conf" >> "$RUN/log" 2>&1 &
     echo $! > "$RUN/udhcpd.pid"
     date +%s > "$RUN/since"
-    _wr_log "access point $(wr_ssid) up on channel $(sed -n 's/^channel=//p' "$RUN/hostapd.conf") (${1:-manual}), web at $WEB_URL"
+    _wr_log "access point $(wr_ssid) up on channel $_ch with $(cat "$RUN/ap.tool" 2>/dev/null) (${1:-manual}), web at $WEB_URL"
 }
 
 wr_stop_ap()
 {
     [ -f "$RUN/udhcpd.pid" ] && kill "$(cat "$RUN/udhcpd.pid")" 2>/dev/null
-    # hostapd must exit cleanly (SIGTERM), or the driver keeps the AP half up.
+    # hostapd / wpa_supplicant must exit cleanly (SIGTERM), or the driver keeps the AP half up.
     [ -f "$RUN/hostapd.pid" ] && kill "$(cat "$RUN/hostapd.pid")" 2>/dev/null
     sleep 2
     ifconfig "$AP" down 2>/dev/null
-    rm -f "$RUN/hostapd.pid" "$RUN/udhcpd.pid" "$RUN/since" "$RUN/manual_until" "$RUN/hostapd.conf"
+    rm -f "$RUN/hostapd.pid" "$RUN/udhcpd.pid" "$RUN/since" "$RUN/manual_until" "$RUN/hostapd.conf" "$RUN/wpa-ap.conf" "$RUN/ap.tool"
     _wr_log "access point down (${1:-manual})"
     # wlan0 back to the station (wpa_supplicant, DHCP)
     ip addr flush dev "$AP" 2>/dev/null

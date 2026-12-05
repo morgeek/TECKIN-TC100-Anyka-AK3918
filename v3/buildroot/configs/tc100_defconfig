@@ -37,6 +37,8 @@ BR2_PACKAGE_MBEDTLS_DTLS_SRTP=y
 BR2_PACKAGE_TC100_WHEP=y
 # 3.2.1: native low-CPU HTTPS reverse proxy, built from src/httpsd; boot.conf HTTPS=1 by default (owner 2026-11-28)
 BR2_PACKAGE_TC100_HTTPSD=y
+# flash item F3: small curl-compatible client from src/fetch; shipped next to curl (boot.conf FETCH_CURL=1 runs curl instead)
+BR2_PACKAGE_TC100_FETCH=y
 BR2_PACKAGE_LIBCURL=y
 BR2_PACKAGE_LIBCURL_CURL=y
 BR2_PACKAGE_DROPBEAR=y
@@ -54,6 +56,9 @@ BR2_PACKAGE_WIRELESS_REGDB=y
 BR2_PACKAGE_WPA_SUPPLICANT=y
 BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
 BR2_PACKAGE_WPA_SUPPLICANT_PASSPHRASE=y
+# item F2: the rescue access point on wpa_supplicant (mode=2, CONFIG_AP), so that hostapd (-245 KB in the stack image)
+# can go once WIFI-RESCUE-F2 passes on both cameras (scripts/wifi-rescue.sh, WIFI_RESCUE_HOSTAPD=1 = hostapd)
+BR2_PACKAGE_WPA_SUPPLICANT_AP_SUPPORT=y
 BR2_TARGET_ROOTFS_CPIO=y
 BR2_TARGET_ROOTFS_CPIO_GZIP=y
 # BR2_TARGET_ROOTFS_TAR is not set

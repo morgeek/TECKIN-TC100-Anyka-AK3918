@@ -383,8 +383,8 @@ Remake them with `python3 src/webui/screenshots/shots.py docs/screenshots` (Play
 | `mac` | 0x239000 | 4 KiB | radio data, never written |
 | `env` | 0x23a000 | 4 KiB | U-Boot environment: the 3.0 start commands are added once, from the stock firmware; read-only for Linux 6.6 |
 | `initrd` | 0x23b000 | 2 MiB | xz initramfs, padded to 2,012,654 bytes |
-| `stack` | 0x43b000 | 2.7 MiB | squashfs (xz) of the free user space |
-| `vendor` | 0x6ee000 | 1 MiB | squashfs of this camera's sensor tuning (`isp.conf`, ~12 KB; zero vendor libraries since 3.0.1-rc35) |
+| `stack` | 0x43b000 | 3.57 MiB (F6; 2.7 MiB before) | squashfs (xz) of the free user space |
+| `vendor` | 0x7ce000 | 128 KiB (F6; 1 MiB at 0x6ee000 before) | squashfs of this camera's sensor tuning (`isp.conf`, ~12 KB; zero vendor libraries since 3.0.1-rc35) |
 | `cfga`, `cfgb` | 0x7ee000, 0x7f7000 | 36 KiB each | settings slots |
 
 `initrd` + `stack` + `vendor` are exactly the stock partitions A, B and C.

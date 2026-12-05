@@ -38,10 +38,12 @@ FREE_PROGRAMS = {
     'supervisord': ('tc100-supervisord', 'application', 'stack: tc100test/tc100-supervisord', 'service supervisor'),
     'logfwd':     ('tc100-logfwd', 'application', 'stack: bin/tc100-logfwd', 'log forwarder'),
     'rwconf':     ('rwconf', 'application', 'stack: bin/rwconf', 'settings reader/writer'),
+    'pcm':        ('tc100-pcm', 'application', 'stack: ext/bin/aplay, arecord, amixer', 'aplay / arecord / amixer replacement (kernel ALSA ioctls, no libasound)'),
     'netacl':     ('libnetacl', 'library', 'stack: lib/libnetacl-musl.so', 'accept/bind filter preloaded into busybox telnetd/ftpd'),
     'ispflip':    ('isp_flip', 'application', 'stack: bin/isp_flip', 'image flip helper (freestanding)'),
     'libakuio':   ('libakuio', 'library', 'linked into tc100_rtsp', 'user-space access to the encoder kernel driver'),
     'whep':       ('tc100-whep', 'application', 'base image: /usr/bin/tc100-whep', 'WebRTC (WHEP) gateway, built by Buildroot'),
+    'fetch':      ('tc100-fetch', 'application', 'base image: /usr/bin/tc100-fetch', 'curl-compatible HTTP/HTTPS client, built by Buildroot'),
     'httpsd':     ('tc100-httpsd', 'application', 'base image: /usr/bin/tc100-httpsd', 'Low-CPU native HTTPS reverse proxy, built by Buildroot'),
 }
 

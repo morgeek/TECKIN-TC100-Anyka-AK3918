@@ -258,12 +258,13 @@ ensure_rtsp() {
 }
 
 # wait_stat SECS: a STAT line in the log (the log is emptied at each start, so any STAT line is from this process)
-wait_stat() {
+wait_stat() {	# WS_WAITED: the seconds it waited (per-cycle lines of the loops)
   _ws_n=0
   while [ "$_ws_n" -lt "$1" ] && [ "$_ws_n" -lt "$MAX_WAIT_S" ]; do
-    grep -q '^STAT ' "$LOG" 2>/dev/null && return 0
+    grep -q '^STAT ' "$LOG" 2>/dev/null && { WS_WAITED=$_ws_n; return 0; }
     sleep 1; _ws_n=$((_ws_n + 1))
   done
+  WS_WAITED=$_ws_n
   return 1
 }
 
@@ -492,14 +493,26 @@ c_kill_loop() {
 }
 
 c_stream_cycles() {
-  _sc_want=${RECETTE_STREAM_CYCLES:-20}; _sc_ok=0; _sc_n=0
+  # one line per cycle in stream-cycles.stats (the isolated 19/20 of 2026-11-30 left no trace of which cycle failed or
+  # why): the pid before and after, a process left after the stop, the seconds waited for the STAT line; a failed cycle
+  # also writes the last lines of the video server log and of dmesg to recette.log
+  _sc_want=${RECETTE_STREAM_CYCLES:-20}; _sc_ok=0; _sc_n=0; _sc_f=${OUT:-/tmp}/stream-cycles.stats; : > "$_sc_f"
   while [ "$_sc_n" -lt "$_sc_want" ] && [ "$_sc_n" -lt "$MAX_LOOP" ]; do
     _sc_n=$((_sc_n + 1))
+    _sc_p0=$(rtsp_pid)
     sh /mnt/controlscripts/rtsp-h26x stop >/dev/null 2>&1; sleep 2
+    _sc_left=$(rtsp_pid)
     sh /mnt/controlscripts/rtsp-h26x start >/dev/null 2>&1
-    wait_stat 45 && [ -n "$(rtsp_pid)" ] && _sc_ok=$((_sc_ok + 1))
+    if wait_stat 45 && _sc_p1=$(rtsp_pid) && [ -n "$_sc_p1" ]; then
+      _sc_ok=$((_sc_ok + 1))
+      echo "$_sc_n ok pid ${_sc_p0:-none} -> $_sc_p1, STAT after ${WS_WAITED}s${_sc_left:+, left after stop $_sc_left}" >> "$_sc_f"
+    else
+      _sc_p1=$(rtsp_pid)
+      echo "$_sc_n BAD pid ${_sc_p0:-none} -> ${_sc_p1:-none}, no STAT within ${WS_WAITED}s, left after stop ${_sc_left:-none}" >> "$_sc_f"
+      ev "stream-cycles: cycle $_sc_n failed (pid ${_sc_p0:-none} -> ${_sc_p1:-none}, left after stop ${_sc_left:-none}); log: $(tail -n 5 "$LOG" 2>/dev/null | tr '\n' '|'); dmesg: $(dmesg 2>/dev/null | tail -n 5 | tr '\n' '|')"
+    fi
   done
-  res $([ "$_sc_ok" = "$_sc_want" ] && echo PASS || echo FAIL) "$_sc_ok/$_sc_want stop + start cycles with a STAT line after each start"
+  res $([ "$_sc_ok" = "$_sc_want" ] && echo PASS || echo FAIL) "$_sc_ok/$_sc_want stop + start cycles with a STAT line after each start (per cycle: stream-cycles.stats)"
 }
 
 c_irq_switch() {

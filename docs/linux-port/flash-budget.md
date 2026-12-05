@@ -1,6 +1,6 @@
 # Flash budget of the Linux 6.6 firmware
 
-Checked against the code on 2026-11-16. The 2026-10-22 layout (one root partition A+B+C, a `--rootfs` option) and its
+Checked against the code on 2026-11-16; the F6 layout and the line numbers below on 2026-12-04. The 2026-10-22 layout (one root partition A+B+C, a `--rootfs` option) and its
 measurements are gone: the figures of that day are in [history.md](history.md).
 
 Flash: 8 MiB SPI NOR (XM25QH64A, 4 KiB sectors). The partitions are those of the device tree
@@ -13,8 +13,8 @@ The layout is described in [internals.md](internals.md) ("Flash layout of 3.0") 
 | `kernel` | 0x039000 | 2 MiB | install, update (uImage, `oipc.img`) |
 | `mac`, `env` | 0x239000, 0x23a000 | 4 KiB each | never |
 | `initrd` | 0x23b000 | 2 MiB | install, update |
-| `stack` | 0x43b000 | 2.7 MiB (0x2b3000) | install, update (squashfs of the free user space) |
-| `vendor` | 0x6ee000 | 1 MiB | install, made on the camera (sensor tuning `isp.conf`, about 12 KB) |
+| `stack` | 0x43b000 | 3.57 MiB (0x393000; 2.7 MiB, 0x2b3000, before the layout F6) | install, update (squashfs of the free user space) |
+| `vendor` | 0x7ce000 | 128 KiB (F6; 1 MiB at 0x6ee000 before) | install, made on the camera (sensor tuning `isp.conf`, about 12 KB); moved by the first web update from F6 |
 | `cfga`, `cfgb` | 0x7ee000, 0x7f7000 | 36 KiB each | settings slots |
 
 ## Measured on 3.2.3-rc2 (2026-11-30)
@@ -51,7 +51,7 @@ The gates that run it or repeat its limits:
   1,892,352 bytes (0x1ce000), the length that the first hand-made flashload of 2026-10-24 read.
 - **Release package:** `v3/build-release.sh` (lines 12-15) sets `KERNEL_MAX=2097152` and `INITRD_SIZE=2012654` and
   refuses a kernel that does not fit the kernel partition.
-- **Stack:** `v3/build-stack.sh` (`STACK_MAX=2830336`, lines 20 and 174) refuses a `stack.sqfs` larger than the
+- **Stack:** `v3/build-stack.sh` (`STACK_MAX=2830336`, lines 24 and 222) refuses a `stack.sqfs` larger than the
   `stack` partition.
 - **Vendor, in CI:** the vendor image is made on each camera, so CI builds a stand-in the same way (mksquashfs, xz,
   256 KiB blocks) from a worst-case `isp.conf` of 64 KiB (five times the measured size) and runs

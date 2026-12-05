@@ -5,8 +5,9 @@ The partitions are those of the device tree (patches/kernel-6.6/series/0010-spi-
 checks that both agree). boot (U-Boot and the table), mac and env are never written.
   kernel  0x039000, 2 MiB       uImage (oipc.img)
   initrd  0x23b000, 2 MiB       initramfs; U-Boot loads INITRD_SIZE bytes of it (v3/build-rootfs66.sh)
-  stack   0x43b000, 0x2b3000    squashfs of the free user space (v3/build-stack.sh, STACK_MAX)
-  vendor  0x6ee000, 1 MiB       squashfs of the camera's sensor tuning (isp.conf, ~12 KB; made at install)
+  stack   0x43b000, 0x393000    squashfs of the free user space (v3/build-stack.sh, STACK_MAX; layout F6, 0x2b3000 before)
+  vendor  0x7ce000, 128 KiB     squashfs of the camera's sensor tuning (isp.conf, ~12 KB; made at install; F6, 1 MiB at
+                                0x6ee000 before)
   cfga / cfgb                   settings, two slots of 36 KiB
 Usage: flash_budget.py [--kernel FILE] [--initrd FILE] [--stack FILE] [--vendor FILE] [--json]
 Exit status 1 when a file does not fit (refusing is the point: a file larger than its partition would overwrite the
@@ -20,8 +21,8 @@ REGIONS = [  # name, offset, size, writable by us
     ('mac',    0x239000, 0x001000, False),
     ('env',    0x23a000, 0x001000, False),
     ('initrd', 0x23b000, 0x200000, True),
-    ('stack',  0x43b000, 0x2b3000, True),
-    ('vendor', 0x6ee000, 0x100000, True),
+    ('stack',  0x43b000, 0x393000, True),
+    ('vendor', 0x7ce000, 0x020000, True),
     ('cfga',   0x7ee000, 0x009000, True),
     ('cfgb',   0x7f7000, 0x009000, True),
 ]

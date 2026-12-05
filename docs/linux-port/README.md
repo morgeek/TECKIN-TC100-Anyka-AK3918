@@ -48,12 +48,12 @@ reports in [test-queue.md](test-queue.md).
 - **Sensor pads / I2C:** OR 0x40000710 into SYSCTRL 0x74, 0x01450525 into 0x7c and 0x100 into 0x80 (the 4.4 values); keep 0x78 bits 19-24 clear.
 - **SD card:** with SDXC cards at 50 MHz, `CMD18 -84` (CRC) errors were seen on the OpenIPC 4.4 kernel; capping the clock to 25 MHz is the expected fix (not tried here).
 - **Memory (6.6):** kernel at 0x80008000, initrd at 0x81000000, encoder pool 12 MiB at 0x81800000 (a reusable CMA area of its own since patch 15, pool 9600K by default; it was `no-map` before; the 1 MiB guard zones at 0x81700000 and 0x82400000 were removed on 2026-10-29: they never caught a write, +2 MiB of RAM), CMA capture pool from `cma=18M` on the command line (U-Boot's argument; the region is about 20 MiB at 0x82c00000 once rounded up to the 4 MiB pageblock; the 28 MiB of the device tree do not fit). The 3D-NR reference frame never fitted at video start; since rc9 `ak39_vi.nr3d=1` reserves it at boot. The kernel default of `ak39_vi.nr3d` is 0 (off, nothing allocated), but `NR3D=1` in `config/boot.conf.dist` (the default since 3.0.1-rc43, owner's decision of 2026-11-14) makes `autorun-linux66.sh` write it before the video starts, and `NR3D=0` or `auto` change that. `ak39_vi.nr3d` is writable (0644) since the `[nr3d]` change; the reference is programmed at the 1080p crop size; the memory map is unchanged (test queue NR3D-01). Encoder pool 9600K by default since rc9 (`ak39_venc.pool`).
-- **SPI NOR layout (6.6, 8 MiB, 4 KiB erase):** `boot` 0x0 (228 KiB, RO), `kernel` 0x39000 (2 MiB), `mac` 0x239000 (4 KiB, RO), `env` 0x23a000 (4 KiB, RO), `initrd` 0x23b000 (2 MiB), `stack` 0x43b000 (2.7 MiB squashfs), `vendor` 0x6ee000 (1 MiB squashfs of the sensor tuning), `cfga` 0x7ee000 and `cfgb` 0x7f7000 (36 KiB each, settings). `CONFIG_MTD_SPI_NOR_USE_4K_SECTORS=y` is required, otherwise the unaligned partitions are forced read-only.
+- **SPI NOR layout (6.6, 8 MiB, 4 KiB erase):** `boot` 0x0 (228 KiB, RO), `kernel` 0x39000 (2 MiB), `mac` 0x239000 (4 KiB, RO), `env` 0x23a000 (4 KiB, RO), `initrd` 0x23b000 (2 MiB), `stack` 0x43b000 (3.57 MiB squashfs; 2.7 MiB before the layout F6), `vendor` 0x7ce000 (128 KiB squashfs of the sensor tuning; 1 MiB at 0x6ee000 before F6), `cfga` 0x7ee000 and `cfgb` 0x7f7000 (36 KiB each, settings). `CONFIG_MTD_SPI_NOR_USE_4K_SECTORS=y` is required, otherwise the unaligned partitions are forced read-only.
 - **Do not trust the first OpenIPC 4.4 report for pin numbers.** It lists IR LED 5, speaker enable 79, sensor reset 49, reset button 10, taken from the generic device tree; the table above is the verified one. Sensor reset 49 turned out right: the stock kernels of the TC100 and of the TS100 declare it (active low), and the 6.6 kernel pulses it since 3.2.3-rc1 (patch 0026, issue #18; [hardware-variants.md](../hardware-variants.md)). The generic Anyka DTS maps `gpiokeys` to GPIO 84: on the TC100 that freezes the boot (IRQ storm), use `initcall_blacklist=gpio_keys_init`.
 
 ## Building the 6.6 kernel
 
-The port is a series of 26 patches on the stable tag `v6.6.163` (`LINUX_TAG` in `.github/ci-pins.sh`), in `patches/kernel-6.6/series/`:
+The port is a series of 30 patches on the stable tag `v6.6.163` (`LINUX_TAG` in `.github/ci-pins.sh`), in `patches/kernel-6.6/series/`:
 
 1. `ARM: anyka` — `ARCH_ANYKA`, machine, interrupt controller, system timer, UART
 2. `soc: anyka` — L2 buffer engine helper and the SD/MMC host (`akmci`)
@@ -81,6 +81,10 @@ The port is a series of 26 patches on the stable tag `v6.6.163` (`LINUX_TAG` in 
 24. `usb: host: anyka` — give an unlinked active URB back at once
 25. `misc: ak39_venc` — mask the encoder interrupt when it is disarmed
 26. `media: anyka-isp` — pulse the sensor `reset-gpios` (GPIO 49, active low) before the probe (issue #18, TS100); `ak39_vi.sensor_reset=0` turns it off
+27. `media: anyka-isp` — pause the ISP at once at stream stop (its interrupt is already disabled): no 100 ms wait, no `request irq set isp pause fail`; `ak39_vi.pause_wait=1` brings the old wait back
+28. `i2c: ak39` — re-initialise the controller after a transfer timeout (audit 2026-11-16); `i2c_ak39.reset_on_timeout=0` turns it off
+29. `wifi: rtl8xxxu` — `ampdu_tx` off by default, the validated value since 2026-11-14 (audit 2026-12-03 AU-08); `WIFI_AMPDU_TX=1` in `boot.conf` (or `echo 1 > /sys/module/rtl8xxxu/parameters/ampdu_tx`) turns it on
+30. `media: anyka-isp` — `AK39_VI_G_PHYS` only for MMAP buffers: `-EINVAL` instead of a NULL dereference for a USERPTR or DMABUF buffer (audit 2026-12-03 AU-07)
 
 ```
 git clone --depth 1 -b v6.6.163 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git

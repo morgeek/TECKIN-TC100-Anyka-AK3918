@@ -22,7 +22,6 @@ LOG=$K/install66.log
 ST=/tmp/install66.status
 V=/mnt/v3
 FLASHW=$V/linux66-sd/flashw
-VENDOR_MAX=1048576
 
 say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; echo "$*" > "$ST"; echo "install66: $*" > /dev/console; }
 fail() { say "FAILED: $*"; exit 1; }
@@ -31,6 +30,7 @@ want_md5() { cut -d' ' -f1 "$1.md5" 2>/dev/null; }
 . "${INSTALL66_LIB:-$V/install}/imgcheck.sh"
 . "${INSTALL66_LIB:-$V/install}/flash-lock.sh"
 has_part() { for d in /sys/class/mtd/mtd[0-9]*; do case $d in *ro) continue;; esac; [ "$(cat $d/name)" = "$1" ] && return 0; done; return 1; }
+part_size() { for d in /sys/class/mtd/mtd[0-9]*; do case $d in *ro) continue;; esac; [ "$(cat $d/name)" = "$1" ] && { cat $d/size; return 0; }; done; return 1; }
 
 # a vendor image made off the camera (tc100-3/vendor.sqfs + .md5 and the marker vendor.sqfs.prebuilt): used when
 # mksquashfs cannot run on the camera (squashfs-tools before the 32 MB patch refuse to start with 45 MB of RAM)
@@ -96,6 +96,8 @@ else
 	fail "mksquashfs (and no prebuilt tc100-3/vendor.sqfs)"
 fi
 rm -rf "$W"
+# the vendor partition of the running kernel (the card's): 128 KiB since the flash layout F6, 1 MiB before
+VENDOR_MAX=$(part_size vendor) || fail "the running kernel has no vendor partition"
 n=$(wc -c < "$K/vendor.sqfs"); [ "$n" -le $VENDOR_MAX ] || fail "vendor.sqfs is $n bytes, the partition has $VENDOR_MAX"
 md5sum < "$K/vendor.sqfs" | sed 's/ .*/  vendor.sqfs/' > "$K/vendor.sqfs.md5"
 say "vendor image: $n bytes"

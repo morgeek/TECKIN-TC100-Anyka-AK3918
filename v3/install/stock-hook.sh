@@ -145,13 +145,24 @@ say "flash saved, md5 $a. KEEP IT: it is the way back to the system the camera h
 #    No vendor library is copied since 3.0.1-rc35 (tc100_rtsp is a musl program with the free encoder).
 mkdir -p "$C/config"
 ISP_GLOB=${ISP_GLOB:-isp_f23*mipi*.conf}; ISP_NAME=${ISP_NAME:-isp_f23_mipi_2lane.conf}
-if [ ! -f "$C/config/$ISP_NAME" ]; then
-	I=$(find /etc /usr -name "$ISP_GLOB" 2>/dev/null | head -n 1)
+# BEGIN isp
+# Issue #18 (TS100): the card ended without a usable file. An empty file on the card counted as present (-f), and the
+# first match of find was taken whatever it was. Now: empty files do not count, the board's known file (ISP_MD5)
+# wins, else the first non-empty match; every candidate is logged, and the copy is checked.
+if [ ! -s "$C/config/$ISP_NAME" ]; then
+	IM=$(bconf ISP_MD5); I=
+	for f in $(find /etc /usr -name "$ISP_GLOB" 2>/dev/null); do
+		[ -s "$f" ] || { say "sensor tuning candidate $f: empty, skipped"; continue; }
+		m=$(md5 < "$f"); say "sensor tuning candidate $f: $(wc -c < "$f") bytes, md5 $m"
+		[ -z "$I" ] && I=$f
+		[ -n "$IM" ] && [ "$m" = "$IM" ] && { I=$f; break; }
+	done
 	[ -n "$I" ] || stop "the sensor tuning file of the camera ($ISP_GLOB) was not found"
-	cp "$I" "$C/config/$ISP_NAME" || stop "the sensor tuning file could not be copied to the card"
-	sync
+	cp "$I" "$C/config/$ISP_NAME" && sync && [ "$(md5 < "$C/config/$ISP_NAME")" = "$(md5 < "$I")" ] ||
+		stop "the sensor tuning file could not be copied to the card"
 	say "sensor tuning copied from $I"
 fi
+# END isp
 
 # 3b. Settings and Wi-Fi of the system the camera runs now, so that the trial mode starts with them: the 2.x
 #     firmware installed to flash keeps them in jffs2; the stock firmware has its Wi-Fi in anyka_cfg.ini.

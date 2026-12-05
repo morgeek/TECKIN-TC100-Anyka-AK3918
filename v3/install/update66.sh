@@ -13,6 +13,49 @@
 # Status: /tmp/update66.status (one line) and, with a card, tc100-3/update66.log.
 ST=/tmp/update66.status
 part_size() { for d in /sys/class/mtd/mtd[0-9]*; do case $d in *ro) continue;; esac; [ "$(cat $d/name)" = "$1" ] && { cat $d/size; return 0; }; done; return 1; }
+# BEGIN f6 (tests extract this block)
+mtd_of() { for d in /sys/class/mtd/mtd[0-9]*; do case $d in *ro) continue;; esac; [ "$(cat $d/name)" = "$1" ] && { echo "${d##*/mtd}"; return 0; }; done; return 1; }
+# Flash layout F6 (docs/linux-port/a-faire-implementeur.md): stack 0x2b3000 -> 0x393000 bytes, vendor 1 MiB at 0x6ee000
+# -> 128 KiB at 0x7ce000. The update to F6 is run by the previous update66.sh, which does not move the vendor image: on
+# a camera of the F6 layout it may still be at its old place, offset 0x2b3000 of the grown stack partition, read from
+# there by v3/linux66-sd/vendor-mount until vendor_move below copies it to the vendor partition (first web update run
+# from F6, before anything else is written). UPDATE66_MTDBLOCK is a test hook.
+OLD_STACK=2830336; NEW_STACK=3747840
+MTDBLK=${UPDATE66_MTDBLOCK:-/dev/mtdblock}
+f6_layout() { [ "$(part_size stack)" = $NEW_STACK ]; }
+# sq_u32 DEV BLOCK OFFSET: the little-endian word at OFFSET of the squashfs superblock at BLOCK (mkfs_time 8, bytes_used
+# 40, its high word 44). od -d (two 16-bit decimal words): the form busybox od accepts with and without CONFIG_DESKTOP.
+sq_u32() { dd if="$1" bs=4096 skip="$2" count=1 2>/dev/null | dd bs=1 skip="$3" count=4 2>/dev/null | od -d | awk 'NR == 1 && NF == 3 { print $2 + $3 * 65536 }'; }
+# legacy_blocks: the 4 KiB blocks of the vendor squashfs at the old place (bytes_used), or fails
+legacy_blocks() {
+	s=$(mtd_of stack) || return 1
+	[ "$(dd if=$MTDBLK$s bs=4096 skip=$((OLD_STACK / 4096)) count=1 2>/dev/null | head -c 4)" = hsqs ] || return 1
+	u=$(sq_u32 $MTDBLK$s $((OLD_STACK / 4096)) 40); h=$(sq_u32 $MTDBLK$s $((OLD_STACK / 4096)) 44)
+	case "$u" in ''|*[!0-9]*) return 1 ;; esac
+	[ "$h" = 0 ] && [ "$u" -gt 0 ] && [ "$u" -le 1048576 ] || return 1
+	echo $(( (u + 4095) / 4096 ))
+}
+# vendor_moved: the vendor partition holds the image. When the old place still has one: a newer image in the partition
+# (mkfs_time: an SD install on F6) counts; an older one (stale, left by an SD downgrade) does not; the same time is a
+# copy, which must be the same bytes (md5), so that a half-written copy does not count as moved
+vendor_moved() {
+	v=$(mtd_of vendor) || return 1
+	[ "$(dd if=$MTDBLK$v bs=4096 count=1 2>/dev/null | head -c 4)" = hsqs ] || return 1
+	n=$(legacy_blocks) || return 0
+	s=$(mtd_of stack)
+	vt=$(sq_u32 $MTDBLK$v 0 8); lt=$(sq_u32 $MTDBLK$s $((OLD_STACK / 4096)) 8)
+	# different times: the newer image wins, but only when both come from a set clock (after 2025-01-01, as
+	# vendor-mount); an image made before the clock was set (1970) leaves the vendor partition as it is (DEV audit 01/12)
+	case "$vt$lt" in ''|*[!0-9]*) ;; *)
+		if [ "$vt" -ne "$lt" ]; then
+			[ "$vt" -lt 1735689600 ] || [ "$lt" -lt 1735689600 ] && return 0
+			[ "$vt" -gt "$lt" ] && return 0
+			return 1
+		fi ;;
+	esac
+	[ "$(dd if=$MTDBLK$v bs=4096 count=$n 2>/dev/null | md5sum | cut -d' ' -f1)" = 	  "$(dd if=$MTDBLK$s bs=4096 skip=$((OLD_STACK / 4096)) count=$n 2>/dev/null | md5sum | cut -d' ' -f1)" ]
+}
+# END f6
 # kernel_load_max, kernel_img_check, initrd_img_check: shared with the SD install (install66.sh), so that both refuse the
 # same bad images before anything is erased
 . "${UPDATE66_LIB:-/mnt/v3/install}/imgcheck.sh"
@@ -122,6 +165,16 @@ check() {
 	r=$(initrd_img_check "$D/c66rd.gz") || { echo "$r"; return 1; }
 	r=$(kernel_img_check "$D/c66.img") || { echo "$r (install it from the SD card instead)"; return 1; }
 	[ "$(head -c 4 "$D/stack.sqfs")" = hsqs ] || { echo "stack.sqfs is not a squashfs image"; return 1; }
+	if f6_layout; then
+		# its kernel's table (the DTB appended to c66.img): an older one looks for the vendor image at 0x6ee000, which the
+		# grown stack partition may have overwritten (no sensor tuning = no picture); the SD install rewrites everything
+		grep -q -a 'partition@7ce000' "$D/c66.img" || { echo "this package has the flash layout of before F6 (older than this camera's): install it from the SD card instead"; return 1; }
+		# a stack image that reaches the old vendor place needs the image moved first: refused now if it cannot be
+		if [ "$(wc -c < "$D/stack.sqfs")" -gt $OLD_STACK ] && ! vendor_moved && n=$(legacy_blocks) &&
+		   [ $((n * 4096)) -gt "$(part_size vendor)" ]; then
+			echo "the sensor tuning image of this camera ($((n * 4)) KiB, made by an install before 3.0.1-rc35) does not fit the new vendor partition: install this package from the SD card (Settings -> Install to flash) instead"; return 1
+		fi
+	fi
 	echo ok
 }
 
@@ -146,7 +199,7 @@ if [ "$1" = apply ]; then
 	# only after the services are stopped): checked now, before anything is stopped. Margin 1 MiB. UPDATE66_SD_FREE_KB
 	# is a test hook.
 	if [ -n "$LOG" ]; then
-		need=1024; for p in stack kernel initrd; do need=$((need + $(part_size $p) / 1024)); done
+		need=1024; for p in stack kernel initrd vendor; do need=$((need + $(part_size $p) / 1024)); done
 		free=${UPDATE66_SD_FREE_KB:-$(df -k /mnt/sd 2>/dev/null | tail -n 1 | awk '{ print $(NF - 2) }')}
 		# the prune below deletes the older backups (all but the newest of each partition) before this run writes its own:
 		# what it will free counts as free; the newest of each stay, so the set a failed run may need is never touched
@@ -212,6 +265,7 @@ for p in $(pidof watchdog); do echo -1000 > /proc/$p/oom_score_adj 2>/dev/null; 
 BK=; [ -n "$LOG" ] && BK="-b /mnt/sd/tc100-3/backup"
 if [ -n "$BK" ]; then
 	# B6: the backups of the previous update stay (with this one: two), older ones go (about 7 MB each)
+	# vendor-*.bin (128 KiB, the camera's own sensor tuning) are never pruned
 	for p in stack kernel initrd; do
 		ls -1 /mnt/sd/tc100-3/backup/$p-*.bin 2>/dev/null | sort -r | sed 1d | while read -r f; do rm -f "$f"; done
 	done
@@ -232,7 +286,7 @@ write_part() {
 			[ "$1" = "$wp" ] && [ "$try" -le "${2:-99}" ] && am=00000000000000000000000000000000
 		fi
 		[ $try -gt 1 ] && say "retrying $wp (attempt $try of 3)"
-		FLASHW_ALLOW="stack kernel initrd" sh $FLASHW -m "$am" $wbk $wp "$wf" > $FWLOG 2>&1 && rc=0 || rc=$?
+		FLASHW_ALLOW="stack kernel initrd vendor" sh $FLASHW -m "$am" $wbk $wp "$wf" > $FWLOG 2>&1 && rc=0 || rc=$?
 		[ -n "$LOG" ] && { echo "attempt $try on $wp: flashw exit $rc" >> "$LOG"; cat $FWLOG >> "$LOG"; }
 		case $rc in 0|5|6) wtouched=1 ;; esac	# 1-4, 7: refused or backup failed before any erase
 		# the backup is made once, by the first attempt that got as far as flashcp: a later attempt would "back up" the
@@ -245,6 +299,49 @@ write_part() {
 	return 1
 }
 # END write_part
+# BEGIN vendor_move
+# vendor_move: F6, the image still at its old place: copy it (RAM, read back whole) to the vendor partition with
+# write_part (backup on the card, erase, write, read-back compare). 0 = moved, 2 = nothing at the old place, 3 = too
+# large for the vendor partition, 1 = failed. A loop mount of the RAM copy checks that it is a squashfs that mounts.
+vendor_move() {
+	n=$(legacy_blocks) || return 2
+	vs=$(part_size vendor) || return 1
+	[ $((n * 4096)) -le "$vs" ] || return 3
+	s=$(mtd_of stack) || return 1
+	VM=${R:-/tmp/upd66}/vendor-move.sqfs
+	dd if=$MTDBLK$s of=$VM bs=4096 skip=$((OLD_STACK / 4096)) count=$n 2>/dev/null
+	[ "$(wc -c < $VM)" -eq $((n * 4096)) ] && [ "$(head -c 4 $VM)" = hsqs ] || return 1
+	if L=$(losetup -f 2>/dev/null) && losetup -r "$L" $VM 2>/dev/null; then
+		mkdir -p $VM.mnt; vok=0
+		mount -t squashfs -o ro "$L" $VM.mnt 2>/dev/null && { vok=1; umount $VM.mnt; }
+		losetup -d "$L" 2>/dev/null; rmdir $VM.mnt 2>/dev/null
+		[ $vok = 1 ] || return 1
+	fi
+	# a copy of the image itself on the card (the flashw backup of the vendor partition is of an empty one)
+	[ -n "$LOG" ] && cp $VM /mnt/sd/tc100-3/backup/vendor-image-$(date +%Y%m%d-%H%M%S).sqfs 2>/dev/null
+	write_part vendor $VM "$(md5sum < $VM | cut -d' ' -f1)" || return 1
+	vendor_moved || return 1
+	rm -f $VM
+	return 0
+}
+# END vendor_move
+if f6_layout && ! vendor_moved; then
+	say "moving the sensor tuning (vendor) to its new place, do not unplug the camera"
+	vendor_move && vm=0 || vm=$?
+	case $vm in
+	0) say "sensor tuning moved to the vendor partition" ;;
+	2) say "no sensor tuning image at the old place: nothing to move" ;;
+	*)	# the old place is still intact: fine as long as this stack image ends before it, refused otherwise (check
+		# already refuses a too large image; this covers a failed write)
+		if [ "$(wc -c < "$D/stack.sqfs")" -le $OLD_STACK ]; then
+			say "WARNING: the sensor tuning could not be moved (code $vm, see the log): it stays at its old place, which this update does not overwrite"
+		else
+			: > /tmp/update66.failed
+			say "FAILED: the sensor tuning could not be moved (code $vm, see the log) and this update would overwrite its old place: nothing else was written. Restart the camera: it starts the firmware it had"
+			exit 1
+		fi ;;
+	esac
+fi
 for p in stack:stack.sqfs kernel:c66.img initrd:c66rd.gz; do
 	f=$D/${p#*:}
 	# B1: no automatic reboot after a failure. The web pages live in the stack partition, written first: once it is
