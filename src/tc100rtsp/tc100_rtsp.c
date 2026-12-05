@@ -269,6 +269,7 @@ static int fe_setup(void)
 		sb = getenv("RTSP_FE_FPS");
 		fe_fps_on = !(sb && sb[0] == '0');
 	}
+	close(fd);	/* AU-40: mmap keeps its own kernel reference; avoid leaking /dev/uio0 fd */
 	return 0;
 }
 

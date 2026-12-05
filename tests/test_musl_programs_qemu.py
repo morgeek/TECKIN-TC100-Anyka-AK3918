@@ -64,7 +64,7 @@ int main(int argc, char **argv)
 
 def build_all(t):
     """the Makefiles of the repository, in a copy, against MUSL"""
-    for sub in list(PROGRAMS) + ['netacl']:
+    for sub in list(PROGRAMS) + ['netacl', 'common']:
         shutil.copytree(ROOT / 'src' / sub, t / 'src' / sub,
                         ignore=shutil.ignore_patterns('*.o', '*.so', 'imports.txt', 'stubs.c', '*.dbg', *PROGRAMS.values()))
     shutil.copy(ROOT / 'src/musl.mk', t / 'src/musl.mk')
