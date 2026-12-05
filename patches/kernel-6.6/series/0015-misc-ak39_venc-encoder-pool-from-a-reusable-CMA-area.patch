@@ -1,5 +1,5 @@
 From c3e6e53839b56d251da29f8b7316892ea0a1385d Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Fri, 30 Oct 2026 12:10:00 +0100
 Subject: [PATCH] misc: ak39_venc: encoder pool from a reusable CMA area, size
  on the command line

@@ -298,22 +298,7 @@ static void usage(const char *a)
  * files that only root may read are open, give up root for good: setgroups(0), setgid, setuid, every call checked, and
  * root must not come back. Any failure aborts the daemon (a half-dropped process would be worse than none). The same
  * function, word for word, is in src/onvifd, src/whep and src/logfwd (tests/test_privdrop.py compares them). */
-static int priv_drop(const char *spec)
-{
-	unsigned long v[2] = { 0, 0 };
-	int k, n;
-
-	if (!spec) return 0;
-	for (k = 0; k < 2; k++) {
-		for (n = 0; *spec >= '0' && *spec <= '9' && n < 6; n++) v[k] = v[k] * 10 + (unsigned long)(*spec++ - '0');
-		if (!n || (k == 0 && *spec++ != ':')) return -1;
-	}
-	if (*spec || !v[0] || !v[1] || v[0] > 65534 || v[1] > 65534) return -1;	/* never "drop" to root */
-	if (setgroups(0, NULL) || setgid((gid_t)v[1]) || setuid((uid_t)v[0])) return -1;
-	if (getuid() != (uid_t)v[0] || geteuid() != (uid_t)v[0] || getgid() != (gid_t)v[1] || getegid() != (gid_t)v[1]) return -1;
-	if (setuid(0) == 0) return -1;	/* root must be gone for good */
-	return 0;
-}
+#include "../common/priv_drop.h"
 
 int main(int argc, char **argv)
 {

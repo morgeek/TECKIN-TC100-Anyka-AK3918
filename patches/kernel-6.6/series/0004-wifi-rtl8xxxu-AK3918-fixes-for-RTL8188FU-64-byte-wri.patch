@@ -1,5 +1,5 @@
 From bc553afb66d22083022965175f9bc5b1cdd4df1c Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Thu, 22 Oct 2026 10:09:15 +0200
 Subject: [PATCH] wifi: rtl8xxxu: AK3918 fixes for RTL8188FU (64-byte writes)
 

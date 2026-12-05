@@ -48,7 +48,8 @@ class HttpsdCTests(unittest.TestCase):
         self.assertIn('mbedtls_ssl_cache_set_max_entries', src)
         self.assertIn('HTTPSD_BODY_CHUNKED_OUT', src)
         self.assertIn('nice(G.nice_val)', src)
-        self.assertIn('setuid(0) == 0', src)
+        self.assertIn('#include "priv_drop.h"', src)
+        self.assertIn('setuid(0) == 0', read('src/common/priv_drop.h'))
         self.assertIn('HTTPSD_MAX_HS', src)
 
 

@@ -1,5 +1,5 @@
 From bb2e6fd3f26feebfda5138753e5c524a493a8cee Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Thu, 22 Oct 2026 14:04:46 +0200
 Subject: [PATCH] spi: add the AK3918EV300 SPI controller (polled PIO) and
  describe the NOR flash
