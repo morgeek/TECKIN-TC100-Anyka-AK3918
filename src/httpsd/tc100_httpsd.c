@@ -232,8 +232,8 @@ static int cert_init(void)
 	mbedtls_x509_crt_init(&G.crt);
 	if (!mbedtls_pk_parse_keyfile(&G.key, kp, NULL, mbedtls_ctr_drbg_random, &G.drbg) &&
 	    !mbedtls_x509_crt_parse_file(&G.crt, cp)) {
-		if (G.crt.ca_istrue) {
-			LOG("upgrading legacy CA:TRUE certificate in %s to leaf cert (AU-49)", G.cdir);
+		if (G.crt.valid_to.year - G.crt.valid_from.year > 3) {
+			LOG("upgrading legacy long-lived CA:TRUE certificate in %s to leaf cert (AU-49)", G.cdir);
 		} else if (mbedtls_x509_time_is_past(&G.crt.valid_to)) {
 			LOG("renewing expired certificate in %s", G.cdir);
 		} else {
