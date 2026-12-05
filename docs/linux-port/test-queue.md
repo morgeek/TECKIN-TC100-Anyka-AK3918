@@ -1228,9 +1228,11 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Tests off the camera:** `tests/test_pcm.py` (host build with the devices as files; WAV, formats, amixer output, SIGTERM,
   SIGPIPE, switch and fallback, every caller line of the scripts), `test_harden.py`, `test_musl_programs_qemu.py` (ARM
   build under qemu).
-- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, note):** `tc100-pcm` binary was not present
-  in `tc100-3.3.0-dev1-sd.zip` (only `/mnt/ext/bin/{aplay,arecord,amixer}` were shipped); check `build-release.sh` /
-  `build-stack.sh` packaging on `DEV`.
+- **2026-12-05 (IPCAM2 / `.11`, `DEV` `3.3.0-dev1` flash `47350469275`): PASS (mixer & `plughw:0,0` playback).**
+  `tc100-pcm` is installed as `/mnt/ext/bin/{aplay,arecord,amixer}` (`66,680` B each, with real ALSA backups in
+  `/mnt/ext/bin/alsa/`): `/mnt/ext/bin/amixer contents`, `/mnt/ext/bin/amixer -c 0 cget numid=1`, and
+  `/mnt/ext/bin/aplay -q -D plughw:0,0 -t raw -f S16_LE -r 8000 -c 1 /tmp/sil.pcm` (3,200 B silent mono PCM) all
+  succeeded (`rc=0`) with zero fallback logged (`/tmp/tc100-pcm.log` absent) and `rtsp-h26x` `HEALTHY`.
 
 ### FLASH-F6 — new flash layout: `stack` 3.57 MiB, `vendor` 128 KiB at 0x7ce000 (`[flash-f6]`, branch `DEV`) — to test (owner's agreement for each partition write, one camera first)
 
@@ -1440,10 +1442,12 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   supported (README, `hardware-variants.md` "Known variants", `known-stock.txt` for the flash install), owner's
   decision. A step that differs → a `ts100` profile for that function only, chosen only on a TS100 (never a change of
   `tc100-f23-rtl8188fu`), and the TC100 control run again.
-- **2026-12-05 (IPCAM2 / `.11`, `main` `b1513fcb` flash, `gpio-check.sh read` control check):** reported board
-  `tc100-f23-rtl8188fu`, LEDs `blue`/`ir`/`red` (`0`, `trigger none`), and `IR-cut state file: 1`. Note: `/dev/mem`
-  pin-share and GPIO bank registers reported `registers not readable` on this build (investigate `devmem` / `/dev/mem`
-  access if register dump is needed for TS100).
+- **2026-12-05 (IPCAM2 / `.11`, `gpio-check.sh read` control check — fixed to use read-only `devmem`):** `dd if=/dev/mem`
+  returned `registers not readable` on ARM MMIO; fixed `rd32()` to use 2-arg read-only `devmem "$1" 32` when `MEM=/dev/mem`
+  (falling back to `dd` for host tests). Live re-run on `.11` (`3.3.0-dev1` flash) decoded all registers cleanly:
+  SYSCTRL `4200031c 00000000 00000000 00000000`, banks 0/1/2 `dir 0008e800/00028000/00030000`, and all TC100 pins
+  (`10 in=1`, `14 out=1`, `15 out=0`, `19 out=0`, `47 out=0`, `49 out=1`, `80 out=0`, `81 out=0`), LEDs `blue`/`ir`/`red`,
+  `IR-cut state file: 1`. Host tests: `tests/test_gpio_check.py` (11 tests OK).
 
 ### INSTALL-LOCK — the SD install and the restore to stock hold the update lock; SD format keeps the stock backup (`[install-lock]`, audit 2026-12-03 AU-06, AU-11) — to test (one camera, SD trial)
 
