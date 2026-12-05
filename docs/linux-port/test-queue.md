@@ -1290,7 +1290,14 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   `mtd6: 00020000 "vendor"`, `/dev/loop0` mounted legacy vendor squashfs read-only on `/vendor` with unchanged md5
   `926b0a2ab209074a9c8f1c6f44c74946`, `ampdu_tx=N`, `pause_wait=N`, `i2c_reset=Y`, `isp_pause_count=0`, `tc100-fetch`
   HTTPS `200` (`clean_no_fallback`), `tc100_rtsp` `HEALTHY` (2 clients, `cap 119 / enc 119`, `0` drops), HTTPS `302`,
-  `UPDATE_REQUIRE_SIG=1` preserved. (Steps 3 vendor move & 4 pre-F6 downgrade refusal remain open.)
+  `UPDATE_REQUIRE_SIG=1` preserved. Re-updated to `afd0277c` (`47527365751`), `up 46 min`, `16,932 kB` free, `HEALTHY`.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` flash `47527365751`, owner agreement, SSH full backup + `install66.sh`): PASS (full native F6 flash install).**
+  Built fresh `< 128 KiB` `vendor.sqfs`, wrote & double-verified `vendor`, `stack`, `kernel`, `initrd`, preserved flash
+  `cfga`/`cfgb` settings (`IPCAMERA1`, original SSH host key, `HTTPS=1`, `UPDATE_REQUIRE_SIG=1`), renamed `c66.img` ->
+  `c66.img.installed` and booted from SPI flash (`flashroot=1`) in `50.42 s` (`MemAvailable: 16,760 kB`): `/proc/mtd`
+  shows `mtd5: 00393000 "stack"` and `mtd6: 00020000 "vendor"`, **`/dev/mtdblock6` mounted directly on `/vendor`**
+  (unchanged md5 `926b0a2ab209074a9c8f1c6f44c74946`), `ampdu_tx=N`, `pause_wait=N`, `i2c_reset=Y`, `isp_pause=0`,
+  `gpio-check.sh read` OK, `tc100_rtsp` `HEALTHY` (2 clients, `0` drops), HTTPS `302`.
 
 ### ISP-PAUSE — stream stop without the 1-2 s pause wait and the `request irq set isp pause fail` warning (`[isp-pause]`, kernel patch 0027, branch `DEV`) — to test (SD kernel)
 
