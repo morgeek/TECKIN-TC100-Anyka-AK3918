@@ -127,12 +127,18 @@ start()
     _drop="$(privdrop_opt net 2>/dev/null)"
   fi
 
+  _hchk="$(bc HTTPSD_HOST_CHECK)"
+  [ "$_hchk" = "0" ] || _hchk=1
+  _hallow="$(bc HTTPSD_ALLOWED_HOSTS)"
+
   set -- -p "$_port" -b "$_bport" -c "$CERTDIR" -H "$_host" -m "$_max" -n "$_nice"
   [ -n "$_ip" ] && set -- "$@" -I "$_ip"
   [ "$_lockout" = "1" ] && set -- "$@" -L
   [ -n "$_drop" ] && set -- "$@" $_drop
 
-  TC100_NET_ALLOW="$_allow" TC100_WEB_LOCKOUT="$_lockout" "$BIN" "$@" </dev/null >>"$LOG" 2>&1 &
+  TC100_NET_ALLOW="$_allow" TC100_WEB_LOCKOUT="$_lockout" \
+    HTTPSD_HOST_CHECK="$_hchk" HTTPSD_ALLOWED_HOSTS="$_hallow" \
+    "$BIN" "$@" </dev/null >>"$LOG" 2>&1 &
   _dpid=$!
 
   _tries=0
