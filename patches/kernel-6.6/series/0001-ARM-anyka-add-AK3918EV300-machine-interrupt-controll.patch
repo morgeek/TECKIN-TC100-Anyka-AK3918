@@ -1,5 +1,5 @@
 From 16f70e9d5c2c2c2699d7f3fcb43eada674c6bc4c Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Thu, 22 Oct 2026 10:09:14 +0200
 Subject: [PATCH] ARM: anyka: add AK3918EV300 machine, interrupt controller,
  timer and UART

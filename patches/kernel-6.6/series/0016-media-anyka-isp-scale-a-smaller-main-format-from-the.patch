@@ -1,5 +1,5 @@
 From 7d4056998b4ed48729a9f6ad757ab502af516b29 Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Thu, 5 Nov 2026 09:00:00 +0100
 Subject: [PATCH] media: anyka-isp: scale a smaller main format from the whole
  sensor window

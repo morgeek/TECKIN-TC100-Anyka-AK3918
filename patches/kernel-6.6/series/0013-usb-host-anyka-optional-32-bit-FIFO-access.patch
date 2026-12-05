@@ -1,5 +1,5 @@
 From 403a277df29583325f381ed66b0d31cf4ef36356 Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Fri, 30 Oct 2026 10:00:00 +0100
 Subject: [PATCH] usb: host: anyka: optional 32-bit FIFO access (otg_hs.fifo32)
 

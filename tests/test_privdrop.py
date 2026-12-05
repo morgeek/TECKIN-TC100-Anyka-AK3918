@@ -95,9 +95,12 @@ class DropInTheSources(unittest.TestCase):
         self.assertIn("argv[i][1] == 'D'", run)
 
     def test_the_same_function_in_the_three_libc_programs(self):
-        a = func(text('src/onvifd/onvifd.c'))
-        self.assertEqual(a, func(text('src/whep/tc100_whep.c')))
-        self.assertEqual(a, func(text('src/logfwd/tc100-logfwd.c')))
+        # AU-43: shared header src/common/priv_drop.h included by all four libc daemons
+        a = func(text('src/common/priv_drop.h'))
+        self.assertIn('#include "../common/priv_drop.h"', text('src/onvifd/onvifd.c'))
+        self.assertIn('#include "../common/priv_drop.h"', text('src/logfwd/tc100-logfwd.c'))
+        self.assertIn('#include "priv_drop.h"', text('src/whep/tc100_whep.c'))
+        self.assertIn('#include "priv_drop.h"', text('src/httpsd/tc100_httpsd.c'))
         # order and checks: groups first, then gid, then uid (after setuid the others would be refused), root must not return
         self.assertLess(a.index('setgroups(0, NULL)'), a.index('setgid('))
         self.assertLess(a.index('setgid('), a.index('setuid((uid_t)'))

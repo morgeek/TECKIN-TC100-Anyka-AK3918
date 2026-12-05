@@ -1,5 +1,5 @@
 From bd4d538285b7cd189a61502ec1a42f78e00063f7 Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Thu, 22 Oct 2026 10:09:16 +0200
 Subject: [PATCH] media: anyka-isp: add ISP, video input and sensor drivers
 

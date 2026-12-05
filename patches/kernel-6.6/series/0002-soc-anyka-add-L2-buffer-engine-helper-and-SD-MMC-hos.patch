@@ -1,5 +1,5 @@
 From 6f25a5f54a4140ff50285d5fbdd427e7cb273bb3 Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Thu, 22 Oct 2026 10:09:14 +0200
 Subject: [PATCH] soc: anyka: add L2 buffer engine helper and SD/MMC host
 

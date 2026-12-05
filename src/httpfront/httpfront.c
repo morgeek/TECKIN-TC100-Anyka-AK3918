@@ -203,6 +203,116 @@ static int allowed(u32 ip)
 	return 0;
 }
 
+/* ---- AU-17: DNS rebinding Host header guard (same policy as tc100-httpsd) */
+static int host_check = 1;
+static char host_name[80];
+static const char *host_allow_csv;
+
+static int lc_(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
+
+static int ieq_n_(const char *a, int alen, const char *b)
+{
+	int i = 0;
+
+	while (i < alen && b[i]) {
+		if (lc_((unsigned char)a[i]) != lc_((unsigned char)b[i])) return 0;
+		i++;
+	}
+	return i == alen && !b[i];
+}
+
+static int is_ipv4_n_(const char *s, int len)
+{
+	int i = 0;
+
+	if (len <= 0) return 0;
+	for (int part = 0; part < 4; part++) {
+		int v = 0, d = 0;
+
+		if (part > 0) {
+			if (i >= len || s[i] != '.') return 0;
+			i++;
+		}
+		while (i < len && s[i] >= '0' && s[i] <= '9') {
+			v = v * 10 + (s[i++] - '0');
+			if (v > 255) return 0;
+			d++;
+		}
+		if (!d) return 0;
+	}
+	return i == len;
+}
+
+static int host_val_ok_(const char *h, int len)
+{
+	int hlen = len, nlen;
+
+	for (int i = 0; i < len; i++) {
+		if (h[i] == ':') {
+			hlen = i;
+			if (i + 1 >= len) return 0;
+			for (int j = i + 1; j < len; j++)
+				if (h[j] < '0' || h[j] > '9') return 0;
+			break;
+		}
+	}
+	if (hlen <= 0) return 0;
+	if (is_ipv4_n_(h, hlen)) return 1;
+	if (ieq_n_(h, hlen, "localhost")) return 1;
+	if (host_name[0]) {
+		nlen = (int)slen(host_name);
+		if (ieq_n_(h, hlen, host_name)) return 1;
+		if (hlen == nlen + 6 && ieq_n_(h, nlen, host_name) && ieq_n_(h + nlen, 6, ".local")) return 1;
+	}
+	if (host_allow_csv && host_allow_csv[0]) {
+		const char *s = host_allow_csv;
+
+		while (*s) {
+			const char *e;
+			while (*s == ',' || *s == ' ' || *s == '\t') s++;
+			e = s;
+			while (*e && *e != ',' && *e != ' ' && *e != '\t') e++;
+			if (e > s && (int)(e - s) == hlen) {
+				int eq = 1;
+				for (int k = 0; k < hlen; k++)
+					if (lc_((unsigned char)h[k]) != lc_((unsigned char)s[k])) { eq = 0; break; }
+				if (eq) return 1;
+			}
+			s = e;
+		}
+	}
+	return 0;
+}
+
+/* Returns 1 if no Host header (HTTP/1.0) or single allowed Host header; 0 on disallowed/duplicate Host. */
+static int host_hdr_ok(const char *b, int n)
+{
+	int pos = 0, found = 0;
+
+	while (pos < n && b[pos] != '\n') pos++;
+	if (pos >= n) return 1;
+	pos++;
+	while (pos < n) {
+		int ls = pos, le;
+
+		while (pos < n && b[pos] != '\n') pos++;
+		le = pos;
+		if (le > ls && b[le - 1] == '\r') le--;
+		if (pos < n) pos++;
+		if (le == ls) break;
+		if (le - ls >= 5 && ieq_n_(b + ls, 4, "Host") && b[ls + 4] == ':') {
+			int vs = ls + 5, ve = le;
+
+			if (found) return 0;
+			found = 1;
+			while (vs < ve && (b[vs] == ' ' || b[vs] == '\t')) vs++;
+			while (ve > vs && (b[ve - 1] == ' ' || b[ve - 1] == '\t')) ve--;
+			if (!host_val_ok_(b + vs, ve - vs)) return 0;
+		}
+	}
+	return 1;
+}
+
 /* ---- children: pid and address, reaped without blocking before each new connection */
 static struct { long pid; u32 ip; } kid[MAXKIDS];
 
@@ -467,9 +577,15 @@ static void serve(int c, const char *home, const char *target, char **envp, u32 
 		if (n <= 0) _exit_(0);
 		b[n] = 0;
 		if (n >= (long)sizeof b - 1) break;
-		if (has_nl(b, (int)n) && (!(lockout || native_status) || has_end(b, (int)n))) break;	/* the login needs the headers */
+		if (has_nl(b, (int)n) && (!(lockout || native_status || host_check) || has_end(b, (int)n))) break;	/* the login / Host check needs the headers */
 		if (++tries > 20) { if (has_nl(b, (int)n)) break; _exit_(0); }
 		sleep100ms();
+	}
+	if (host_check && has_end(b, (int)n) && !host_hdr_ok(b, (int)n)) {
+		static const char m421[] = "HTTP/1.0 421 Misdirected Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+
+		sc(SYS_write, c, (long)m421, sizeof m421 - 1, 0, 0);
+		_exit_(0);
 	}
 	/* lockout on: the login is checked on the peeked headers only, and httpd then reads the whole request. A request
 	 * whose headers did not end inside the peek (filler headers, or sent slowly) would reach httpd with its
@@ -540,6 +656,25 @@ int run(int argc, char **argv, char **envp)
 
 		lockout = e && e[0] == '1';
 		native_status = (e = getenv_(envp, "TC100_NATIVE_STATUS")) && e[0] == '1';
+		e = getenv_(envp, "HTTPSD_HOST_CHECK");
+		host_check = !(e && e[0] == '0');
+		host_allow_csv = getenv_(envp, "HTTPSD_ALLOWED_HOSTS");
+		if ((f = getenv_(envp, "TC100_HOSTNAME"))) {
+			int l = 0;
+			cat(host_name, &l, sizeof host_name - 1, f);
+			host_name[l] = 0;
+		} else {
+			long fd = sc(SYS_open, (long)"/etc/hostname", O_RDONLY, 0, 0, 0);
+			if (fd >= 0) {
+				long rn = sc(SYS_read, fd, (long)host_name, sizeof host_name - 1, 0, 0);
+				sc(SYS_close, fd, 0, 0, 0, 0);
+				if (rn > 0) {
+					host_name[rn] = 0;
+					while (rn > 0 && (host_name[rn - 1] == '\n' || host_name[rn - 1] == '\r' || host_name[rn - 1] == ' '))
+						host_name[--rn] = 0;
+				}
+			}
+		}
 		if ((f = getenv_(envp, "TC100_STATUS_ROOT"))) st_root = f;	/* tests */
 		if ((f = getenv_(envp, "TC100_HTTPD_BIN"))) httpd_bin = f;	/* tests */
 		if ((f = getenv_(envp, "TC100_HTTPD_CONF"))) httpd_conf = f;	/* tests */
