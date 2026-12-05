@@ -153,7 +153,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
 
 ### 2. Optimisations
 
-- [ ] **AU-20. (Partie doc faite le 04/12 : critère d'ISP-PAUSE corrigé, étape 5 de mesure ; le code reste.) Arrêt et démarrage du flux ISP : `msleep(1)` dure 10 à 20 ms (HZ=100, sans `HIGH_RES_TIMERS`).**
+- [x] **AU-20. (fait le 05/12 sur `DEV`, patch `0032` : `isp2_module_fini` sonde `ISP_UNDER_WORKING` au lieu du `msleep(500)` fixe, interrupteur `0644` `ak_isp.fini_fast=0` pour retour arrière) Arrêt et démarrage du flux ISP : `msleep(1)` dure 10 à 20 ms (HZ=100, sans `HIGH_RES_TIMERS`).**
   L'ancienne attente de pause (100 × `msleep(1)`) coûtait donc 1 à 2 s par arrêt, pas les 100 ms écrites pour
   ISP-PAUSE (patch `0027`). Il reste aussi le `msleep(500)` de `isp2_module_fini` à chaque arrêt, le rechargement
   de `isp.conf` à chaque démarrage (le réglage est libéré dans `akisp_put_locked`), et les boucles de 50 à 200

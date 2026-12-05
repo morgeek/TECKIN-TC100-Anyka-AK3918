@@ -1,0 +1,47 @@
+From 2222222222222222222222222222222222222222 Mon Sep 17 00:00:00 2001
+From: morgeek <morgeek@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 19:00:00 +0000
+Subject: [PATCH] media: ak39-isp: poll ISP_UNDER_WORKING on fini instead of
+ fixed 500 ms sleep
+
+Audit 2026-12-03 AU-20: isp2_module_fini() unconditionally slept 500 ms after
+ak_isp_vi_stop_capturing(), adding half a second to every stream stop/restart
+and day/night switch. Poll STATUS_REG_ADDR bit ISP_UNDER_WORKING with a
+bounded wait (up to 25 ticks) instead.
+
+ak_isp.fini_fast=0 (0644) restores the fixed 500 ms sleep if needed.
+---
+diff --git a/drivers/media/platform/anyka-isp/ak39_isp2.c b/drivers/media/platform/anyka-isp/ak39_isp2.c
+index 76ab69a..60e149b 100644
+--- a/drivers/media/platform/anyka-isp/ak39_isp2.c
++++ b/drivers/media/platform/anyka-isp/ak39_isp2.c
+@@ -1,4 +1,5 @@
+ #include <linux/kernel.h>
++#include <linux/moduleparam.h>
+ #include <linux/errno.h>
+ #include <linux/string.h>
+ #include <plat-anyka/ak_isp_drv.h>
+@@ -4736,10 +4737,22 @@ int  isp2_module_init(AK_ISP_FUNC_CB *cb, AK_ISP_SENSOR_CB *sensor_cb, void *reg
+     return 0;
+ }
+ 
++/* Audit 2026-12-03 AU-20: poll ISP_UNDER_WORKING instead of unconditional msleep(500) on stop.
++ * ak_isp.fini_fast=0 (0644) restores the 500 ms fixed sleep. */
++static bool fini_fast = true;
++module_param(fini_fast, bool, 0644);
++MODULE_PARM_DESC(fini_fast, "poll ISP_UNDER_WORKING on fini instead of fixed 500 ms sleep (default 1)");
++
+ void isp2_module_fini(void)
+ {
+ 	ak_isp_vi_stop_capturing();
+-	isp->cb.cb_msleep(500);
++	if (fini_fast) {
++		int cnt = 25;
++		while ((REG32(isp->base + STATUS_REG_ADDR) & (1 << ISP_UNDER_WORKING)) && cnt-- > 0)
++			isp->cb.cb_msleep(1);
++	} else {
++		isp->cb.cb_msleep(500);
++	}
+ 	SET_BITS(REG32(ak_sysctrl_base + 0x1C), 19, 1);//disable isp clock (6.6: mapped SYSCTRL)
+     isp->cb.cb_dmafree(isp->area, isp->bytes, isp->handle);    
+     isp->cb.cb_free(isp);

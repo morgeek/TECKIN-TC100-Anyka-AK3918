@@ -428,6 +428,10 @@ SD_FLASH_WIFI=1
 # 1 (default, owner 2026-11-28, validated 5-min soak: 0.2% CPU / ~1 MB PSS) = on; 0 = off (Services page: HTTPS). An absent key is on too.
 HTTPS=1
 HTTPS_PORT=443
+# DNS rebinding guard for tc100-httpsd (AU-17): 1 (default) allows IPv4, localhost, hostname, <hostname>.local,
+# and any comma-separated reverse-proxy hostnames in HTTPSD_ALLOWED_HOSTS; 0 disables Host header filtering.
+HTTPSD_HOST_CHECK=1
+HTTPSD_ALLOWED_HOSTS=
 
 # [flash-f4] Sound tools: aplay, arecord and amixer are tc100-pcm (a 20 KB program using the kernel's ALSA ioctls; no libasound).
 # PCM_ALSA_UTILS=1 runs the real alsa-utils instead (shipped in ext/bin/alsa for this release), for comparison or if a sound
