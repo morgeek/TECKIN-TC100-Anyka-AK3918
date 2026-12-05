@@ -244,6 +244,7 @@ class LogForwarderMusl(tr.LogForwarder):
     def setUpClass(cls):
         cls.mtmp = Path(tempfile.mkdtemp())
         shutil.copytree(ROOT / 'src/logfwd', cls.mtmp / 'src/logfwd', ignore=shutil.ignore_patterns('tc100-logfwd', 'tc100-logfwd.dbg', '*.o'))
+        shutil.copytree(ROOT / 'src/common', cls.mtmp / 'src/common')
         shutil.copy(ROOT / 'src/musl.mk', cls.mtmp / 'src/musl.mk')
         subprocess.run(['make', '-C', str(cls.mtmp / 'src/logfwd'), 'MUSL=%s' % MUSL], check=True, capture_output=True)
 
