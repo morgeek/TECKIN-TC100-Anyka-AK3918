@@ -17,7 +17,11 @@ BASE=${2:?base rootfs}
 OUT=${3:?output folder}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 READELF=${READELF:-arm-linux-gnueabi-readelf}
-STACK_MAX=${STACK_MAX:-2830336}		# partition "stack": 0x2b3000 bytes
+# The stack partition is 0x393000 bytes since the flash layout F6, but this release is the migration one: the cameras
+# still on the old layout (stack 0x2b3000) install it with their own update66.sh, which refuses an image larger than
+# their partition, and the old vendor image stays readable only while the stack image ends before 0x2b3000
+# (docs/linux-port/a-faire-implementeur.md, F6). The next release raises it to 3747840.
+STACK_MAX=${STACK_MAX:-2830336}		# F6 migration release: the old partition size (0x2b3000)
 case "$BASE" in /*) ;; *) BASE=$PWD/$BASE ;; esac
 mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
@@ -104,6 +108,11 @@ echo usr/bin/tc100-whep >> "$W/todo"
 [ -f usr/bin/tc100-httpsd ] || { echo "build-stack: usr/bin/tc100-httpsd missing from base (rebuild with BR2_PACKAGE_TC100_HTTPSD=y)" >&2; exit 1; }
 cp -L usr/bin/tc100-httpsd "$T/ext/bin/"
 echo usr/bin/tc100-httpsd >> "$W/todo"
+# tc100-fetch (flash item F3): the small curl-compatible client; shipped NEXT TO curl in this release (the wrapper below
+# runs it unless boot.conf FETCH_CURL=1, and it hands over to curl for what it does not implement)
+[ -f usr/bin/tc100-fetch ] || { echo "build-stack: usr/bin/tc100-fetch missing from base (rebuild with BR2_PACKAGE_TC100_FETCH=y)" >&2; exit 1; }
+cp -L usr/bin/tc100-fetch "$T/ext/bin/"
+echo usr/bin/tc100-fetch >> "$W/todo"
 while [ -s "$W/todo" ]; do
 	f=$(head -n 1 "$W/todo"); sed -i 1d "$W/todo"
 	for n in $($READELF -d "$f" 2>/dev/null | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
@@ -140,6 +149,19 @@ for f in ext/bin/aplay ext/bin/arecord ext/bin/amixer ext/bin/dropbear ext/lib/l
 	ext/share/alsa/pcm/dmix.conf ext/share/alsa/pcm/dsnoop.conf; do
 	[ -s "$T/$f" ] || { echo "build-stack: $f missing from the tree" >&2; exit 1; }
 done
+# [flash-f4] tc100-pcm (src/pcm, ~20 KB): aplay, arecord and amixer by the kernel's ALSA ioctls, without libasound. This
+# release ships BOTH: the callers find ext/bin/aplay, arecord and amixer (the initramfs links /usr/bin/* to them) and get
+# tc100-pcm (copies, not links: a FAT card cannot hold links; the squashfs stores identical files once); the real
+# alsa-utils moved to ext/bin/alsa/ and run when boot.conf has PCM_ALSA_UTILS=1 (autorun-linux66.sh makes
+# /tmp/pcm-alsa-utils) or for an option tc100-pcm does not do. The release after the camera test drops ext/bin/alsa,
+# ext/lib/libasound.so.2 and ext/share/alsa.
+[ -s "$REPO/bin/tc100-pcm" ] || { echo "build-stack: bin/tc100-pcm missing (make -C src/pcm, see build-kernel-linux66.yml)" >&2; exit 1; }
+grep -q 'ld-musl-arm' "$REPO/bin/tc100-pcm" || { echo "build-stack: bin/tc100-pcm is not a musl program" >&2; exit 1; }
+mkdir -p "$T/ext/bin/alsa"
+for b in aplay arecord amixer; do
+	mv "$T/ext/bin/$b" "$T/ext/bin/alsa/$b"
+	cp "$REPO/bin/tc100-pcm" "$T/ext/bin/$b"
+done
 # the LAN-only filter of ssh is an LD_PRELOAD (netacl_exec): a static dropbear would silently ignore it
 grep -q 'ld-musl-arm' "$T/ext/bin/dropbear" || { echo "build-stack: ext/bin/dropbear is not a dynamic musl program: NET_LAN_ONLY cannot filter ssh" >&2; exit 1; }
 # every dynamically linked program of the user space must find its libraries: in ext/lib or lib of this tree, or in
@@ -154,9 +176,10 @@ for d in lib usr/lib; do
 done
 CHECK_SKIP="bin/busybox" READELF="$READELF" sh "$REPO/v3/check-needed.sh" "$T" "$T/ext/lib:$T/lib:$W/rdlib"
 cd "$REPO"
-# scripts call /mnt/bin/curl: a wrapper (a FAT card cannot hold links). No jq any more (audit 2026-11-06 S1: the two
+# scripts call /mnt/bin/curl: a wrapper (a FAT card cannot hold links) that runs tc100-fetch, or curl with FETCH_CURL=1
+# (v3/curl-wrapper.sh, flash item F3). No jq any more (audit 2026-11-06 S1: the two
 # scripts that used it read JSON with scripts/jsonflat.awk; jq, libjq and oniguruma were ~110-240 KB of the image)
-for b in curl; do printf '#!/bin/sh\nexec /mnt/ext/bin/%s "$@"\n' $b > "$T/bin/$b"; done
+for b in curl; do cp "$REPO/v3/curl-wrapper.sh" "$T/bin/$b"; done
 chmod -R a+rX "$T"; chmod 755 "$T"/bin/* "$T"/ext/bin/* "$T"/tc100test/tc100_rtsp "$T"/tc100test/httpfront "$T"/tc100test/tc100-mdnsd "$T"/tc100test/tc100-mqttd "$T"/tc100test/tc100-onvifd; [ -f "$T/tc100test/tc100-supervisord" ] && chmod 755 "$T/tc100test/tc100-supervisord"
 
 # 3. The flash image. Left out of it (they stay in the tree, which is the SD card package):

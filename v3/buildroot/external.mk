@@ -8,6 +8,10 @@ WPA_SUPPLICANT_CONFIG_DISABLE += CONFIG_TDLS CONFIG_IEEE80211R CONFIG_IEEE80211A
 # hostapd.mk enables HS20/AX/BE/INTERWORKING/11R again for every build with a Wi-Fi driver (and appends them to .config
 # when the DISABLE sed has commented them out): take them out of the enable list too.
 HOSTAPD_CONFIG_ENABLE := $(filter-out CONFIG_HS20 CONFIG_IEEE80211AX CONFIG_IEEE80211BE CONFIG_INTERWORKING CONFIG_IEEE80211R,$(HOSTAPD_CONFIG_ENABLE))
+# Item F2: the rescue access point runs on wpa_supplicant (BR2_PACKAGE_WPA_SUPPLICANT_AP_SUPPORT, CONFIG_AP).
+# Buildroot turns Wi-Fi Direct (CONFIG_P2P) on with it: not used by the camera, more code and more radio surface.
+WPA_SUPPLICANT_CONFIG_ENABLE := $(filter-out CONFIG_P2P,$(WPA_SUPPLICANT_CONFIG_ENABLE))
+WPA_SUPPLICANT_CONFIG_DISABLE += CONFIG_P2P
 
 # Item 35 (WHEP / WebRTC): tc100-whep needs DTLS-SRTP (use_srtp, RFC 5764). Mbed TLS 3.6 has it off by default; since
 # Buildroot 2025.02 the package switches it on itself (BR2_PACKAGE_MBEDTLS_DTLS_SRTP=y in tc100_defconfig), which

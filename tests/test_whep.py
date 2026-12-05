@@ -86,7 +86,7 @@ class Cgi(unittest.TestCase):
         self.sleeper = subprocess.Popen([str(self.tmp / 'tc100-whep'), '60'])
         self.other = subprocess.Popen(['sleep', '60'])
         src = read('www/cgi-bin/whep.cgi')
-        src = src.replace('/var/run/', f'{self.tmp}/run/').replace('CURL=/mnt/ext/bin/curl', f'CURL={self.tmp}/curl').replace('T=/tmp/', f'T={self.tmp}/')
+        src = src.replace('/var/run/', f'{self.tmp}/run/').replace('CURL=/mnt/bin/curl', f'CURL={self.tmp}/curl').replace('T=/tmp/', f'T={self.tmp}/')
         self.cgi = self.tmp / 'whep.cgi'
         self.cgi.write_text(src)
         # the stub: GET /status -> JSON, POST /whep -> 201 with a Location, DELETE -> the code in $STUB_DELETE

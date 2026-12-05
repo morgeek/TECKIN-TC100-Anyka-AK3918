@@ -1,0 +1,9 @@
+config BR2_PACKAGE_TC100_FETCH
+	bool "tc100-fetch"
+	depends on BR2_PACKAGE_MBEDTLS
+	help
+	  Small curl-compatible HTTP/HTTPS client (src/fetch of this source
+	  tree) for the scripts of the camera: GET, POST, PUT, file upload,
+	  chunked answers, redirects, time limits, and the certificate and host
+	  name checked against the CA bundle. It hands over to the real curl for
+	  what it does not implement. Flash item F3.

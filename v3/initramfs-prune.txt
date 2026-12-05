@@ -4,6 +4,7 @@
 usr/bin/curl
 usr/bin/tc100-whep
 usr/bin/tc100-httpsd
+usr/bin/tc100-fetch
 usr/sbin/iw
 usr/bin/alsamixer
 usr/bin/alsactl

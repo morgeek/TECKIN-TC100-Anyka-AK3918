@@ -8,6 +8,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **Privacy mode no longer halves the frame rate (W1-PRIVFILL, branch `DEV`):** the bench of 2026-11-30 measured 118 ->
+  58 pictures per 5 s with privacy on (about 40 ms of CPU fill per 1080p picture). The black is now one full-frame
+  mask per channel in the ISP; the CPU paints only the first pictures after the switch; the luma and white balance
+  samples are frozen meanwhile. `RTSP_PRIVISP=0` (rtsp.env) keeps the CPU fill.
 - **Web update, reset button (AU-19 a):** a failed update put the reset button back even when it was off in
   Services; it is now restarted only if it ran before, as the SD install and the stock restore do. Test-queue
   `BOOT-1204`.
@@ -102,6 +106,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `RTSP_AWB_SHORT_DAY=<seconds>` in `rtsp.env`, `0` = the 3.2.2 behaviour. Test-queue `AWB-SHORTDAY`.
 - **Flash image:** `ext/lib/liblzma.so.5` (needed only by `mksquashfs`, which runs from the card) is no longer in
   `stack.sqfs`: 68 KB more room in the `stack` partition. Test-queue `FLASH-F1`.
+- **Flash layout F6 (branch `DEV`, migration release):** `stack` grows from 2.7 MiB to 3.57 MiB (`0x43b000` +
+  `0x393000`) and `vendor` shrinks to 128 KiB at `0x7ce000` (patch `0010`); the regions U-Boot reads (kernel, initrd)
+  and the settings slots do not move. A camera updated by the web keeps its sensor tuning: until the next web update
+  moves it, the old vendor image is read in place (`v3/linux66-sd/vendor-mount`, read-only loop); `update66.sh` moves it
+  before its first write, refuses a package with the old table (install it from the SD card) and a stack image that
+  would overwrite an image that cannot move. `install66.sh` and `restore-stock.sh` follow the running kernel's table.
+  `stack.sqfs` keeps the old maximum in this release; the next one raises it. Test-queue `FLASH-F6`;
+  `tests/test_flash_f6.py`.
+
+- **Rescue access point on `wpa_supplicant` (item F2, branch `DEV`):** `scripts/wifi-rescue.sh` runs the access point
+  with the initramfs `wpa_supplicant` (`mode=2`, Buildroot `WPA_SUPPLICANT_AP_SUPPORT`); `hostapd` takes over when the
+  access point does not come up, and `WIFI_RESCUE_HOSTAPD=1` keeps `hostapd`. `hostapd` (245 KB) leaves the image in
+  the release after the camera test (WIFI-RESCUE-F2).
+- **Kernel patch 0027 (branch `DEV`):** a stream stop no longer waits 100 ms for an interrupt it has just disabled, and
+  no longer logs `request irq set isp pause fail`; `ak39_vi.pause_wait=1` brings the old wait back (ISP-PAUSE).
+- **Kernel patch 0028 (branch `DEV`):** the I2C controller is re-initialised after a transfer timeout, before the next
+  message (audit 2026-11-16); `i2c_ak39.reset_on_timeout=0` turns it off (I2C-RESET).
+- **Kernel patch 0029 (branch `DEV`):** Wi-Fi TX aggregation (`rtl8xxxu.ampdu_tx`) is off from the kernel's start, the
+  validated value since 2026-11-14, so the first association and the initramfs rescue mode no longer open the TX
+  BlockAck sessions that stalled the link; the boot no longer writes 0 and reassociates. `WIFI_AMPDU_TX=1` in
+  `boot.conf` turns it on (audit 2026-12-03 AU-08; AMPDU-DEFAULT).
+- **Kernel patch 0030 (branch `DEV`):** the `AK39_VI_G_PHYS` ioctl of the capture driver returns `-EINVAL` for a
+  buffer that is not MMAP instead of a NULL dereference that left the video device locked until a reboot (root only;
+  the free programs use MMAP buffers). Audit 2026-12-03 AU-07; VI-GPHYS.
 - **CI (AU-28, AU-46; no change to the camera files):** the kernel job caches the kernel (`oipc.img`, `System.map`,
   `.config`, `vmlinux.gz`) on the hash of the kernel series, `defconfig_cma`, `ci-pins.sh`, the workflow and the
   runner's toolchain versions, and takes the kernel build stamp and the uImage header time from the last commit that
@@ -113,6 +141,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the uImage and applies the kernel flash budget gate (at most 0x1ce000 bytes).
 
 ### Added
+- **`tc100-pcm` (flash item F4, branch `DEV`):** one small musl program (`src/pcm`) does what the scripts use of `aplay`,
+  `arecord` and `amixer` through the kernel's ALSA ioctls. `ext/bin/aplay` etc. are now copies of it (callers
+  unchanged); the real alsa-utils stay in `ext/bin/alsa/` for this release: `PCM_ALSA_UTILS=1` in `boot.conf` runs them,
+  as does any option `tc100-pcm` does not implement. `libasound` and `ext/share/alsa` (about 230 KB) go in the next release,
+  after the camera test (`FLASH-F4`).
+- **`tc100-fetch`, a small free HTTP/HTTPS client (flash item F3, branch `DEV`):** `src/fetch` (Mbed TLS, no heap
+  allocation) implements the curl options the scripts use. `/mnt/bin/curl` is now a wrapper that runs it, or the real
+  curl with `FETCH_CURL=1` in `boot.conf`; unsupported things (`rtsp://`, `mqtt://`, `-F`...) run curl and are logged
+  once. Both tools ship in this release so they can be compared on the cameras; removing `curl`, `libcurl`, `libz` and
+  `libatomic` (about 310 KB) is the next release. Test-queue `FETCH-01`; `tests/test_fetch.py`.
+
+- **First install, sensor tuning (issue #18):** `stock-hook.sh` no longer takes an empty `config/isp_f23_mipi_2lane.conf`
+  on the card as present, skips empty matches, prefers the board's known file (`ISP_MD5`), checks the copy and lists
+  the candidates in `tc100-3/STATUS.txt`.
 - **Compatibility check of the TC100 family (TC100, TS100 and cameras with the same board):**
   `v3/install/compat-check.sh` (read only) writes `tc100-3/compat-report.txt`, one line per function with `OK`,
   `CHECK` or `FAIL` and a verdict: board profile, SoC, sensor (id, reset), sensor tuning (md5 of the tested file,

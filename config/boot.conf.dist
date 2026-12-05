@@ -189,8 +189,9 @@ WIFI_QUALITY=1
 WIFI_COUNTRY=
 # Wi-Fi TX aggregation (A-MPDU / BlockAck sessions of the camera, rtl8xxxu.ampdu_tx). 0 = off (default since 2026-11-14,
 # owner's decision): the cure for the 2-5 s stalls seen on the .11 (0 stalls in 8 min instead of 1-2 a minute); the stream
-# does not need the extra throughput. 1 = on (the kernel's own default). Read at boot (one reassociation if a session was
-# already open); to try it live: scripts/wifi-try.sh ampdu_tx=1 600.
+# does not need the extra throughput. 1 = on. The kernel starts with it off (patch 0029, also in the rescue mode); read at
+# boot, written only when it differs (a kernel without 0029: 0, one reassociation if a session was already open); to try
+# it live: scripts/wifi-try.sh ampdu_tx=1 600.
 WIFI_AMPDU_TX=0
 # IR-cut filter: its current position (day / night) is pulsed again every IRCUT_REASSERT_MIN minutes (default 30, 0 = off).
 # The coil latches; a filter found out of place (2026-11-14, the .11: magenta picture by day, unstable white balance)
@@ -240,6 +241,9 @@ WIFI_RESCUE_MAX_MIN=30
 WIFI_RESCUE_SSID=
 WIFI_RESCUE_PSK=tc100rescue
 WIFI_RESCUE_CHANNEL=6
+# The access point runs on wpa_supplicant (item F2, smaller image than hostapd). 1 = hostapd, as before;
+# hostapd is also used by itself when wpa_supplicant does not bring the access point up.
+WIFI_RESCUE_HOSTAPD=0
 # Local backup recording (REC_LOCAL=1), made by tc100_rtsp: the frames the
 # encoder already produces for RTSP are copied into fragmented MP4 files on the
 # SD card, with no re-encoding: DCIM/YYYY-MM-DD_HH-MM-SS.mp4 and a .jpg
@@ -376,6 +380,14 @@ RED_LED=0
 # internet access; updates are installed from Settings → Firmware update.
 UPDATE_CHECK=0
 
+# FETCH_CURL: which HTTP client /mnt/bin/curl runs (flash item F3). 0 (default): tc100-fetch, the small free client
+# (GET/POST/PUT, file upload, chunked, redirects, time limits, HTTPS checked against the CA bundle; it hands over to
+# the real curl for rtsp://, mqtt:// and every option it does not implement, and logs why once in
+# /tmp/logs/tc100-fetch.log). 1: always the real curl, as before this change: the way back if a webhook, Telegram, the update
+# check, the clock fallback, the configuration copy or WHEP behaves differently. Read once at boot (/tmp/fetch_curl);
+# at once: `touch /tmp/fetch_curl` (curl) or `rm /tmp/fetch_curl` (tc100-fetch). Test status: test-queue.md FETCH-01.
+FETCH_CURL=0
+
 # UPDATE_REQUIRE_SIG: policy of the web update (Settings -> Firmware update) for the authenticity of the package.
 # The package carries SHA256SUMS; the owner signs it (SHA256SUMS.sig, Ed25519, docs/linux-port/upgrade-3.2/sign.md).
 #   0 (default on the 3.2 branch): a package without signature, or signed by a key this camera does not know, is
@@ -417,3 +429,10 @@ SD_FLASH_WIFI=1
 # 1 (default, owner 2026-11-28, validated 5-min soak: 0.2% CPU / ~1 MB PSS) = on; 0 = off (Services page: HTTPS). An absent key is on too.
 HTTPS=1
 HTTPS_PORT=443
+
+# [flash-f4] Sound tools: aplay, arecord and amixer are tc100-pcm (a 20 KB program using the kernel's ALSA ioctls; no libasound).
+# PCM_ALSA_UTILS=1 runs the real alsa-utils instead (shipped in ext/bin/alsa for this release), for comparison or if a sound
+# test fails with tc100-pcm. 0 (default) = tc100-pcm. Read once at boot (the boot script makes /tmp/pcm-alsa-utils; live:
+# touch or rm that file). An option tc100-pcm does not know runs the real tool by itself and is logged in /tmp/tc100-pcm.log.
+# Test status: docs/linux-port/test-queue.md FLASH-F4.
+PCM_ALSA_UTILS=0

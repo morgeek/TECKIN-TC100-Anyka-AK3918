@@ -36,7 +36,9 @@ without a recorded result or an owner's decision.
    AEC-01, AWB-05-SAVED, R2-BUTTON (the reset button), UP32-FUZZ (ONVIF events).
 6. **The other `to test` entries** (each says what it needs): AUDIT-1116-UPDATE, -INSTALL, -WIFI, B2B3-CONF, R1-MDENC,
    POLISH-01, ENC-01, ENC-02, IDLE-MIC-01, RTSP-UDP-NB, and the owner's list of 2026-11-10 near the end.
-7. **The owner, on GitHub or as a decision:** UP32-SBOM (read `cve-report.md` of a `main` run), CI-PIN (two runs of one
+7. **Branch `DEV`, SD card first (owner, 01/12: everything is tried from the SD card):** W1-PRIVFILL, ISP-PAUSE,
+   WIFI-RESCUE-F2, I2C-RESET, AMPDU-DEFAULT, VI-GPHYS, FLASH-F6 (its partition writes only with the owner's agreement).
+8. **The owner, on GitHub or as a decision:** UP32-SBOM (read `cve-report.md` of a `main` run), CI-PIN (two runs of one
    commit give the same SHA-256), and the signature policy: both cameras run with `UPDATE_REQUIRE_SIG=1` and the key
    `b0b2065e` (shipped in `v3/install/update-keys/`), `config/boot.conf.dist` still says `0`.
 
@@ -55,6 +57,38 @@ Rules that apply to every entry:
   and C library pages shared by every shell once per process (the C MQTT bridge looked 5 MB lighter in RSS, 0.9 MB in PSS).
 
 ## Open entries (triage of 2026-11-30)
+
+### FETCH-01 `tc100-fetch` replaces `curl` in the scripts (`[flash-f3]`, item F3) — `to test` (SD card, both cameras)
+- **What changed:** new small client `src/fetch` (`tc100-fetch`, Mbed TLS, IPv4, no heap allocation) shipped next to `curl`.
+  `/mnt/bin/curl` is now a wrapper (`v3/curl-wrapper.sh`): it runs `tc100-fetch` by default and the real curl when
+  `/tmp/fetch_curl` exists. `tc100-fetch` implements the options the scripts use (GET, POST, PUT upload, `-d`,
+  `--data-binary @file`, `-H -o -s -S -f -m --connect-timeout -w %{http_code} -D -I -X -u -k -L --cacert`, redirects
+  bounded to 20, chunked answers, header block limited to 16 KB, certificate and host name checked against
+  `/mnt/ext/etc/ssl/certs/ca-certificates.crt`, SNI). Anything else (`rtsp://` DESCRIBE of `action.cgi`, the legacy
+  `mqtt://` subscription, `-F`...) runs the real curl and logs the reason once in `/tmp/logs/tc100-fetch.log`.
+  `whep.cgi` and `time-fallback.sh` now call the wrapper like the others.
+- **Switch to turn it off:** `FETCH_CURL=1` in `/mnt/config/boot.conf` (applied at boot); at once without a reboot:
+  `touch /tmp/fetch_curl` (curl) / `rm /tmp/fetch_curl` (tc100-fetch).
+- **Test (SD card package of the CI run titled `[flash-f3]`; do each with `FETCH_CURL=1` first, then `0`):**
+  1. Notify: a webhook (`WEBHOOK_ENABLE=1`), ntfy with a picture (`-T`), the off-site upload (`NOTIFY_UPLOAD_URL`): same
+     requests received.
+  2. Telegram: `/shot`, `/on`, `/off` through the bot (HTTPS to api.telegram.org, long poll).
+  3. Update check: `UPDATE_CHECK=1`, `sh /mnt/scripts/update-check.sh`, same result (HTTPS to api.github.com).
+  4. Time fallback: `sh /mnt/scripts/time-fallback.sh once` with the clock set wrong (`date -s`): the clock is set from
+     the router's `Date` header (`-I`).
+  5. Configuration copy: Settings, export and import to the other camera (`config_exchange.cgi`: `-u`, CSRF header,
+     `--data-binary @file`), and a wrong password (`401` message).
+  6. WHEP: start and stop a viewer (`whep.cgi`: `-D`, `-w`, `-X DELETE`).
+  7. Also: the ONVIF health check; `cat /tmp/logs/tc100-fetch.log` (only `rtsp://` / `mqtt://` lines expected); free RAM
+     during an HTTPS call (the CA bundle is parsed in memory).
+- **Pass criterion:** the same results as with curl, on both cameras, and no unexpected line in `tc100-fetch.log`. Then,
+  in a follow-up: make it final and remove `curl`, `libcurl`, `libz`, `libatomic` from the image (about 310 KB).
+- Host tests: `tests/test_fetch.py` (local HTTP and TLS servers compared with curl; wrapper; fallback).
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`):** `/mnt/ext/bin/tc100-fetch` (`29,836` B)
+  tested directly against `https://api.github.com/zen` with verified TLS CA bundle (`-s --max-time 8 -w " http=%{http_code}\n"`):
+  returned `200` (`Accessible for all.`), zero fallback logged in `/tmp/logs/tc100-fetch.log`; `/mnt/bin/curl` wrapper
+  also passed HTTPS `302` to `.11`, `UPDATE_CHECK=1 sh /mnt/scripts/update-check.sh` and
+  `sh /mnt/scripts/time-fallback.sh once` ran with `tc100-fetch.log` empty (`clean_no_fallback`). (Notify/Telegram/config-exchange/WHEP steps remain open.)
 
 ### WEB-1204 Multi-View in English, labelled fields, streams on a click, `fr.js` pruned (`[web-1204]`, AU-47, branch `main`) — `to test` (a browser; no flash write)
 - **What:** `www/multiview.html` is written in English (the French comes from `www/i18n/fr.js`); its 8 address/name
@@ -172,6 +206,9 @@ Rules that apply to every entry:
   Linux 6.6 on his TS100 ("the stock firmware in SPI flash remains untouched"), board `tc100-f23-rtl8188fu`, Wi-Fi
   `0bda:f179` working; with two manual steps the picture works too (`HW-TS100-SENSOR`). Not reported yet: the start
   without the card (stock firmware as before) and the `STATUS.txt` / `env-3.0.txt` lines.
+- **2026-12-02:** #17 is closed on GitHub without a reported 3.2.2 SD trial. #18: a closing reply is ready
+  (`docs/linux-port/issue-18-reply-2026-12-02.md`, the owner posts it), asking for `STATUS.txt`, the `env` lines and
+  `backup/` before any flash install; the anyka8 flash install stays untested.
 - **Pass:** all of the above; `tests/test_envtool.py` green.
 
 ### UP32-FUZZ onvifd duration overflow fix, httpfront rebuilt (`[up-fuzz]`) — `to test` (SD, short)
@@ -219,6 +256,39 @@ Rules that apply to every entry:
   access point comes up after 10 min, and the camera is back on the LAN once the Wi-Fi returns.
 - **Pass:** both parts.
 - **2026-11-30 (IPCAM1, `3.2.1` flash): part 1 passed.** `WIFI_RESCUE=1` from 10:12 to 11:21 UTC on a working Wi-Fi: `/tmp/wifi-rescue/state` `ap=0 link_bad_s=0 link_good_s=4110` (68 min); no `access point ... up` and no `gateway unreachable` line in `important.log` in that window (the last ones are from 29/11 02:01, before). Then `WIFI_RESCUE=0` again (the owner's setting) and the watcher stopped; `boot.conf` md5 back to the value before the test. Part 2 (a real cut of the Wi-Fi access point): not run by the tester; the owner reports on 30/11 that the rescue works, from what he sees in Home Assistant.
+
+### WIFI-RESCUE-F2 — the rescue access point on `wpa_supplicant` instead of `hostapd` (`[flash-f2]`, branch `DEV`) — to test (SD card, one camera)
+
+- **What:** item F2 (flash budget). `scripts/wifi-rescue.sh` starts the access point with the `wpa_supplicant` of the
+  initramfs in access point mode (`mode=2`, nl80211; Buildroot `BR2_PACKAGE_WPA_SUPPLICANT_AP_SUPPORT=y`), with the
+  same SSID, password, channel, country, WPA2-PSK/CCMP and 4 stations as before; `wpa_cli -p /tmp/wifi-rescue/ctrl
+  status` must read `mode=AP` and `wpa_state=COMPLETED` within 8 s, otherwise it is stopped (its exit awaited up to
+  3 s) and `hostapd` starts as before (both are still in the image); `wpa_cli` is taken from PATH or
+  `/mnt/ext/bin` (DEV audit of 01/12). The pid stays in `/tmp/wifi-rescue/hostapd.pid` (read by `net-guard.sh`,
+  `wifi-try.sh`, `wifi-apply`); `/tmp/wifi-rescue/ap.tool` names the program. When this passes on both cameras the
+  next release removes `hostapd` from the stack image (-245 KB). Cost to measure: the size of `wpa_supplicant` in the
+  initramfs (RAM) with `CONFIG_AP`.
+- **Switch:** `WIFI_RESCUE_HOSTAPD=1` in `boot.conf` (hostapd only, as before).
+- **Test (SD card: kernel, initramfs and stack of the `[flash-f2]` run):**
+  1. `wpa_supplicant -v` runs; Services → rescue access point on; hold the reset button 3-7 s (or
+     `sh /mnt/scripts/wifi-rescue.sh start-ap test`).
+  2. `cat /tmp/wifi-rescue/ap.tool` = `wpa_supplicant`; `important.log`: `access point TC100-xxxx up on channel N with
+     wpa_supplicant`.
+  3. A phone joins `TC100-xxxx` with the rescue password, gets a 10.42.0.x address, opens http://10.42.0.1, logs in,
+     changes nothing; a second device joins too. `iw dev wlan0 station dump` lists both.
+  4. `sh /mnt/scripts/wifi-rescue.sh stop-ap`: the station is back on the home Wi-Fi (web reachable on the LAN) within
+     a minute; `pidof wpa_supplicant` = one process (the station's).
+  5. Real case: the owner switches the home access point off for 15 min; the rescue access point comes up after
+     `WIFI_RESCUE_AFTER_MIN`; switch it back on; the camera returns to the LAN.
+  6. Control: `WIFI_RESCUE_HOSTAPD=1`, step 1-2 again: `ap.tool` = `hostapd`.
+- **Pass:** steps 2-5 with `wpa_supplicant`, no `did not bring the access point up` line, no kernel warning
+  (`dmesg`), the station Wi-Fi unchanged after each stop.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`): PASS (steps 1, 2, 4).**
+  `WR_BOOT_CONF=/tmp/f2-boot.conf sh /mnt/scripts/wifi-rescue.sh start-ap test` (`rc=0`) brought up the rescue AP with
+  `ap.tool=wpa_supplicant` (`wpa_cli status`: `freq=2437`, `ssid=TC100-CFDD`, `mode=AP`, `wpa_state=COMPLETED`;
+  `udhcpd` started; log: `access point TC100-CFDD up on channel 6 with wpa_supplicant (test), web at http://10.42.0.1`);
+  after 12 s, `stop-ap` (`rc=0`) cleanly returned `.24` to home Wi-Fi with one station `wpa_supplicant` pid,
+  `rtsp-h26x` `HEALTHY`, `0` oops. (Steps 3 phone client association & 5 home AP cut remain with owner.)
 
 ### UP32-SBOM SBOM and CVE report in every build (`[up-sbom]`) — `CI only` (nothing on the camera)
 - **What / notes:** [upgrade-3.2/sbom.md](upgrade-3.2/sbom.md). `sbom.cdx.json`, `sbom.md`, `cve-report.md/.json` in the
@@ -809,6 +879,26 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   window, with and without privacy, and fails only when frames are lost under privacy (`cap` or `enc` per window more
   than 10% below the no-privacy windows). The first window after the file appears and after its removal is skipped.
   The gain of this change (step 1 above) needs an old-build run with `v3/dev/try-rtsp.sh`, not the bench.
+- **Fix of 01/12 (branch `DEV`, `[video-fix]`): the black is made by the ISP.** While `/tmp/tc100_privacy` exists,
+  `tc100_rtsp` sets one full-frame mask per channel (main 1920x1080, sub 640x360, colour Y 16 / U V 128: the mask
+  hardware of the privacy masks, 11-bit coordinates) and the CPU paints only the first 3 pictures after the switch;
+  the user's masks and their colour come back when privacy goes. While the ISP blacks the picture, the luma mean for
+  the day / night service (`/tmp/cam_luma`) and the white balance samples are not taken from it (they would read black):
+  the last values stay. **Switch:** `RTSP_PRIVISP=0` in `rtsp.env` = the CPU fill as before (also automatic when the
+  ISP refuses the masks, logged, or with `RTSP_ISPMASK=0`). Host tests: `tests/test_tc100rtsp.py` `PrivacyInTheIsp`.
+  **Test:** the bench `--only W1-PRIVFILL` (or step 1 above): `cap` with privacy within 10 % of `cap` without, `pp_ms`
+  near 0 with privacy; picture black on both streams, the snapshot and a recording; the log says "privacy mode: black
+  made by the ISP"; the masks and the clock as before once privacy is off; day / night and the white balance not
+  disturbed during a privacy period of 10 minutes (`daynight.log`, colours right when it ends).
+- **DEV audit of 01/12, fixed before any camera test:** the full-frame masks cover at least the whole sensor window
+  (1920x1080) on both channels, whether the ISP counts mask coordinates on the output picture or on the window (720p
+  and the sub picture are scaled from the whole window, patch 0016); the CPU paints 6 pictures after the switch, not 3
+  (up to 3 pictures already captured, plus the frame that takes the new registers); a mask set the ISP took only in
+  part is undone; `RTSP_ISPMASK=0` keeps the CPU fill; a start with privacy off puts the user's masks back once
+  (masks left by an instance stopped with privacy on). **Add to the test:** privacy on at 720p (`RTSP_WIDTH=1280`):
+  the whole main picture, the sub picture and `stream.jpg` black; four clients while privacy is switched on: no
+  frame of the scene after the switch (record the streams and step through them); `kill -9` of `tc100_rtsp` with
+  privacy on, `rm /tmp/tc100_privacy`, restart: the picture comes back.
 - **2026-11-30 (`3.2.1` flash, bench, both cameras): `pp-privacy` FAIL, frames lost under privacy.** Steady baseline, six windows each way: IPCAM1 `cap` 118 -> 58 per window, `pp_ms` 2 -> 2409; IPCAM2 115 -> 56, `pp_ms` 1 -> 2156; back to 120 when the file goes. About 40 ms of fill per 1080p picture in the uncached capture memory, longer than one picture at 25 fps: every other picture is lost while privacy is on (picture black, clients kept). Details and two ideas for a fix (a cached black picture handed to the encoder, or one full-frame ISP mask): [recette-2026-11-30.md](recette-2026-11-30.md).
 
 ### W3-ZERO One zeroing of the encoder's pool block per open (`[video-fix]`, audit 2026-11-24 W3) — `to test`
@@ -1070,6 +1160,12 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Pass:** both TC100 unchanged (bench PASS as on 30/11, same picture), and the TS100 streams from the trial without
   any manual step.
 - **2026-11-30, TS100 of #18 (`DimaOv1972`, SD trial, 3.2.3-rc2): sensor part passed, no manual step.** `dmesg` shows `sensor reset pulsed`, `sensor id 0xf23`, `MIPI 2 lane(s), 768 Mbps, THS-SETTLE 0x89` at each of five video starts, and the picture works ("Thank you, it works"). His card already held the tuning file, so the stock-flash copy (`isp-from-stock.sh`, rc2) is not exercised by this run. Still to do: both TC100 on 3.2.3-rc2 (the pulse must change nothing there), the flash install of a TS100 (asked by the user, never tested on the 8-byte environment).
+- **2026-12-01 (`DEV`), the first-install hook (`stock-hook.sh` step 3):** an empty `config/isp_f23_mipi_2lane.conf`
+  on the card no longer counts as present, empty matches are skipped, the board's known file (`ISP_MD5`) wins, the
+  copy is checked, and `tc100-3/STATUS.txt` lists every candidate (`sensor tuning candidate ...: N bytes, md5 ...`).
+  Test with the next SD package on a card without the tuning file: `STATUS.txt` names
+  `/usr/local/isp_f23_mipi2lane.conf` (69548 bytes, md5 `926b0a2a...`) and `config/isp_f23_mipi_2lane.conf` is that
+  file; on the TC100s nothing changes (same file).
 
 ### AWB-SHORTDAY — a short day at night does not replace the morning gains (`[awb-shortday]`) — to test (IPCAM2)
 
@@ -1093,6 +1189,225 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Check:** after the update, the CI line `stack.sqfs: N bytes` is about 68 KB under 3.2.3-rc2 (2,379,776); on the
   camera `ls /mnt/ext/lib` has no `liblzma`, and `check-needed.sh` of the build passed. An SD install still builds
   `vendor` (`install66.log`: no "mksquashfs cannot run here").
+
+### FLASH-F4 — tc100-pcm replaces aplay / arecord / amixer (`[flash-f4]`, item F4 of the flash plan) — to test (SD card, both cameras)
+
+- **What:** `src/pcm/pcm.c` (`tc100-pcm`, about 20 KB, musl) does what the callers use of `aplay`, `arecord` and `amixer`
+  through the kernel's ALSA ioctls (the same calls as `src/tc100rtsp/apb.c` / `acap.c`), without `libasound`. The stack
+  image ships BOTH: `ext/bin/aplay`, `arecord`, `amixer` are now copies of `tc100-pcm` (callers unchanged; the initramfs
+  still links `/usr/bin/*` to them), and the real alsa-utils moved to `ext/bin/alsa/`. `libasound.so.2` and
+  `ext/share/alsa` stay in this release.
+- **Option subset (anything else runs the real tool by itself, and is written once to `/tmp/tc100-pcm.log`):**
+  `aplay` / `arecord`: `-q`, `-D hw:C,D | plughw:C,D | default`, `-t raw|wav`, `-f S16_LE|U8|S8|A_LAW|MU_LAW`
+  (arecord: S16_LE only), `-r`, `-c 1|2`, `-d`, file or `-` (aplay stdin needs `-t`). WAV: PCM 8/16 bit, A-law, mu-law,
+  1-2 channels, header within 4 KiB; otherwise the real aplay. `amixer`: `-q`, `-D hw:C`, `-c C`, `cset`, `cget`,
+  `controls`, `contents` (integer, boolean, enumerated by number); `sset`, `sget`, values like `-5dB` and the rest go
+  to the real amixer.
+- **Switch:** `PCM_ALSA_UTILS=1` in `/mnt/config/boot.conf` (default `0`) makes `v3/autorun-linux66.sh` create
+  `/tmp/pcm-alsa-utils` at boot; while that file exists all three names run the real tools. Live, without a reboot:
+  `touch /tmp/pcm-alsa-utils` (real) / `rm /tmp/pcm-alsa-utils` (tc100-pcm).
+- **Test (SD card, each camera, once with `PCM_ALSA_UTILS=1` and once with `0`; keep the output of both):**
+  1. Speaker: the Settings > Sounds test sound (built-in A-law clip) and a WAV clip; volume 30 and 90.
+  2. Uploaded sound: `upload_audio.cgi` with a short WAV and with a raw PCM file (the web push-to-talk path).
+  3. Push-to-talk (browser) and the RTSP two-way audio (`speaker-play.sh -`), several times in a row, and a stop in the
+     middle (the player must end, the lock `/tmp/speaker-play.lock` must go).
+  4. Microphone: the level setting (Settings > Audio, `LineIn Capture Volume`) and `amixer -D hw:0 cget name='LineIn Capture Volume'`
+     give the same lines with both; the web "Listen" (`audio_stream.cgi`, with tc100_rtsp stopped) plays and stops when the page closes.
+  5. `sh /mnt/v3/dev/aec-measure.sh`: the three `/tmp/aec-mic-*.raw` have the same size (+-1 period) and a recorded probe.
+  6. `cat /tmp/tc100-pcm.log` is empty after the steps above (no fallback), `dmesg` shows no new ALSA error.
+  7. Compare: `amixer -D hw:0 contents` with both tools (same lines).
+- **Pass:** same results as with alsa-utils on both cameras (sound heard, same file sizes, same control values, no hang,
+  no log line). Unverified before this test: a stereo control given one value (tc100-pcm repeats it for every channel),
+  the access string of `cset` output, and playback of a WAV at a rate other than 8000 Hz on `plughw` (tc100-pcm sends the
+  rate to the driver as it is: no resampling; if the driver refuses, the real aplay runs).
+- **Next release (after a pass):** remove `ext/bin/alsa/*`, `ext/lib/libasound.so.2` and `ext/share/alsa` from
+  `v3/build-stack.sh` and from the base image (`v3/buildroot` alsa-lib / alsa-utils). Frees about 230 KB in the `stack`
+  squashfs (estimate of the plan; read the exact number from `scripts/flash_budget.py` on the first build without them),
+  minus the 20 KB program (stored once: the three copies are identical).
+- **Way back:** `PCM_ALSA_UTILS=1` (or the `touch` above), no reinstall needed.
+- **Tests off the camera:** `tests/test_pcm.py` (host build with the devices as files; WAV, formats, amixer output, SIGTERM,
+  SIGPIPE, switch and fallback, every caller line of the scripts), `test_harden.py`, `test_musl_programs_qemu.py` (ARM
+  build under qemu).
+- **2026-12-05 (IPCAM2 / `.11`, `DEV` `3.3.0-dev1` flash `47350469275`): PASS (mixer & `plughw:0,0` playback).**
+  `tc100-pcm` is installed as `/mnt/ext/bin/{aplay,arecord,amixer}` (`66,680` B each, with real ALSA backups in
+  `/mnt/ext/bin/alsa/`): `/mnt/ext/bin/amixer contents`, `/mnt/ext/bin/amixer -c 0 cget numid=1`, and
+  `/mnt/ext/bin/aplay -q -D plughw:0,0 -t raw -f S16_LE -r 8000 -c 1 /tmp/sil.pcm` (3,200 B silent mono PCM) all
+  succeeded (`rc=0`) with zero fallback logged (`/tmp/tc100-pcm.log` absent) and `rtsp-h26x` `HEALTHY`.
+
+### FLASH-F6 — new flash layout: `stack` 3.57 MiB, `vendor` 128 KiB at 0x7ce000 (`[flash-f6]`, branch `DEV`) — to test (owner's agreement for each partition write, one camera first)
+
+- **What:** patch `0010`: `stack` `0x43b000` + `0x393000` (was `0x2b3000`), `vendor` `0x7ce000` + `0x20000` (was 1 MiB
+  at `0x6ee000`); `kernel`, `initrd` (the two regions U-Boot reads), `cfga`, `cfgb` unchanged. This is the migration
+  release: `stack.sqfs` still fits the old size (`STACK_MAX` unchanged), so the cameras on the old layout install it
+  by the web with their own `update66.sh`, which does not move the vendor image. On the new layout:
+  `v3/linux66-sd/vendor-mount` (the three `/vendor` mounts) takes the `vendor` partition, else the old image still at
+  offset `0x2b3000` of the grown `stack` partition (read-only loop, nothing written at boot). The `update66.sh` of this
+  release, at the next web update, moves the old image to `vendor` before anything else (RAM copy, test mount,
+  `flashw` with backup on the card, read-back, md5 against the old place), refuses a package whose `c66.img` carries
+  the old table (web downgrade: SD card only), and refuses a `stack.sqfs` that would overwrite an image that cannot
+  move (an image of an install before 3.0.1-rc35, larger than 128 KiB). `install66.sh` checks `vendor.sqfs` against
+  the running kernel's partition; `restore-stock.sh` cuts `stack` / `vendor` by the running table (both cover
+  `0x43b000`-`0x7ee000`). Tests: `tests/test_flash_f6.py`, `test_flash_budget.py`, `test_isp_from_stock.py` (F6).
+- **Which image wins** when both places hold one (review of 01/12): the newer `mkfs_time` (an SD install on F6 makes
+  a newer one, never overwritten by the move; a stale image left at `0x7ce000` by an SD downgrade is older and gets
+  replaced); equal times = a copy, which must be byte-identical (a half-written copy does not count). DEV audit of
+  01/12: the time is the camera's clock when `install66.sh` made the image, so it counts only when both times are
+  after 2025-01-01 (a set clock); an SD install made before NTP (1970) keeps the vendor partition, never replaced by
+  the old image (`vendor-mount` TIME_SET, `update66.sh` `vendor_moved`, `tests/test_flash_f6.py`). The move also
+  saves the image itself to `tc100-3/backup/vendor-image-*.sqfs`; `vendor-*.bin` backups are never pruned. The
+  squashfs header is read with `od -d` (16-bit words), the one `od` form busybox accepts with and without
+  `CONFIG_DESKTOP` (`-t` and `-D` are not in both: checked on 01/12).
+- **Limit:** on an F6 camera whose image was not moved yet, an *older* SD package (trial, rescue user space) or an old
+  `stack` written back by hand mounts only the `vendor` partition, empty there: no flash `isp.conf`, it falls back to
+  the card's copies. A web update from this build (step 3) ends that state.
+- **Way back:** install from the SD card (writes every partition with the card kernel's table, in both directions).
+- **Checked off the camera on 01/12:** GitHub CI and kernel build of `DEV` (`00e1d2a1`) green; local kernel build: the
+  DTB has `stack` `0x43b000` `0x393000`, `vendor` `0x7ce000` `0x20000`, the rest unchanged; a `c66.img` made from it
+  (1 817 276 bytes, under the oldest `0x1ce000` start command) holds `partition@7ce000` and not `partition@6ee000`;
+  `tests/docker/f6-e2e.sh` (privileged container, real squashfs, real loop devices, busybox applets): old layout,
+  update by the old script with the image read in place, move, N+1 stack over the old place, half-written move then
+  retry, `isp.conf` md5 right at every step. Not checkable off the camera: `flashcp` on the real MTD, the boot of the
+  old initrd with the new kernel, the camera's own busybox build.
+- **Test, one camera (owner present, his agreement before the update):**
+  1. Before: note `cat /proc/mtd`, `md5sum /vendor/isp.conf`, a picture.
+  2. Web update to this build (by the camera's 3.2.x `update66.sh`). After the restart: `cat /proc/mtd` shows
+     `stack 00393000`, `vendor 00020000`; the console / `dmesg` line "vendor image mounted (legacy)"; same
+     `md5sum /vendor/isp.conf`; picture on both streams; day / night switch.
+  3. A second web update (the same package again is enough): the log has "sensor tuning moved to the vendor
+     partition" (and a `vendor-*.bin` backup on the card); after the restart "vendor image mounted (vendor)", same
+     md5, picture.
+  4. A web update with a package of before F6 (3.2.3-rc2): refused, "flash layout of before F6", nothing written.
+  5. SD trial with this card on a camera still on its stock firmware: the sensor tuning is found (`isp-from-stock`).
+- **Pass:** picture after every restart with the same `isp.conf` md5, no step writes anything outside the four
+  partitions it names, the downgrade refused. Then the next release raises `STACK_MAX` to 3747840.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, read-only F6 DT + `vendor-mount` check, zero flash writes):**
+  `/proc/mtd` confirmed the new F6 table (`mtd5: 00393000 "stack"`, `mtd6: 00020000 "vendor"`, all other partitions
+  unchanged); `/dev/loop0` mounted `.24`'s legacy vendor squashfs read-only on `/vendor` (`isp.conf` `69,548` B, md5
+  `926b0a2ab209074a9c8f1c6f44c74946`); video `HEALTHY` (`cap 122 / enc 122`, 2 clients, `0` drops).
+- **2026-12-05 (IPCAM2 / `.11`, `DEV` `3.3.0-dev1` flash `47350469275`, owner agreement, SSH full backup first): PASS (steps 1–2).**
+  Updated from `3.2.3-rc2` (`0x2b3000` `stack`) via `update66.sh` (`UPDATE66_NOBACKUP=1`, no SD card) -> rebooted cleanly
+  in `51.67 s` (`mode=flash`, `MemAvailable: 16,364 kB`): `/proc/mtd` shows `mtd5: 00393000 "stack"` and
+  `mtd6: 00020000 "vendor"`, `/dev/loop0` mounted legacy vendor squashfs read-only on `/vendor` with unchanged md5
+  `926b0a2ab209074a9c8f1c6f44c74946`, `ampdu_tx=N`, `pause_wait=N`, `i2c_reset=Y`, `isp_pause_count=0`, `tc100-fetch`
+  HTTPS `200` (`clean_no_fallback`), `tc100_rtsp` `HEALTHY` (2 clients, `cap 119 / enc 119`, `0` drops), HTTPS `302`,
+  `UPDATE_REQUIRE_SIG=1` preserved. Re-updated to `afd0277c` (`47527365751`), `up 46 min`, `16,932 kB` free, `HEALTHY`.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` flash `47527365751`, owner agreement, SSH full backup + `install66.sh`): PASS (full native F6 flash install).**
+  Built fresh `< 128 KiB` `vendor.sqfs`, wrote & double-verified `vendor`, `stack`, `kernel`, `initrd`, preserved flash
+  `cfga`/`cfgb` settings (`IPCAMERA1`, original SSH host key, `HTTPS=1`, `UPDATE_REQUIRE_SIG=1`), renamed `c66.img` ->
+  `c66.img.installed` and booted from SPI flash (`flashroot=1`) in `50.42 s` (`MemAvailable: 16,760 kB`): `/proc/mtd`
+  shows `mtd5: 00393000 "stack"` and `mtd6: 00020000 "vendor"`, **`/dev/mtdblock6` mounted directly on `/vendor`**
+  (unchanged md5 `926b0a2ab209074a9c8f1c6f44c74946`), `ampdu_tx=N`, `pause_wait=N`, `i2c_reset=Y`, `isp_pause=0`,
+  `gpio-check.sh read` OK, `tc100_rtsp` `HEALTHY` (2 clients, `0` drops), HTTPS `302`.
+
+### ISP-PAUSE — stream stop without the 1-2 s pause wait and the `request irq set isp pause fail` warning (`[isp-pause]`, kernel patch 0027, branch `DEV`) — to test (SD kernel)
+
+- **What:** `stop_streaming` of `ak39_vi` disables the ISP interrupt, then called the vendor pause, which asks that same
+  interrupt to clear the ISP enable bit at a frame end and waits 100 ms for it. With the interrupt disabled it never
+  comes: every stop (video server stop, day/night switch) waited 100 ms, logged `ak_isp_set_isp_capturing:4603
+  warning: request irq set isp pause fail` (23 and 26 times since boot on the two cameras, 30/11) and then cleared the
+  bit itself. Patch 0027 clears it at once (`ak_isp_set_isp_capturing(-1)`, same registers in the same order). The
+  start path is unchanged. Compiled by CI and by `local-ci.sh kernel` only, never run.
+  **Correction of 2026-12-04 (audit AU-20):** the wait was not 100 ms but 100 x `msleep(1)`, and `msleep(1)` sleeps 2
+  jiffies at HZ=100 without `CONFIG_HIGH_RES_TIMERS`: 10-20 ms each, so **1-2 s per stop**. The gain to look for is
+  therefore ~1 s or more between a stop and the first picture of the next start. Unchanged by 0027 and still to
+  measure: the `msleep(500)` of `isp2_module_fini` at every stop and the reload of `isp.conf` at every start (AU-20).
+- **Switch:** `echo 1 > /sys/module/ak39_vi/parameters/pause_wait` (0644, read at every stop) brings back the old wait
+  and warning; `echo 0` (default) the fix. Or boot the previous CI kernel from the SD card.
+- **Test (SD kernel in RAM, nothing written to the flash):**
+  1. Boot the SD kernel of the `[isp-pause]` run; check `/proc/cmdline` and `cat /sys/module/ak39_vi/parameters/pause_wait` (`N`).
+  2. `sh /tmp/recette.sh --out /tmp/r --only AUDIT-1116-KERNEL --disruptive` (its `stream-cycles` check: 20
+     stop/start cycles), then two day/night switches (`NIGHT_KEEP_AUTO=1 sh /mnt/scripts/nightmode.sh on`, then `off`).
+  3. `dmesg | grep -c 'isp pause fail'` = 0; every cycle of `stream-cycles.stats` ok; the picture comes back after
+     each start, the 3D-NR still on (`cat /sys/module/ak39_vi/parameters/nr3d_overflow` does not grow).
+  4. Control: `echo 1 > .../pause_wait`, 3 restarts of the video server: the warning comes back once per stop; `echo 0`.
+  5. Timing: for 5 restarts of the video server with `pause_wait=0` and 5 with `pause_wait=1`, note the time from the
+     `stream stopped` line to the first frame of the new start (video log / `dmesg` timestamps).
+- **Pass:** no warning, 20/20 cycles, picture and 3D-NR normal, no oops; the switch brings the old behaviour back;
+  step 5 shows the stop-to-picture time about 1 s shorter (or more) with `pause_wait=0`.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`): PASS (steps 1–5).**
+  - `pause_wait` default = `N`; A/B timing (`rtsp-h26x stop`): `pause_wait=0` took `1.53 s` and `1.63 s` with **`0`**
+    `isp pause fail` warnings vs `pause_wait=1` control `4.55 s` and `4.31 s` with **`2`** warnings (~2.8 s faster per
+    stop!).
+  - Full safe `recette.sh` (`21 PASS / 0 FAIL / 55 SKIP`, `715 s`) + `recette.sh --only AUDIT-1116-KERNEL --disruptive`
+    (`stream-cycles` **`20/20 PASS`**, `dmesg-errors PASS`, `kill-loop` `49/50` with cycle 42 `pid=` and `picture_failed=0`):
+    **`0` new `isp pause fail` warnings across all 70 cycles**, `nr3d_overflow=0`, `0` oops, `rtsp-h26x` `HEALTHY`.
+
+### I2C-RESET — the I2C controller is re-initialised after a transfer timeout (`[i2c-reset]`, kernel patch 0028, branch `DEV`) — to test (SD kernel)
+
+- **What:** audit 2026-11-16 of patch 0005. A transfer that timed out (10 ms poll) left START and the byte count of
+  the stopped message in the control register, and the next message started from there. `ak39_i2c_xfer` now calls
+  `ak39_i2c_init` (control register and clock divisor, as at probe and resume) after `-ETIMEDOUT`, before the bus is
+  released; CMD1 is cleared first (DEV audit of 01/12: it still holds the start and the address of the stopped
+  message, and the init can write START in the control register), and logs `transfer timeout: controller re-initialised` (rate-limited). Nothing changes while no transfer
+  times out, which is the normal case: the sensor answers. Compiled only.
+- **Switch:** `echo 0 > /sys/module/i2c_ak39/parameters/reset_on_timeout` (0644, read at every transfer).
+- **Test (SD kernel):**
+  1. Boot; `cat /sys/module/i2c_ak39/parameters/reset_on_timeout` = `Y`; picture, day/night switch, 1 h stream:
+     no `transfer timeout` line in `dmesg`.
+  2. Provoke timeouts on an address with no device, with `i2cget` if the image has it (`i2cget -y 0 0x50 0` ten
+     times): each fails, `dmesg` shows the warning (rate-limited); then the sensor still answers: the picture goes on,
+     a day/night switch works (ISP writes over I2C), `stream-cycles` of the bench 20/20.
+- **Pass:** step 1 without any warning; step 2 picture and sensor control unaffected after the timeouts.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, step 1):** `reset_on_timeout=Y`; booted
+  cleanly with `sensor reset pulsed` -> `sensor id 0xf23` -> `MIPI 2 lane(s), 768 Mbps`, zero `transfer timeout` lines
+  in `dmesg` across safe `recette.sh` + 70 stop/kill cycles. (`i2cget` not in image; step 2 provoked timeout remains open.)
+
+### AMPDU-DEFAULT — Wi-Fi TX aggregation off from the kernel's start (`[ampdu-default]`, kernel patch 0029, branch `DEV`) — to test (SD kernel)
+
+- **What:** audit 2026-12-03 AU-08. `ampdu_tx=0` is the validated value since 2026-11-14 (WIFI-STALL-01: TX
+  BlockAck sessions stalled the link for up to 5 s) and `WIFI_AMPDU_TX=0` the `boot.conf` default, but patch 0023 kept
+  `Y` in the C code: the first association could open a session before `autorun` wrote 0 and forced a `wpa_cli
+  reassociate` (a few seconds without network), and the initramfs rescue mode ran with `Y`. Patch 0029 changes only
+  the default (`N`); the parameter stays 0644. `v3/autorun-linux66.sh` now writes it only when `boot.conf` differs
+  from the kernel: `WIFI_AMPDU_TX=1` writes 1 (no reassociation: no session was open, sessions start at the next QoS
+  data frame); a kernel without 0029 (default `Y`) still gets 0 and the reassociation as before. Compiled by CI and by
+  `local-ci.sh kernel` only, never run. One kernel change at a time: not in the same boot test as VI-GPHYS.
+- **Switch / way back:** `WIFI_AMPDU_TX=1` in `/mnt/config/boot.conf` (then a reboot), or live `echo 1 >
+  /sys/module/rtl8xxxu/parameters/ampdu_tx`; or boot the previous CI kernel from the SD card (`Y` by default, which
+  this `autorun` still sets to 0).
+- **Test (SD kernel in RAM, nothing written to the flash; the user space of the same `DEV` build):**
+  1. Boot the SD kernel of the `[ampdu-default]` run; check `/proc/cmdline`; `cat
+     /sys/module/rtl8xxxu/parameters/ampdu_tx` = `N`; `dmesg` / console without `Wi-Fi TX aggregation off`;
+     `cat .../ba_tx_start .../ba_tx_oper` = `0 0` (no session, so no reassociation by `autorun`).
+  2. 30 min of stream with a client (VLC or Frigate), with `sh wifi-stall-watch.sh 1800 > /tmp/stall.txt &`
+     (`scripts/wifi-stall-watch.sh` copied to the camera): `ba_tx_start` stays 0, no second with `tx` at 0 while the
+     stream runs, the camera reachable all along.
+  3. `WIFI_AMPDU_TX=1` in `boot.conf`, reboot: console `Wi-Fi TX aggregation on (WIFI_AMPDU_TX=1)`, `ampdu_tx` = `Y`,
+     `ba_tx_start` / `ba_tx_oper` grow once the stream runs, without a reassociation. Set it back to 0, reboot: `N`.
+  4. Rescue mode: nothing to provoke (it never writes the parameter, so it has the kernel value of step 1); read
+     `cat .../ampdu_tx` = `N` only if a camera is in rescue mode for another reason.
+- **Pass:** `N` from boot without a write or a reassociation; no BlockAck session and no stall in 30 min;
+  `WIFI_AMPDU_TX=1` turns sessions on again.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, step 1):** `/sys/module/rtl8xxxu/parameters/ampdu_tx`
+  = **`N`** right from boot, `ba_tx_start=0 ba_tx_oper=0`; Wi-Fi connected (`-49 dBm`), `tc100_rtsp` `HEALTHY` (`0`
+  drops) across safe `recette.sh` (`715 s`) and 70 stop/kill cycles. (Steps 2–3 30-min watch & `WIFI_AMPDU_TX=1` toggle remain open.)
+
+### VI-GPHYS — `AK39_VI_G_PHYS` refuses a buffer that is not MMAP instead of an oops (`[vi-gphys]`, kernel patch 0030, branch `DEV`) — to test (SD kernel)
+
+- **What:** audit 2026-12-03 AU-07. The private ioctl `AK39_VI_G_PHYS` (`vi_default`, patch 0006) read the plane's
+  DMA address through `vb2_dma_contig_plane_dma_addr()`, which dereferences the plane cookie without a check. After a
+  `REQBUFS` with USERPTR or DMABUF memory a buffer has no plane memory until `QBUF`: NULL dereference with `vdev->lock`
+  held, and the video device stayed locked until a reboot (root only). Patch 0030 returns `-EINVAL` unless the queue
+  uses MMAP memory and the plane has its memory (`vb2_plane_cookie()` not NULL). USERPTR and DMABUF capture stay
+  accepted (their removal is a later, separate change). `tc100_rtsp` and the `h265enc` tools use MMAP: unchanged for
+  them. Compiled by CI and by `local-ci.sh kernel` only, never run. One kernel change at a time: after AMPDU-DEFAULT,
+  not in the same boot test.
+- **Switch / way back:** none (a switch back to a NULL dereference would serve nothing); boot the previous CI kernel
+  from the SD card.
+- **Test (SD kernel in RAM, nothing written to the flash):**
+  1. Boot the SD kernel of the `[vi-gphys]` run; check `/proc/cmdline`. `/tmp/logs/tc100_rtsp.log` shows four lines
+     `direct capture: buffer N at 0x... (... bytes, from the driver)`, no `copy mode`; picture on both streams and a
+     snapshot.
+  2. `sh /tmp/recette.sh --out /tmp/r --only AUDIT-1116-KERNEL --disruptive` (`stream-cycles`: 20 stop/start cycles)
+     and one day/night switch: the four `direct capture` lines come back at each start; `dmesg` without an oops.
+  3. Optional, the refused case (needs a small program, not shipped: video server stopped, `open("/dev/video0")`,
+     `VIDIOC_S_FMT` as `tc100_rtsp`, `VIDIOC_REQBUFS` count 4 with `V4L2_MEMORY_USERPTR`, then `AK39_VI_G_PHYS` index 0):
+     the ioctl fails with `EINVAL`, `dmesg` without an oops, and the video server starts normally afterwards.
+- **Pass:** direct capture from the driver at every start, 20/20 cycles, no oops; step 3 (if run) `EINVAL` and the
+  video still works without a reboot.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, steps 1–2):** MMAP direct capture
+  (`direct capture: buffer 0..2 at 0x83300000..0x83b00000 (3460096 bytes, from the driver)`) running cleanly;
+  `stream-cycles` **`20/20 PASS`**, `0` oops across all 70 cycles. (Optional step 3 USERPTR ioctl check remains open.)
 
 ### HW-COMPAT — compatibility report and guided check of the TC100 family (`[hw-compat]`) — to test
 

@@ -2985,3 +2985,84 @@ int main(void)
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipUnless(shutil.which('gcc'), 'needs gcc')
+class PrivacyInTheIsp(unittest.TestCase):
+    """W1-PRIVFILL (bench of 2026-11-30: privacy halved the capture rate, ~40 ms of CPU fill per 1080p picture): the
+    black is one full-frame ISP mask per channel; the CPU paints only the first PRIV_CPU_FRAMES pictures after the switch,
+    or every picture when the ISP is not used (RTSP_PRIVISP=0, masks refused); the picture statistics are frozen."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = (SRC / 'tc100_rtsp.c').read_text()
+
+    def harness(self, main):
+        s = self.src
+        c = ('#include <stdio.h>\n#include <string.h>\n'
+             'struct isp_mask1 { unsigned short x1, x2, y1, y2; unsigned char en, pad; };\n'
+             'struct isp_masks { struct isp_mask1 m[4]; };\n'
+             'static int priv_on;\n#define PRIV_CPU_FRAMES 6\nstatic int priv_isp, priv_cpu;\n#define PRIV_WIN_W 1920\n#define PRIV_WIN_H 1080\n'
+             + c_function(s, 'static void priv_masks(') + c_function(s, 'static int priv_cpu_paint(void)')
+             + 'static int priv_stats_frozen(void) { return priv_on && priv_isp; }\n' + main)
+        with tempfile.TemporaryDirectory() as t:
+            Path(t, 'p.c').write_text(c)
+            subprocess.run(['gcc', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-o', str(Path(t, 'p')), str(Path(t, 'p.c'))], check=True)
+            return subprocess.run([str(Path(t, 'p'))], capture_output=True, text=True, check=True).stdout
+
+    def test_full_frame_masks(self):
+        out = self.harness(r'''int main(void) { struct isp_masks mm, ms; int i;
+	memset(&mm, 0xaa, sizeof mm); memset(&ms, 0xaa, sizeof ms);
+	priv_masks(&mm, &ms, 1920, 1080, 640, 360);
+	for (i = 0; i < 4; i++) printf("%u %u %u %u %u|%u %u %u %u %u\n", mm.m[i].x1, mm.m[i].x2, mm.m[i].y1, mm.m[i].y2, mm.m[i].en,
+		ms.m[i].x1, ms.m[i].x2, ms.m[i].y1, ms.m[i].y2, ms.m[i].en);
+	return 0; }''').splitlines()
+        # at least the whole sensor window on both channels (output or window coordinates, DEV audit 01/12)
+        self.assertEqual(out[0], '0 1920 0 1080 1|0 1920 0 1080 1')
+        self.assertEqual(out[1:], ['0 0 0 0 0|0 0 0 0 0'] * 3)
+        self.assertLess(1920, 2048, 'the mask coordinates are 11 bits in the ISP (patch 0006)')
+
+    def test_full_frame_masks_at_720p(self):
+        out = self.harness(r'''int main(void) { struct isp_masks mm, ms;
+	priv_masks(&mm, &ms, 1280, 720, 640, 360);
+	printf("%u %u|%u %u\n", mm.m[0].x2, mm.m[0].y2, ms.m[0].x2, ms.m[0].y2); return 0; }''')
+        self.assertEqual(out.strip(), '1920 1080|1920 1080')
+
+    def test_cpu_paints_only_until_the_isp_does(self):
+        out = self.harness(r'''int main(void) { int i;
+	priv_on = 0; priv_isp = 0; printf("off %d %d\n", priv_cpu_paint(), priv_stats_frozen());
+	priv_on = 1; priv_isp = 0; for (i = 0; i < 5; i++) printf("%d", priv_cpu_paint()); printf(" cpu %d\n", priv_stats_frozen());
+	priv_on = 1; priv_isp = 1; priv_cpu = PRIV_CPU_FRAMES; for (i = 0; i < 6; i++) printf("%d", priv_cpu_paint());
+	printf(" isp %d\n", priv_stats_frozen());
+	priv_on = 0; printf("after %d %d\n", priv_cpu_paint(), priv_stats_frozen()); return 0; }''').splitlines()
+        self.assertEqual(out, ['off 0 0', '11111 cpu 0', '111111 isp 1', 'after 0 0'])
+        self.assertIn('#define PRIV_CPU_FRAMES 6', self.src)
+
+    def test_wiring(self):
+        s = self.src
+        # the switch (once a second) sets the ISP masks and the frames still painted, and puts the user masks back
+        self.assertIn('if (p) { priv_isp = priv_isp_set(1); priv_cpu = PRIV_CPU_FRAMES; }', s)
+        self.assertIn('else if (priv_isp) { priv_isp = 0; priv_isp_set(0); }', s)
+        # the user masks are not sent over the privacy masks by a config reload
+        apply = c_function(s, 'static void ispx_apply(void)\n{')
+        self.assertIn('if (priv_isp) { mask_n = n; goto masks_done; }', apply)
+        # the frame loop: one decision per frame, used for both pictures; luma and white balance samples frozen
+        self.assertEqual(s.count('int priv_paint = priv_cpu_paint();'), 1)
+        self.assertIn('if (priv_paint) priv_black(sp, SW, SH);', s)
+        self.assertIn('if (priv_paint) priv_black(cur, W, H);', s)
+        self.assertNotIn('if (priv_on) priv_black(', s)
+        self.assertIn('if (d_luma && !priv_stats_frozen())', s)
+        self.assertIn('tn - t_awb >= 0.5 && !priv_stats_frozen()', s)
+        # the switch back to the CPU fill, and the black colour
+        setf = c_function(s, 'static int priv_isp_set(int on)')
+        self.assertIn('getenv("RTSP_PRIVISP")', setf)
+        self.assertIn('mask_hw == 0', setf)
+        self.assertIn('mc.y = 16; mc.u = mc.v = 128;', setf)
+        # DEV audit 01/12: RTSP_ISPMASK=0 keeps the CPU fill; a half-taken set of masks is undone; a start with privacy
+        # off clears the masks a previous instance may have left
+        self.assertIn('getenv("RTSP_ISPMASK")', setf)
+        on = setf[setf.index('if (on) {'):setf.index('if (fd >= 0) {')]
+        self.assertIn('priv_isp_set(0);', on[on.index('ISP refused the full-frame masks'):])
+        self.assertIn('if (priv_first) { priv_first = 0; if (!p && mask_hw != 0) priv_isp_set(0); }', s)
+        # the motion detection and the sound already ignore the picture / microphone in privacy mode
+        self.assertIn('if (!md_on || priv_on)', s)

@@ -238,9 +238,10 @@ class RestoreStock(Tmp):
                   'controlscripts/button-actions stop', 'button-watch\\.sh'):
             self.assertLess(take, s.index(o), o)
             self.assertLess(s.index(o), first_write, o)
-        # what is written, from where and in which order: unchanged
+        # what is written, from where and in which order: unchanged (DEV: stack and vendor as the running kernel cuts
+        # them, flash layout F6 or the old one; tests/test_flash_f6.py checks that part)
         for cut in ('cut_part kernel 0x39000 0x200000', 'cut_part initrd 0x23b000 0x200000',
-                    'cut_part stack 0x43b000 0x2b3000', 'cut_part vendor 0x6ee000 0x100000',
+                    'cut_part stack 0x43b000 $SS', 'cut_part vendor $((0x43b000 + SS)) $VS',
                     'for p in kernel stack vendor initrd; do', 'for p in cfga cfgb; do sh $FLASHW "$p" "$W/blank.bin"'):
             self.assertIn(cut, s)
         self.assertLess(s.index('for p in kernel stack vendor initrd; do'), s.index('for p in cfga cfgb; do'))
