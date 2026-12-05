@@ -31,7 +31,7 @@ WHY = 'needs arm-linux-gnueabi-gcc/readelf, make, qemu-arm and the musl sysroot 
 HARDENED = os.environ.get('HARDEN') != '0'     # [harden] src/musl.mk HARDEN: the default build has the canary and full RELRO
 
 PROGRAMS = {'mqttd': 'tc100-mqttd', 'onvifd': 'tc100-onvifd', 'supervisord': 'tc100-supervisord',
-            'logfwd': 'tc100-logfwd', 'rwconf': 'rwconf', 'sigcheck': 'tc100-sigcheck'}
+            'logfwd': 'tc100-logfwd', 'rwconf': 'rwconf', 'pcm': 'tc100-pcm', 'sigcheck': 'tc100-sigcheck'}
 
 SERVER = r'''
 #include <arpa/inet.h>

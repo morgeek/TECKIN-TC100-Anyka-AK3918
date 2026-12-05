@@ -175,6 +175,23 @@ class IspFromStock(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
 
 
+class IspFromStockF6(IspFromStock):
+    """the same on the flash layout F6 (stack 0x393000, vendor 128 KiB at 0x7ce000): initrd + stack + vendor still cover
+    0x23b000-0x7ee000, so the stock /usr is read the same way; it now ends inside stack"""
+    STACK, VENDOR = 0x393000 // BLOCK, 0x20000 // BLOCK
+
+    def test_stock_usr_of_829_blocks_ends_in_vendor(self):
+        tuning = os.urandom(6000)
+        sq = self.squashfs({'local/isp_f23_mipi2lane.conf': tuning, 'local/zz-pad.bin': os.urandom(BLOCK * 820)})
+        self.assertLess(len(sq), BLOCK * (self.INITRD + self.STACK - 509), 'on F6 it ends inside stack')
+        self.flash(sq)
+        dest = self.t / 'isp.conf'
+        r = self.run_script(dest)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(dest.read_bytes(), tuning)
+        self.assert_clean()
+
+
 class Wiring(unittest.TestCase):
     def test_rtsp_launch_uses_it_and_says_no_picture(self):
         s = (ROOT / 'v3/linux66-sd/rtsp-launch.sh').read_text(encoding='utf-8')

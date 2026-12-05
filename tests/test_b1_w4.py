@@ -114,7 +114,7 @@ class UpdateWritePath(unittest.TestCase):
     def test_safety_checks_kept(self):
         s = text('v3/install/update66.sh') + text('v3/install/imgcheck.sh')   # the kernel / initrd checks are shared
         for kept in ('md5sum -c MD5SUMS', 'does not fit the', '-eq 2012654', '27 05 19 56', 'hsqs',
-                     'FLASHW_ALLOW="stack kernel initrd"', 'is cut short'):
+                     'FLASHW_ALLOW="stack kernel initrd vendor"', 'is cut short'):   # vendor: the F6 move only
             self.assertIn(kept, s)
         f = text('v3/linux66-sd/flashw')
         self.assertIn('[ "$MD5" = "$want" ]', f)                              # flashw refuses a file with another md5
@@ -254,7 +254,8 @@ class UpdateReview20261112(unittest.TestCase):
     def test_failure_leaves_a_marker_and_points_to_the_sd_card(self):
         s = text('v3/install/update66.sh')
         loop = s[s.index('# END write_part'):s.index('say "DONE:')]
-        self.assertEqual(loop.count(': > /tmp/update66.failed'), 2)
+        # the two write failures, and the F6 vendor move that failed before a stack image that would overwrite its old place
+        self.assertEqual(loop.count(': > /tmp/update66.failed'), 3)
         self.assertIn('start the camera from the 3.0 SD card', loop)
         self.assertNotIn('apply-ram $D', loop)                                # no unchecked manual retry
         self.assertNotIn('Web and ssh stay available', s)

@@ -132,7 +132,7 @@ telnet_start() {
 help_text() {
   cat <<'EOF'
 RESCUE MODE of the initramfs: the user space of the flash did not start. Nothing was written to the flash.
-To put a user space back (the "stack" partition, 2.7 MiB), from this shell:
+To put a user space back (the "stack" partition: 2.7 MiB, 3.57 MiB with the F6 layout), from this shell:
   1. get an image: the backup of the last web update on the SD card (tc100-3/backup/stack-<date>.bin), the
      stack.sqfs of a 3.0 package on the card (tc100-3/stack.sqfs), or send one over the network:
        camera:   nc -l -p 9000 > /tmp/stack.sqfs        computer:   nc <camera address> 9000 < stack.sqfs

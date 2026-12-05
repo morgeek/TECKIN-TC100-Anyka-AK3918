@@ -70,8 +70,13 @@ mkdir -p "$W"
 cut_part() { dd if="$F" of="$W/$1.bin" bs=4096 skip=$(( $2 / 4096 )) count=$(( $3 / 4096 )) 2>/dev/null; }
 cut_part kernel 0x39000 0x200000
 cut_part initrd 0x23b000 0x200000
-cut_part stack 0x43b000 0x2b3000
-cut_part vendor 0x6ee000 0x100000
+# stack and vendor as the running kernel cuts them (layout F6: stack 0x393000 + vendor 0x20000; before: 0x2b3000 +
+# 0x100000): in both tables they cover 0x43b000-0x7ee000, the stock area C, which is written back whole
+SS=$(cat /sys/class/mtd/$(find_mtd stack)/size 2>/dev/null); VS=$(cat /sys/class/mtd/$(find_mtd vendor)/size 2>/dev/null)
+case "$SS$VS" in ''|*[!0-9]*) fail "cannot read the stack / vendor partition sizes" ;; esac
+[ $((0x43b000 + SS + VS)) -eq $((0x7ee000)) ] || fail "unexpected flash layout (stack $SS + vendor $VS bytes do not end at 0x7ee000)"
+cut_part stack 0x43b000 $SS
+cut_part vendor $((0x43b000 + SS)) $VS
 dd if=/dev/zero bs=4096 count=9 2>/dev/null | tr '\000' '\377' > "$W/blank.bin"
 [ "$(wc -c < "$W/blank.bin")" -eq 36864 ] || fail "could not make the blank slot image"
 echo "Writing the stock firmware back (about 10 minutes). Do not unplug the camera."

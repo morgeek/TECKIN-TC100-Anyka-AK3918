@@ -1,0 +1,58 @@
+From 9aa3acb444a7174df8f58a7947aaf02f90807f4e Mon Sep 17 00:00:00 2001
+From: morgeek <morgeek@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 14:17:38 +0000
+Subject: [PATCH] i2c: ak39: re-initialise the controller after a transfer
+ timeout
+
+A transfer that timed out (10 ms poll, a stuck or absent device) returned
+-ETIMEDOUT with START and the byte count of the stopped message still in
+the control register, and the next message started from that state
+(audit 2026-11-16 of patch 0005). The controller is now put back as probe
+and resume leave it before the bus is released: CMD1 is cleared first
+(at probe it holds its reset value; after a timeout it still holds the
+start and the address of the stopped message, and the control register
+that ak39_i2c_init rewrites can carry START), then ak39_i2c_init
+(control register and clock divisor), with a rate-limited warning.
+i2c_ak39.reset_on_timeout=0 (0644) turns it off.
+---
+ drivers/i2c/busses/i2c-ak39.c | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/drivers/i2c/busses/i2c-ak39.c b/drivers/i2c/busses/i2c-ak39.c
+index a5ec798a1..9985aae23 100644
+--- a/drivers/i2c/busses/i2c-ak39.c
++++ b/drivers/i2c/busses/i2c-ak39.c
+@@ -507,6 +507,15 @@ static int ak39_i2c_doxfer(struct ak39_i2c *i2c, struct i2c_msg *msgs, int num)
+ #endif
+ 
+ 
++/* Audit 2026-11-16 (patch 0005): a transfer that timed out leaves START and the byte count of the stopped message in
++ * the control register, and the next message started from that state. The controller is now put back as probe and
++ * resume leave it (CMD1 cleared, then ak39_i2c_init) before the bus is released. i2c_ak39.reset_on_timeout=0 (0644) turns it off. */
++static bool reset_on_timeout = true;
++module_param(reset_on_timeout, bool, 0644);
++MODULE_PARM_DESC(reset_on_timeout, "re-initialise the controller after a transfer timeout (default 1)");
++
++static int ak39_i2c_init(struct ak39_i2c *i2c);
++
+ /* ak39_i2c_xfer
+  *
+  * first port of call from the i2c bus code when an message needs
+@@ -523,6 +532,14 @@ static int ak39_i2c_xfer(struct i2c_adapter *adap,
+ 	for (retry = 0; retry < adap->retries; retry++) {
+ 
+ 		ret = ak39_i2c_doxfer(i2c, msgs, num);
++		if (ret == -ETIMEDOUT && reset_on_timeout) {
++			/* CMD1 still holds the start and the address of the stopped message, and the control register that
++			 * ak39_i2c_init rewrites can carry START: cleared first, as at probe (reset value), so that the
++			 * re-initialisation cannot start a transfer to the device that did not answer */
++			writel(0, i2c->regs + AK39_I2C_CMD1_OFF);
++			ak39_i2c_init(i2c);
++			dev_warn_ratelimited(i2c->dev, "transfer timeout: controller re-initialised\n");
++		}
+ 
+ 		if (ret != -EAGAIN)
+ 		{
+-- 
+2.39.5
+

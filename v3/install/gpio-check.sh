@@ -51,7 +51,9 @@ rd32() {	# $1: physical address; prints the 32-bit word in hex (little endian, a
 	if [ -n "$DEVMEM" ]; then
 		_v=$("$DEVMEM" "$1" 32 2>/dev/null | sed 's/^0[xX]//' | tr 'A-F' 'a-f')
 	else
-		_v=$(dd if="$MEM" bs=4 count=1 skip=$(( ($1 - MEMOFF) / 4 )) 2>/dev/null | od -An -tx4 | tr -d ' \n')
+		# od -x: two 16-bit hex words after the offset, low one first; the form busybox od accepts with and without
+		# CONFIG_DESKTOP (-t, -X are not in both)
+		_v=$(dd if="$MEM" bs=4 count=1 skip=$(( ($1 - MEMOFF) / 4 )) 2>/dev/null | od -x | awk 'NR == 1 && $3 != "" { print $3 $2 }')
 	fi
 	[ -n "$_v" ] && echo "$_v" || echo "--------"
 }

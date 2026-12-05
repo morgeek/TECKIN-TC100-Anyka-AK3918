@@ -278,16 +278,20 @@ if __name__ == '__main__':
 
 
 class WifiAmpduTxBootSwitch(unittest.TestCase):
-    """boot.conf WIFI_AMPDU_TX (2026-11-14): off by default (absent or 0), 1 keeps TX aggregation on; reassociates only
-    if a BlockAck session is already operational."""
+    """boot.conf WIFI_AMPDU_TX (2026-11-14): off by default (absent or 0), 1 turns TX aggregation on; since patch 0029
+    the kernel starts with it off, and autorun writes it only when boot.conf differs (0 for a kernel without 0029,
+    reassociating only if a BlockAck session is already operational). Behaviour: tests/test_ampdu_default.py."""
 
-    def test_default_on_and_autorun_applies_zero(self):
+    def test_default_off_and_autorun_applies_the_difference(self):
         root = Path(__file__).resolve().parents[1]
         dist = (root / 'config/boot.conf.dist').read_text()
         auto = (root / 'v3/autorun-linux66.sh').read_text()
         self.assertIn('\nWIFI_AMPDU_TX=0\n', dist)
-        self.assertIn('1|yes|on|true) ;;', auto[auto.index('WIFI_AMPDU_TX='):])
-        blk = auto[auto.index('WIFI_AMPDU_TX='):auto.index('esac', auto.index('WIFI_AMPDU_TX='))]
+        i = auto.index('_ap=/sys/module/rtl8xxxu/parameters\n')
+        blk = auto[i:auto.index('\nfi\n', i)]
+        self.assertIn('1|yes|on|true) _aw=Y ;;', blk)
+        self.assertIn('[ "$_ac" != "$_aw" ]', blk)
+        self.assertIn('echo 1 > $_ap/ampdu_tx', blk)
         self.assertIn('echo 0 > $_ap/ampdu_tx', blk)
         self.assertIn('ba_tx_oper', blk)
         self.assertIn('wpa_cli -i wlan0 reassociate', blk)
