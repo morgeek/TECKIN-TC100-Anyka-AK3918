@@ -220,10 +220,8 @@ int bind(int s, const struct sockaddr *addr, socklen_t len)
     return real(s, addr, len);
 }
 
-#ifndef NETACL_IN_TC100FIX
 __attribute__((constructor)) static void netacl_init(void)
 {
     load();
     unsetenv("LD_PRELOAD");
 }
-#endif

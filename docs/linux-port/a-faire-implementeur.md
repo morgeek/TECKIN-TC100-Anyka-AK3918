@@ -218,7 +218,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
 
 ### 3. Simplification et dette
 
-- [ ] **AU-40. (`try-rtsp.sh` corrigé le 04/12 (`[rtsp-1204]`) ; retrait des cibles uClibc et du chemin vendor : décision du propriétaire) Le code et les compilations vendor / uClibc sont morts.**
+- [x] **AU-40. (fait le 05/12 sur `DEV` : fuite fd `/dev/uio0` corrigée dans `fe_setup`, `NETACL_IN_TC100FIX` retiré de `netacl.c`, `test_uclibc_standin_qemu.py` retiré de la CI et du dépôt, `try-rtsp.sh` déjà corrigé le 04/12) Le code et les compilations vendor / uClibc sont morts.**
   - Le chemin vendor de `tc100_rtsp` (`RTSP_FREE_ENC=0` finit en `exit(2)` dans le binaire musl livré).
   - `RTSP_SUB_CHN` / `RTSP_SUB_GROUP` sont lus mais jamais utilisés, tout comme `-A` / `-L`.
   - Une fd `/dev/uio0` fuit dans `fe_setup`.
