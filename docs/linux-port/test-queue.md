@@ -1281,8 +1281,14 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, read-only F6 DT + `vendor-mount` check, zero flash writes):**
   `/proc/mtd` confirmed the new F6 table (`mtd5: 00393000 "stack"`, `mtd6: 00020000 "vendor"`, all other partitions
   unchanged); `/dev/loop0` mounted `.24`'s legacy vendor squashfs read-only on `/vendor` (`isp.conf` `69,548` B, md5
-  `926b0a2ab209074a9c8f1c6f44c74946`); video `HEALTHY` (`cap 122 / enc 122`, 2 clients, `0` drops). (Flash migration
-  steps 2–4 remain pending owner agreement.)
+  `926b0a2ab209074a9c8f1c6f44c74946`); video `HEALTHY` (`cap 122 / enc 122`, 2 clients, `0` drops).
+- **2026-12-05 (IPCAM2 / `.11`, `DEV` `3.3.0-dev1` flash `47350469275`, owner agreement, SSH full backup first): PASS (steps 1–2).**
+  Updated from `3.2.3-rc2` (`0x2b3000` `stack`) via `update66.sh` (`UPDATE66_NOBACKUP=1`, no SD card) -> rebooted cleanly
+  in `51.67 s` (`mode=flash`, `MemAvailable: 16,364 kB`): `/proc/mtd` shows `mtd5: 00393000 "stack"` and
+  `mtd6: 00020000 "vendor"`, `/dev/loop0` mounted legacy vendor squashfs read-only on `/vendor` with unchanged md5
+  `926b0a2ab209074a9c8f1c6f44c74946`, `ampdu_tx=N`, `pause_wait=N`, `i2c_reset=Y`, `isp_pause_count=0`, `tc100-fetch`
+  HTTPS `200` (`clean_no_fallback`), `tc100_rtsp` `HEALTHY` (2 clients, `cap 119 / enc 119`, `0` drops), HTTPS `302`,
+  `UPDATE_REQUIRE_SIG=1` preserved. (Steps 3 vendor move & 4 pre-F6 downgrade refusal remain open.)
 
 ### ISP-PAUSE — stream stop without the 1-2 s pause wait and the `request irq set isp pause fail` warning (`[isp-pause]`, kernel patch 0027, branch `DEV`) — to test (SD kernel)
 
