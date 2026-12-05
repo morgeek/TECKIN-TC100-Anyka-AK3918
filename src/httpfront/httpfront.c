@@ -657,7 +657,7 @@ int run(int argc, char **argv, char **envp)
 		lockout = e && e[0] == '1';
 		native_status = (e = getenv_(envp, "TC100_NATIVE_STATUS")) && e[0] == '1';
 		e = getenv_(envp, "HTTPSD_HOST_CHECK");
-		host_check = !(e && e[0] == '0');
+		host_check = (e && e[0] == '1');
 		host_allow_csv = getenv_(envp, "HTTPSD_ALLOWED_HOSTS");
 		if ((f = getenv_(envp, "TC100_HOSTNAME"))) {
 			int l = 0;
