@@ -39,11 +39,14 @@ mkdir -p "$DIR" 2>/dev/null
 # the image in the vendor partition (any layout)
 vt=; if v=$(mtdnum vendor) && [ "$(block "$DEV$v" 0 | head -c 4)" = hsqs ]; then vt=$(u32 "$DEV$v" 0 8); num "$vt" || vt=0; fi
 # F6, the old place inside the grown stack partition (a vendor image of at most the old 1 MiB partition)
-lt=; b=$((OLD_STACK / 4096))
+lt=; ln=; b=$((OLD_STACK / 4096))
 if s=$(mtdnum stack) && [ "$(cat "$SYS/mtd$s/size" 2>/dev/null)" = $NEW_STACK ] &&
    [ "$(block "$DEV$s" $b | head -c 4)" = hsqs ]; then
 	u=$(u32 "$DEV$s" $b 40); h=$(u32 "$DEV$s" $b 44)
-	if num "$u" && [ "$h" = 0 ] && [ "$u" -gt 0 ] && [ "$u" -le $OLD_VENDOR_MAX ]; then lt=$(u32 "$DEV$s" $b 8); num "$lt" || lt=0; fi
+	if num "$u" && [ "$h" = 0 ] && [ "$u" -gt 0 ] && [ "$u" -le $OLD_VENDOR_MAX ]; then
+		lt=$(u32 "$DEV$s" $b 8); num "$lt" || lt=0
+		ln=$(( (u + 4095) / 4096 ))
+	fi
 fi
 
 try_vendor() { [ -n "$vt" ] && mount -t squashfs -o ro "$DEV$v" "$DIR" 2>/dev/null && { echo vendor; exit 0; }; }
@@ -54,13 +57,21 @@ try_legacy() {
 	mount -t squashfs -o ro "$L" "$DIR" 2>/dev/null && { echo legacy; exit 0; }
 	losetup -d "$L" 2>/dev/null; return 1
 }
-# both present: the newer one (mkfs_time) first. The moved copy has the time of the image it copies (equal: the
-# partition); an SD install on F6 makes a newer one; a stale image left at 0x7ce000 by an SD downgrade (the old table's
-# vendor partition covers it, flashcp erases only what it writes) is older than the one the downgrade wrote.
+# both present: the newer one (mkfs_time) first. The moved copy has the time of the image it copies; at equal mkfs_time
+# (AU-12), compare md5 over bytes_used (same rule as update66.sh vendor_moved) so a half-written copy in the vendor
+# partition does not win over the intact legacy copy. An SD install on F6 makes a newer one; a stale image left at
+# 0x7ce000 by an SD downgrade (the old table's vendor partition covers it, flashcp erases only what it writes) is older
+# than the one the downgrade wrote.
 # DEV audit 01/12: the time is the camera's clock when install66.sh made the image; an install before the clock was
 # set (1970) would lose against an older image. The old place wins only when both times come from a set clock
-# (TIME_SET); otherwise the vendor partition wins.
-if [ -n "$lt" ] && [ -n "$vt" ] && [ "$vt" -ge $TIME_SET ] && [ "$lt" -gt "$vt" ]; then try_legacy; try_vendor
+# (TIME_SET); otherwise the vendor partition wins (except at equal mkfs_time when bytes differ).
+if [ -n "$lt" ] && [ -n "$vt" ] && [ "$vt" -eq "$lt" ] && [ -n "$ln" ]; then
+	vm=$(dd if="$DEV$v" bs=4096 count=$ln 2>/dev/null | md5sum | cut -d' ' -f1)
+	lm=$(dd if="$DEV$s" bs=4096 skip=$b count=$ln 2>/dev/null | md5sum | cut -d' ' -f1)
+	if [ -n "$vm" ] && [ "$vm" = "$lm" ]; then try_vendor; try_legacy
+	else try_legacy; try_vendor
+	fi
+elif [ -n "$lt" ] && [ -n "$vt" ] && [ "$vt" -ge $TIME_SET ] && [ "$lt" -gt "$vt" ]; then try_legacy; try_vendor
 else try_vendor; try_legacy
 fi
 exit 1

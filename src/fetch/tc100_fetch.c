@@ -929,7 +929,7 @@ static int transact(const struct url *u, const char *method, int body, const cha
 static int resolve(const struct url *cur, const char *loc, struct url *nu)
 {
 	char abs[URL_MAX + 300];
-	int n;
+	int n = 0;
 	if (!strncasecmp(loc, "http://", 7) || !strncasecmp(loc, "https://", 8))
 		n = snprintf(abs, sizeof abs, "%s", loc);
 	else if (loc[0] == '?') {	/* only a new query: the current path */

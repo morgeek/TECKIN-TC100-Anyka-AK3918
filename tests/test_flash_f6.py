@@ -143,8 +143,9 @@ class VendorMount(Base):
 
     def test_f6_moved_mounts_the_vendor_partition(self):
         f = Flash(self.t, NEW_STACK, NEW_VENDOR)
-        f.put('vendor', 0, sqfs(40000))
-        f.put('stack', OLD_STACK, sqfs(40000))       # the old copy is still there: the partition wins
+        img = sqfs(40000)
+        f.put('vendor', 0, img)
+        f.put('stack', OLD_STACK, img)               # the old copy is still there (identical moved bytes): the partition wins
         r = self.run_vm(f)
         self.assertEqual(r.stdout.strip(), 'vendor')
         self.assertFalse([c for c in self.calls() if c.startswith('losetup')])
@@ -158,9 +159,18 @@ class VendorMount(Base):
 
     def test_f6_broken_vendor_partition_falls_back_to_the_old_place(self):
         f = Flash(self.t, NEW_STACK, NEW_VENDOR)
-        f.put('vendor', 0, sqfs(40000))               # half-written: the magic, but it does not mount
-        f.put('stack', OLD_STACK, sqfs(40000))
+        img = sqfs(40000)
+        f.put('vendor', 0, img)                      # half-written: the magic, but it does not mount
+        f.put('stack', OLD_STACK, img)
         r = self.run_vm(f, STUB_MOUNT_FAIL='mtdblock6')
+        self.assertEqual(r.stdout.strip(), 'legacy')
+
+    def test_f6_equal_mkfs_time_mismatched_bytes_prefers_legacy(self):
+        # AU-12: equal mkfs_time with corrupted vendor copy (different bytes after superblock) prefers legacy
+        f = Flash(self.t, NEW_STACK, NEW_VENDOR)
+        f.put('vendor', 0, sqfs(40000, mkfs_time=TSET + 1000))
+        f.put('stack', OLD_STACK, sqfs(40000, mkfs_time=TSET + 1000))
+        r = self.run_vm(f)
         self.assertEqual(r.stdout.strip(), 'legacy')
 
     def test_f6_newer_image_wins(self):

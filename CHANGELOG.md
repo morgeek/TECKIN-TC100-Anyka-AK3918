@@ -7,8 +7,47 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-05
+
+Unified release merging the `3.2.3` stabilization/security fixes and the `DEV` (`3.3.0-dev1`) flash, kernel, and
+userspace improvements onto `main`. Tested on both reference cameras (`.11` upgraded in place with legacy `/vendor`
+loop mount; `.24` native F6 flash install) with `STACK_MAX` kept at `2,830,336` bytes (`0x2b3000`) so all existing
+`3.2.x` cameras can upgrade seamlessly through the web UI.
+
+### Added / Changed
+- **Flash layout F6 and ~475 KB smaller `stack.sqfs` (items F2, F4, F6):**
+  - `stack` partition expanded from `0x2b3000` (2.70 MiB) to `0x393000` (3.57 MiB) and `vendor` moved to `0x7ce000`
+    (128 KiB), with transparent backward-compatible `/vendor` mounting (`v3/linux66-sd/vendor-mount`) and automatic
+    verified migration on the first web update (`update66.sh` `vendor_move`).
+  - **F2 (`hostapd`, ~245 KB saved):** `wpa_supplicant` AP mode (`CONFIG_AP`, `WIFI-RESCUE-F2` passed on hardware)
+    replaces `hostapd` in `stack.sqfs`; `hostapd` remains in the SD card package for `WIFI_RESCUE_HOSTAPD=1`.
+  - **F4 (`alsa-utils` + `libasound`, ~230 KB saved):** `tc100-pcm` (`FLASH-F4` passed on hardware) replaces
+    `aplay`/`arecord`/`amixer` in `stack.sqfs` without `libasound`; `ext/bin/alsa`, `libasound.so.2`, and `share/alsa`
+    remain in the SD card package for `PCM_ALSA_UTILS=1`.
+  - **F3 (`tc100-fetch`):** default HTTP/HTTPS client (`FETCH-01` passed on hardware); `ext/bin/curl` stays in
+    `stack.sqfs` for `3.3.0` while `action.cgi` / `state.cgi` still use `curl` for `rtsp://` DESCRIBE.
+- **Kernel patches `0027`–`0030` (validated on hardware):**
+  - `0027` (`ISP-PAUSE`): drops the 1–2 s stop delay and `request irq set isp pause fail` warnings (~3 s faster stream
+    restart, 20/20 cycles clean).
+  - `0028` (`I2C-RESET`): re-initialises the AK39 I2C controller after a transfer timeout.
+  - `0029` (`AMPDU-DEFAULT`): disables Wi-Fi TX A-MPDU aggregation by default in the driver (`ampdu_tx=N`).
+  - `0030` (`VI-GPHYS`): guards `AK39_VI_G_PHYS` against non-MMAP buffers (`-EINVAL` instead of NULL dereference).
+- **Hardware compatibility & TS100 diagnostics:** `v3/install/gpio-check.sh` now reads MMIO via 2-arg read-only
+  `devmem "$1" 32` instead of `dd if=/dev/mem` (which failed on ARM MMIO); verified live on both TC100 cameras.
+
 ### Fixed
-- **Privacy mode no longer halves the frame rate (W1-PRIVFILL, branch `DEV`):** the bench of 2026-11-30 measured 118 ->
+- **F6 `vendor-mount` equal-timestamp consistency (AU-12):** when both `vendor` and legacy copies share the same
+  `mkfs_time`, `v3/linux66-sd/vendor-mount` now compares MD5 over `bytes_used` (matching `update66.sh` `vendor_moved`)
+  and prefers the intact legacy copy if bytes differ.
+- **Web update pre-backup of all target partitions (AU-13):** `flashw -B <dir> <part>` performs a read-back MD5
+  verified backup without erasing, and `update66.sh` now backs up `stack`, `kernel`, and `initrd` before erasing the
+  first partition so a card error never leaves mixed versions in flash.
+- **Single RTSP username source (AU-10):** `v3/autorun-linux66.sh` reads `RTSP_USER` from `/mnt/config/rtsp.env`
+  before syncing `rtspserver.conf` `USERNAME`, and `scripts/action.d/video.sh` (`set_video_size`) preserves existing
+  `USERNAME`/`USERPASSWORD` when fields are omitted while keeping `RTSP_USER` in sync.
+- **Clang host-test build fix (`src/fetch/tc100_fetch.c`):** initialise `n = 0` in `resolve()` so `tests/test_fetch.py`
+  builds cleanly under `-Werror -Wsometimes-uninitialized`.
+- **Privacy mode no longer halves the frame rate (W1-PRIVFILL, verified on `.11` 2026-12-05):** the bench of 2026-11-30 measured 118 ->
   58 pictures per 5 s with privacy on (about 40 ms of CPU fill per 1080p picture). The black is now one full-frame
   mask per channel in the ISP; the CPU paints only the first pictures after the switch; the luma and white balance
   samples are frozen meanwhile. `RTSP_PRIVISP=0` (rtsp.env) keeps the CPU fill.

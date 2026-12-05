@@ -5,11 +5,28 @@
 #   - the partition must be writable in the device tree, the file must fit
 #   - erase + write + read-back compare + md5 are done by flashcp, then checked again here
 #   flashw -r <partition> <out-file>   read a partition into a file (always allowed)
+#   flashw -B <dir> <partition>        backup-only into <dir>/<partition>-<date>.bin (read-back md5 verified, never writes flash)
 #   options before the partition name:
 #     -m MD5   refuse unless the file has this md5 (the one published with the image)
 #     -b DIR   save the partition into DIR/<partition>-<date>.bin first (read back and size-checked)
 ALLOW="${FLASHW_ALLOW:-cfga cfgb}"
 find_mtd() { for d in /sys/class/mtd/mtd[0-9]*; do case $d in *ro) continue;; esac; [ "$(cat $d/name)" = "$1" ] && { echo "${d##*/}"; return 0; }; done; return 1; }
+if [ "$1" = -B ]; then
+  RS=${FLASHW_SYS:-/sys/class/mtd}; RD=${FLASHW_DEV:-/dev}
+  BK="$2"; P="$3"
+  [ -n "$BK" ] && [ -n "$P" ] || { echo "usage: flashw -B <dir> <partition>"; exit 1; }
+  m=; for d in "$RS"/mtd[0-9]*; do case $d in *ro) continue;; esac; [ "$(cat "$d/name" 2>/dev/null)" = "$P" ] && { m=${d##*/}; break; }; done
+  [ -n "$m" ] || { echo "unknown partition $P"; exit 1; }
+  sz=$(cat "$RS/$m/size" 2>/dev/null); sz=${sz##* }; sz=${sz%%[!0-9]*}
+  mkdir -p "$BK" && b=$BK/$P-$(date +%Y%m%d-%H%M%S).bin && dd if="$RD/${m}ro" of="$b" bs=4096 2>/dev/null &&
+    [ "$(wc -c < "$b" 2>/dev/null)" -eq "$sz" ] || { echo "flashw: backup of $P into $BK failed"; rm -f "$b"; exit 7; }
+  sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
+  bm=$(md5sum < "$b" | cut -d' ' -f1)
+  pm=$(dd if="$RD/${m}ro" bs=4096 2>/dev/null | md5sum | cut -d' ' -f1)
+  [ -n "$bm" ] && [ "$bm" = "$pm" ] || { echo "flashw: backup $b does not match $P (md5 $bm, flash $pm): nothing erased"; rm -f "$b"; exit 7; }
+  echo "flashw: backup $b (md5 $bm)"
+  exit 0
+fi
 if [ "$1" = -r ]; then
   # a dump is only reported as done when it is complete (review 2026-11-06: dd and md5sum were followed by exit 0
   # whatever happened, so a failed or truncated dump looked like a good one). Test hooks: FLASHW_SYS, FLASHW_DEV.

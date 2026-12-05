@@ -298,7 +298,10 @@ elif [ -x $TB/tc100_rtsp ] && [ -c /dev/uio0 ]; then
     fi
     if [ -s "$PWD_FILE" ]; then
       IFS= read -r _pwd < "$PWD_FILE" 2>/dev/null || _pwd=
-      _want_u="${RTSP_USER:-root}"
+      # AU-10: single source for the RTSP username is RTSP_USER in /mnt/config/rtsp.env (default root)
+      _env_u=
+      [ -r /mnt/config/rtsp.env ] && _env_u=$(sed -n 's/^[[:space:]]*RTSP_USER=\([A-Za-z0-9_.-]*\).*/\1/p' /mnt/config/rtsp.env 2>/dev/null | tail -n 1)
+      _want_u="${_env_u:-${RTSP_USER:-root}}"
       _rc_u=; _rc_p=
       if [ -r "$RC" ]; then
         while IFS= read -r _rl || [ -n "$_rl" ]; do

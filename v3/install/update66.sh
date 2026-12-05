@@ -342,6 +342,22 @@ if f6_layout && ! vendor_moved; then
 		fi ;;
 	esac
 fi
+# AU-13: back up all three target partitions (stack, kernel, initrd) with read-back md5 verification BEFORE erasing
+# the first one, so a card error while saving kernel or initrd leaves the flash untouched (never mixed versions).
+if [ -n "$BK" ]; then
+	_bkdir=${BK#-b }
+	for bp in stack kernel initrd; do
+		say "backing up $bp to $_bkdir"
+		sh "${FLASHW:-/tmp/upd66/flashw}" -B "$_bkdir" "$bp" > "${FWLOG:-/tmp/upd66/flashw.log}" 2>&1 && rc=0 || rc=$?
+		[ -n "$LOG" ] && { echo "backup $bp: flashw exit $rc" >> "$LOG"; cat "${FWLOG:-/tmp/upd66/flashw.log}" >> "$LOG"; }
+		if [ "$rc" -ne 0 ]; then
+			: > /tmp/update66.failed
+			say "FAILED before writing (backup of $bp failed, flashw exit $rc, see the log): the flash is unchanged. Restart the camera: it starts the firmware it had"
+			exit 1
+		fi
+	done
+	BK=
+fi
 for p in stack:stack.sqfs kernel:c66.img initrd:c66rd.gz; do
 	f=$D/${p#*:}
 	# B1: no automatic reboot after a failure. The web pages live in the stack partition, written first: once it is

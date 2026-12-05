@@ -82,7 +82,11 @@ class FlashImage(unittest.TestCase):
 
     def test_left_out_files_are_not_used_on_the_camera(self):
         for name in excluded():
-            if name in ('bin/busybox', 'ext/bin/mksquashfs', 'ext/lib/liblzma.so.5', 'v3/install/update-keys/README.txt'):
+            if name in (
+                'bin/busybox', 'ext/bin/mksquashfs', 'ext/lib/liblzma.so.5',
+                'ext/bin/hostapd', 'ext/bin/alsa', 'ext/lib/libasound.so.2', 'ext/share/alsa',
+                'v3/install/update-keys/README.txt',
+            ):
                 continue
             base = Path(name).name
             for f, text in runtime_files():
