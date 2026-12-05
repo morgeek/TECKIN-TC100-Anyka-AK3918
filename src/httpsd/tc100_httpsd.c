@@ -354,22 +354,7 @@ static int tls_init(void)
 	return 0;
 }
 
-static int priv_drop(const char *spec)
-{
-	unsigned long v[2] = { 0, 0 };
-	int k, n;
-
-	if (!spec) return 0;
-	for (k = 0; k < 2; k++) {
-		for (n = 0; *spec >= '0' && *spec <= '9' && n < 6; n++) v[k] = v[k] * 10 + (unsigned long)(*spec++ - '0');
-		if (!n || (k == 0 && *spec++ != ':')) return -1;
-	}
-	if (*spec || !v[0] || !v[1] || v[0] > 65534 || v[1] > 65534) return -1;
-	if (setgroups(0, NULL) || setgid((gid_t)v[1]) || setuid((uid_t)v[0])) return -1;
-	if (getuid() != (uid_t)v[0] || geteuid() != (uid_t)v[0] || getgid() != (gid_t)v[1] || getegid() != (gid_t)v[1]) return -1;
-	if (setuid(0) == 0) return -1;
-	return 0;
-}
+#include "priv_drop.h"
 
 static int listen_tcp(unsigned port)
 {

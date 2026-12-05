@@ -1,5 +1,5 @@
 From 2f49d38613073e5100ba81a0992fb934ef346e05 Mon Sep 17 00:00:00 2001
-From: test <test@localhost>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Thu, 12 Nov 2026 23:40:48 +0100
 Subject: [PATCH] wifi: rtl8xxxu: runtime ampdu_rx parameter
 
