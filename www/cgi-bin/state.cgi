@@ -931,17 +931,12 @@ if [ -n "$F_cmd" ]; then
     rtsp_main_status="fail"
     rtsp_main_detail="RTSP service is not running."
     if [ -x /mnt/controlscripts/rtsp-h26x ] && /mnt/controlscripts/rtsp-h26x status >/dev/null 2>&1; then
-      if [ -x /mnt/bin/curl ]; then
-        if rtsp_describe_local_ok "video0_unicast" "$rtsp_port" "$rtsp_username_test" "$rtsp_password_test" "$rtsp_timeout_test"; then
-          rtsp_main_status="ok"
-          rtsp_main_detail="RTSP endpoint responded for video0_unicast."
-        else
-          rtsp_main_status="fail"
-          rtsp_main_detail="RTSP endpoint did not respond for video0_unicast."
-        fi
-      else
+      if rtsp_describe_local_ok "video0_unicast" "$rtsp_port" "$rtsp_username_test" "$rtsp_password_test" "$rtsp_timeout_test"; then
         rtsp_main_status="ok"
-        rtsp_main_detail="RTSP service is running; DESCRIBE skipped because curl is unavailable."
+        rtsp_main_detail="RTSP endpoint responded for video0_unicast."
+      else
+        rtsp_main_status="fail"
+        rtsp_main_detail="RTSP endpoint did not respond for video0_unicast."
       fi
     fi
 
@@ -951,17 +946,12 @@ if [ -n "$F_cmd" ]; then
       rtsp_sub_status="fail"
       rtsp_sub_detail="RTSP substream check failed because RTSP service is not running."
       if [ -x /mnt/controlscripts/rtsp-h26x ] && /mnt/controlscripts/rtsp-h26x status >/dev/null 2>&1; then
-        if [ -x /mnt/bin/curl ]; then
-          if rtsp_describe_local_ok "video1_unicast" "$rtsp_port" "$rtsp_username_test" "$rtsp_password_test" "$rtsp_timeout_test"; then
-            rtsp_sub_status="ok"
-            rtsp_sub_detail="RTSP endpoint responded for video1_unicast."
-          else
-            rtsp_sub_status="fail"
-            rtsp_sub_detail="RTSP endpoint did not respond for video1_unicast."
-          fi
-        else
+        if rtsp_describe_local_ok "video1_unicast" "$rtsp_port" "$rtsp_username_test" "$rtsp_password_test" "$rtsp_timeout_test"; then
           rtsp_sub_status="ok"
-          rtsp_sub_detail="RTSP service is running; substream DESCRIBE skipped because curl is unavailable."
+          rtsp_sub_detail="RTSP endpoint responded for video1_unicast."
+        else
+          rtsp_sub_status="fail"
+          rtsp_sub_detail="RTSP endpoint did not respond for video1_unicast."
         fi
       fi
     fi
