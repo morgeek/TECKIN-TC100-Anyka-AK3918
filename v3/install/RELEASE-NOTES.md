@@ -2,6 +2,34 @@ Free firmware for the **TECKIN TC100** camera: Linux 6.6, RTSP H.264 / H.265 for
 Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
 [README](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918#is-it-safe) first.
 
+## What is new in 3.3.0
+3.3.0 unifies the `3.2.3` reliability/security fixes and the `DEV` flash, kernel, and userspace upgrades into one
+release. **Updating from 3.2.x keeps all the settings** and works directly from the web UI (`STACK_MAX` stays at
+`2.70 MiB` in this release so every existing `3.2.x` camera upgrades cleanly).
+
+- **More flash room (layout F6 + ~475 KB smaller `stack.sqfs`):**
+  - Fresh SD installs (`install66.sh`) use the F6 flash layout (`stack` 3.57 MiB, `vendor` 128 KiB at `0x7ce000`).
+    Cameras updated via the web UI keep mounting `/vendor` transparently from its previous slot until their next web
+    update moves it automatically with full read-back verification.
+  - `stack.sqfs` drops `hostapd` (~245 KB, replaced by `wpa_supplicant` AP mode) and `alsa-utils` + `libasound`
+    (~230 KB, replaced by `tc100-pcm`), leaving nearly 1 MiB of free margin even on the pre-F6 partition. Both stay in
+    the SD card package as fallbacks (`WIFI_RESCUE_HOSTAPD=1`, `PCM_ALSA_UTILS=1`).
+- **Faster, cleaner video & kernel (Linux 6.6.163, patches `0027`–`0030`):**
+  - **Privacy mode in the ISP (`W1-PRIVFILL`):** full-frame ISP black mask keeps full 25 fps with ~0 ms CPU fill
+    (instead of halving the frame rate).
+  - **Faster stream restarts (`ISP-PAUSE`):** removes the 1–2 s pause wait and `request irq set isp pause fail`
+    warnings.
+  - **Driver hardening:** automatic I2C controller reset on timeout (`I2C-RESET`), Wi-Fi TX A-MPDU off by default in
+    the kernel (`AMPDU-DEFAULT`), and `AK39_VI_G_PHYS` non-MMAP guard (`VI-GPHYS`).
+- **Security & reliability (`AU-02`–`AU-18`):**
+  - `tc100-httpsd` slow-header/body timeouts, monotonic lockout without eviction, real client IP forwarding
+    (`X-Forwarded-For`), and lower resident RAM per slot.
+  - Per-file configuration locking (`cfg-lock.sh`), atomic flash-write locking across `update66.sh`/`install66.sh`/
+    `restore-stock.sh`, pre-backup of all target partitions (`stack`, `kernel`, `initrd`) before erasing the first
+    (`flashw -B`), single `RTSP_USER` source, and `NIGHT_720P` / alarm-tone / MQTT-off fixes.
+- **TECKIN TS100 & compatibility diagnostics:** automatic sensor reset, read-only `isp-from-stock` extraction on SD
+  trials, and fixed ARM MMIO probing in `gpio-check.sh`.
+
 ## What is new in 3.2.3-rc2 (test build)
 A test build for the **TECKIN TS100** (issue #18), which has the same board as the TC100, and for the TC100 itself.
 **Updating keeps all the settings.** On the TS100 of issue #18 the picture works from the SD card once the sensor is

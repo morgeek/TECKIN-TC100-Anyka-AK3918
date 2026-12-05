@@ -860,7 +860,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      second walk.
 - **Pass:** 1 to 4.
 
-### W1-PRIVFILL Privacy mode paints the chroma with memset (`[video-fix]`, audit 2026-11-24 W1) — `to test`
+### W1-PRIVFILL Privacy mode paints the chroma with memset (`[video-fix]`, audit 2026-11-24 W1) — `passed (2026-12-05, IPCAM2/.11, 3.3.0-dev1)`
 - **What:** `fill()` (privacy mode, CPU masks, the CPU clock box) wrote the chroma rows two bytes per loop turn into
   the uncached capture memory, ~1 M byte stores per 1080p frame with `/tmp/tc100_privacy`. The chroma rows are now one
   `memset(…, 128, x2 - x1)` each. Same bytes (U = V = 128 everywhere, x1 and x2 even; a host test compares it with
@@ -900,6 +900,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   frame of the scene after the switch (record the streams and step through them); `kill -9` of `tc100_rtsp` with
   privacy on, `rm /tmp/tc100_privacy`, restart: the picture comes back.
 - **2026-11-30 (`3.2.1` flash, bench, both cameras): `pp-privacy` FAIL, frames lost under privacy.** Steady baseline, six windows each way: IPCAM1 `cap` 118 -> 58 per window, `pp_ms` 2 -> 2409; IPCAM2 115 -> 56, `pp_ms` 1 -> 2156; back to 120 when the file goes. About 40 ms of fill per 1080p picture in the uncached capture memory, longer than one picture at 25 fps: every other picture is lost while privacy is on (picture black, clients kept). Details and two ideas for a fix (a cached black picture handed to the encoder, or one full-frame ISP mask): [recette-2026-11-30.md](recette-2026-11-30.md).
+- **2026-12-05 (`3.3.0-dev1` flash, IPCAM2/.11): PASS with ISP full-frame mask.** Log confirmed `privacy mode: black made by the ISP (full-frame masks)`. Steady 5 s windows: before `cap 125 enc 125 bytes 417067 pp_ms 2 sub_ms 1`; transition window (6 CPU-painted frames) `cap 111 pp_ms 339`; steady privacy `cap 125 enc 125 bytes 7986 pp_ms 1 sub_ms 1` (0 frame drop, full 25 fps, bitrate -98 %); after privacy off `cap 125 enc 125 bytes 119668 pp_ms 1 sub_ms 1`.
 
 ### W3-ZERO One zeroing of the encoder's pool block per open (`[video-fix]`, audit 2026-11-24 W3) — `to test`
 - **What:** each free encoder open zeroed its pool block twice: `akuio_alloc_pmem` (unless `AKUIO_NOZERO`) and

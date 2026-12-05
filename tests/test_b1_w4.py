@@ -254,8 +254,8 @@ class UpdateReview20261112(unittest.TestCase):
     def test_failure_leaves_a_marker_and_points_to_the_sd_card(self):
         s = text('v3/install/update66.sh')
         loop = s[s.index('# END write_part'):s.index('say "DONE:')]
-        # the two write failures, and the F6 vendor move that failed before a stack image that would overwrite its old place
-        self.assertEqual(loop.count(': > /tmp/update66.failed'), 3)
+        # the two write failures, the AU-13 pre-backup failure, and the F6 vendor move failure
+        self.assertEqual(loop.count(': > /tmp/update66.failed'), 4)
         self.assertIn('start the camera from the 3.0 SD card', loop)
         self.assertNotIn('apply-ram $D', loop)                                # no unchecked manual retry
         self.assertNotIn('Web and ssh stay available', s)
