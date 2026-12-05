@@ -213,7 +213,12 @@ class HttpsdInteropTests(unittest.TestCase):
 
     # [httpsd-1203] the audit fixes against the real binary (default -m 6: 3 connections per address)
     def _ctx(self):
-        ctx = ssl.create_default_context(cafile=str(self.tmp / 'https-cert.pem'))
+        cert = self.tmp / 'https-cert.pem'
+        for _ in range(20):
+            if cert.is_file() and b'END CERTIFICATE' in cert.read_bytes():
+                break
+            time.sleep(0.05)
+        ctx = ssl.create_default_context(cafile=str(cert))
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         return ctx
 
