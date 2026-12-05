@@ -17,7 +17,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
 
 ### 1. Défauts vérifiés, par ordre de priorité
 
-- [ ] **AU-01. I2C : le masque du délai SDA est posé par un OU au lieu d'un ET (patch `0005`, `ak39_i2c_clockrate`).**
+- [x] **AU-01. (mesure confirmée sur `.11` le 05/12 : `0x20150000=0x000383FF` ; patch `0031` ajouté sur `DEV` le 05/12 avec interrupteur `0644` `i2c_ak39.legacy_sda_mask=1`, à tester sur carte SD : `DEV-3.4.0` / `AU01-I2C-CLK`) I2C : le masque du délai SDA est posé par un OU au lieu d'un ET (patch `0005`, `ak39_i2c_clockrate`).**
   Sans `sda-delay` dans le DT (cas de la TC100), `sda_delay = ~AK39_I2C_CLR_DELAY` puis `i2c_val |= sda_delay` : tous
   les bits du registre de contrôle passent à 1 sauf 7-8, dont START, NOSTOP, INTEN, le diviseur au maximum et
   `TXDIV_512`. Selon la formule du pilote, le bus tournerait à environ 7 kHz au lieu de 117 kHz ; chaque transfert est
@@ -131,7 +131,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   (mot de passe plus renvoyé dans la page, plus de double décodage). `whep.cgi` exige `application/sdp`. L'assistant
   ne garde que la première ligne de l'hôte et de l'utilisateur MQTT (un `%0A` écrivait une ligne dans `mqtt.conf`,
   lu par le shell). JSON : tous les octets de contrôle échappés ; `showlog` échappe dmesg et le journal vidéo.
-- [ ] **AU-17. Rebinding DNS : aucun contrôle de l'en-tête `Host` (httpfront, httpsd) — décision du propriétaire.**
+- [x] **AU-17. (fait le 05/12 sur `DEV`, `[dev-3.4.0]` : `httpsd_host_allowed()` dans `src/httpsd/` répond `421 Misdirected Request`, interrupteur `HTTPSD_HOST_CHECK=0` et liste `HTTPSD_ALLOWED_HOSTS`, testé dans `httpsd_test.c`) Rebinding DNS : aucun contrôle de l'en-tête `Host` (httpfront, httpsd) — décision du propriétaire.**
   Une page web malveillante ouverte sur le réseau local peut, en faisant pointer son nom vers l'adresse de la caméra,
   devenir de même origine et utiliser le mot de passe par défaut s'il n'a pas été changé (SEC-8), puis
   `configeditor.cgi`. Correction possible : 421/403 si `Host` n'est ni une adresse IP, ni le nom de la caméra, ni
@@ -173,7 +173,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   qui lance environ 4 `ping` vers `homeassistant`, `hassio`, `home-assistant` et la passerelle avant de sortir. Cela
   coûte des requêtes DNS au routeur même avec MQTT coupé. Correction : tester `MQTT_ENABLE` en premier, et un
   `grep -q '^MQTT_ENABLE=1'` côté appelants. Effort S, `main`. Vérifié (coût estimé).
-- [ ] **AU-23. Mbed TLS est livré avec sa configuration complète (flash, partition `stack`).** Après F3 (suppression
+- [x] **AU-23. (fait le 05/12 sur `DEV`, `[dev-3.4.0]` : hook `MBEDTLS_SLIM_CONFIG` dans `v3/buildroot/external.mk` avant `MBEDTLS_CHECK_DTLS_SRTP`, à tester : `AU23-MBEDTLS`) Mbed TLS est livré avec sa configuration complète (flash, partition `stack`).** Après F3 (suppression
   de `curl`), seuls httpsd, whep et `tc100-fetch` l'utilisent. DES, CAMELLIA, ARIA, DHM, les suites PSK, ECJPAKE,
   les courbes brainpool / secp192 / 224 / k1, NIST_KW, PKCS5/12 et le connection ID DTLS seraient du poids mort ;
   estimation 80 à 150 Ko de xz, non mesurée. Correction : un hook post-configure `scripts/config.py unset …` dans
@@ -183,7 +183,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   (`tc100_httpsd.c:71-82`, `467`), plus les tampons de 16 Ko de Mbed TLS. Correction : ne mettre à zéro que les
   en-têtes, réduire `obuf` / `txbuf`, et prendre un tampon de sortie TLS de 4 Ko. Gain possible ~100 Ko, à mesurer
   (PSS mesurée 1,2 Mo). Effort S.
-- [ ] **AU-25. (partie sûre faite le 04/12 (test `hold` avant la boucle, `RTSP-1204`) ; grille et lectures par mots non faites (contrôle AWB sur caméra)) `tc100_rtsp` : lectures octet par octet de la mémoire de capture non cachée pour les statistiques.**
+- [x] **AU-25. (complet le 05/12 sur `DEV`, `[dev-3.4.0]` : pas AWB 128 octets + lectures alignées 32 bits dans `qp_skip_update`, à tester : `AU25-SIMD-LUMA`) `tc100_rtsp` : lectures octet par octet de la mémoire de capture non cachée pour les statistiques.**
   `post_awb_sample` fait 32 400 lectures toutes les 0,5 s, et la boucle tourne avant le test `hold`, donc pour rien
   pendant les 2 s qui suivent chaque changement de gain. `qp_skip_update` (opt-in T1) fait 8 160 lectures par image.
   Correction : test `hold` avant la boucle, grille AWB plus grossière, lectures de la luma par mots alignés. Estimation
@@ -256,7 +256,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
 - [x] **AU-44. (fait le 04/12 sur `main`, `[boot-1204]`, relu ; sur `DEV`, `rtsp-launch.sh` garde `vendor-mount` (F6) ; à tester : `BOOT-1204`) Le choix de `isp.conf` et le montage vendor sont faits deux fois, dans un ordre différent**
   (`autorun-linux66.sh:264-284` et `rtsp-launch.sh:13-44`, avec deux lectures différentes de `SD_FLASH_VENDOR`).
   Correction : supprimer le bloc d'`autorun`, puisque le lanceur fait tout. Effort S.
-- [ ] **AU-45. Des binaires périmés et non durcis sont suivis par git : `bin/isp_flip`, `bin/tc100-logfwd`,
+- [x] **AU-45. (fait le 05/12 sur `DEV`, `[dev-3.4.0]` : `git rm` des 3 binaires, ajoutés à `.gitignore`, contrôle ajouté dans `v3/build-stack.sh`) Des binaires périmés et non durcis sont suivis par git : `bin/isp_flip`, `bin/tc100-logfwd`,
   `lib/libnetacl-musl.so`.** Leurs tailles sont celles de la colonne « avant » du durcissement (`flash-budget.md`).
   `build-stack.sh:48-53` les copie : la CI les reconstruit d'abord, mais une compilation locale ou SD livre les vieux.
   Correction (accord du propriétaire) : ne plus les suivre et les ignorer comme `rwconf` / `tc100-pcm` /
@@ -284,7 +284,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   message « utiliser `sh tests/docker/local-ci.sh tests` », et ajouter `encoding='utf-8'`. Par ailleurs, regrouper
   par fonction les tests nommés d'après un audit ou une date (`test_audit_20261104`, `test_rc27_findings`,
   `test_feat30`…) au prochain passage. Effort M.
-- [ ] **AU-49. (`wifi-stall-watch.sh` hors de l'image et `/tmp/linux66` faits le 04/12 (`BOOT-1204`) ; texte du mode secours fait le 04/12 ; certificat : décision du propriétaire) Restes :**
+- [x] **AU-49. (complet le 05/12 sur `DEV`, `[dev-3.4.0]` : certificat `CA:FALSE`, `digitalSignature`, `EKU serverAuth`, validité 820 jours, à tester : `AU49-HTTPS-CERT`) Restes :**
   - `v3/initrd-rescue:135` dit encore 2,7 Mio pour `stack` ;
   - `scripts/wifi-stall-watch.sh` (outil de banc appelé par personne) est livré dans la flash ;
   - `: > /tmp/linux66` est écrit deux fois dans `autorun` ;
