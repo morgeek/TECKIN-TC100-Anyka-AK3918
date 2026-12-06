@@ -183,10 +183,10 @@ class FullBackup(unittest.TestCase):
         res = self.restore(body)
         self.assertTrue(res.get('ok'), res)
         self.assertEqual(res['files'], 4)
-        self.assertIn('WIFI_COUNTRY=FR', (self.cfg / 'boot.conf').read_text())
-        self.assertEqual((self.cfg / 'presets/night.json').read_text(), '{"a":1}\n')
+        self.assertIn('WIFI_COUNTRY=FR', (self.cfg / 'boot.conf').read_text(encoding="utf-8"))
+        self.assertEqual((self.cfg / 'presets/night.json').read_text(encoding="utf-8"), '{"a":1}\n')
         self.assertTrue((self.cfg / '.wizard3_done').exists())
-        self.assertEqual((self.cfg / 'hostname.conf').read_text(), 'IPCAM2\n')     # not in the archive: kept
+        self.assertEqual((self.cfg / 'hostname.conf').read_text(encoding="utf-8"), 'IPCAM2\n')     # not in the archive: kept
 
     def test_refuses_anything_but_plain_config_files(self):
         before = {p.name: p.read_bytes() for p in self.cfg.iterdir()}
@@ -202,10 +202,10 @@ class FullBackup(unittest.TestCase):
         self.assertFalse((self.base / 'evil.sh').exists())
 
     def test_invalid_file_leaves_everything_unchanged(self):
-        before = (self.cfg / 'boot.conf').read_text()
+        before = (self.cfg / 'boot.conf').read_text(encoding="utf-8")
         res = self.restore(tgz([('config/boot.conf', b'BOOT_GUARD=(\n'), ('config/motion_zones.conf', b'1,1,2,2\n')]))
         self.assertEqual(res.get('error'), 'TRANSACTION_FAILED', res)
-        self.assertEqual((self.cfg / 'boot.conf').read_text(), before)
+        self.assertEqual((self.cfg / 'boot.conf').read_text(encoding="utf-8"), before)
         self.assertFalse((self.cfg / 'motion_zones.conf').exists())
 
     def test_cfg_persist_archive_holds_only_what_changed(self):

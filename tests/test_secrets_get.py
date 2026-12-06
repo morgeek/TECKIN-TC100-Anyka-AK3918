@@ -72,7 +72,7 @@ class SecretsGet(unittest.TestCase):
                 code = ('rewrite_config() { sed -i.bak "s|^$2=.*|$2=$3|" "$1" && rm -f "$1.bak"; }\ntelegram_token=%r\n' % value) + \
                        m.group(0).replace('/mnt/config/telegram.conf', str(conf))
                 subprocess.run(SH + ['-c', code], check=True)
-                self.assertEqual(conf.read_text().strip(), want, value)
+                self.assertEqual(conf.read_text(encoding="utf-8").strip(), want, value)
 
 
 if __name__ == '__main__':

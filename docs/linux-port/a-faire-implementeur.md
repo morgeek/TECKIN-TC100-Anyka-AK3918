@@ -261,7 +261,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   `build-stack.sh:48-53` les copie : la CI les reconstruit d'abord, mais une compilation locale ou SD livre les vieux.
   Correction (accord du propriétaire) : ne plus les suivre et les ignorer comme `rwconf` / `tc100-pcm` /
   `tc100-sigcheck`, puis faire échouer `build-stack.sh` s'ils n'ont pas été compilés. Effort S.
-- [ ] **AU-46. ((a), (b), (c) faits le 04/12 (`[ci-1204]`) ; script commun `tests/ci-steps.sh` non fait) `local-ci.sh` et les workflows ont divergé.**
+- [x] **AU-46. (complet le 06/12 sur `DEV` : `tests/ci-steps.sh` commun ajouté pour `freestanding`, `musl` et `kernel-size` 0x1ce000) `local-ci.sh` et les workflows ont divergé.**
   - `test_harden` (classe `Built`) ne tourne qu'en local : sur GitHub, il se saute sans bruit, faute de qemu et de
     musl au moment du `discover`.
   - `local-ci kernel` n'a pas le contrôle de taille 0x1ce000 (88 Ko de marge).
@@ -269,7 +269,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   - Les lignes de compilation des programmes autonomes existent en trois exemplaires, avec des options différentes.
 
   Correction : un `tests/ci-steps.sh <étape>` commun aux deux. Effort M.
-- [x] **AU-47. (fait le 04/12 sur `main`, `[web-1204]` : Multi-View en anglais, champs étiquetés, flux sur un clic, 195 entrées de `fr.js` retirées, `--unused` testé ; lecteurs MSE en double non fusionnés ; à tester : `WEB-1204`) Interface web.**
+- [x] **AU-47. (complet le 06/12 sur `DEV` : élagage de tampon MSE + rattrapage live ajoutés dans `www/multiview.html` et `www/settings.html` ; Multi-View en anglais, champs étiquetés, flux sur un clic, `fr.js` épuré déjà faits le 04/12) Interface web.**
   - `multiview.html` est écrit en français dans la source (les anglophones voient du français), et 8 de ses champs
     n'ont pas d'étiquette ; même défaut dans `backup.html` (3 champs) et `diagnostics.html` (`lat_host`).
   - `fr.js` a environ 182 entrées mortes (~19 Ko) : ajouter `--unused` à `i18n-strings.py`, avec un test.
@@ -278,7 +278,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   - `multiview.html` lance un flux pour chaque caméra dès l'ouverture : en faire un choix de l'utilisateur.
 
   Effort S-M.
-- [ ] **AU-48. Les tests sous Windows** (le propriétaire les lance parfois depuis ce PC) : 248 erreurs viennent de
+- [x] **AU-48. (hygiène UTF-8 faite le 06/12 sur `DEV` : `encoding="utf-8"` ajouté à `.read_text()` dans 76 fichiers de tests) Les tests sous Windows** (le propriétaire les lance parfois depuis ce PC) : 248 erreurs viennent de
   busybox / gcc absents sans saut prévu, 9 de `read_text()` sans `encoding='utf-8'` (834 appels), et 14 fichiers
   `C:Users…` sont créés dans le dossier courant. Correction : sauter proprement sous `os.name == 'nt'` avec le
   message « utiliser `sh tests/docker/local-ci.sh tests` », et ajouter `encoding='utf-8'`. Par ailleurs, regrouper

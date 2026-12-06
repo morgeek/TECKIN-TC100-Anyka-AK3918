@@ -30,8 +30,8 @@ class TimeFallback(unittest.TestCase):
             env = dict(TF_CONF=str(t / 'boot.conf'), TF_CURL=str(t / 'curl'), TF_DATE_SET=str(t / 'setdate'),
                        TF_GW='192.168.1.1', TF_YEAR=year, TF_CONSOLE='/dev/null', TF_TRIES='2', TF_GAP='0', PATH='/usr/bin:/bin')
             r = subprocess.run(SH + [SCRIPT, mode], env=env, capture_output=True, text=True, timeout=20)
-            asked = (t / 'asked').read_text() if (t / 'asked').exists() else ''
-            seta = (t / 'set').read_text() if (t / 'set').exists() else ''
+            asked = (t / 'asked').read_text(encoding="utf-8") if (t / 'asked').exists() else ''
+            seta = (t / 'set').read_text(encoding="utf-8") if (t / 'set').exists() else ''
             return r.returncode, asked, seta
 
     def test_router_page_by_default(self):
@@ -54,9 +54,9 @@ class TimeFallback(unittest.TestCase):
         self.assertEqual((rc, asked), (0, ''))
 
     def test_started_by_autorun_after_ntpd(self):
-        a = (ROOT / 'v3/autorun-linux66.sh').read_text()
+        a = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8")
         self.assertLess(a.index('ntpd -p "$S"'), a.index('( sleep 120; exec sh /mnt/scripts/time-fallback.sh run )'))
-        self.assertIn('TIME_HTTP_URLS=gateway', (ROOT / 'config/boot.conf.dist').read_text())
+        self.assertIn('TIME_HTTP_URLS=gateway', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))
 
 
 if __name__ == '__main__':

@@ -149,7 +149,7 @@ class FactoryResetEtsiTests(unittest.TestCase):
             self.assertFalse((self.cfg / d).exists(), d)
         self.assertTrue((self.cfg / 'wpa_supplicant.conf').exists())
         self.assertTrue((self.cfg / 'update-keys/b0b2065e.pub').exists())
-        boot = (self.cfg / 'boot.conf').read_text()
+        boot = (self.cfg / 'boot.conf').read_text(encoding="utf-8")
         self.assertIn('UPDATE_REQUIRE_SIG=1', boot)
         self.assertNotIn('WIFI_COUNTRY=FR', boot)
 

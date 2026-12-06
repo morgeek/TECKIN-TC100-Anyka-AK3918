@@ -46,7 +46,7 @@ class ConsoleTimer(unittest.TestCase):
         return (self.d / 'off').exists()
 
     def kills(self):
-        return (self.d / 'kills').read_text().split()
+        return (self.d / 'kills').read_text(encoding="utf-8").split()
 
     def test_idle_getty_is_stopped_after_the_delay(self):
         self.proc(11, '/sbin/getty -L ttySAK0 115200 vt100')
@@ -127,7 +127,7 @@ class VmTune(unittest.TestCase):
                     (d / 'vm' / n).write_text('0\n')
                 r = subprocess.run(SH + ['-c', code], capture_output=True, text=True, timeout=10)
                 self.assertEqual(r.returncode, 0, r.stderr)
-                got = [(d / 'vm' / n).read_text().strip() for n in ('vfs_cache_pressure', 'dirty_background_ratio', 'dirty_ratio')]
+                got = [(d / 'vm' / n).read_text(encoding="utf-8").strip() for n in ('vfs_cache_pressure', 'dirty_background_ratio', 'dirty_ratio')]
                 self.assertEqual(got, ['150', '5', '10'] if applied else ['0', '0', '0'], (conf, got))
         finally:
             shutil.rmtree(d, ignore_errors=True)

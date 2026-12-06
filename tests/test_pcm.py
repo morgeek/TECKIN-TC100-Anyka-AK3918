@@ -105,7 +105,7 @@ class Base(unittest.TestCase):
         return (self.snd / 'pcmC0D0p').read_bytes()
 
     def params(self, dev='pcmC0D0p'):
-        return (self.snd / (dev + '.params')).read_text().strip()
+        return (self.snd / (dev + '.params')).read_text(encoding="utf-8").strip()
 
     def clip(self, data, name='clip.bin'):
         p = self.d / name
@@ -113,7 +113,7 @@ class Base(unittest.TestCase):
         return str(p)
 
     def log_text(self):
-        return self.log.read_text() if self.log.exists() else ''
+        return self.log.read_text(encoding="utf-8") if self.log.exists() else ''
 
 
 class Aplay(Base):
@@ -491,7 +491,7 @@ class Amixer(Base):
         self.ctl.write_text(MIXER)
 
     def values(self, numid):
-        for line in self.ctl.read_text().splitlines():
+        for line in self.ctl.read_text(encoding="utf-8").splitlines():
             f = line.split('|')
             if f[0] == str(numid):
                 return f[8]
@@ -576,7 +576,7 @@ class Amixer(Base):
 
     def test_unsupported_goes_to_the_real_amixer_and_changes_nothing(self):
         self.fake_real('amixer')
-        before = self.ctl.read_text()
+        before = self.ctl.read_text(encoding="utf-8")
         for args, why in ((('-q', 'sset', 'Headphone', '50%'), 'command sset'),
                           (('-q', 'sget', 'Headphone'), 'command sget'),
                           (('-q', 'cset', 'numid=3', '-5dB'), 'value not supported'),
@@ -587,7 +587,7 @@ class Amixer(Base):
                 r = self.run_tool('amixer', *args)
                 self.assertEqual(r.stdout.decode().strip(), ('REAL amixer ' + ' '.join(args)).strip())
                 self.assertIn(why, self.log_text())
-        self.assertEqual(self.ctl.read_text(), before)
+        self.assertEqual(self.ctl.read_text(encoding="utf-8"), before)
 
 
 class Switch(Base):
@@ -656,7 +656,7 @@ class Switch(Base):
         self.fake_real('arecord', '#!/bin/sh\necho "$@" > %s/args\nexit 7\n' % self.d)
         r = self.run_tool('arecord', '-q', '-D', 'hw:0,0', '-f', 'cd', '-d', '3', 'out.wav')
         self.assertEqual(r.returncode, 7)
-        self.assertEqual((self.d / 'args').read_text().strip(), '-q -D hw:0,0 -f cd -d 3 out.wav')
+        self.assertEqual((self.d / 'args').read_text(encoding="utf-8").strip(), '-q -D hw:0,0 -f cd -d 3 out.wav')
 
     def test_real_tool_is_found_in_the_card_directory_too(self):
         second = self.d / 'sd'
@@ -686,7 +686,7 @@ class CallersStayInTheSubset(Base):
     def calls(self):
         out = []
         for f in self.FILES:
-            for line in (ROOT / f).read_text().splitlines():
+            for line in (ROOT / f).read_text(encoding="utf-8").splitlines():
                 code = line.split('#')[0] if not line.strip().startswith(('amixer', 'arecord', 'aplay')) else line
                 for m in re.finditer(r'(?<![\w/.-])(aplay|arecord|amixer)\s+(-[^;|&>)]*?)(?=\s*(?:>|2>|&|;|\)|$|\|\||&&|\|))', code):
                     if 'command -v' in code or 'pidof' in code or 'unavailable' in code and 'exec' not in code:

@@ -188,7 +188,7 @@ class MuslPrograms(unittest.TestCase):
                 f.write_text(conf)
                 cmd = [str(host), str(f), *args] if prog else self.qemu(self.bins['rwconf'], str(f), *args)
                 r = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
-                outs.append((r.returncode, r.stdout, f.read_text()))
+                outs.append((r.returncode, r.stdout, f.read_text(encoding="utf-8")))
             self.assertEqual(outs[0], outs[1], args)
 
     def test_netacl_filters_and_never_locks_out(self):
@@ -212,7 +212,7 @@ class MuslPrograms(unittest.TestCase):
             pr = subprocess.Popen(self.qemu(self.tmp / 'srv', str(lp), env=env), stdout=subprocess.PIPE, stderr=errf, text=True)
             first = pr.stdout.readline().split()
             if len(first) != 2:
-                self.fail((allow, (self.tmp / 'err').read_text(), pr.wait()))
+                self.fail((allow, (self.tmp / 'err').read_text(encoding="utf-8"), pr.wait()))
             port, preload = first
             bound = pr.stdout.readline().strip()
             for host in (me, '127.0.0.1'):
@@ -230,7 +230,7 @@ class MuslPrograms(unittest.TestCase):
         out, preload, _ = run('203.0.113.0/24')                         # outside: refused (dlsym(RTLD_NEXT) reached libc)
         self.assertEqual(out, 'accepted 127.0.0.1')
         self.assertEqual(preload, '0')                                  # LD_PRELOAD removed by the constructor
-        self.assertIn('refused=1 last=' + me, st.read_text())
+        self.assertIn('refused=1 last=' + me, st.read_text(encoding="utf-8"))
         self.assertEqual(run('', 'PORT')[2], '127.0.0.1')               # local-only port: bind() interposed
         self.assertEqual(run('', '1')[2], '0.0.0.0')
 

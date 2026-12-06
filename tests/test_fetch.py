@@ -430,7 +430,7 @@ class Http(Same):
     def test_timeout_prints_the_write_out_and_the_handler_is_signal_safe(self):
         a = fetch('-s', '-m', '1', '-w', 'code=%{http_code}' + chr(92) + 'n', SRV.url('/slow'))
         self.assertEqual((a.returncode, a.stdout), (28, b'code=000\n'))
-        src = SRC.read_text()
+        src = SRC.read_text(encoding="utf-8")
         body = src[src.index('static void on_alarm'):src.index('/* the timer:')]
         for bad in ('printf', 'print_w', 'die(', 'malloc', 'exit(28)'):
             if bad == 'exit(28)':
@@ -689,7 +689,7 @@ class Wiring(unittest.TestCase):
             self.assertIn('/mnt/bin/curl', read(rel), rel)
 
     def test_source_has_no_heap_allocation(self):
-        src = re.sub(r'/\*.*?\*/', '', SRC.read_text(), flags=re.S)
+        src = re.sub(r'/\*.*?\*/', '', SRC.read_text(encoding="utf-8"), flags=re.S)
         for fn in ('malloc(', 'calloc(', 'realloc(', 'strdup(', 'alloca('):
             self.assertNotIn(fn, src)
 

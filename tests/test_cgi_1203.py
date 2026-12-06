@@ -113,10 +113,10 @@ class UpdateRestoresServices(unittest.TestCase):
         self.assertEqual(d["error"], "upload")
         self.assertTrue(d.get("restarting"), d)
         self.assertIn("The camera restarts now", d["message"])
-        self.assertIn("rtsp-h26x stop", self.calls.read_text())
-        self.assertIn("recording halt", self.calls.read_text())
+        self.assertIn("rtsp-h26x stop", self.calls.read_text(encoding="utf-8"))
+        self.assertIn("recording halt", self.calls.read_text(encoding="utf-8"))
         self.assertTrue(wait_for(self.t / "rebooted", 8), "no restart")
-        self.assertIn("package refused (upload)", (self.t / "intent").read_text())
+        self.assertIn("package refused (upload)", (self.t / "intent").read_text(encoding="utf-8"))
         # the install lock is held by the restart: no install can start in the 2 s before it
         self.assertTrue((self.t / "tmp/update66.running/pid").exists())
         self.assertFalse((self.t / "tmp/update66").exists())
@@ -146,7 +146,7 @@ class UpdateRestoresServices(unittest.TestCase):
         self.assertEqual(d["idle_restart"], 1)
         self.assertTrue((self.t / "tmp/update66/ok").exists())
         self.assertTrue(wait_for(self.t / "rebooted", 10), "no restart after the delay")
-        self.assertIn("not installed within", (self.t / "intent").read_text())
+        self.assertIn("not installed within", (self.t / "intent").read_text(encoding="utf-8"))
 
     def test_new_upload_or_discard_ends_the_watcher(self):
         d = self.post("upload", self.package(), UPDATE66_IDLE_S="2")
@@ -186,7 +186,7 @@ class UpdateRestoresServices(unittest.TestCase):
     def test_restart_stopped_refuses_during_an_install(self):
         (self.t / "tmp/update66.stopped").write_text("")
         (self.t / "tmp/update66.running").mkdir()
-        src = self.cgi.read_text()
+        src = self.cgi.read_text(encoding="utf-8")
         fn = src[src.index("restart_stopped() {"):src.index("\n}\n", src.index("restart_stopped() {")) + 3]
         code = f'reboot() {{ : > {self.t}/rebooted; }}\n' + fn + '\nrestart_stopped why && echo STARTED || echo REFUSED'
         r = ash(code)
@@ -253,7 +253,7 @@ class ConfigEditor(unittest.TestCase):
                 self.assertEqual(p.read_bytes(), body)
                 self.assertEqual(mode(p), 0o600)
                 backup = self.t / f"configeditor-backup-{name}"
-                self.assertEqual(backup.read_text(), "OLD=1\n")
+                self.assertEqual(backup.read_text(encoding="utf-8"), "OLD=1\n")
                 self.assertEqual(mode(backup) & 0o077, 0, "the backup copy of a secret file is private too")
         # a file that holds no secret keeps the mode of the file it replaces
         p = self.cfg / "onvif.conf"
@@ -287,11 +287,11 @@ class ConfigEditor(unittest.TestCase):
         p.write_text("ORIGINAL=1\n")
         d = self.save("boot.conf", b"NEW=1\n", CONFIG_TX_LIB=str(self.t / "missing.sh"))
         self.assertFalse(d["ok"])
-        self.assertEqual(p.read_text(), "ORIGINAL=1\n")
+        self.assertEqual(p.read_text(encoding="utf-8"), "ORIGINAL=1\n")
 
     def test_every_default_file_passes(self):
         """the editor must still save the files as they ship (config/*.dist)"""
-        allowed = re.search(r"is_allowed_file\(\) \{\n  case \"\$1\" in\n(.*?)\)\n", self.cgi.read_text(), re.S).group(1)
+        allowed = re.search(r"is_allowed_file\(\) \{\n  case \"\$1\" in\n(.*?)\)\n", self.cgi.read_text(encoding="utf-8"), re.S).group(1)
         names = [n.strip(" \\\n") for n in re.split(r"\|", allowed)]
         checked = 0
         for name in names:
@@ -356,7 +356,7 @@ class WizardMqttAndModes(unittest.TestCase):
     def test_mqtt_user_and_host_are_one_line_and_secret_modes_stay(self):
         d = self.post("profile=frigate_ha&mqtt_host=broker.lan%0Areboot&mqtt_port=1883%0A9&mqtt_user=x%0Areboot&mqtt_pass=abc")
         self.assertTrue(d["ok"], d)
-        mq = (self.cfg / "mqtt.conf").read_text()
+        mq = (self.cfg / "mqtt.conf").read_text(encoding="utf-8")
         self.assertIn("MQTT_USER=x\n", mq)
         self.assertIn("MQTT_HOST=broker.lan\n", mq)
         self.assertIn("MQTT_PORT=1883\n", mq)
@@ -364,7 +364,7 @@ class WizardMqttAndModes(unittest.TestCase):
         self.assertEqual(mq.count("\n"), len([l for l in mq.splitlines() if "=" in l]))
         for name in ("mqtt.conf", "telegram.conf"):
             self.assertEqual(mode(self.cfg / name), 0o600, name)
-        self.assertIn("TELEGRAM_ENABLE=0", (self.cfg / "telegram.conf").read_text())
+        self.assertIn("TELEGRAM_ENABLE=0", (self.cfg / "telegram.conf").read_text(encoding="utf-8"))
         # boot.conf holds no secret: it keeps its mode
         self.assertEqual(mode(self.cfg / "boot.conf") & 0o044, 0o044)
         self.assertFalse(list(self.cfg.glob("*.wztmp.*")))
@@ -386,7 +386,7 @@ class PasswordCommand(unittest.TestCase):
                     'restart_service_if_need() { :; }\nschedule_rtsp_restart() { :; }\nwants_json_response() { return 1; }\n'
                     'case "$F_cmd" in\n' + self.arm() + '\nesac\n')
             r = ash(code, fields)
-            return r.stdout.decode(), (rec.read_text() if rec.exists() else None)
+            return r.stdout.decode(), (rec.read_text(encoding="utf-8") if rec.exists() else None)
         finally:
             shutil.rmtree(t, ignore_errors=True)
 

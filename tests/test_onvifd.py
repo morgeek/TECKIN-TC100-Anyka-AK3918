@@ -379,7 +379,7 @@ class OnvifD(unittest.TestCase):
     def test_talk_off_in_the_real_boot_conf(self):
         # audit 2026-11-24 B3: boot.conf was read into 8 KB and RTSP_LITE_TALK sits past it in the real file, so ONVIF
         # kept advertising the backchannel with two-way audio off
-        dist = (ROOT / 'config/boot.conf.dist').read_text()
+        dist = (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8")
         self.assertGreater(dist.index('\nRTSP_LITE_TALK='), 8192)  # keeps this test meaningful
         self.write('boot.conf', re.sub(r'(?m)^RTSP_LITE_TALK=.*$', 'RTSP_LITE_TALK=0', dist))
         self.start()
@@ -391,13 +391,13 @@ class OnvifD(unittest.TestCase):
         self.assertIsNotNone(n.find('tr2:Profiles/tr2:Configurations/tr2:AudioOutput', NS))
 
     def test_config_buffer_holds_twice_the_largest_dist_file(self):
-        src = (SRC / 'onvifd.c').read_text()
+        src = (SRC / 'onvifd.c').read_text(encoding="utf-8")
         cap = int(re.search(r'static char cbuf\[(\d+)\];', src).group(1))
         largest = max(p.stat().st_size for p in (ROOT / 'config').glob('*.dist'))
         self.assertGreaterEqual(cap, 2 * largest)
 
     def test_all_password_writes_user_pwd_atomically(self):
-        src = (SRC.parents[1] / 'scripts/common_functions.sh').read_text()
+        src = (SRC.parents[1] / 'scripts/common_functions.sh').read_text(encoding="utf-8")
         body = src[src.index('all_password()'):]
         body = body[:body.index('\n}\n')]
         self.assertIn('mv -f /mnt/config/user.pwd.$$.tmp /mnt/config/user.pwd', body)
@@ -794,14 +794,14 @@ class OnvifD(unittest.TestCase):
 class Sources(unittest.TestCase):
     def test_no_uclibc_missing_imports(self):
         """the camera's uClibc 0.9.33 has no __isoc23_* (glibc 2.38 C2x redirects), no libm in tc100-onvifd"""
-        s = re.sub(r'/\*.*?\*/|//[^\n]*', '', (SRC / 'onvifd.c').read_text(), flags=re.S)  # code only
+        s = re.sub(r'/\*.*?\*/|//[^\n]*', '', (SRC / 'onvifd.c').read_text(encoding="utf-8"), flags=re.S)  # code only
         self.assertIsNone(re.search(r'\b(sscanf|fscanf|strtol|strtoul|strtoll|strtod|atoi|atol|log10|sqrt|lrint|memmem|ntohl|htonl)\s*\(', s))
 
     def test_wiring(self):
         """the free daemon is the only ONVIF daemon (monvifd removed in rc32, owner 2026-11-06)"""
-        conf = (ROOT / 'config' / 'onvif.conf.dist').read_text()
+        conf = (ROOT / 'config' / 'onvif.conf.dist').read_text(encoding="utf-8")
         self.assertRegex(conf, r'(?m)^ONVIF_IMPL=c$')   # the free daemon by default since the rc28
-        script = (ROOT / 'controlscripts' / 'onvif').read_text()
+        script = (ROOT / 'controlscripts' / 'onvif').read_text(encoding="utf-8")
         self.assertIn('/mnt/tc100test/tc100-onvifd', script)
         self.assertNotIn('/mnt/bin/monvifd', script)
         self.assertFalse((ROOT / 'bin' / 'monvifd').exists())

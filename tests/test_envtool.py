@@ -120,7 +120,7 @@ class EnvtoolHost(unittest.TestCase):
 
 class StockHookAnyka8(unittest.TestCase):
     def test_sd_load_commands_follow_the_env_format(self):
-        hook = HOOK.read_text()
+        hook = HOOK.read_text(encoding="utf-8")
         self.assertIn('"sdload=${SDINIT}fatload mmc $SDDEV 0x82000000 tc100test/c66.img; '
                       'fatload mmc $SDDEV 0x81000000 tc100test/c66rd.gz"', hook)
         m = re.search(r'SDDEV=0; SDINIT=\n(.*?)\nfi\n', hook, re.S)

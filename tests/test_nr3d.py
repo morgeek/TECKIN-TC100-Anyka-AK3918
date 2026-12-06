@@ -156,7 +156,7 @@ class Userspace(unittest.TestCase):
             code = block.replace('/sys/module/ak39_vi/parameters', str(par)).replace('> /dev/console', '>&2')
             code = 'BC_NR3D=%s\n' % value + code
             r = subprocess.run(ASH + ['-c', code], capture_output=True, text=True, timeout=30)
-            return (par / 'nr3d').read_text().strip(), r.stderr
+            return (par / 'nr3d').read_text(encoding="utf-8").strip(), r.stderr
 
     def test_sysfs_written_for_nr3d_1_and_auto(self):
         for v in ('1', 'auto', ''):

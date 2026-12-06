@@ -254,7 +254,7 @@ class UnusedBootConfKeys(unittest.TestCase):
             (c / 'boot.conf').write_text(boot)
             r = self.run_migration(c)
             self.assertEqual(r.returncode, 0, r.stderr)
-            out = (c / 'boot.conf').read_text().splitlines()
+            out = (c / 'boot.conf').read_text(encoding="utf-8").splitlines()
             gone = ['WEB_MODE', 'ULTRALITE_HTTP_PORT', 'UI_ULTRALITE_MODE', 'LIGHTWEIGHT_MODE', 'CPU_SCALER_MIN', 'CPU_SCALER_MAX',
                     'RTSP_SERVER', 'RTSP_VENDOR_PORT', 'RTSP_LITE_PORT', 'RTSP_PROC_NICE', 'RTSP_FPS_LOCK', 'FIRMWARE_IMAGE',
                     'STORAGE_CLEANUP_DAYS', 'TAMPER_DETECTION']
@@ -265,22 +265,22 @@ class UnusedBootConfKeys(unittest.TestCase):
             for keep in ('# Boot settings', 'NET_GUARD=1', 'RTSP_LITE_TALK=1', 'WHEP=1', 'WEB_MODE_X=keep', 'REC_LOCAL=1'):
                 self.assertIn(keep, out)                                                 # everything else untouched
             self.assertEqual(len(out), len(boot.splitlines()))                           # no line lost
-            log = (c / 'migrations.log').read_text().splitlines()
+            log = (c / 'migrations.log').read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(log), len(gone))
             self.assertTrue(all('boot.conf: commented out ' in l for l in log))
             self.assertTrue((c / '.migrated-rc32-unused-keys').exists())
             # a key put back by the owner after the migration stays: it runs once
             (c / 'boot.conf').write_text('\n'.join(out) + '\nWEB_MODE=back\n')
             self.run_migration(c)
-            self.assertIn('\nWEB_MODE=back\n', (c / 'boot.conf').read_text())
-            self.assertEqual(len((c / 'migrations.log').read_text().splitlines()), len(gone))
+            self.assertIn('\nWEB_MODE=back\n', (c / 'boot.conf').read_text(encoding="utf-8"))
+            self.assertEqual(len((c / 'migrations.log').read_text(encoding="utf-8").splitlines()), len(gone))
 
     def test_migration_without_anything_to_do(self):
         with tempfile.TemporaryDirectory() as t:
             c = Path(t)
             (c / 'boot.conf').write_text('NET_GUARD=1\nRTSP_LITE_TALK=1\n')
             self.assertEqual(self.run_migration(c).returncode, 0)
-            self.assertEqual((c / 'boot.conf').read_text(), 'NET_GUARD=1\nRTSP_LITE_TALK=1\n')
+            self.assertEqual((c / 'boot.conf').read_text(encoding="utf-8"), 'NET_GUARD=1\nRTSP_LITE_TALK=1\n')
             self.assertFalse((c / 'migrations.log').exists())
             self.assertTrue((c / '.migrated-rc32-unused-keys').exists())
         with tempfile.TemporaryDirectory() as t:                                         # no boot.conf at all

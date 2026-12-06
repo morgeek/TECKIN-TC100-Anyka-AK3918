@@ -122,7 +122,7 @@ class WizardTimeZone(unittest.TestCase):
         return json.loads(r.stdout.decode().split('\n\n', 1)[1])
 
     def tz(self):
-        return (self.d / 'config/timezone.conf').read_text()
+        return (self.d / 'config/timezone.conf').read_text(encoding="utf-8")
 
     def test_zone_is_saved_where_settings_keeps_it(self):
         r = self.post('profile=standalone&rec=off&tz=CET-1CEST%2CM3.5.0%2CM10.5.0%2F3')

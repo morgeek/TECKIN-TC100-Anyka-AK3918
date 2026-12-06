@@ -63,7 +63,7 @@ class IrcutReassert(unittest.TestCase):
             fake = Path(t, 'setconf'); fake.write_text('#!/bin/sh\necho "$@" > "%s"\n' % log)
             env = dict(os.environ, IRCUT_STATE=str(st), SETCONF=str(fake))
             subprocess.run(['sh', str(ROOT / 'scripts/ircut-reassert.sh')], env=env, check=True)
-            return log.read_text().strip()
+            return log.read_text(encoding="utf-8").strip()
 
     def test_pulses_the_state_file_position(self):
         self.assertEqual(self._run('1'), '-k e -v 1')
@@ -72,7 +72,7 @@ class IrcutReassert(unittest.TestCase):
         self.assertEqual(self._run('garbage'), '-k e -v 1')
 
     def test_registered_by_autorun_with_a_switch(self):
-        auto = (ROOT / 'v3/autorun-linux66.sh').read_text()
+        auto = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8")
         self.assertIn('job add ircut-reassert bg', auto)
         self.assertIn('IRCUT_REASSERT_MIN', auto)
-        self.assertIn('\nIRCUT_REASSERT_MIN=30\n', (ROOT / 'config/boot.conf.dist').read_text())
+        self.assertIn('\nIRCUT_REASSERT_MIN=30\n', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))

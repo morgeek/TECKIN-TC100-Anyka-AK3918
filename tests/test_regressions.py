@@ -25,9 +25,9 @@ MQTT = 'scripts/mqtt-bridge.sh'
 
 def state_text(path):
     """A CGI's text; state.cgi's helpers shared with statusline.cgi live in statelib.cgi."""
-    t = (ROOT / path).read_text()
+    t = (ROOT / path).read_text(encoding="utf-8")
     if path.endswith('cgi-bin/state.cgi'):
-        t += '\n' + (ROOT / 'www/cgi-bin/statelib.cgi').read_text()
+        t += '\n' + (ROOT / 'www/cgi-bin/statelib.cgi').read_text(encoding="utf-8")
     return t
 
 
@@ -40,14 +40,14 @@ def function(path, name):
 
 def action_cgi_text():
     """action.cgi and its command files (scripts/action.d), as one text."""
-    parts = [(ROOT / 'www/cgi-bin/action.cgi').read_text()]
-    parts += [f.read_text() for f in sorted((ROOT / 'scripts/action.d').glob('*.sh'))]
+    parts = [(ROOT / 'www/cgi-bin/action.cgi').read_text(encoding="utf-8")]
+    parts += [f.read_text(encoding="utf-8") for f in sorted((ROOT / 'scripts/action.d').glob('*.sh'))]
     return '\n'.join(parts)
 
 def action_arm(name):
     """The text of one action.cgi command arm, up to the next arm."""
     for f in sorted((ROOT / 'scripts/action.d').glob('*.sh')):
-        lines = f.read_text().split('\n')
+        lines = f.read_text(encoding="utf-8").split('\n')
         heads = [i for i, l in enumerate(lines) if re.match(r'^ {4,5}[^ #()][^()]*\)\s*$', l)]
         for k, i in enumerate(heads):
             if name in lines[i].strip()[:-1].split('|'):
@@ -155,13 +155,13 @@ class Regressions(unittest.TestCase):
     def test_fullconfig_reads_actual_ini_video_and_audio(self):
         cfg = self.base / 'config'
         cfg.mkdir()
-        data = (ROOT / 'config/rtspserver.conf.dist').read_text().replace('volume=10', 'volume=7').replace('fps=15', 'fps=19').replace('brmode=1', 'brmode=0').replace('imageflip=0', 'imageflip=1')
+        data = (ROOT / 'config/rtspserver.conf.dist').read_text(encoding="utf-8").replace('volume=10', 'volume=7').replace('fps=15', 'fps=19').replace('brmode=1', 'brmode=0').replace('imageflip=0', 'imageflip=1')
         (cfg / 'rtspserver.conf').write_text(data)
         (cfg / 'hostname.conf').write_text('# comment\ncam-test\n')
         (cfg / 'timezone.conf').write_text('UTC+2\n')
         (cfg / 'ntp_srv.conf').write_text('ntp.example.net\n')
         (cfg / 'recording.conf').write_text('rec_postrecord_sec=7\nrec_file_duration_sec=90\nrec_reserverd_disk_mb=512\nrec_motion_activated=1\n')
-        source = (ROOT / 'www/cgi-bin/state.cgi').read_text()
+        source = (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8")
         a = source.index('  fullconfig)')
         b = source.index('  perfprofile)', a)
         body = source[a:b].replace('/mnt/config', str(cfg)).replace('/proc/sys/kernel/hostname', str(self.base / 'hostname'))
@@ -217,7 +217,7 @@ class Regressions(unittest.TestCase):
     def test_service_start_does_not_capture_daemon_output_through_a_pipe(self):
         # A service that backgrounds a daemon inherits a $(...) pipe and keeps it
         # open; scripts.cgi then never returned (seen on ftp-server, 2026-10-11).
-        s = (ROOT / 'www/cgi-bin/scripts.cgi').read_text()
+        s = (ROOT / 'www/cgi-bin/scripts.cgi').read_text(encoding="utf-8")
         start = s[s.index('      start)'):s.index('      disable)')]
         self.assertNotIn('$(sh "$SCRIPT_HOME/$script" start', start)
         self.assertIn('</dev/null >"$_start_out" 2>&1', start)
@@ -231,11 +231,11 @@ class Regressions(unittest.TestCase):
 
     def test_isp_tune_helpers_validate_and_report(self):
         conf, boot, status = self.base / 'isp_tune.conf', self.base / 'boot.conf', self.base / 'status'
-        conf.write_text((ROOT / 'config/isp_tune.conf.dist').read_text())
+        conf.write_text((ROOT / 'config/isp_tune.conf.dist').read_text(encoding="utf-8"))
         boot.write_text('ISP_TUNE=1\n')
         status.write_text('BRIGHTNESS=20\nPOWER_HZ=50\nEXPOSURE_NOW=450\nEXPOSURE_ORIG=1125\n')
         env = 'ISP_TUNE_CONF=%s ISP_TUNE_BOOT=%s ISP_TUNE_STATUS=%s\n' % tuple(shlex.quote(str(x)) for x in (conf, boot, status))
-        lib = env + function('scripts/common_functions.sh', 'rewrite_config') + '\nsync() { :; }\n' + (ROOT / 'scripts/isp-tune.sh').read_text()
+        lib = env + function('scripts/common_functions.sh', 'rewrite_config') + '\nsync() { :; }\n' + (ROOT / 'scripts/isp-tune.sh').read_text(encoding="utf-8")
         for key, val, ok in [('BRIGHTNESS', '20', '20'), ('BRIGHTNESS', '-50', '-50'), ('BRIGHTNESS', '51', None),
                              ('BRIGHTNESS', '1x', None), ('HUE', '', '0'), ('POWER_HZ', '60', '60'), ('POWER_HZ', '55', None),
                              ('EXPOSURE_MAX_PCT', '0', ''), ('EXPOSURE_MAX_PCT', '9', None), ('EXPOSURE_MAX_PCT', '40', '40'),
@@ -257,7 +257,7 @@ class Regressions(unittest.TestCase):
         self.assertEqual(data['applied'], {'BRIGHTNESS': 20, 'POWER_HZ': 50, 'EXPOSURE_NOW': 450, 'EXPOSURE_ORIG': 1125})
 
     def test_isp_tune_mqtt_discovery_is_valid_json(self):
-        s = (ROOT / 'scripts/mqtt-bridge.sh').read_text()
+        s = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
         block = s[s.index('  # Live image tuning (number/select/switch).'):s.index('  # Maintenance Entities (Buttons/Select)')]
         json_escape = function('www/cgi-bin/func.cgi', 'json_escape')
         code = (json_escape + '\nisp_tune_json() { :; }\nout=' + shlex.quote(str(self.base / 'disc')) +
@@ -266,7 +266,7 @@ class Regressions(unittest.TestCase):
                 'cmd_json=cam/x/command; avail_topic_json=cam/x/availability\n')
         r = run(code + block)
         self.assertEqual(r.returncode, 0, r.stderr)
-        lines = (self.base / 'disc').read_text().strip().split('\n')
+        lines = (self.base / 'disc').read_text(encoding="utf-8").strip().split('\n')
         self.assertEqual(len(lines), 9)   # 7 numbers + anti-flicker select + switch
         for line in lines:
             topic, payload = line.split('\t', 1)
@@ -284,7 +284,7 @@ class Regressions(unittest.TestCase):
         self.assertEqual(json.loads(sw['pl_on']), {'cmd': 'isp_tune', 'value': 'on'})
 
     def test_diagnostic_discovery_is_valid_json(self):
-        s = (ROOT / 'scripts/mqtt-bridge.sh').read_text()
+        s = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
         block = s[s.index('  # --- Diagnostics (value_json.diag'):s.index('  # --- Elite Integration Entities ---')]
         code = ('out=' + shlex.quote(str(self.base / 'diag')) +
                 '\npublish_discovery_config() { printf "%s\\t%s\\n" "$1" "$2" >> "$out"; }\n'
@@ -292,7 +292,7 @@ class Regressions(unittest.TestCase):
                 'health_topic_json=cam/x/health; avail_topic_json=cam/x/availability\n')
         r = run(code + block)
         self.assertEqual(r.returncode, 0, r.stderr)
-        lines = (self.base / 'diag').read_text().strip().split('\n')
+        lines = (self.base / 'diag').read_text(encoding="utf-8").strip().split('\n')
         self.assertEqual(len(lines), 17)   # 14 sensors + 3 binary sensors
         for line in lines:
             topic, payload = line.split('\t', 1)
@@ -332,7 +332,7 @@ class Regressions(unittest.TestCase):
         code += 'F_samplerate=16000; F_audioinVol=7; F_audioCodec0=17;\ncase conf_audioin in\n' + block + '\nesac'
         r = run(code)
         self.assertEqual(r.stdout, b'OK\n', r.stderr)
-        values = args.read_text().splitlines()[2:]
+        values = args.read_text(encoding="utf-8").splitlines()[2:]
         writes = [tuple(values[i:i+3]) for i in range(0, len(values), 3)]
         self.assertEqual(writes, [(' ', 'volume', '7')])
 
@@ -340,7 +340,7 @@ class Regressions(unittest.TestCase):
     def test_motion_form_fields_are_read(self):
         # Settings → Motion & Sound posts these names; conf_motiondetect read
         # motionBlink (a name the form never sends) and ignored the sound fields.
-        html = (ROOT / 'www/settings.html').read_text()
+        html = (ROOT / 'www/settings.html').read_text(encoding="utf-8")
         form = html[html.index('id="formDetect"'):html.index('</form>', html.index('id="formDetect"'))]
         names = set(re.findall(r'name="([^"]+)"', form))
         cgi = action_cgi_text()
@@ -358,8 +358,8 @@ class Regressions(unittest.TestCase):
                     'controlscripts/motion-snapshot', 'scripts/timelapse.sh', 'scripts/sendPictureMail.sh',
                     'scripts/onvif-notify.sh', 'bin/ffmpeg-min-recorder'):
             self.assertFalse((ROOT / rel).exists(), rel)
-        self.assertNotIn('onvif-notify', (ROOT / 'scripts/motion-event.sh').read_text())
-        self.assertNotIn('sendPictureMail', (ROOT / 'scripts/detectionOn.sh').read_text())
+        self.assertNotIn('onvif-notify', (ROOT / 'scripts/motion-event.sh').read_text(encoding="utf-8"))
+        self.assertNotIn('sendPictureMail', (ROOT / 'scripts/detectionOn.sh').read_text(encoding="utf-8"))
 
 
     def test_install_config_missing_and_existing(self):
@@ -372,7 +372,7 @@ class Regressions(unittest.TestCase):
         cfg.write_text('CUSTOM=2\n')
         stamp = cfg.stat().st_mtime_ns
         self.assertEqual(run(code).returncode, 0)
-        self.assertEqual(cfg.read_text(), 'CUSTOM=2\n')
+        self.assertEqual(cfg.read_text(encoding="utf-8"), 'CUSTOM=2\n')
         self.assertEqual(cfg.stat().st_mtime_ns, stamp)
 
     def test_config_rewrite_noop_and_duplicate_keys(self):
@@ -388,7 +388,7 @@ class Regressions(unittest.TestCase):
         cfg.write_text('KEY=1\nKEY=2\n')
         r = run(code)
         self.assertEqual(r.stdout, b'SYNC\n')
-        self.assertEqual(cfg.read_text(), 'KEY=1\nKEY=1\n')
+        self.assertEqual(cfg.read_text(encoding="utf-8"), 'KEY=1\nKEY=1\n')
 
     def guard_code(self):
         token = self.base / 'csrf_token'
@@ -404,7 +404,7 @@ class Regressions(unittest.TestCase):
                     self.assertNotIn(b'PASSED', r.stdout)
 
     def editor(self, data, length=None, method='POST'):
-        s = (ROOT / 'www/cgi-bin/configeditor.cgi').read_text()
+        s = (ROOT / 'www/cgi-bin/configeditor.cgi').read_text(encoding="utf-8")
         a, b = s.index('if [ -r /mnt/www/cgi-bin/func.cgi ]'), s.index('CONFIG_ROOT=')
         prelude = 'timeout() { :; }; . ' + shlex.quote(str(ROOT / 'www/cgi-bin/func.cgi')) + '\n'
         prelude += 'rate_limit_check() { :; }; audit_log_event() { :; }; sync() { :; };\n'
@@ -450,8 +450,8 @@ class Regressions(unittest.TestCase):
     def test_config_transaction_rejects_all_files_before_commit(self):
         stage, target, backup = (self.base / name for name in ('stage', 'target', 'backup'))
         stage.mkdir(); target.mkdir()
-        (stage / 'boot.conf').write_text((ROOT / 'config/boot.conf.dist').read_text().replace('REBOOT_SCHEDULE_HOUR=4', 'REBOOT_SCHEDULE_HOUR=99'))
-        (stage / 'mqtt.conf').write_text((ROOT / 'config/mqtt.conf.dist').read_text().replace('MQTT_QOS=0', 'MQTT_QOS=9'))
+        (stage / 'boot.conf').write_text((ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8").replace('REBOOT_SCHEDULE_HOUR=4', 'REBOOT_SCHEDULE_HOUR=99'))
+        (stage / 'mqtt.conf').write_text((ROOT / 'config/mqtt.conf.dist').read_text(encoding="utf-8").replace('MQTT_QOS=0', 'MQTT_QOS=9'))
         original_boot = 'REBOOT_SCHEDULE_HOUR=4\n'
         original_mqtt = 'MQTT_ENABLE=0\nMQTT_PORT=1883\nMQTT_QOS=0\n'
         (target / 'boot.conf').write_text(original_boot)
@@ -460,17 +460,17 @@ class Regressions(unittest.TestCase):
         code += '; tc_commit_config_files ' + ' '.join(map(shlex.quote, [str(stage), str(target), str(backup), 'boot.conf mqtt.conf']))
         r = run(code)
         self.assertNotEqual(r.returncode, 0)
-        self.assertEqual((target / 'boot.conf').read_text(), original_boot)
-        self.assertEqual((target / 'mqtt.conf').read_text(), original_mqtt)
+        self.assertEqual((target / 'boot.conf').read_text(encoding="utf-8"), original_boot)
+        self.assertEqual((target / 'mqtt.conf').read_text(encoding="utf-8"), original_mqtt)
 
     def test_config_transaction_commits_valid_candidates_and_ini_sections(self):
         stage, target, backup = (self.base / name for name in ('stage', 'target', 'backup'))
         stage.mkdir(); target.mkdir()
         for name in ('boot.conf', 'mqtt.conf'):
-            (stage / name).write_text((ROOT / ('config/' + name + '.dist')).read_text())
-            (target / name).write_text((ROOT / ('config/' + name + '.dist')).read_text())
+            (stage / name).write_text((ROOT / ('config/' + name + '.dist')).read_text(encoding="utf-8"))
+            (target / name).write_text((ROOT / ('config/' + name + '.dist')).read_text(encoding="utf-8"))
         rtsp = self.base / 'rtsp.conf'
-        rtsp.write_text((ROOT / 'config/rtspserver.conf.dist').read_text())
+        rtsp.write_text((ROOT / 'config/rtspserver.conf.dist').read_text(encoding="utf-8"))
         code = '. ' + shlex.quote(str(ROOT / 'scripts/config-transaction.sh'))
         code += '; tc_set_flat ' + shlex.quote(str(stage / 'boot.conf')) + ' REBOOT_SCHEDULE_HOUR 5'
         code += '; tc_set_ini ' + shlex.quote(str(rtsp)) + ' 0 fps 12'
@@ -481,14 +481,14 @@ class Regressions(unittest.TestCase):
         r = run(code)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout, b'1')
-        self.assertIn('REBOOT_SCHEDULE_HOUR=5', (target / 'boot.conf').read_text())
-        data = rtsp.read_text()
+        self.assertIn('REBOOT_SCHEDULE_HOUR=5', (target / 'boot.conf').read_text(encoding="utf-8"))
+        data = rtsp.read_text(encoding="utf-8")
         self.assertNotIn('0_fps=', data)
         self.assertRegex(data, r'(?s)\[0\].*?\nfps=12\n')
         self.assertIn('\nimageflip=1\n', data)
 
     def test_json_import_uses_real_config_keys_and_transaction(self):
-        source = (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text()
+        source = (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text(encoding="utf-8")
         self.assertIn('FUNC_CGI_SKIP_BODY=1', source)
         self.assertIn('tc_commit_config_files', source)
         for expected in [
@@ -503,7 +503,7 @@ class Regressions(unittest.TestCase):
                          '"rec_file_duration_sec"', '"rec_reserverd_disk_mb"', '"daynightlum"', '"nightdaylum"',
                          '"daynightawb"', '"nightdayawb"', 'PRIVACY_MODE']:
             self.assertNotIn(obsolete, source)
-        self.assertIn('res && res.ok === true', (ROOT / 'www/backup.html').read_text())
+        self.assertIn('res && res.ok === true', (ROOT / 'www/backup.html').read_text(encoding="utf-8"))
 
     def config_exchange_code(self, entry='_ce_import'):
         names = ['_ce_cleanup', '_ce_fail', '_ce_truthy', '_ce_add_file',
@@ -524,7 +524,7 @@ class Regressions(unittest.TestCase):
         cfg = self.base / 'config'; cfg.mkdir(exist_ok=True)
         for f in sorted((ROOT / 'config').glob('*.dist')):
             if names is None or f.name[:-5] in names:
-                (cfg / f.name[:-5]).write_text(f.read_text())
+                (cfg / f.name[:-5]).write_text(f.read_text(encoding="utf-8"))
         return cfg
 
     def import_json(self, cfg, doc, **extra):
@@ -541,17 +541,17 @@ class Regressions(unittest.TestCase):
                 'secrets': {'telegram_token': '123:abc$def'}}
         res = self.import_json(cfg, good)
         self.assertTrue(res['transactional'], res)
-        rtsp = (cfg / 'rtspserver.conf').read_text()
+        rtsp = (cfg / 'rtspserver.conf').read_text(encoding="utf-8")
         self.assertRegex(rtsp, r'(?s)\[0\].*?\nbps=1000\n.*?\nfps=12\n')
-        boot = (cfg / 'boot.conf').read_text()
+        boot = (cfg / 'boot.conf').read_text(encoding="utf-8")
         self.assertIn('\nREC_SEGMENT_SEC=600\n', boot)
         self.assertIn('\nREC_WHEN=always\n', boot)
-        self.assertIn("apiToken='123:abc$def'", (cfg / 'telegram.conf').read_text())
+        self.assertIn("apiToken='123:abc$def'", (cfg / 'telegram.conf').read_text(encoding="utf-8"))
 
         before_rtsp = rtsp
         bad = {'video': {'main': {'fps': 10}}, 'recording': {'segment_sec': 2}}
         self.assertEqual(self.import_json(cfg, bad)['error'], 'VALIDATION_FAILED')
-        self.assertEqual((cfg / 'rtspserver.conf').read_text(), before_rtsp)
+        self.assertEqual((cfg / 'rtspserver.conf').read_text(encoding="utf-8"), before_rtsp)
 
     def test_json_import_ignores_the_removed_web_mode_keys(self):
         # a backup made by an older version still carries boot.web_mode / boot.ultralite_port: it imports fine
@@ -559,7 +559,7 @@ class Regressions(unittest.TestCase):
         res = self.import_json(cfg, {'boot': {'web_mode': 'full', 'ultralite_port': 8080, 'topology': 'dual'},
                                      'recording': {'segment_sec': 600}})
         self.assertTrue(res.get('ok'), res)
-        boot = (cfg / 'boot.conf').read_text()
+        boot = (cfg / 'boot.conf').read_text(encoding="utf-8")
         self.assertIn('\nREC_SEGMENT_SEC=600\n', boot)
         self.assertNotIn('WEB_MODE', boot)
         self.assertNotIn('ULTRALITE_HTTP_PORT', boot)
@@ -584,7 +584,7 @@ class Regressions(unittest.TestCase):
                     bad.append('%s:%d: %s' % (p.relative_to(ROOT), n, line.strip()[:120]))
         self.assertEqual(bad, [])
         # the one place that used to build the base URL
-        self.assertIn('web_base_url="http://${web_host}"', (ROOT / 'www/cgi-bin/state.cgi').read_text())
+        self.assertIn('web_base_url="http://${web_host}"', (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8"))
 
     def test_json_import_validates_every_new_setting_strictly(self):
         cfg = self.seed_config()
@@ -614,7 +614,7 @@ class Regressions(unittest.TestCase):
             'isp_tune.conf': ['BRIGHTNESS=-5', 'POWER_HZ=50', 'MASK1=0,0,25,30', 'MASK_COLOR=gray'],
             'boot.conf': ['REC_CLIENT=192.168.1.10', 'REC_STREAM=sub', 'WIFI_RESCUE_SSID="Rescue cam"', 'LOG_PERSIST=0',
                           'BOOT_GUARD=1', 'WIFI_COUNTRY=FR']}.items():
-            text = (cfg / name).read_text()
+            text = (cfg / name).read_text(encoding="utf-8")
             for line in lines:
                 self.assertIn('\n' + line + '\n', '\n' + text, (name, line))
             self.assertEqual(subprocess.run(['/bin/sh', '-n', str(cfg / name)]).returncode, 0, name)
@@ -649,13 +649,13 @@ class Regressions(unittest.TestCase):
         res = self.import_json(cfg, dict(doc, mqtt={'enabled': 1}), F_exclude_credentials='1')
         self.assertTrue(res['ok'], res)
         self.assertEqual(res['skipped'], 10, res)
-        self.assertNotIn('pw:with', (cfg / 'mqtt.conf').read_text())
+        self.assertNotIn('pw:with', (cfg / 'mqtt.conf').read_text(encoding="utf-8"))
         self.assertFalse((cfg / 'wpa_supplicant.conf').exists())
         res = self.import_json(cfg, doc)
         self.assertTrue(res['ok'], res)
-        self.assertIn("MQTT_PASSWORD='pw:with$chars'", (cfg / 'mqtt.conf').read_text())
-        self.assertIn('WIFI_RESCUE_PSK="rescue-psk-1"', (cfg / 'boot.conf').read_text())
-        wpa = (cfg / 'wpa_supplicant.conf').read_text()
+        self.assertIn("MQTT_PASSWORD='pw:with$chars'", (cfg / 'mqtt.conf').read_text(encoding="utf-8"))
+        self.assertIn('WIFI_RESCUE_PSK="rescue-psk-1"', (cfg / 'boot.conf').read_text(encoding="utf-8"))
+        wpa = (cfg / 'wpa_supplicant.conf').read_text(encoding="utf-8")
         self.assertIn('ssid="Home net"', wpa)
         self.assertIn('psk="secret-psk-1"', wpa)
         self.assertRegex(wpa, r'ssid="Open"\n\tscan_ssid=1\n\tkey_mgmt=NONE')
@@ -682,14 +682,14 @@ class Regressions(unittest.TestCase):
 
     def test_json_export_has_no_secrets_unless_asked_and_round_trips(self):
         cfg = self.seed_config()
-        (cfg / 'mqtt.conf').write_text((cfg / 'mqtt.conf').read_text().replace('MQTT_USER=\n', "MQTT_USER='cam1'\n")
+        (cfg / 'mqtt.conf').write_text((cfg / 'mqtt.conf').read_text(encoding="utf-8").replace('MQTT_USER=\n', "MQTT_USER='cam1'\n")
                                        .replace('MQTT_PASSWORD=\n', "MQTT_PASSWORD='mqttpw1'\n"))
         (cfg / 'telegram.conf').write_text('apiToken="777:TOKEN$X"\nuserChatId="4242"\nTELEGRAM_ENABLE=1\n')
         (cfg / 'user.pwd').write_text('camerapw1\n')
         (cfg / 'wpa_supplicant.conf').write_text(
             'ctrl_interface=/var/run/wpa_supplicant\nnetwork={\n\tssid="Home"\n\tscan_ssid=1\n\tkey_mgmt=WPA-PSK\n'
             '\tpsk="homepass123"\n\tpriority=2\n}\nnetwork={\n\tssid="Old"\n\tkey_mgmt=NONE\n\tpriority=1\n}\n')
-        (cfg / 'notify.conf').write_text((cfg / 'notify.conf').read_text().replace('NTFY_AUTH=""', 'NTFY_AUTH="Bearer tk_9"')
+        (cfg / 'notify.conf').write_text((cfg / 'notify.conf').read_text(encoding="utf-8").replace('NTFY_AUTH=""', 'NTFY_AUTH="Bearer tk_9"')
                                          .replace('NTFY_TOPIC=""', 'NTFY_TOPIC="mytopic"'))
         plain, text = self.export_json(cfg, False)
         for secret in ['mqttpw1', 'cam1', 'TOKEN', '4242', 'camerapw1', 'homepass123', 'Home', 'tk_9', 'mytopic', 'tc100rescue']:
@@ -719,14 +719,14 @@ class Regressions(unittest.TestCase):
             (cfg2 / name).unlink()
         for f in (ROOT / 'config').glob('*.dist'):
             if f.name[:-5] in ('mqtt.conf', 'telegram.conf', 'notify.conf'):
-                (cfg2 / f.name[:-5]).write_text(f.read_text())
+                (cfg2 / f.name[:-5]).write_text(f.read_text(encoding="utf-8"))
         res = self.import_json(cfg2, full)
         self.assertTrue(res.get('ok'), res)
         again, _ = self.export_json(cfg2, True)
         self.assertEqual(again, full)
 
     def test_json_push_reads_its_form_and_sends_token_and_credentials(self):
-        source = (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text()
+        source = (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text(encoding="utf-8")
         push = source[source.index('  push)'):]
         self.assertIn('_ce_form_get target', push)
         self.assertIn('_ce_form_get user', push)
@@ -735,17 +735,17 @@ class Regressions(unittest.TestCase):
         self.assertIn('exclude_network=1&exclude_credentials=1', push)
         self.assertIn('-H "X-CSRF-Token: $_tok"', push)
         self.assertIn('-u "${_push_user}:${_push_password}"', push)
-        html = (ROOT / 'www/backup.html').read_text()
+        html = (ROOT / 'www/backup.html').read_text(encoding="utf-8")
         self.assertIn('X-CSRF-Token', html[html.index('syncBtn.addEventListener'):])
         # the CGIs of the old tar backup are gone; the full backup of 2026-11-05 is config_exchange.cgi cmd=archive/restore
         for gone in ('configbackup', 'upload_backup', 'conf-export', 'conf-import'):
             self.assertNotIn(gone, html)
-            self.assertNotIn(gone, (ROOT / 'www/settings.html').read_text())
+            self.assertNotIn(gone, (ROOT / 'www/settings.html').read_text(encoding="utf-8"))
         self.assertIn('config_exchange.cgi?cmd=archive', html)
 
     def test_ptt_plays_through_alsa_and_leaves_rtsp_running(self):
         # The speaker is an ALSA playback substream: the microphone of the RTSP stream keeps going.
-        source = (ROOT / 'www/cgi-bin/upload_audio.cgi').read_text()
+        source = (ROOT / 'www/cgi-bin/upload_audio.cgi').read_text(encoding="utf-8")
         self.assertNotIn('rtsp-h26x', source)
         play = source.index('sh "$SPEAKER_PLAY" "$pcm_file" "$ptt_volume"')
         unlock = source.index('rmdir "$PTT_LOCK_DIR"', play)
@@ -773,7 +773,7 @@ class Regressions(unittest.TestCase):
 
 
     def decoder(self, data):
-        s = (ROOT / MQTT).read_text()
+        s = (ROOT / MQTT).read_text(encoding="utf-8")
         dec = re.search(r"_mqtt_frame_decoder='(.*?)'\n", s, re.S).group(1)
         return subprocess.run(['awk', '-v', 'max_frame=4096', dec],
                               input=' '.join(str(b) for b in data).encode(),
@@ -810,14 +810,14 @@ class Regressions(unittest.TestCase):
         self.assertEqual(r.stdout.split(b'\n')[:2], [b'LOG MQTT retained command ignored: clear it with an empty retained '
                                                      b'message on camera/command', b'DELIVERED {"cmd":"front_led"}'])
         # the windowed subscriber (MQTT_PERSISTENT_SUBSCRIBE=0) skips it as well
-        s = (ROOT / MQTT).read_text()
+        s = (ROOT / MQTT).read_text(encoding="utf-8")
         once = re.search(r"_sub_payload=\"\$\(awk '(.*?)' \"\$_sub_resp\"", s, re.S).group(1)
         r = subprocess.run(['awk', once], input=' '.join(str(b) for b in b'\x20\x02\x00\x00' + retained + live).encode(),
                            capture_output=True, timeout=5, env=dict(os.environ, LC_ALL='C'))
         self.assertEqual(r.stdout, b'{"cmd":"front_led"}\n')
 
     def mqtt_prefix(self):
-        s = (ROOT / MQTT).read_text()
+        s = (ROOT / MQTT).read_text(encoding="utf-8")
         start = s.index('MQTT_STREAM_RAW="/tmp/mqtt_stream.bin"')
         end = s.index('\nstream_mode_enabled()', start)
         code = s[start:end]
@@ -927,7 +927,7 @@ class Regressions(unittest.TestCase):
         info = self.base / 'meminfo'
         info.write_text('MemTotal:     65536 kB\nMemFree:       2048 kB\nBuffers:  1024 kB\nCached:  16384 kB\nSReclaimable: 512 kB\nShmem: 8192 kB\n')
         for path in ['scripts/health-snapshot.sh', 'www/cgi-bin/health.cgi']:
-            s = (ROOT / path).read_text()
+            s = (ROOT / path).read_text(encoding="utf-8")
             a = s.index('_memtotal=0;')
             b = s.index('read -r _loadavg', a)
             code = s[a:b].replace('/proc/meminfo', str(info))
@@ -1001,7 +1001,7 @@ class WebUiLanguage(unittest.TestCase):
             re.compile(pattern)
 
     def test_pages_load_the_switch(self):
-        index = (ROOT / 'www/index.html').read_text()
+        index = (ROOT / 'www/index.html').read_text(encoding="utf-8")
         self.assertIn('scripts/i18n.js?v=', index)
         self.assertIn('id="lang_toggle"', index)
         self.assertIn('/scripts/i18n.js?v=', (ROOT / 'www/cgi-bin/wizard.cgi').read_text(encoding='utf-8'))
@@ -1135,14 +1135,14 @@ class SetupWizard(unittest.TestCase):
                                      wifi_pass='p@ss w0rd!', mqtt_host='192.0.2.5', mqtt_port='1883',
                                      frigate_url='192.0.2.9:5000/', flash_install='1')))
         self.assertEqual(r, {'ok': True, 'wifi': 'applied', 'flash': 'installing', 'password': 'unchanged'})
-        boot = (self.d / 'config/boot.conf').read_text()
+        boot = (self.d / 'config/boot.conf').read_text(encoding="utf-8")
         self.assertIn('REC_LOCAL=1', boot); self.assertIn('REC_WHEN=offline', boot)
         self.assertNotIn('MQTT_ENABLE', boot)                             # mqtt.conf is its one place
         self.assertNotIn('WEB_MODE', boot)                                # no 2.x web mode key any more
-        self.assertIn('MQTT_HOST=192.0.2.5', (self.d / 'config/mqtt.conf').read_text())
-        self.assertIn('MQTT_ENABLE=1', (self.d / 'config/mqtt.conf').read_text())
-        self.assertEqual((self.d / 'config/frigate_live.conf').read_text(), 'FRIGATE_URL=http://192.0.2.9:5000\nFRIGATE_CAMERA=\n')
-        wpa = (self.d / 'wpa.conf').read_text()
+        self.assertIn('MQTT_HOST=192.0.2.5', (self.d / 'config/mqtt.conf').read_text(encoding="utf-8"))
+        self.assertIn('MQTT_ENABLE=1', (self.d / 'config/mqtt.conf').read_text(encoding="utf-8"))
+        self.assertEqual((self.d / 'config/frigate_live.conf').read_text(encoding="utf-8"), 'FRIGATE_URL=http://192.0.2.9:5000\nFRIGATE_CAMERA=\n')
+        wpa = (self.d / 'wpa.conf').read_text(encoding="utf-8")
         self.assertIn('ssid="New Net"', wpa); self.assertIn('psk="p@ss w0rd!"', wpa)
         self.assertIn('ssid="OldNet"', wpa)                               # fallback kept
         self.assertTrue((self.d / 'config/.wizard3_done').exists()); self.assertFalse((self.d / 'first').exists())
@@ -1154,21 +1154,21 @@ class SetupWizard(unittest.TestCase):
         self.assertFalse(self.post('profile=standalone')['ok'])   # once only
 
     def test_invalid_answers_write_nothing(self):
-        before = (self.d / 'config/boot.conf').read_text()
+        before = (self.d / 'config/boot.conf').read_text(encoding="utf-8")
         for body in ('profile=standalone&wifi_ssid=Net&wifi_pass=short',
                      'profile=standalone&wifi_ssid=a%22b&wifi_pass=12345678',
                      'profile=standalone&frigate_url=http://x%24y',
                      'profile=standalone&rec=sometimes'):
             self.assertFalse(self.post(body)['ok'], body)
-        self.assertEqual((self.d / 'config/boot.conf').read_text(), before)
-        self.assertIn('OldNet', (self.d / 'wpa.conf').read_text()); self.assertNotIn('Net"\n\tscan', (self.d / 'wpa.conf').read_text())
+        self.assertEqual((self.d / 'config/boot.conf').read_text(encoding="utf-8"), before)
+        self.assertIn('OldNet', (self.d / 'wpa.conf').read_text(encoding="utf-8")); self.assertNotIn('Net"\n\tscan', (self.d / 'wpa.conf').read_text(encoding="utf-8"))
         self.assertTrue((self.d / 'first').exists())
 
     def test_minimal_answers_keep_wifi_and_recording(self):
         r = self.post('profile=nvr&rec=keep')
         self.assertEqual(r['wifi'], 'unchanged'); self.assertEqual(r['flash'], 'no')
-        self.assertIn('REC_LOCAL=0', (self.d / 'config/boot.conf').read_text())
-        self.assertNotIn('New', (self.d / 'wpa.conf').read_text())
+        self.assertIn('REC_LOCAL=0', (self.d / 'config/boot.conf').read_text(encoding="utf-8"))
+        self.assertNotIn('New', (self.d / 'wpa.conf').read_text(encoding="utf-8"))
 
     def test_info_and_flash_mode(self):
         env = dict(self.env, REQUEST_METHOD='GET', QUERY_STRING='info', PATH='/nonexistent:/usr/bin:/bin')
@@ -1182,7 +1182,7 @@ class SetupWizard(unittest.TestCase):
 
 class PasswordsStayOffTheBrowser(unittest.TestCase):
     def test_form_drafts_skip_password_fields(self):
-        js = (ROOT / 'www/scripts/index.bundle.min.js').read_text()
+        js = (ROOT / 'www/scripts/index.bundle.min.js').read_text(encoding="utf-8")
         cache = js[js.index('function cacheFormState'):js.index('function restoreFormState')]
         self.assertIn("field.type !== 'password'", cache)
         restore = js[js.index('function restoreFormState'):js.index('function restoreFormState') + 1500]
@@ -1281,7 +1281,7 @@ class RtspServerChoice(unittest.TestCase):
 
     def test_form_fields_are_read_and_info_parses(self):
         import json
-        html = (ROOT / 'www/settings.html').read_text()
+        html = (ROOT / 'www/settings.html').read_text(encoding="utf-8")
         form = html[html.index('id="formRtspServer"'):html.index('</form>', html.index('id="formRtspServer"'))]
         cgi = action_cgi_text()
         h = cgi[cgi.index('    set_rtsp_server)'):cgi.index('    ;;', cgi.index('    set_rtsp_server)'))]
@@ -1336,7 +1336,7 @@ class MotionZones(unittest.TestCase):
         import json
         r = self.run_cgi_block({'F_md_zone_form': '1', 'F_md_zone1': '0,0,50,25', 'F_md_zone2': 'x;rm -rf /',
                                 'F_md_zone3': '', 'F_md_zone4': '10,10,20,20'})
-        self.assertEqual((self.d / 'motion_zones.conf').read_text(), 'MDZ1="0,0,50,25"\nMDZ2="10,10,20,20"\n')
+        self.assertEqual((self.d / 'motion_zones.conf').read_text(encoding="utf-8"), 'MDZ1="0,0,50,25"\nMDZ2="10,10,20,20"\n')
         self.assertIn('Motion zones: 2', r.stdout)
         # tc100_rtsp reads motion_zones.conf while it runs: the detector is not touched
         self.assertFalse((self.d / 'md.calls').exists())
@@ -1379,7 +1379,7 @@ class NetGuard(unittest.TestCase):
 
     def actions(self):
         p = self.d / 'actions'
-        return p.read_text().split() if p.exists() else []
+        return p.read_text(encoding="utf-8").split() if p.exists() else []
 
     def test_reboot_only_after_the_limit_then_backoff_then_reset(self):
         self.once(100)                        # first failure: start counting
@@ -1387,16 +1387,16 @@ class NetGuard(unittest.TestCase):
         self.assertEqual(self.actions(), [])
         self.once(100 + 15 * 60)
         self.assertEqual(sorted(self.actions()), ['killwd', 'reboot'])
-        self.assertEqual((self.d / 'persist').read_text().strip(), '1')
-        self.assertIn('no network for 900 s', (self.d / 'intents').read_text())
-        self.assertIn('192.0.2.1', (self.d / 'pings').read_text())
+        self.assertEqual((self.d / 'persist').read_text(encoding="utf-8").strip(), '1')
+        self.assertIn('no network for 900 s', (self.d / 'intents').read_text(encoding="utf-8"))
+        self.assertIn('192.0.2.1', (self.d / 'pings').read_text(encoding="utf-8"))
         # Next boot: the limit is now 30 min.
         shutil.rmtree(self.d / 'st'); (self.d / 'actions').unlink()
         self.once(60); self.once(60 + 29 * 60)
         self.assertEqual(self.actions(), [])
         self.once(60 + 30 * 60)
         self.assertIn('reboot', self.actions())
-        self.assertEqual((self.d / 'persist').read_text().strip(), '2')
+        self.assertEqual((self.d / 'persist').read_text(encoding="utf-8").strip(), '2')
         # Network back for 10 min: count cleared.
         shutil.rmtree(self.d / 'st'); (self.d / 'net_ok').write_text('')
         self.once(60); self.assertTrue((self.d / 'persist').exists())
@@ -1412,7 +1412,7 @@ class NetGuard(unittest.TestCase):
         (d / 'recover').write_text('echo "recover $1" >> %s/soft\n' % d)
         self.env.update(NG_SYS=str(d / 'sys'), NG_WPA_CLI=str(d / 'wpa_cli'), NG_WIFI_APPLY=str(d / 'apply'),
                         NG_WIFI_RECOVER=str(d / 'recover'))
-        soft = lambda: (d / 'soft').read_text().splitlines() if (d / 'soft').exists() else []
+        soft = lambda: (d / 'soft').read_text(encoding="utf-8").splitlines() if (d / 'soft').exists() else []
         self.once(100); self.once(100 + 60)
         self.assertEqual(soft(), [])
         self.once(100 + 120); self.once(100 + 180)
@@ -1462,10 +1462,10 @@ class NetGuard(unittest.TestCase):
             sleeper.kill(); sleeper.wait()
 
     def test_web_guard_loop_calls_net_guard(self):
-        wg = (ROOT / 'scripts/web-guard.sh').read_text()
+        wg = (ROOT / 'scripts/web-guard.sh').read_text(encoding="utf-8")
         self.assertIn('net-guard.sh}" once', wg)
-        self.assertIn('scripts/web-guard.sh', (ROOT / 'v3/autorun-linux66.sh').read_text())
-        self.assertIn('NET_GUARD=1', (ROOT / 'config/boot.conf.dist').read_text())
+        self.assertIn('scripts/web-guard.sh', (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8"))
+        self.assertIn('NET_GUARD=1', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))
 
 
 class WebGuardAndSdHealth(unittest.TestCase):
@@ -1485,7 +1485,7 @@ class WebGuardAndSdHealth(unittest.TestCase):
     def tearDown(self):
         pid = self.d / 'rescue.pid'
         if pid.exists():
-            subprocess.run(['kill', pid.read_text().strip()], capture_output=True)
+            subprocess.run(['kill', pid.read_text(encoding="utf-8").strip()], capture_output=True)
         self.tmp.cleanup()
 
     def guard(self):
@@ -1493,18 +1493,18 @@ class WebGuardAndSdHealth(unittest.TestCase):
 
     def rescue_alive(self):
         p = self.d / 'rescue.pid'
-        return p.exists() and subprocess.run(['kill', '-0', p.read_text().strip()], capture_output=True).returncode == 0
+        return p.exists() and subprocess.run(['kill', '-0', p.read_text(encoding="utf-8").strip()], capture_output=True).returncode == 0
 
     def test_restart_then_rescue_telnet_then_closed_when_web_is_back(self):
         self.guard()
-        self.assertEqual((self.d / 'restarts').read_text(), 'restart\n')
+        self.assertEqual((self.d / 'restarts').read_text(encoding="utf-8"), 'restart\n')
         self.assertFalse(self.rescue_alive())
         self.guard()
         self.assertTrue(self.rescue_alive())
         (self.d / 'ports').write_text('80\n')
         self.guard(); self.assertTrue(self.rescue_alive())          # one good check is not enough
         self.guard(); time.sleep(0.2); self.assertFalse(self.rescue_alive())
-        self.assertEqual((self.d / 'restarts').read_text(), 'restart\n')
+        self.assertEqual((self.d / 'restarts').read_text(encoding="utf-8"), 'restart\n')
 
     def test_user_telnet_on_23_is_left_alone(self):
         (self.d / 'ports').write_text('23\n')
@@ -1519,7 +1519,7 @@ class WebUiSources(unittest.TestCase):
 
     def test_dash_endpoint_reads_proc_without_processes(self):
         # Polled every 5 s while the dashboard is open: shell built-ins only.
-        body = (ROOT / 'www/cgi-bin/dash.cgi').read_text()
+        body = (ROOT / 'www/cgi-bin/dash.cgi').read_text(encoding="utf-8")
         self.assertNotIn('. /mnt/www/cgi-bin/func.cgi', body)
         self.assertEqual(body.count('$(') - body.count('$(('), 0)   # no command substitution (a fork)
         self.assertNotIn(' | ', body)                    # no pipeline
@@ -1537,12 +1537,12 @@ class WebUiSources(unittest.TestCase):
             shutil.rmtree(tmp)
 
     def test_statusline_and_func_cgi_avoid_subshells(self):
-        s = (ROOT / 'www/cgi-bin/statelib.cgi').read_text()
+        s = (ROOT / 'www/cgi-bin/statelib.cgi').read_text(encoding="utf-8")
         body = s[s.index('statusline_json() {\n'):]
         subshells = [l.strip() for l in body.splitlines() if '$(' in l.replace('$((', '')]
         # only the one-time CSRF token creation and the rare non-hex token clean-up
         self.assertEqual(len(subshells), 3, subshells)
-        f = (ROOT / 'www/cgi-bin/func.cgi').read_text()
+        f = (ROOT / 'www/cgi-bin/func.cgi').read_text(encoding="utf-8")
         self.assertIn('*%*|*+*) value="$(urldecode "${raw_value}")" ;;', f)
         self.assertIn('/tmp/.tc100-timeout-ok', f)
         # plain and encoded values still decode to the same thing
@@ -1558,11 +1558,11 @@ class WebUiSources(unittest.TestCase):
         self.assertEqual(r.stdout.split('\n')[-1], 'statusline|x y&z|1 2')
 
     def test_home_views_and_settings_deep_links(self):
-        js = (ROOT / 'www/scripts/index.bundle.min.js').read_text()
+        js = (ROOT / 'www/scripts/index.bundle.min.js').read_text(encoding="utf-8")
         self.assertIn('function showHome(view)', js)
         self.assertIn('leaveHome();\n        content.innerHTML = html;', js)   # home kept aside, not rebuilt
         self.assertIn('window.tc100SettingsTab', js)
-        html = (ROOT / 'www/index.html').read_text()
+        html = (ROOT / 'www/index.html').read_text(encoding="utf-8")
         self.assertIn('id="view_dashboard"', html); self.assertIn('id="view_live"', html)
         self.assertIn("if (mode !== 'dark' && mode !== 'light') mode = 'dark';", html)
         self.assertIn('css/ui.pico.min.css?v=', html)   # the three sheets in one file (src/webui/build-css.sh)
@@ -1585,7 +1585,7 @@ class CameraLogFindings(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('node'), 'node')
     def test_logs_page_tells_vendor_chatter_from_faults(self):
-        src = (ROOT / 'www/logs.html').read_text()
+        src = (ROOT / 'www/logs.html').read_text(encoding="utf-8")
         js = ("const src=require('fs').readFileSync(process.argv[1],'utf8');"
               "const a=src.indexOf('  var severityMeta'),b=src.indexOf('  var state = {');"
               "const c=src.indexOf('  function detectSeverity'),d=src.indexOf('  function extractTimeInfo');"
@@ -1607,7 +1607,7 @@ class ForkLightLoops(unittest.TestCase):
     """The loops that run all day start (almost) no process: 525 -> 85 forks/min measured on a test camera."""
 
     def body(self, rel, name):
-        src = (ROOT / rel).read_text()
+        src = (ROOT / rel).read_text(encoding="utf-8")
         i = src.index(name + '()\n{'); j = src.index('\n}\n', i)
         return src[i:j]
 
@@ -1657,7 +1657,7 @@ class ResetButton(unittest.TestCase):
             with open(d / 'ev', 'wb') as w:
                 w.write(data); w.flush(); time.sleep(1.5)
             p.wait(timeout=10)
-            return (d / 'calls').read_text().split('\n')[:-1] if (d / 'calls').exists() else []
+            return (d / 'calls').read_text(encoding="utf-8").split('\n')[:-1] if (d / 'calls').exists() else []
 
     def test_hold_durations(self):
         self.assertEqual(self.run_events([3]), [])
@@ -1687,16 +1687,16 @@ class WifiTxt(unittest.TestCase):
             rc = self.apply(d, 'SSID=Phone Hotspot\r\nPASSWORD="new secret 1"\r\n',
                             '[wireless]\nssid = Home\npassword = homepass99\n[ethernet]\nssid = x\n')
             self.assertEqual(rc, 0)
-            conf = (d / 'wpa.conf').read_text()
+            conf = (d / 'wpa.conf').read_text(encoding="utf-8")
             self.assertIn('ssid="Phone Hotspot"\n\tscan_ssid=1\n\tkey_mgmt=WPA-PSK\n\tpsk="new secret 1"\n\tpriority=2', conf)
             self.assertIn('ssid="Home"\n\tscan_ssid=1\n\tkey_mgmt=WPA-PSK\n\tpsk="homepass99"\n\tpriority=1', conf)
             self.assertNotIn('ssid="x"', conf)
             self.assertEqual(oct((d / 'wpa.conf').stat().st_mode & 0o777), '0o600')
             self.assertFalse((d / 'sd' / 'wifi.txt').exists())
-            self.assertNotIn('new secret', (d / 'sd' / 'wifi-applied.txt').read_text())
+            self.assertNotIn('new secret', (d / 'sd' / 'wifi-applied.txt').read_text(encoding="utf-8"))
             # a second file keeps the earlier networks as fallbacks, one block per SSID (Home: the old password too)
             self.assertEqual(self.apply(d, 'SSID=Home\nPASSWORD=changed99\n'), 0)
-            conf = (d / 'wpa.conf').read_text()
+            conf = (d / 'wpa.conf').read_text(encoding="utf-8")
             self.assertEqual(conf.count('ssid="Home"'), 2)
             self.assertIn('psk="changed99"\n\tpriority=2', conf)
             self.assertIn('psk="homepass99"\n\tpriority=1', conf)
@@ -1708,7 +1708,7 @@ class WifiTxt(unittest.TestCase):
             d = Path(d)
             self.assertEqual(self.apply(d, 'SSID=Home\nPASSWORD=goodpass1\n'), 0)
             self.assertEqual(self.apply(d, 'SSID=Home\nPASSWORD=typo9999\n'), 0)
-            conf = (d / 'wpa.conf').read_text()
+            conf = (d / 'wpa.conf').read_text(encoding="utf-8")
             self.assertIn('psk="typo9999"\n\tpriority=2', conf)
             self.assertIn('psk="goodpass1"\n\tpriority=1', conf)
             self.assertEqual(conf.count('ssid="Home"'), 2)
@@ -1716,13 +1716,13 @@ class WifiTxt(unittest.TestCase):
             # and the typo is not repeated as a fallback of itself)
             for _ in range(3):
                 self.assertEqual(self.apply(d, 'SSID=Home\nPASSWORD=typo9999\n'), 0)
-            conf = (d / 'wpa.conf').read_text()
+            conf = (d / 'wpa.conf').read_text(encoding="utf-8")
             self.assertEqual(conf.count('ssid="Home"'), 2)
             self.assertIn('psk="typo9999"\n\tpriority=2', conf)
             self.assertIn('psk="goodpass1"\n\tpriority=1', conf)
             # the right password saved again: the typo is the fallback, the good one is not repeated
             self.assertEqual(self.apply(d, 'SSID=Home\nPASSWORD=goodpass1\n'), 0)
-            conf = (d / 'wpa.conf').read_text()
+            conf = (d / 'wpa.conf').read_text(encoding="utf-8")
             self.assertEqual(conf.count('ssid="Home"'), 2)
             self.assertIn('psk="goodpass1"\n\tpriority=2', conf)
             self.assertIn('psk="typo9999"\n\tpriority=1', conf)
@@ -1732,7 +1732,7 @@ class WifiTxt(unittest.TestCase):
             d = Path(d)
             self.assertEqual(self.apply(d, 'SSID=Home\nPASSWORD=goodpass1\n'), 0)
             self.assertEqual(self.apply(d, 'SSID=Home\nPASSWORD=goodpass1\n'), 0)
-            conf = (d / 'wpa.conf').read_text()
+            conf = (d / 'wpa.conf').read_text(encoding="utf-8")
             self.assertEqual(conf.count('network={'), 1)
             self.assertNotIn('priority=1', conf)
 
@@ -1741,19 +1741,19 @@ class WifiTxt(unittest.TestCase):
             d = Path(d)
             (d / 'wpa.conf').write_text('old\n')
             self.assertEqual(self.apply(d, 'SSID=Home\nPASSWORD=ab"cdefgh\n'), 2)
-            self.assertIn('no " or \\', (d / 'sd' / 'wifi-invalid.txt').read_text())
-            self.assertEqual((d / 'wpa.conf').read_text(), 'old\n')
+            self.assertIn('no " or \\', (d / 'sd' / 'wifi-invalid.txt').read_text(encoding="utf-8"))
+            self.assertEqual((d / 'wpa.conf').read_text(encoding="utf-8"), 'old\n')
 
     def test_invalid_file_is_set_aside_and_conf_untouched(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             (d / 'wpa.conf').write_text('old\n')
             self.assertEqual(self.apply(d, 'SSID=x\nPASSWORD=short\n'), 2)
-            self.assertEqual((d / 'wpa.conf').read_text(), 'old\n')
-            self.assertIn('8-63', (d / 'sd' / 'wifi-invalid.txt').read_text())
+            self.assertEqual((d / 'wpa.conf').read_text(encoding="utf-8"), 'old\n')
+            self.assertIn('8-63', (d / 'sd' / 'wifi-invalid.txt').read_text(encoding="utf-8"))
             self.assertFalse((d / 'sd' / 'wifi.txt').exists())
             self.assertEqual(self.apply(d, 'SSID=Open net\n'), 0)
-            self.assertIn('key_mgmt=NONE', (d / 'wpa.conf').read_text())
+            self.assertIn('key_mgmt=NONE', (d / 'wpa.conf').read_text(encoding="utf-8"))
 
     def test_untouched_template_is_ignored_silently(self):
         with tempfile.TemporaryDirectory() as d:
@@ -1778,7 +1778,7 @@ class WifiTxt(unittest.TestCase):
             # Filling in the template applies cleanly and removes wifi.txt
             filled = tpl.replace('SSID=\n', 'SSID=MyCam\n').replace('PASSWORD=\n', 'PASSWORD=secret123\n')
             self.assertEqual(self.apply(d, filled), 0)
-            self.assertIn('ssid="MyCam"', (d / 'wpa.conf').read_text())
+            self.assertIn('ssid="MyCam"', (d / 'wpa.conf').read_text(encoding="utf-8"))
             self.assertFalse(wtxt.exists())
             self.assertTrue((d / 'sd' / 'wifi-applied.txt').exists())
 
@@ -1788,9 +1788,9 @@ class CameraPanel(unittest.TestCase):
     the regrouped Services page."""
 
     def run_cgi(self, d, method, query, body=b''):
-        func = (ROOT / 'www/cgi-bin/func.cgi').read_text().replace('/tmp/csrf_token', str(d / 'csrf'))
+        func = (ROOT / 'www/cgi-bin/func.cgi').read_text(encoding="utf-8").replace('/tmp/csrf_token', str(d / 'csrf'))
         (d / 'func.cgi').write_text(func)
-        src = (ROOT / 'www/cgi-bin/camcontrols.cgi').read_text().replace('/mnt/www/cgi-bin/func.cgi', str(d / 'func.cgi'))
+        src = (ROOT / 'www/cgi-bin/camcontrols.cgi').read_text(encoding="utf-8").replace('/mnt/www/cgi-bin/func.cgi', str(d / 'func.cgi'))
         env = dict(os.environ, REQUEST_METHOD=method, QUERY_STRING=query, CONTENT_LENGTH=str(len(body)),
                    CONTENT_TYPE='application/x-www-form-urlencoded', HTTP_X_CSRF_TOKEN='ab12',
                    SCRIPT_HOME=str(d / 'cs'), PANEL_RUN=str(d / 'run'), PANEL_SYS=str(d / 'sys'),
@@ -1832,16 +1832,16 @@ class CameraPanel(unittest.TestCase):
             self.assertEqual(st['front-led'], 1)
             # only the five switches, and never without the CSRF token
             self.assertFalse(self.run_cgi(d, 'POST', '', b'cmd=set&control=rtsp-h26x&on=0')['ok'])
-            calls = (d / 'calls').read_text()
+            calls = (d / 'calls').read_text(encoding="utf-8")
             (d / 'csrf').write_text('ffff\n')
             r = self.run_cgi(d, 'POST', '', b'cmd=mode&value=day')
-            self.assertEqual((d / 'calls').read_text(), calls)
+            self.assertEqual((d / 'calls').read_text(encoding="utf-8"), calls)
             self.assertNotIn(b'"ok":true', r if isinstance(r, bytes) else json.dumps(r).encode())
 
     def test_services_page_grouped_without_camera_controls(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
-            src = (ROOT / 'www/cgi-bin/scripts.cgi').read_text().replace('/mnt/www/cgi-bin/func.cgi', str(ROOT / 'www/cgi-bin/func.cgi'))
+            src = (ROOT / 'www/cgi-bin/scripts.cgi').read_text(encoding="utf-8").replace('/mnt/www/cgi-bin/func.cgi', str(ROOT / 'www/cgi-bin/func.cgi'))
             env = dict(os.environ, REQUEST_METHOD='GET', QUERY_STRING='', SCRIPT_HOME=str(ROOT / 'controlscripts'),
                        AUTOSTART_DIR=str(d))
             html = subprocess.run(['sh', '-c', src], capture_output=True, env=env, timeout=30).stdout.decode()
@@ -1864,7 +1864,7 @@ class CameraPanel(unittest.TestCase):
             self.assertNotIn('Camera Controls', html)
 
     def test_navigation(self):
-        html = (ROOT / 'www/index.html').read_text()
+        html = (ROOT / 'www/index.html').read_text(encoding="utf-8")
         nav = html.split('id="common_nav"')[1].split('navbar-end')[0]
         self.assertLess(nav.index('id="dashboard_nav"'), nav.index('id="home_nav"'))
         # menus by pole: Watch, Camera, Automation, Tools
@@ -1881,11 +1881,11 @@ class CameraPanel(unittest.TestCase):
             self.assertIn(page, tools)
         self.assertLess(nav.index('id="home_nav"'), nav.index('<span>Camera</span>'))
         # every settings deep link names a section that exists
-        settings = (ROOT / 'www/settings.html').read_text()
+        settings = (ROOT / 'www/settings.html').read_text(encoding="utf-8")
         for tab in re.findall(r'data-tab="([^"]+)"', nav):
             self.assertIn('id="%s"' % tab, settings)
         self.assertEqual(html.count('data-cam-control='), 5)
-        self.assertIn('initCamPanel();', (ROOT / 'www/scripts/index.bundle.min.js').read_text())
+        self.assertIn('initCamPanel();', (ROOT / 'www/scripts/index.bundle.min.js').read_text(encoding="utf-8"))
 
 
 class SettingsByUse(unittest.TestCase):
@@ -1899,7 +1899,7 @@ class SettingsByUse(unittest.TestCase):
         self.assertLess(block.index('if [ -n "${F_daynightlum}'), block.index('/mnt/config/daynight.conf'))
         self.assertLess(block.index('/mnt/config/daynight.conf'), block.index('if [ -n "${F_osd_form}" ]'))
         self.assertLess(block.index('if [ -n "${F_osd_form}" ]'), block.index('setconf -k o'))
-        self.assertIn('name="osd_form"', (ROOT / 'www/settings.html').read_text())
+        self.assertIn('name="osd_form"', (ROOT / 'www/settings.html').read_text(encoding="utf-8"))
         # orientation alone (Settings -> Picture) is handled outside the osd_form block
         self.assertGreater(block.index('if [ -n "${F_imageflip+x}" ]'), block.index('setconf -k y'))
 
@@ -1908,7 +1908,7 @@ class SettingsByUse(unittest.TestCase):
         self.assertNotIn('_it_masks', block)
         self.assertIn('_it_want="$(isp_tune_enabled)"', block)
         self.assertIn('if [ -n "${F_isp_enable+x}" ] || [ -n "${F_isp_brightness+x}" ]; then', block)
-        html = (ROOT / 'www/settings.html').read_text()
+        html = (ROOT / 'www/settings.html').read_text(encoding="utf-8")
         mask_form = html[html.index('id="formMasks"'):html.index('id="formISP"')]
         self.assertIn('name="isp_mask_form"', mask_form)
         for field in ('isp_enable', 'isp_brightness', 'isp_contrast'):
@@ -1923,10 +1923,10 @@ class SettingsByUse(unittest.TestCase):
         for key in ('REC_LOCAL', 'REC_WHEN', 'REC_STREAM', 'REC_SEGMENT_SEC', 'REC_RESERVE_MB'):
             self.assertIn('rewrite_config /mnt/config/boot.conf %s ' % key, block)
         self.assertNotIn('schedule_service_restart', block)        # tc100_rtsp reads them while it runs
-        html = (ROOT / 'www/settings.html').read_text()
+        html = (ROOT / 'www/settings.html').read_text(encoding="utf-8")
         for name in ('rec_local', 'rec_when', 'rec_stream', 'rec_segment_min', 'rec_reserve_mb'):
             self.assertIn('name="%s"' % name, html)
-        self.assertIn('initServiceToggles: initServiceToggles,', (ROOT / 'www/scripts/index.bundle.min.js').read_text())
+        self.assertIn('initServiceToggles: initServiceToggles,', (ROOT / 'www/scripts/index.bundle.min.js').read_text(encoding="utf-8"))
 
 
 
@@ -1935,7 +1935,7 @@ class SettingsLayout(unittest.TestCase):
     Network, System, Update & backup; Tools = Diagnostics / Logs / Services / Config editor."""
 
     def test_tabs_by_use_and_unique_ids(self):
-        html = (ROOT / 'www/settings.html').read_text()
+        html = (ROOT / 'www/settings.html').read_text(encoding="utf-8")
         tabs = re.findall(r'data-tab="([^"]+)"', html)
         # sidebar order: Camera (Image, Overlay, Day/night, Video), Automation (Detect, Record, Notify), Tools (Integrations, System, Network, Memory, Backup)
         self.assertEqual(tabs, ['tab-image', 'tab-overlay', 'tab-daynight', 'tab-video', 'tab-detect', 'tab-record',
@@ -1979,17 +1979,17 @@ class SettingsLayout(unittest.TestCase):
         self.assertIn('data-src="backup.html"', html)
 
     def test_tools_menu_and_network_parts(self):
-        index = (ROOT / 'www/index.html').read_text()
+        index = (ROOT / 'www/index.html').read_text(encoding="utf-8")
         for gone in ('cgi-bin/sysusageinfo.cgi', 'cgi-bin/devinfo.cgi', 'data-target="cgi-bin/network.cgi"',
                      'cgi-bin/disk.cgi', 'data-target="backup.html"'):
             self.assertNotIn(gone, index)
         self.assertIn('data-target="diagnostics.html"', index)
-        diag = (ROOT / 'www/diagnostics.html').read_text()
+        diag = (ROOT / 'www/diagnostics.html').read_text(encoding="utf-8")
         for src in ('sysusageinfo.cgi', 'devinfo.cgi', 'disk.cgi', 'network.cgi?part=diag'):
             self.assertIn(src, diag)
-        net = (ROOT / 'www/cgi-bin/network.cgi').read_text()
+        net = (ROOT / 'www/cgi-bin/network.cgi').read_text(encoding="utf-8")
         self.assertLess(net.index('if [ "$NET_PART" = settings ]'), net.index('connections_text="$(capture_limited_output'))  # settings part skips the probes
-        js = (ROOT / 'www/scripts/index.bundle.min.js').read_text()
+        js = (ROOT / 'www/scripts/index.bundle.min.js').read_text(encoding="utf-8")
         self.assertIn('loadInto: loadInto,', js)
         self.assertNotIn('loadSubPage(', js)
 
@@ -2007,7 +2007,7 @@ class FrigateLiveAndSyslog(unittest.TestCase):
         self.assertIn('\\"frigate_live\\":\\"$frigate_live\\"', state)
         action = action_cgi_text()
         self.assertIn('/mnt/config/frigate_live.conf', action)
-        self.assertIn('id="live_frigate"', (ROOT / 'www/index.html').read_text())
+        self.assertIn('id="live_frigate"', (ROOT / 'www/index.html').read_text(encoding="utf-8"))
 
 
 class WebUiCss(unittest.TestCase):
@@ -2023,22 +2023,22 @@ class ServicesAndStatus(unittest.TestCase):
         # The Services page polls scripts.cgi?cmd=allstates with no script; the
         # handler used to sit inside the per-script branch, so it got the HTML
         # listing and every row stayed on "Loading...".
-        s = (ROOT / 'www/cgi-bin/scripts.cgi').read_text()
+        s = (ROOT / 'www/cgi-bin/scripts.cgi').read_text(encoding="utf-8")
         self.assertLess(s.index('if [ "$F_cmd" = "allstates" ]'), s.index('if [ -n "$F_script" ]'))
         self.assertEqual(s.count('  emit_allstates_response\n'), 1)   # a single call site
-        js = (ROOT / 'www/scripts/scripts.bundle.min.js').read_text()
+        js = (ROOT / 'www/scripts/scripts.bundle.min.js').read_text(encoding="utf-8")
         self.assertIn("fetch('cgi-bin/scripts.cgi?cmd=allstates'", js)
 
     def test_service_status_conventions(self):
         # status: output + rc 0 = running, no output + rc 0 or rc 1 = stopped.
-        cgi = (ROOT / 'www/cgi-bin/scripts.cgi').read_text()
+        cgi = (ROOT / 'www/cgi-bin/scripts.cgi').read_text(encoding="utf-8")
         self.assertEqual(cgi.count('elif [ "$status_rc" -eq 1 ]; then'), 2)
         for name in ('telegram-bot',):
-            s = (ROOT / 'controlscripts' / name).read_text()
+            s = (ROOT / 'controlscripts' / name).read_text(encoding="utf-8")
             self.assertIn('[ "$1" = "status" ] || echo "You have to configure', s)
         r = run('PIDFILE=/nonexistent\n' + function('controlscripts/syslog-forward', 'status') + '\nstatus')
         self.assertEqual((r.returncode, r.stdout), (1, b''))
-        ws = (ROOT / 'controlscripts/web-server').read_text()
+        ws = (ROOT / 'controlscripts/web-server').read_text(encoding="utf-8")
         self.assertIn('pidof httpfront', ws)
 
     def test_dashboard_gateway_is_the_live_default_route(self):
@@ -2052,7 +2052,7 @@ class ServicesAndStatus(unittest.TestCase):
                 f.write_text(hdr + body)
                 r = run(fn + '\nROUTE_PROC_FILE=%s; get_live_gateway' % shlex.quote(str(f)))
                 self.assertEqual(r.stdout.decode().strip(), want)
-        self.assertNotIn('get_cfg DEFAULT_GATEWAY', (ROOT / 'www/cgi-bin/state.cgi').read_text())
+        self.assertNotIn('get_cfg DEFAULT_GATEWAY', (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8"))
 
     def test_config_disabled_services_report_disabled(self):
         # memory-guard starts at boot but stays off until enabled in boot.conf:
@@ -2063,29 +2063,29 @@ class ServicesAndStatus(unittest.TestCase):
                 code = ('PIDFILE=/nonexistent\nis_truthy() { [ "$1" = 1 ]; }\n'
                         'load_config() { %s=%s; }\n' % (var, enable)) + fn + '\nstatus'
                 self.assertEqual(run(code).returncode, want, (name, enable))
-        cgi = (ROOT / 'www/cgi-bin/scripts.cgi').read_text()
+        cgi = (ROOT / 'www/cgi-bin/scripts.cgi').read_text(encoding="utf-8")
         self.assertEqual(cgi.count('state="disabled"'), 3)   # probe (x2) + fast path
-        js = (ROOT / 'www/scripts/scripts.bundle.min.js').read_text()
+        js = (ROOT / 'www/scripts/scripts.bundle.min.js').read_text(encoding="utf-8")
         self.assertIn("case 'disabled':", js)
         self.assertIn('state === "disabled") return false;', js)
 
     def test_page_audit_regressions(self):
-        logs = (ROOT / 'www/logs.html').read_text()
+        logs = (ROOT / 'www/logs.html').read_text(encoding="utf-8")
         self.assertIn('headers["X-CSRF-Token"] = token', logs)          # showlog POST was 403
-        idx = (ROOT / 'www/scripts/index.bundle.min.js').read_text()
+        idx = (ROOT / 'www/scripts/index.bundle.min.js').read_text(encoding="utf-8")
         self.assertIn("cmd=list_presets&format=json", idx)               # empty text -> JSON error
         self.assertIn("cmd=load_preset&format=json", idx)
         self.assertIn('xhr.open("GET", "cgi-bin/state.cgi?cmd=hostname', idx)  # logout did nothing
-        svc = (ROOT / 'www/scripts/scripts.bundle.min.js').read_text()
+        svc = (ROOT / 'www/scripts/scripts.bundle.min.js').read_text(encoding="utf-8")
         self.assertIn("cmd=source&script=", svc)                          # View opens a dialog
         self.assertNotIn("window.open(href, '_blank'", svc)
-        cgi = (ROOT / 'www/cgi-bin/scripts.cgi').read_text()
+        cgi = (ROOT / 'www/cgi-bin/scripts.cgi').read_text(encoding="utf-8")
         self.assertIn('      source)\n', cgi)
         self.assertIn("-e 's/</\\&lt;/g'", cgi)                           # view page escapes markup
-        health = (ROOT / 'www/cgi-bin/health.cgi').read_text()
+        health = (ROOT / 'www/cgi-bin/health.cgi').read_text(encoding="utf-8")
         self.assertIn('[ -x "/mnt/controlscripts/$_as_name" ] || continue', health)
         # Gateway parsing of the /proc/net/route fallback format.
-        net = (ROOT / 'www/cgi-bin/network.cgi').read_text()
+        net = (ROOT / 'www/cgi-bin/network.cgi').read_text(encoding="utf-8")
         awk = re.search(r"default_gateway=\"\$\(printf '%s\\n' \"\$routes_text\" \| awk '(.*?)'\)\"", net).group(1)
         for text, want in (('Iface Destination Gateway\nwlan0 0.0.0.0 192.168.1.1 0003\n', '192.168.1.1'),
                            ('Destination Gateway Genmask\n0.0.0.0 192.168.1.1 0.0.0.0 UG\n', '192.168.1.1'),
@@ -2094,12 +2094,12 @@ class ServicesAndStatus(unittest.TestCase):
             self.assertEqual(r.stdout.decode().strip(), want, text)
         # timeout shim resolves bare command names (busybox applet could not).
         for p in ('www/cgi-bin/func.cgi', 'scripts/common_functions.sh'):
-            self.assertIn('_to_cmd="$(command -v "$1" 2>/dev/null)"', (ROOT / p).read_text())
+            self.assertIn('_to_cmd="$(command -v "$1" 2>/dev/null)"', (ROOT / p).read_text(encoding="utf-8"))
 
     def test_allstates_fast_path(self):
         # Fast-path services must have a pidfile-only status(); the fast path
         # must agree with it (running iff the pidfile PID is alive).
-        cgi = (ROOT / 'www/cgi-bin/scripts.cgi').read_text()
+        cgi = (ROOT / 'www/cgi-bin/scripts.cgi').read_text(encoding="utf-8")
         fast = re.search(r'FAST_PIDFILE_SERVICES=" ([^"]+) "', cgi).group(1).split()
         for name in fast:
             body = function('controlscripts/' + name, 'status')
@@ -2120,7 +2120,7 @@ class ServicesAndStatus(unittest.TestCase):
             self.assertEqual(r.stdout.decode().strip(), 'rc=1')
 
     def test_allstates_payload_and_caps_cache(self):
-        cgi = (ROOT / 'www/cgi-bin/scripts.cgi').read_text()
+        cgi = (ROOT / 'www/cgi-bin/scripts.cgi').read_text(encoding="utf-8")
         names = ['is_valid_script_name', '_svc_read_uptime_s', '_svc_pid_uptime', 'parse_script_capabilities',
                  'read_first', 'kv_value', 'fast_toggle_state', 'boot_conf_flag', 'fast_pidfile_state',
                  'ensure_caps_cache', 'generate_allstates_payload']
@@ -2134,13 +2134,13 @@ class ServicesAndStatus(unittest.TestCase):
             data = json.loads(r.stdout)
             self.assertEqual(len(data['services']), len(list((ROOT / 'controlscripts').iterdir())))
             self.assertNotIn(b'PROBED', r.stderr)          # every script is on a fast path
-            caps = (Path(d) / 'caps').read_text()
+            caps = (Path(d) / 'caps').read_text(encoding="utf-8")
             self.assertIn('rtsp-h26x 1 1 1 /var/run/v4l2rtspserver.pid', caps)
             r2 = run(env + code + '\nparse_script_capabilities() { echo REPARSED >&2; }\ngenerate_allstates_payload')
             self.assertEqual(json.loads(r2.stdout), data)
             self.assertNotIn(b'REPARSED', r2.stderr)      # cache reused
         # The fast toggle paths read the same files as common_functions.sh.
-        cf = (ROOT / 'scripts/common_functions.sh').read_text()
+        cf = (ROOT / 'scripts/common_functions.sh').read_text(encoding="utf-8")
         for f in ('/sys/user-gpio/ir-led', '/var/run/ircut', '/var/run/vday', '/sys/class/leds/$2/brightness',
                   '/mnt/bin/setconf -g p'):
             self.assertIn(f, cf)
@@ -2170,7 +2170,7 @@ class ActionCommandFiles(unittest.TestCase):
     ARM = re.compile(r'^ {4,5}([^ #()\n][^()\n]*)\)[ \t]*$', re.M)
 
     def routes(self):
-        cgi = (ROOT / 'www/cgi-bin/action.cgi').read_text()
+        cgi = (ROOT / 'www/cgi-bin/action.cgi').read_text(encoding="utf-8")
         block = cgi[cgi.index('Each command lives in scripts/action.d'):]
         block = block[:block.index('  fi\n')]
         out = {}
@@ -2184,7 +2184,7 @@ class ActionCommandFiles(unittest.TestCase):
         routes = self.routes()
         found = {}
         for f in sorted((ROOT / 'scripts/action.d').glob('*.sh')):
-            for pats in self.ARM.findall(f.read_text()):
+            for pats in self.ARM.findall(f.read_text(encoding="utf-8")):
                 for p in pats.split('|'):
                     self.assertNotIn(p, found, p)
                     found[p] = f.stem
@@ -2192,7 +2192,7 @@ class ActionCommandFiles(unittest.TestCase):
         self.assertGreater(len(routes), 80)
 
     def test_no_command_left_in_action_cgi(self):
-        cgi = (ROOT / 'www/cgi-bin/action.cgi').read_text()
+        cgi = (ROOT / 'www/cgi-bin/action.cgi').read_text(encoding="utf-8")
         main = cgi[cgi.index('if [ -n "$F_cmd" ]; then'):]
         # only the routing patterns are left: each one is followed by its group
         # the GET response cache keys (`GET:md_zones_info:0|...)`) are case arms too, but never routes: a command
@@ -2218,7 +2218,7 @@ class ActionCommandFiles(unittest.TestCase):
             (mnt / 'config').mkdir()
             (mnt / 'config/pttvolume.conf').write_text('55\n')
             cgi = mnt / 'www/cgi-bin/action.cgi'
-            cgi.write_text(cgi.read_text().replace('/mnt/', str(mnt) + '/'))
+            cgi.write_text(cgi.read_text(encoding="utf-8").replace('/mnt/', str(mnt) + '/'))
             def get(q):
                 env = dict(os.environ, REQUEST_METHOD='GET', QUERY_STRING=q, REMOTE_ADDR='127.0.0.%d' % (len(q) % 200 + 2))
                 return subprocess.run(['busybox', 'sh', str(cgi)], cwd=d, env=env, capture_output=True,
@@ -2317,7 +2317,7 @@ class NetworkAccessFilter(unittest.TestCase):
             out, preload, _ = run('203.0.113.0/24')                         # outside: refused, loopback still in
             self.assertEqual(out, 'accepted 127.0.0.1')
             self.assertEqual(preload, '0')                                  # not passed on to children
-            self.assertIn('refused=1 last=' + me, (Path(d) / 'st').read_text())
+            self.assertIn('refused=1 last=' + me, (Path(d) / 'st').read_text(encoding="utf-8"))
             self.assertEqual(run('', 'PORT')[2], '127.0.0.1')               # local-only port
             self.assertEqual(run('', '1')[2], '0.0.0.0')
 
@@ -2371,20 +2371,20 @@ class SdWear(unittest.TestCase):
                             noise % 3)
             self.tracker(d, 'flush')
             imp = Path(d) / 'sd' / 'important.log'
-            self.assertEqual(imp.read_text().count('\n'), 1)
-            self.assertIn('FAT-fs', imp.read_text())
+            self.assertEqual(imp.read_text(encoding="utf-8").count('\n'), 1)
+            self.assertIn('FAT-fs', imp.read_text(encoding="utf-8"))
             before = imp.stat().st_mtime_ns
             self.tracker(d, 'flush')                      # nothing new: no write
             self.assertEqual(imp.stat().st_mtime_ns, before)
             with msgs.open('a') as f:
                 f.write('Oct 13 18:05:00 anyka user.err tc100-event: rtsp: GOP stall\n')
             self.tracker(d, 'flush')
-            self.assertEqual(imp.read_text().count('\n'), 2)
-            self.assertNotIn('usbhc', imp.read_text())
+            self.assertEqual(imp.read_text(encoding="utf-8").count('\n'), 2)
+            self.assertNotIn('usbhc', imp.read_text(encoding="utf-8"))
             # Marker rotated out of the RAM log (or a new boot): all matches are new.
             msgs.write_text('Oct 13 19:00:00 anyka kern.err kernel: Out of memory: Killed process 808\n')
             self.tracker(d, 'flush')
-            self.assertEqual(imp.read_text().count('\n'), 3)
+            self.assertEqual(imp.read_text(encoding="utf-8").count('\n'), 3)
 
     def test_heartbeat_is_rewritten_in_place_and_read_back(self):
         with tempfile.TemporaryDirectory() as d:
@@ -2397,7 +2397,7 @@ class SdWear(unittest.TestCase):
             env = dict(os.environ, REBOOT_TRACKER_DIR=str(Path(d) / 'sd'),
                        REBOOT_TRACKER_LAST=str(Path(d) / 'last'))
             subprocess.run(['/bin/sh', str(ROOT / 'scripts/reboot-tracker.sh'), 'boot'], env=env, timeout=8)
-            line = (Path(d) / 'last').read_text()
+            line = (Path(d) / 'last').read_text(encoding="utf-8")
             self.assertRegex(line, r'MemAvailable [0-9]+ kB\n$')       # padding trimmed
 
     def test_boot_line_names_a_failing_sd_card(self):
@@ -2407,7 +2407,7 @@ class SdWear(unittest.TestCase):
                        REBOOT_TRACKER_LAST=str(Path(d) / 'last'))
             subprocess.run(['/bin/sh', str(ROOT / 'scripts/reboot-tracker.sh'), 'heartbeat'], env=env, timeout=8)
             subprocess.run(['/bin/sh', str(ROOT / 'scripts/reboot-tracker.sh'), 'boot'], env=env, timeout=8)
-            self.assertIn('SD card errors (42 kernel errors): likely cause', (Path(d) / 'last').read_text())
+            self.assertIn('SD card errors (42 kernel errors): likely cause', (Path(d) / 'last').read_text(encoding="utf-8"))
 
 
     def test_stability_samples_are_batched(self):
@@ -2419,8 +2419,8 @@ class SdWear(unittest.TestCase):
                     '\nfor i in 1 2 3; do echo "$i,0,0,0,0" >> "$STABILITY_PENDING"; done\n'
                     'stability_flush')
             self.assertEqual(run(code).returncode, 0)
-            self.assertEqual(sd.read_text().count('\n'), 4)        # header + 3
-            self.assertEqual(ram.read_text(), '')
+            self.assertEqual(sd.read_text(encoding="utf-8").count('\n'), 4)        # header + 3
+            self.assertEqual(ram.read_text(encoding="utf-8"), '')
 
 
 class MqttFastPath(unittest.TestCase):
@@ -2454,7 +2454,7 @@ class MqttFastPath(unittest.TestCase):
             tl = int.from_bytes(body[:2], 'big')
             self.assertEqual(body[2:2 + tl], b'tc100/cam/event')
             self.assertEqual(body[2 + tl:], b'{"type":"sound","level_db":-27}')
-            self.assertEqual((Path(d) / 'stream.bin.connack').read_text(), '3\n')
+            self.assertEqual((Path(d) / 'stream.bin.connack').read_text(encoding="utf-8"), '3\n')
 
     def test_falls_back_without_a_live_accepted_session(self):
         with tempfile.TemporaryDirectory() as d:
