@@ -2,9 +2,9 @@
 
 Moved out of the README in 2.0.0. History of every fix: [CHANGELOG.md](../CHANGELOG.md).
 
-## 3.4 (Linux 6.6.163 LTS — `DEV`)
+## 3.4 (Linux 6.6.163 LTS)
 
-State as of 2026-12-06 (`3.4.0-dev1` on `DEV`, `3.3.0` on `main`; both reference cameras IPCAM1 `.24` and IPCAM2 `.11`
+State as of 2026-12-06 (release `3.4.0`; both reference cameras IPCAM1 `.24` and IPCAM2 `.11`
 flashed and soaked 14+ hours with 0 frame drops, 0 dmesg errors, ~16–17 MB RAM free, `stack.sqfs` ≈ 1.46 MiB on F6):
 details and results are in [linux-port/test-queue.md](linux-port/test-queue.md):
 - **Qualification status:** core areas are validated on both devices (Linux `6.6.163` LTS until Dec 2027, Buildroot `2025.02.20` + slimmed Mbed TLS `3.6.7` LTS until Mar 2027 — see [LTS maintenance & 2027 `v3.5.0` roadmap](linux-port/lts-maintenance.md), native HTTPS `tc100-httpsd` on by default with leaf cert and DNS rebinding `Host` guard, `PRIVDROP=1`, Ed25519 signature enforcement `UPDATE_REQUIRE_SIG=1` default, I2C bus fixed at 117 kHz via patch `0031`, fast ISP teardown via patch `0032`, zero oops/drops/3D-NR overflows across overnight soaks). The planned seven-day soak was cancelled by the owner on 2026-11-09, so it has no pass result.
