@@ -7,7 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Added / Changed (3.4.0-dev on `DEV`)
+## [3.4.0] - 2026-12-06
+
+### Added / Changed
 - **Kernel patches `0031`–`0032` (validated on `.11` and `.24`):**
   - `0031` (`AU-01`): fixes the AK39 I2C SDA delay bitmask (`|=` -> `&=`), restoring the hardware bus clock from ~7.3 kHz
     to **117 kHz (16× faster)** (`0x20150000 = 0x000083F0`, `0644` switch `i2c_ak39.legacy_sda_mask=1`).
