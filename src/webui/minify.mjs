@@ -62,9 +62,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let before = 0, after = 0, n = 0;
   for (const f of walk(dir)) {
     const ext = path.extname(f);
-    if (ext !== '.js' && ext !== '.html') continue;
+    if (ext !== '.js' && ext !== '.html' && ext !== '.css') continue;
     const src = fs.readFileSync(f, 'utf8');
-    const out = ext === '.js' ? minifyJs(src) + '\n' : minifyHtml(src);
+    const out = ext === '.js' ? minifyJs(src) + '\n' : ext === '.css' ? minifyCss(src) + '\n' : minifyHtml(src);
     if (out.length < src.length) { fs.writeFileSync(f, out); n++; }
     before += Buffer.byteLength(src); after += Buffer.byteLength(out.length < src.length ? out : src);
   }
