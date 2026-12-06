@@ -356,13 +356,29 @@
           var queue = [];
           var pumping = false;
 
+          function trimBuffer() {
+            if (!sb || sb.updating || !sb.buffered || sb.buffered.length === 0) return false;
+            var start = sb.buffered.start(0);
+            var end = sb.buffered.end(sb.buffered.length - 1);
+            if (videoEl && !videoEl.paused && end - videoEl.currentTime > 2.5) {
+              try { videoEl.currentTime = end - 0.3; } catch(e) {}
+            }
+            if (end - start > 10) {
+              try { sb.remove(start, end - 4); return true; } catch(e) {}
+            }
+            return false;
+          }
           function pump() {
-            if (pumping || !sb || sb.updating || queue.length === 0) return;
+            if (pumping || !sb || sb.updating) return;
+            if (trimBuffer()) { pumping = true; return; }
+            if (queue.length === 0) return;
             pumping = true;
             try {
               sb.appendBuffer(queue.shift());
             } catch(e) {
-              console.warn("SB append error", e);
+              pumping = false;
+              if (e && e.name === "QuotaExceededError") { queue.length = 0; trimBuffer(); }
+              else console.warn("SB append error", e);
             }
           }
           sb.addEventListener("updateend", function() {

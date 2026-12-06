@@ -36,7 +36,7 @@ class WifiTryTests(unittest.TestCase):
         pid_file = self.state / 'pid'
         if pid_file.exists():
             try:
-                os.kill(int(pid_file.read_text().strip()), 15)
+                os.kill(int(pid_file.read_text(encoding="utf-8").strip()), 15)
             except (OSError, ValueError):
                 pass
         for p in self.procs:
@@ -77,7 +77,7 @@ class WifiTryTests(unittest.TestCase):
         if not pid_file.exists():
             return
         try:
-            pid = int(pid_file.read_text().strip())
+            pid = int(pid_file.read_text(encoding="utf-8").strip())
         except ValueError:
             return
         deadline = time.monotonic() + timeout
@@ -110,13 +110,13 @@ class WifiTryTests(unittest.TestCase):
         for args in bad_calls:
             r = self._run(args, env)
             self.assertEqual(r.returncode, 2, (args, r.stdout, r.stderr))
-        self.assertEqual((self.sys / 'ampdu_rx').read_text().strip(), 'Y')
-        self.assertEqual((self.sys / 'tx_atten').read_text().strip(), '0')
-        self.assertEqual((self.sys / 'ampdu_tx').read_text().strip(), 'Y')
+        self.assertEqual((self.sys / 'ampdu_rx').read_text(encoding="utf-8").strip(), 'Y')
+        self.assertEqual((self.sys / 'tx_atten').read_text(encoding="utf-8").strip(), '0')
+        self.assertEqual((self.sys / 'ampdu_tx').read_text(encoding="utf-8").strip(), 'Y')
         self.assertFalse(self.wpa_log.exists())
 
     def _reassocs(self):
-        return self.wpa_log.read_text().splitlines() if self.wpa_log.exists() else []
+        return self.wpa_log.read_text(encoding="utf-8").splitlines() if self.wpa_log.exists() else []
 
     def test_ampdu_tx_reassociates_on_apply_and_on_expiry_revert(self):
         ping = self._make_ping('exit 0')
@@ -125,7 +125,7 @@ class WifiTryTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('applied ampdu_tx=0 (prev=Y', r.stdout)
         self._wait_watcher_exit()
-        self.assertEqual((self.sys / 'ampdu_tx').read_text().strip(), 'Y')
+        self.assertEqual((self.sys / 'ampdu_tx').read_text(encoding="utf-8").strip(), 'Y')
         self.assertEqual(self._reassocs(), ['-i wlan0 reassociate'] * 2)
 
     def test_ampdu_tx_reverts_after_three_ping_misses(self):
@@ -140,7 +140,7 @@ exit 1
         r = self._run(['ampdu_tx=0', '600'], self._env(ping))
         self.assertEqual(r.returncode, 0, r.stderr)
         self._wait_watcher_exit()
-        self.assertEqual((self.sys / 'ampdu_tx').read_text().strip(), 'Y')
+        self.assertEqual((self.sys / 'ampdu_tx').read_text(encoding="utf-8").strip(), 'Y')
         self.assertEqual(len(self._reassocs()), 2)
 
     def test_ampdu_tx_confirm_and_manual_revert(self):
@@ -148,18 +148,18 @@ exit 1
         env = self._env(ping, extra={'WT_POLL_S': '1', 'WT_STEP_S': '5', 'WT_SLEEP': 'sleep'})
         r = self._run(['ampdu_tx=0', '20'], env)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((self.sys / 'ampdu_tx').read_text().strip(), '0')
+        self.assertEqual((self.sys / 'ampdu_tx').read_text(encoding="utf-8").strip(), '0')
         self.assertIn('pending ampdu_tx=0 prev=Y', self._run(['status'], env).stdout)
         self.assertEqual(self._run(['confirm'], env).returncode, 0)
         self._wait_watcher_exit()
-        self.assertEqual((self.sys / 'ampdu_tx').read_text().strip(), '0')
+        self.assertEqual((self.sys / 'ampdu_tx').read_text(encoding="utf-8").strip(), '0')
         self.assertEqual(len(self._reassocs()), 1)      # kept: no second reassociation
 
         r = self._run(['ampdu_tx=1', '20'], env)
         self.assertEqual(r.returncode, 0, r.stderr)
         rv = self._run(['revert'], env)
         self.assertEqual(rv.returncode, 0, rv.stderr)
-        self.assertEqual((self.sys / 'ampdu_tx').read_text().strip(), '0')
+        self.assertEqual((self.sys / 'ampdu_tx').read_text(encoding="utf-8").strip(), '0')
         self.assertEqual(len(self._reassocs()), 3)
 
     def test_other_parameters_do_not_reassociate(self):
@@ -175,7 +175,7 @@ exit 1
         r = self._run(['ampdu_tx=0', '15'], env)
         self.assertEqual(r.returncode, 0, r.stderr)
         self._wait_watcher_exit()
-        self.assertEqual((self.sys / 'ampdu_tx').read_text().strip(), 'Y')
+        self.assertEqual((self.sys / 'ampdu_tx').read_text(encoding="utf-8").strip(), 'Y')
 
     def test_refuses_when_rescue_ap_active(self):
         sleeper = subprocess.Popen(['sleep', '30'])
@@ -185,14 +185,14 @@ exit 1
         r = self._run(['ampdu_rx=0'], self._env(ping))
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('rescue AP', r.stderr)
-        self.assertEqual((self.sys / 'ampdu_rx').read_text().strip(), 'Y')
+        self.assertEqual((self.sys / 'ampdu_rx').read_text(encoding="utf-8").strip(), 'Y')
 
     def test_refuses_when_router_unreachable_before_change(self):
         ping = self._make_ping('exit 1')
         r = self._run(['tx_atten=6'], self._env(ping))
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('unreachable', r.stderr)
-        self.assertEqual((self.sys / 'tx_atten').read_text().strip(), '0')
+        self.assertEqual((self.sys / 'tx_atten').read_text(encoding="utf-8").strip(), '0')
 
     def test_pre_check_survives_one_lost_ping(self):
         # the .11 has 2-5 s Wi-Fi stalls: one lost ping before the change must not refuse the trial (2026-11-14)
@@ -206,7 +206,7 @@ exit 0
 ''')
         r = self._run(['tx_atten=6', '30'], self._env(ping))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((self.sys / 'tx_atten').read_text().strip(), '6')
+        self.assertEqual((self.sys / 'tx_atten').read_text(encoding="utf-8").strip(), '6')
         self._run(['revert'], self._env(ping))
         self._wait_watcher_exit()
 
@@ -223,8 +223,8 @@ exit 1
         r = self._run(['ampdu_rx=0', '60'], env)
         self.assertEqual(r.returncode, 0, r.stderr)
         self._wait_watcher_exit()
-        self.assertEqual((self.sys / 'ampdu_rx').read_text().strip(), 'Y')
-        self.assertEqual(int(self.ping_count.read_text().strip()), 4)
+        self.assertEqual((self.sys / 'ampdu_rx').read_text(encoding="utf-8").strip(), 'Y')
+        self.assertEqual(int(self.ping_count.read_text(encoding="utf-8").strip()), 4)
 
     def test_reverts_on_window_expiry_without_confirm(self):
         ping = self._make_ping('exit 0')
@@ -232,14 +232,14 @@ exit 1
         r = self._run(['tx_atten=10', '15'], env)
         self.assertEqual(r.returncode, 0, r.stderr)
         self._wait_watcher_exit()
-        self.assertEqual((self.sys / 'tx_atten').read_text().strip(), '0')
+        self.assertEqual((self.sys / 'tx_atten').read_text(encoding="utf-8").strip(), '0')
 
     def test_confirm_keeps_change_and_cleans_state(self):
         ping = self._make_ping('exit 0')
         env = self._env(ping, extra={'WT_POLL_S': '1', 'WT_STEP_S': '5', 'WT_SLEEP': 'sleep'})
         r = self._run(['ampdu_rx=0', '20'], env)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((self.sys / 'ampdu_rx').read_text().strip(), '0')
+        self.assertEqual((self.sys / 'ampdu_rx').read_text(encoding="utf-8").strip(), '0')
 
         st = self._run(['status'], env)
         self.assertIn('pending ampdu_rx=0 prev=Y', st.stdout)
@@ -247,7 +247,7 @@ exit 1
         cf = self._run(['confirm'], env)
         self.assertEqual(cf.returncode, 0, cf.stderr)
         self._wait_watcher_exit()
-        self.assertEqual((self.sys / 'ampdu_rx').read_text().strip(), '0')
+        self.assertEqual((self.sys / 'ampdu_rx').read_text(encoding="utf-8").strip(), '0')
         self.assertFalse((self.state / 'confirm').exists())
 
     def test_manual_revert_and_concurrent_refusal(self):
@@ -269,7 +269,7 @@ exit 1
 
         rv = self._run(['revert'], env)
         self.assertEqual(rv.returncode, 0, rv.stderr)
-        self.assertEqual((self.sys / 'tx_atten').read_text().strip(), '0')
+        self.assertEqual((self.sys / 'tx_atten').read_text(encoding="utf-8").strip(), '0')
         self.assertIn('inactive', self._run(['status'], env).stdout)
 
 
@@ -284,8 +284,8 @@ class WifiAmpduTxBootSwitch(unittest.TestCase):
 
     def test_default_off_and_autorun_applies_the_difference(self):
         root = Path(__file__).resolve().parents[1]
-        dist = (root / 'config/boot.conf.dist').read_text()
-        auto = (root / 'v3/autorun-linux66.sh').read_text()
+        dist = (root / 'config/boot.conf.dist').read_text(encoding="utf-8")
+        auto = (root / 'v3/autorun-linux66.sh').read_text(encoding="utf-8")
         self.assertIn('\nWIFI_AMPDU_TX=0\n', dist)
         i = auto.index('_ap=/sys/module/rtl8xxxu/parameters\n')
         blk = auto[i:auto.index('\nfi\n', i)]

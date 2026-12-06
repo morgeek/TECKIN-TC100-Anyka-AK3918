@@ -135,10 +135,10 @@ def fixture(base, name, root_files=None):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(body)
     lib = base / 'mnt/www/cgi-bin/statelib.cgi'     # the path rewrite of test_statusline also hit "/mnt/sd vfat" of a case
-    lib.write_text(lib.read_text().replace('%s/mnt/sd vfat' % base, '/mnt/sd vfat').replace('%s/mnt/sd exfat' % base, '/mnt/sd exfat'))
+    lib.write_text(lib.read_text(encoding="utf-8").replace('%s/mnt/sd vfat' % base, '/mnt/sd vfat').replace('%s/mnt/sd exfat' % base, '/mnt/sd exfat'))
     cp = base / 'tmp/cfg-persist.status'
-    if cp.exists() and chr(92) in cp.read_text():   # a backslash is the one thing the native code leaves to the CGI
-        cp.write_text(cp.read_text().replace(chr(92) + ' ', ''))
+    if cp.exists() and chr(92) in cp.read_text(encoding="utf-8"):   # a backslash is the one thing the native code leaves to the CGI
+        cp.write_text(cp.read_text(encoding="utf-8").replace(chr(92) + ' ', ''))
     (base / 'mnt/sd').mkdir(parents=True, exist_ok=True)
     (base / 'bin/df').write_text(DF_STUB % {'base': base, 'bb': BUSYBOX or 'df'})
     return base
@@ -154,7 +154,7 @@ def tree(base):
     """the cache files the two paths share"""
     out = {}
     for f in sorted(Path(base, 'tmp').glob('state_*')):
-        out[f.name] = f.read_text()
+        out[f.name] = f.read_text(encoding="utf-8")
     return out
 
 
@@ -425,7 +425,7 @@ class Native(unittest.TestCase):
             fb = fixture(b, 'full')
             self.start(fb, TC100_WEB_LOCKOUT='1')
             self.assertIn(b'200 OK', self.native_json()[:20])
-            self.assertEqual(len(Path(self.lock, 'ok').read_text()), 32)    # the right login is remembered
+            self.assertEqual(len(Path(self.lock, 'ok').read_text(encoding="utf-8")), 32)    # the right login is remembered
             get(self.port, cred=b'root:wrong')
             time.sleep(0.3)
             self.assertEqual(Path(self.lock, 'fail').stat().st_size, 4)    # one failure noted for 127.0.0.1

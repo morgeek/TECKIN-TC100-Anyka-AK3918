@@ -102,7 +102,7 @@ class CgiHardening(unittest.TestCase):
         self.assertIn("PASSED", self.gate(None, "reboot").stdout)    # not a web request: scripts, tests
 
     def test_every_get_read_of_the_pages_is_allowed(self):
-        reads = re.search(r'ACTION_GET_READS="([a-z_ ]+)"', (ROOT / "www/cgi-bin/action.cgi").read_text()).group(1).split()
+        reads = re.search(r'ACTION_GET_READS="([a-z_ ]+)"', (ROOT / "www/cgi-bin/action.cgi").read_text(encoding="utf-8")).group(1).split()
         used = set()
         for p in list((ROOT / "www").glob("*.html")) + list((ROOT / "src/webui").rglob("*.js")):
             for m in re.finditer(r"(?<![A-Za-z])fetch\(\s*['\"]cgi-bin/action\.cgi\?cmd=([a-z_0-9]+)", p.read_text(encoding="utf-8")):
@@ -118,10 +118,10 @@ class CgiHardening(unittest.TestCase):
             self.assertEqual(r.stdout.strip(), want, v)
 
     def test_import_cannot_write_shell_code_into_a_sourced_file(self):
-        exch = (ROOT / "www/cgi-bin/config_exchange.cgi").read_text()
-        tx = (ROOT / "scripts/config-transaction.sh").read_text()
+        exch = (ROOT / "www/cgi-bin/config_exchange.cgi").read_text(encoding="utf-8")
+        tx = (ROOT / "scripts/config-transaction.sh").read_text(encoding="utf-8")
         # notify.conf is sourced by notify.sh: a value between double quotes must not hold $ ` " \
-        self.assertIn('. "$NOTIFY_CONF"', (ROOT / "scripts/notify.sh").read_text())
+        self.assertIn('. "$NOTIFY_CONF"', (ROOT / "scripts/notify.sh").read_text(encoding="utf-8"))
         for key, typ in re.findall(r'row\("notify\.conf";"flatd";"root";"([A-Z_]+)";"([a-z_]+)"', exch):
             self.assertNotIn(typ, ("credential", "credential_optional", "safe_text", "safe_text_optional"), key)
         self.assertIn('tc_check_flat "$_tc_file" NOTIFY_UPLOAD_AUTH ntfy_auth "$_tc_rel" || return 1', tx)

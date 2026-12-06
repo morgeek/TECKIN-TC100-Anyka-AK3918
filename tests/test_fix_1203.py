@@ -43,7 +43,7 @@ class BootMqttBridgeOnlyWhenOn(unittest.TestCase):
                                env=env, timeout=30)
             self.assertEqual(r.returncode, 0, r.stderr)
             calls = d / 'calls'
-            return calls.read_text().split('\n')[0] if calls.exists() else ''
+            return calls.read_text(encoding="utf-8").split('\n')[0] if calls.exists() else ''
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
@@ -92,7 +92,7 @@ class MqttPublishNoBrokerSearchWhenOff(unittest.TestCase):
                 del env[k]
             r = subprocess.run(ASH + ['-c', code, 'sh'] + list(args), capture_output=True, text=True, env=env, timeout=30)
             self.assertEqual(r.returncode, 0, r.stderr)
-            return calls.read_text().splitlines() if calls.exists() else []
+            return calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
         finally:
             shutil.rmtree(d, ignore_errors=True)
 

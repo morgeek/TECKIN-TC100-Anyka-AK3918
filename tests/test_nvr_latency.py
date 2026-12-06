@@ -24,7 +24,7 @@ PING = '''PING x (192.168.1.20): 56 data bytes
 
 
 def branch():
-    s = (ROOT / 'scripts/action.d/network.sh').read_text()
+    s = (ROOT / 'scripts/action.d/network.sh').read_text(encoding="utf-8")
     m = re.search(r'^    nvr_latency\)\n(.*?)^    ;;\n', s, re.M | re.S)
     return m.group(1)
 
@@ -41,7 +41,7 @@ class NvrLatency(unittest.TestCase):
                      'ping() { for a; do last=$a; done; echo "$last" > %s/target; cat %s/ping.out; }\n'
                      'ip() { echo "default via 192.168.1.1 dev wlan0"; }\n' % (t, t))
             r = subprocess.run(SH + ['-c', stubs + 'F_host=%s\n' % host + code], capture_output=True, text=True)
-            target = (t / 'target').read_text().strip() if (t / 'target').exists() else ''
+            target = (t / 'target').read_text(encoding="utf-8").strip() if (t / 'target').exists() else ''
             return json.loads(r.stdout.strip().splitlines()[-1]), target
 
     def test_frigate_address_and_numbers(self):

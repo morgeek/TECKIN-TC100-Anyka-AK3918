@@ -66,7 +66,7 @@ class LoginCounting(unittest.TestCase):
     """2026-11-12 review of httpfront (WEB_LOCKOUT=1 and HTTPFRONT_NATIVE=1 are the boot.conf defaults)"""
 
     def setUp(self):
-        src = (ROOT / 'src/httpfront/httpfront.c').read_text()
+        src = (ROOT / 'src/httpfront/httpfront.c').read_text(encoding="utf-8")
         self.lo = src[src.index('static int login_ok('):src.index('static void lock_note(')]
 
     def test_only_the_headers_are_searched(self):
@@ -86,7 +86,7 @@ class LoginCounting(unittest.TestCase):
         self.assertNotIn("return -1;	/* cut", self.lo)
 
     def test_audit_1116_headers_must_end_inside_the_peek(self):
-        src = (ROOT / 'src/httpfront/httpfront.c').read_text()
+        src = (ROOT / 'src/httpfront/httpfront.c').read_text(encoding="utf-8")
         sv = src[src.index('static void serve('):src.index('int run(')]
         self.assertIn('lockout && (!has_end(b, (int)n) || auth_count(b) > 1)', sv)
         self.assertIn('431', sv)
@@ -95,7 +95,7 @@ class LoginCounting(unittest.TestCase):
         self.assertIn('#define NLOCK 64', src)
 
     def test_audit_1116_locked_entry_never_evicted_and_fail_file_renamed(self):
-        src = (ROOT / 'src/httpfront/httpfront.c').read_text()
+        src = (ROOT / 'src/httpfront/httpfront.c').read_text(encoding="utf-8")
         ln = src[src.index('static void lock_note('):src.index('#include "status.h"')]
         self.assertIn('lk[i].until <= t && (old < 0', ln)
         self.assertIn('full_until = t + LOCK_S', ln)      # a full table fails closed

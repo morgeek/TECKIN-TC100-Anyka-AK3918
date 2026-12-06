@@ -21,7 +21,7 @@ ASH = ['busybox', 'ash'] if shutil.which('busybox') else ['/bin/sh']
 
 
 def function(path, name):
-    match = re.search(r'^' + re.escape(name) + r'\(\)\s*\{.*?^}', (ROOT / path).read_text(), re.M | re.S)
+    match = re.search(r'^' + re.escape(name) + r'\(\)\s*\{.*?^}', (ROOT / path).read_text(encoding="utf-8"), re.M | re.S)
     if not match:
         raise AssertionError((path, name))
     return match.group(0)
@@ -47,8 +47,8 @@ class SourcedValues(unittest.TestCase):
         self.assertEqual(r.stdout.split(), ['ok'] * len(good) + ['no'] * len(bad), r.stderr)
 
     def test_ui_writers_of_sourced_files_check_typed_values(self):
-        integ = (ROOT / 'scripts/action.d/integrations.sh').read_text()
-        system = (ROOT / 'scripts/action.d/system.sh').read_text()
+        integ = (ROOT / 'scripts/action.d/integrations.sh').read_text(encoding="utf-8")
+        system = (ROOT / 'scripts/action.d/system.sh').read_text(encoding="utf-8")
         self.assertIn('refuse_unsafe_value "MQTT user" "$mqtt_user"', integ)
         self.assertIn('refuse_unsafe_value "MQTT password" "$F_mqtt_password"', integ)
         self.assertIn('refuse_unsafe_value "MQTT password" "$ha_password"', integ)
@@ -56,12 +56,12 @@ class SourcedValues(unittest.TestCase):
         # the check comes before the value is written
         self.assertLess(integ.index('refuse_unsafe_value "MQTT user" "$mqtt_user"'),
                         integ.index('rewrite_config /mnt/config/mqtt.conf MQTT_USER "$mqtt_user"'))
-        wizard = (ROOT / 'www/cgi-bin/wizard.cgi').read_text()
+        wizard = (ROOT / 'www/cgi-bin/wizard.cgi').read_text(encoding="utf-8")
         self.assertNotIn('[^a-zA-Z0-9._@!#%^*()=+-]', wizard)
 
 
 class ImportInOnePass(unittest.TestCase):
-    LIB = (ROOT / 'scripts/config-transaction.sh').read_text()
+    LIB = (ROOT / 'scripts/config-transaction.sh').read_text(encoding="utf-8")
 
     def test_apply_edits_matches_the_sequential_set_calls(self):
         rng = random.Random(7)
@@ -85,10 +85,10 @@ class ImportInOnePass(unittest.TestCase):
                              for m, s, k, v in edits]
                     r = sh(self.LIB + '\n' + '\n'.join(calls) + f'\ntc_apply_edits {b} {e}\n')
                     self.assertEqual(r.returncode, 0, r.stderr)
-                    self.assertEqual(a.read_text(), b.read_text(), (dist.name, edits))
+                    self.assertEqual(a.read_text(encoding="utf-8"), b.read_text(encoding="utf-8"), (dist.name, edits))
 
     def test_import_queues_flat_and_ini_values(self):
-        cgi = (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text()
+        cgi = (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text(encoding="utf-8")
         loop = cgi[cgi.index('_ce_import() {'):]
         self.assertNotIn('tc_set_flat "$_ce_stage', loop)
         self.assertNotIn('tc_set_ini "$_ce_stage', loop)
@@ -96,7 +96,7 @@ class ImportInOnePass(unittest.TestCase):
 
 
 class ValidationCache(unittest.TestCase):
-    LIB = (ROOT / 'scripts/config-transaction.sh').read_text()
+    LIB = (ROOT / 'scripts/config-transaction.sh').read_text(encoding="utf-8")
     FLAT = "A=1\n#B=2\nDUP=1\nDUP=2\nNOEQ\n  SP=3\nW=a=b\nQ='x y'\nG=*?\nE=\n"
     INI = "imageflip=1\n[0]\nfps=25\n#maxqp=9\nmaxqp=40\nmaxqp=41\n[1]\nfps=10\n"
 
@@ -124,7 +124,7 @@ class ValidationCache(unittest.TestCase):
 
 class StreamSummaryLoadsItsConfig(unittest.TestCase):
     def test_every_caller_loads_rtspserver_conf_first(self):
-        lines = (ROOT / 'www/cgi-bin/state.cgi').read_text().split('\n')
+        lines = (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8").split('\n')
         calls = [i for i, l in enumerate(lines) if l.strip() == 'read_rtsp_stream_summary']
         self.assertGreaterEqual(len(calls), 6)
         for i in calls:
@@ -143,7 +143,7 @@ class MqttBridgeControlStopsTheDaemon(unittest.TestCase):
     """controlscripts/mqtt-bridge with MQTT_BRIDGE_IMPL=c: run_busybox is a shell function, so `$!` after
     `run_busybox nohup BIN &` is the subshell, not tc100-mqttd. stop then left the daemon running and the next start
     brought a second one with the same client id (the broker dropped them in turn every 2 s, IPCAM2 2026-11-04)."""
-    TEXT = (ROOT / 'controlscripts/mqtt-bridge').read_text()
+    TEXT = (ROOT / 'controlscripts/mqtt-bridge').read_text(encoding="utf-8")
 
     def test_start_records_the_daemon_pid(self):
         start = function('controlscripts/mqtt-bridge', 'start')
@@ -169,8 +169,8 @@ class MqttBridgeControlStopsTheDaemon(unittest.TestCase):
                     'start >/dev/null\n')
             r = sh(code)
             self.assertEqual(r.returncode, 0, r.stderr)
-            pid = (d / 'pid').read_text().strip()
-            self.assertEqual(pid, (d / 'out').read_text().strip())      # the pid file holds the daemon, no subshell
+            pid = (d / 'pid').read_text(encoding="utf-8").strip()
+            self.assertEqual(pid, (d / 'out').read_text(encoding="utf-8").strip())      # the pid file holds the daemon, no subshell
             subprocess.run(['kill', pid])
         finally:
             shutil.rmtree(d, ignore_errors=True)
@@ -200,8 +200,8 @@ class MqttBridgeControlStopsTheDaemon(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertTrue(lo <= took < hi, '%s: start took %.2f s' % (name, took))
                 if name == 'late':
-                    pid = (d / 'late.pid').read_text().strip()
-                    self.assertEqual(pid, (d / 'late.mqttd.pid').read_text().strip())
+                    pid = (d / 'late.pid').read_text(encoding="utf-8").strip()
+                    self.assertEqual(pid, (d / 'late.mqttd.pid').read_text(encoding="utf-8").strip())
                     subprocess.run(['kill', pid])
         finally:
             shutil.rmtree(d, ignore_errors=True)
@@ -230,13 +230,13 @@ class NoLibcDataImports(unittest.TestCase):
     def test_stand_in_programs_use_no_libc_variable(self):
         bad = []
         for mk in sorted(ROOT.glob('src/*/Makefile')):
-            text = mk.read_text()
+            text = mk.read_text(encoding="utf-8")
             if 'stubs.c' not in text or ('ld-uClibc' not in text and 'libc.so.0' not in text):
                 continue
             for c in sorted(mk.parent.glob('*.c')):
                 if c.name == 'stubs.c' or c.name.startswith('test_'):	# test_*.c: host test programs, not on the camera
                     continue
-                for n, line in enumerate(c.read_text().splitlines(), 1):
+                for n, line in enumerate(c.read_text(encoding="utf-8").splitlines(), 1):
                     code = re.sub(r'/\*.*?\*/|//.*$|"(?:\\.|[^"\\])*"', '', line)
                     if code.lstrip().startswith('*'):
                         continue
@@ -250,8 +250,8 @@ class WhepForwardsFullRtpPackets(unittest.TestCase):
     FU-A fragment, so no IDR reached the viewer (IPCAM2, rc27: audio fine, 0 video picture)."""
 
     def test_limit_fits_tc100_rtsp_packets(self):
-        payload = int(re.search(r'#define RTP_PAYLOAD (\d+)', (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text()).group(1))
-        src = (ROOT / 'src/whep/tc100_whep.c').read_text()
+        payload = int(re.search(r'#define RTP_PAYLOAD (\d+)', (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding="utf-8")).group(1))
+        src = (ROOT / 'src/whep/tc100_whep.c').read_text(encoding="utf-8")
         self.assertNotIn('n > 1400', src)
         tag = int(re.search(r'#define WH_SRTP_TAG (\d+)', src).group(1))
         for fn in ('on_video', 'on_audio'):
@@ -267,8 +267,8 @@ class WhepAcceptsBrowserOffers(unittest.TestCase):
     with 413, so the page never tried WebRTC on IPCAM2 (rc28): 'WebRTC off (HTTP 413): MP4 live view'."""
 
     def test_same_limit_large_enough_in_cgi_and_daemon(self):
-        cgi = (ROOT / 'www/cgi-bin/whep.cgi').read_text()
-        src = (ROOT / 'src/whep/tc100_whep.c').read_text()
+        cgi = (ROOT / 'www/cgi-bin/whep.cgi').read_text(encoding="utf-8")
+        src = (ROOT / 'src/whep/tc100_whep.c').read_text(encoding="utf-8")
         lim_cgi = int(re.search(r'\[ "\$_cl" -le (\d+) \]', cgi).group(1))
         lim_d = int(re.search(r'#define WH_MAX_OFFER (\d+)', src).group(1))
         buf = int(re.search(r'char rq\[(\d+)\]', src).group(1))
@@ -285,7 +285,7 @@ class UpdateKeepsAutoDayNight(unittest.TestCase):
     def run_cs(self, verb):
         with tempfile.TemporaryDirectory() as t:
             log = Path(t, 'rwconf.log')
-            src = (ROOT / 'controlscripts/auto-night-detection').read_text()
+            src = (ROOT / 'controlscripts/auto-night-detection').read_text(encoding="utf-8")
             src = src.replace('/tmp/linux66', f'{t}/linux66').replace('/mnt/bin/rwconf', f'{t}/rwconf') \
                      .replace('/var/run/', f'{t}/').replace('/mnt/scripts/supervisor.sh', f'{t}/none.sh')
             Path(t, 'linux66').write_text('')
@@ -293,7 +293,7 @@ class UpdateKeepsAutoDayNight(unittest.TestCase):
             os.chmod(Path(t, 'rwconf'), 0o755)
             cs = Path(t, 'cs'); cs.write_text(src)
             subprocess.run(['sh', str(cs), verb], check=True, timeout=10)
-            return log.read_text() if log.exists() else ''
+            return log.read_text(encoding="utf-8") if log.exists() else ''
 
     def test_halt_keeps_the_mode_stop_writes_manual(self):
         self.assertIn('daynight 3', self.run_cs('stop'))
@@ -304,25 +304,25 @@ class UpdateKeepsAutoDayNight(unittest.TestCase):
         # stop writes daynight=3: the update must halt them (rc29: the .24 came back without its recording)
         for rel in ('v3/install/update66.sh', 'v3/install/install66.sh', 'v3/install/restore-stock.sh',
                     'www/cgi-bin/update.cgi'):
-            src = (ROOT / rel).read_text()
+            src = (ROOT / rel).read_text(encoding="utf-8")
             self.assertRegex(src, r'for (s|sv) in recording motion-detection auto-night-detection; do', rel)
             for line in src.splitlines():
                 if 'for ' in line and ' in ' in line and 'halt' not in line and ('stop' in line or 'rtsp-h26x' in line):
                     for svc in ('auto-night-detection', 'recording', 'motion-detection'):
                         self.assertNotIn(svc, line, (rel, line))
         for cs in ('recording', 'motion-detection', 'auto-night-detection'):
-            src = (ROOT / 'controlscripts' / cs).read_text()
+            src = (ROOT / 'controlscripts' / cs).read_text(encoding="utf-8")
             self.assertRegex(src, r'(?m)^halt\(\)', cs)
             self.assertRegex(src, r'\|halt\)', cs)
 
     def test_recording_halt_leaves_rec_local(self):
         with tempfile.TemporaryDirectory() as t:
             boot = Path(t, 'boot.conf'); boot.write_text('REC_LOCAL=1\n')
-            src = (ROOT / 'controlscripts/recording').read_text().replace('/mnt/config/boot.conf', str(boot)) \
+            src = (ROOT / 'controlscripts/recording').read_text(encoding="utf-8").replace('/mnt/config/boot.conf', str(boot)) \
                 .replace('. /mnt/scripts/common_functions.sh', ':')
             cs = Path(t, 'cs'); cs.write_text(src)
             subprocess.run(['sh', str(cs), 'halt'], check=True, timeout=10, capture_output=True)
-            self.assertIn('REC_LOCAL=1', boot.read_text())
+            self.assertIn('REC_LOCAL=1', boot.read_text(encoding="utf-8"))
 
 
 class SyslogdOptionsExist(unittest.TestCase):
@@ -330,12 +330,12 @@ class SyslogdOptionsExist(unittest.TestCase):
     at once, and with SYSLOG_ENABLE=1 both cameras kept no log and forwarded nothing."""
 
     def test_fragment_enables_what_the_script_uses(self):
-        frag = (ROOT / 'v3/buildroot/board/tc100/busybox.fragment').read_text()
+        frag = (ROOT / 'v3/buildroot/board/tc100/busybox.fragment').read_text(encoding="utf-8")
         self.assertIn('CONFIG_FEATURE_SYSLOGD_DUP=y', frag)
         self.assertIn('CONFIG_FEATURE_SYSLOGD_CFG=y', frag)
 
     def test_script_falls_back_without_the_options(self):
-        cf = (ROOT / 'scripts/common_functions.sh').read_text()
+        cf = (ROOT / 'scripts/common_functions.sh').read_text(encoding="utf-8")
         body = cf[cf.index('syslogd_start() {'):cf.index('tc100_log_event()')]
         self.assertIn('unrecognized option: [Df]', body)
         self.assertNotRegex(body, r'exec \$_sl_bin -n -D')
@@ -369,7 +369,7 @@ class TechnicalStopsUseHalt(unittest.TestCase):
                 ''.join(f'stop_service_if_running {n}\n' for n in services)
             r = sh(code, timeout=20)
             self.assertEqual(r.returncode, 0, r.stderr)
-            return log.read_text().split('\n') if log.exists() else []
+            return log.read_text(encoding="utf-8").split('\n') if log.exists() else []
 
     def test_memory_guard_halts_what_has_halt(self):
         calls = self.run_guard({'motion-detection': True, 'recording': True, 'ftp-server': False})
@@ -382,13 +382,13 @@ class TechnicalStopsUseHalt(unittest.TestCase):
     def test_real_controlscripts_are_recognised(self):
         # the memory-guard test of the verb must see the halt of the real scripts
         for cs in self.HALT_SERVICES:
-            src = (ROOT / 'controlscripts' / cs).read_text()
+            src = (ROOT / 'controlscripts' / cs).read_text(encoding="utf-8")
             self.assertTrue(re.search(r'(?m)^halt\(\)', src) or '|halt)' in src, cs)
 
     def test_no_technical_loop_stops_a_halt_service(self):
         for rel in ('v3/install/update66.sh', 'v3/install/install66.sh', 'v3/install/restore-stock.sh',
                     'www/cgi-bin/update.cgi', 'controlscripts/memory-guard'):
-            for line in (ROOT / rel).read_text().splitlines():
+            for line in (ROOT / rel).read_text(encoding="utf-8").splitlines():
                 code = line.split('#', 1)[0]
                 if re.search(r'\bstop\b', code) and 'halt' not in code:
                     for svc in self.HALT_SERVICES:
@@ -437,12 +437,12 @@ class SdRepairGuards(unittest.TestCase):
                    SDD_MOUNT=str(bin_dir / 'mount'), SDD_UMOUNT=str(bin_dir / 'umount'))
         r = subprocess.run(ASH + [str(ROOT / 'scripts/sd-diag.sh'), 'repair'], capture_output=True, text=True,
                            timeout=30, env=env, cwd=str(t))
-        calls = log.read_text().splitlines() if log.exists() else []
+        calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
         return r, calls
 
     def test_same_boot_files_as_the_recorder(self):
-        diag = (ROOT / 'scripts/sd-diag.sh').read_text()
-        rec = (ROOT / 'scripts/rec-storage.sh').read_text()
+        diag = (ROOT / 'scripts/sd-diag.sh').read_text(encoding="utf-8")
+        rec = (ROOT / 'scripts/rec-storage.sh').read_text(encoding="utf-8")
         want = re.search(r'^SD_BOOT_FILES="([^"]+)"', rec, re.M).group(1).split()   # the recorder's list (R25)
         self.assertIn('for _bad in $SD_BOOT_FILES; do', rec)
         have = re.search(r'^SD_BOOT_FILES="([^"]+)"', diag, re.M).group(1).split()
@@ -467,7 +467,7 @@ class SdRepairGuards(unittest.TestCase):
             self.assertEqual(j['state'], 'dirty-not-checked', r.stdout + r.stderr)
             self.assertFalse([c for c in calls if c.startswith('fsck.fat')], calls)
             self.assertIn('rec-storage resume', calls)
-            self.assertIn('dirty-not-checked', Path(t, 'status').read_text())
+            self.assertIn('dirty-not-checked', Path(t, 'status').read_text(encoding="utf-8"))
 
     def test_enough_memory_runs_fsck_then_resumes(self):
         with tempfile.TemporaryDirectory() as t:
@@ -482,12 +482,12 @@ class SdRepairGuards(unittest.TestCase):
             self.assertIn('rec-storage resume', calls)
 
     def test_fsck_is_the_oom_victim(self):
-        diag = (ROOT / 'scripts/sd-diag.sh').read_text()
+        diag = (ROOT / 'scripts/sd-diag.sh').read_text(encoding="utf-8")
         self.assertRegex(diag, r'echo 1000 > /proc/self/oom_score_adj; exec fsck\.fat -a -w')
 
     def test_recording_page_shows_dirty_not_checked(self):
-        self.assertIn('/tmp/sd-diag.status', (ROOT / 'scripts/action.d/storage.sh').read_text())
-        html = (ROOT / 'www/settings.html').read_text()
+        self.assertIn('/tmp/sd-diag.status', (ROOT / 'scripts/action.d/storage.sh').read_text(encoding="utf-8"))
+        html = (ROOT / 'www/settings.html').read_text(encoding="utf-8")
         self.assertIn("d.diag === 'dirty-not-checked'", html)
         self.assertIn('id="sd_dirty_word"', html)
 
@@ -497,7 +497,7 @@ class RebootAfterUpdateHasAnIntent(unittest.TestCase):
     'unknown (no heartbeat recorded yet)'. The intent is written before the flush that saves /mnt/config to the flash."""
 
     def test_update66_intent_before_the_flush(self):
-        src = (ROOT / 'v3/install/update66.sh').read_text()
+        src = (ROOT / 'v3/install/update66.sh').read_text(encoding="utf-8")
         body = src[src.index('stopping the services'):]
         i = body.index('reboot-tracker.sh intent "web update to $(cat "$D/VERSION")"')
         self.assertLess(i, body.index('sh /mnt/v3/linux66-sd/cfg-persist flush'))
@@ -506,11 +506,11 @@ class RebootAfterUpdateHasAnIntent(unittest.TestCase):
         self.assertIn('REBOOT_TRACKER_KEEP_CARD=1', line)
 
     def test_install66_and_update_cgi_reboots_have_an_intent(self):
-        inst = (ROOT / 'v3/install/install66.sh').read_text()
+        inst = (ROOT / 'v3/install/install66.sh').read_text(encoding="utf-8")
         # the save itself, not the `cfg-persist saved` check of the first-install test earlier in the script
         save = re.search(r'cfg-persist save(?!d)', inst).start()
         self.assertLess(inst.index('reboot-tracker.sh intent'), save)
-        cgi = (ROOT / 'www/cgi-bin/update.cgi').read_text()
+        cgi = (ROOT / 'www/cgi-bin/update.cgi').read_text(encoding="utf-8")
         for line in cgi.splitlines():
             if re.search(r'\breboot \)', line):
                 self.assertIn('reboot-tracker.sh intent', line, line)
@@ -538,15 +538,15 @@ class WebUiRc30Cleanup(unittest.TestCase):
     on 3.0; config_exchange keeps the key for older exports)."""
 
     def test_no_shutdown_in_the_menu(self):
-        html = (ROOT / 'www/index.html').read_text()
+        html = (ROOT / 'www/index.html').read_text(encoding="utf-8")
         self.assertNotIn('cmd=shutdown', html)
         self.assertIn('cmd=reboot', html)
-        self.assertRegex((ROOT / 'scripts/action.d/system.sh').read_text(), r'(?m)^\s*shutdown\)')
+        self.assertRegex((ROOT / 'scripts/action.d/system.sh').read_text(encoding="utf-8"), r'(?m)^\s*shutdown\)')
 
     def test_no_lightweight_mode_writer(self):
-        self.assertNotIn('lightweight_mode', (ROOT / 'src/webui/index/95-settings-page.js').read_text())
-        self.assertNotIn('LIGHTWEIGHT_MODE', (ROOT / 'scripts/action.d/video.sh').read_text())
-        self.assertIn('LIGHTWEIGHT_MODE', (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text())
+        self.assertNotIn('lightweight_mode', (ROOT / 'src/webui/index/95-settings-page.js').read_text(encoding="utf-8"))
+        self.assertNotIn('LIGHTWEIGHT_MODE', (ROOT / 'scripts/action.d/video.sh').read_text(encoding="utf-8"))
+        self.assertIn('LIGHTWEIGHT_MODE', (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text(encoding="utf-8"))
 
 
 class StandInLibcNoGlibcOnlyCalls(unittest.TestCase):
@@ -572,7 +572,7 @@ class StandInLibcNoGlibcOnlyCalls(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_ci_check_knows_the_glibc_only_names(self):
-        s = (ROOT / 'tests/check-libc-data-imports.sh').read_text()
+        s = (ROOT / 'tests/check-libc-data-imports.sh').read_text(encoding="utf-8")
         for n in ('__isoc99_', '__isoc23_', '__ctype_(b|tolower|toupper)_loc'):
             self.assertIn(n, s)
 
@@ -585,9 +585,9 @@ class FlashModeRefusesBootCard(unittest.TestCase):
     def test_same_list_everywhere_and_checked_before_the_card_is_kept(self):
         lists = {}
         for rel in ('scripts/rec-storage.sh', 'scripts/sd-diag.sh', 'v3/linux66-sd/flashmode-prep.sh'):
-            lists[rel] = re.search(r'^SD_BOOT_FILES="([^"]+)"', (ROOT / rel).read_text(), re.M).group(1).split()
+            lists[rel] = re.search(r'^SD_BOOT_FILES="([^"]+)"', (ROOT / rel).read_text(encoding="utf-8"), re.M).group(1).split()
         self.assertEqual(len({tuple(v) for v in lists.values()}), 1, lists)
-        fp = (ROOT / 'v3/linux66-sd/flashmode-prep.sh').read_text()
+        fp = (ROOT / 'v3/linux66-sd/flashmode-prep.sh').read_text(encoding="utf-8")
         self.assertLess(fp.index('[ -e /tmp/cardmnt/$b ]'), fp.index('mount --move /tmp/cardmnt /mnt/sd'))
         self.assertIn('umount /tmp/cardmnt', fp)
         self.assertIn('mount -o remount,ro /tmp/cardmnt', fp)
@@ -616,7 +616,7 @@ class EjectUnmountsARefusedCard(unittest.TestCase):
             r = subprocess.run(['sh', str(ROOT / 'scripts/rec-storage.sh'), 'eject'], env=env, capture_output=True,
                                text=True, timeout=30)
             self.assertIn('ok', r.stdout)
-            self.assertIn(f'umount {sd}', log.read_text())
+            self.assertIn(f'umount {sd}', log.read_text(encoding="utf-8"))
 
 
 class ServicesScanReadsBootConfOnce(unittest.TestCase):
@@ -624,7 +624,7 @@ class ServicesScanReadsBootConfOnce(unittest.TestCase):
     once per key. allstates now reads its keys in one awk pass; the answers must be the same as the old loops'."""
 
     def head(self):
-        cgi = (ROOT / 'www/cgi-bin/scripts.cgi').read_text()
+        cgi = (ROOT / 'www/cgi-bin/scripts.cgi').read_text(encoding="utf-8")
         start = cgi.index('svc_switch() { return 1; }')
         end = cgi.index('\n}\n', cgi.index('boot_enabled() {')) + 3
         return cgi[start:end] + '\n' + function('www/cgi-bin/scripts.cgi', 'boot_conf_flag') + '\n'

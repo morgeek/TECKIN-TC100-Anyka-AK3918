@@ -66,8 +66,8 @@ class FlashLock(Tmp):
                     break
                 time.sleep(0.05)
             self.assertTrue(self.lock.is_dir())
-            self.assertEqual((self.lock / 'pid').read_text().strip(), (self.d / 'me').read_text().strip())
-            self.assertEqual((self.lock / 'ts').read_text().strip(), '1000')
+            self.assertEqual((self.lock / 'pid').read_text(encoding="utf-8").strip(), (self.d / 'me').read_text(encoding="utf-8").strip())
+            self.assertEqual((self.lock / 'ts').read_text(encoding="utf-8").strip(), '1000')
             self.assertEqual(self.locked(), 0)
             # a second install / restore at the same time is refused, the lock stays the first one's
             r = self.sh('. "%s"; flash_lock_take && echo TAKEN || echo BUSY; flash_lock_release' % LIB)
@@ -84,7 +84,7 @@ class FlashLock(Tmp):
         (self.lock / 'ts').write_text('990\n')
         r = self.sh('. "%s"; flash_lock_take && echo TAKEN $$' % LIB)
         self.assertIn('TAKEN', r.stdout)
-        self.assertEqual((self.lock / 'pid').read_text().strip(), r.stdout.split()[1])
+        self.assertEqual((self.lock / 'pid').read_text(encoding="utf-8").strip(), r.stdout.split()[1])
         shutil.rmtree(self.lock)
         # a lock just made by update.cgi (no pid, no ts yet) is live
         self.lock.mkdir()
@@ -101,7 +101,7 @@ class FlashLock(Tmp):
                     'echo done' % LIB)
         self.assertIn('done', r.stdout)
         self.assertTrue(self.lock.is_dir())
-        self.assertEqual((self.lock / 'pid').read_text().strip(), '1')
+        self.assertEqual((self.lock / 'pid').read_text(encoding="utf-8").strip(), '1')
 
     def test_touch_renews_the_ts(self):
         r = self.sh('. "%s"; flash_lock_take; echo "2000.9 1" > "$UPDATE_LOCK_UPTIME"; flash_lock_touch; '
@@ -203,7 +203,7 @@ class Install66(Tmp):
         self.assertIn('FAILED: writing stack', r.stdout)
         self.assertFalse(self.lock.exists())                       # released by restore_guards (EXIT)
         guard.wait(5)                                               # web-guard was killed
-        lg = log.read_text()
+        lg = log.read_text(encoding="utf-8")
         self.assertIn('sh /mnt/scripts/housekeeper.sh stop', lg)
         self.assertIn('killall crond', lg)
         self.assertIn('crond -c /mnt/config/cron/crontabs', lg)     # a failed run puts crond back
@@ -213,7 +213,7 @@ class Install66(Tmp):
         log.unlink()
         r = self.sh(code)
         self.assertIn('FAILED: writing stack', r.stdout)
-        lg = log.read_text()
+        lg = log.read_text(encoding="utf-8")
         self.assertIn('sh /mnt/controlscripts/button-actions stop', lg)
         self.assertNotIn('button-actions start', lg)
         # a run that finds the lock live writes nothing and leaves it
@@ -259,7 +259,7 @@ class RestoreStock(Tmp):
                 self.assertIn('HELD', r.stdout, (tail, r.stderr))
                 self.assertEqual(r.returncode, rc, tail)
                 self.assertFalse(self.lock.exists(), tail)
-                lg = log.read_text()
+                lg = log.read_text(encoding="utf-8")
                 self.assertIn('sh /mnt/scripts/housekeeper.sh stop', lg)
                 self.assertIn('killall crond', lg)
                 self.assertIn('crond -c /mnt/config/cron/crontabs', lg, tail)
@@ -354,8 +354,8 @@ class SdFormat(unittest.TestCase):
         res, mkfs = self.run_fmt()
         self.assertTrue(res['ok'], res)
         self.assertTrue(mkfs)
-        self.assertEqual(self.mkfs_log.read_text().split(), ['-F', '32', '-s', '64', '-n', 'TC100_SD', '/dev/mmcblk0p1'])
-        self.assertNotIn('mount -o ro', self.order.read_text())     # a mounted card is checked where it is
+        self.assertEqual(self.mkfs_log.read_text(encoding="utf-8").split(), ['-F', '32', '-s', '64', '-n', 'TC100_SD', '/dev/mmcblk0p1'])
+        self.assertNotIn('mount -o ro', self.order.read_text(encoding="utf-8"))     # a mounted card is checked where it is
 
     def test_exfat_card_is_mounted_too(self):
         self.mounts(True, 'exfat')
@@ -405,7 +405,7 @@ class SdFormat(unittest.TestCase):
         res, mkfs = self.run_fmt()
         self.assertTrue(res['ok'], res)
         self.assertTrue(mkfs)
-        o = self.order.read_text()
+        o = self.order.read_text(encoding="utf-8")
         self.assertIn('mount -o ro /dev/mmcblk0p1 %s/sd-format.' % self.tmp.as_posix(), o)
         self.assertLess(o.index('mount -o ro'), o.index('mkfs'))
 
@@ -415,7 +415,7 @@ class SdFormat(unittest.TestCase):
         self.assertFalse(res['ok'])
         self.assertFalse(mkfs)
         self.assertIn('(tc100-3/backup/flash-stock.bin)', res['error'])
-        o = self.order.read_text()
+        o = self.order.read_text(encoding="utf-8")
         self.assertIn('umount %s/sd-format.' % self.tmp.as_posix(), o)   # unmounted again (EXIT trap)
 
     def test_unmounted_fat_card_without_backup_is_checked_unmounted_then_formatted(self):
@@ -423,7 +423,7 @@ class SdFormat(unittest.TestCase):
         res, mkfs = self.run_fmt()
         self.assertTrue(res['ok'], res)
         self.assertTrue(mkfs)
-        o = self.order.read_text()
+        o = self.order.read_text(encoding="utf-8")
         um = o.index('umount %s/sd-format.' % self.tmp.as_posix())
         self.assertLess(o.index('mount -o ro'), um)
         self.assertLess(um, o.index('mkfs'))                         # the check mount is gone before the format

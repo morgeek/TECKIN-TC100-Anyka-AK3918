@@ -150,12 +150,12 @@ def mover(base, step):
     if step == 1:
         (base / 'proc/uptime').write_text('86405.10 80000.10\n') if (base / 'proc/uptime').exists() else None
         (base / 'proc/stat').write_text('cpu  4010 10 1510 90100 301 20 71 0 0 0\nbtime 1700000000\n') \
-            if (base / 'proc/stat').exists() and (base / 'proc/stat').read_text().startswith('cpu  4000 10 1500 90000 300') else None
+            if (base / 'proc/stat').exists() and (base / 'proc/stat').read_text(encoding="utf-8").startswith('cpu  4000 10 1500 90000 300') else None
         (base / 'proc/loadavg').write_text('0.55 0.31 0.20 2/80 1300\n') if (base / 'proc/loadavg').exists() else None
     if step == 2:
         p = base / 'proc/net/tcp'
         if p.exists():
-            p.write_text(p.read_text().replace('0B00A8C0:022a 0B00A8C0:C351 01', '0B00A8C0:022a 0B00A8C0:C351 08'))
+            p.write_text(p.read_text(encoding="utf-8").replace('0B00A8C0:022a 0B00A8C0:C351 01', '0B00A8C0:022a 0B00A8C0:C351 08'))
 
 
 @unittest.skipUnless(tn.CC and tn.QEMU, 'needs arm-linux-gnueabi-gcc and qemu-arm')

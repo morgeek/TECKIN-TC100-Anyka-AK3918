@@ -50,7 +50,7 @@ def tearDownModule():
 def proc_alive(pid):
     """a process that exists and is not a zombie (a killed orphan may wait for a reaper in a container)"""
     try:
-        return Path('/proc/%d/stat' % pid).read_text().split(') ')[1][0] != 'Z'
+        return Path('/proc/%d/stat' % pid).read_text(encoding="utf-8").split(') ')[1][0] != 'Z'
     except (OSError, IndexError):
         return False
 
@@ -180,7 +180,7 @@ class AutoNightParity(unittest.TestCase):
     def collect(self, out):
         def rd(n):
             p = self.d / n
-            return p.read_text() if p.exists() else ''
+            return p.read_text(encoding="utf-8") if p.exists() else ''
         return out, rd('calls'), mask_log(rd('daynight.log')), mask_log(rd('daynight.log.1'))
 
     def compare(self, sc, label=''):
@@ -412,15 +412,15 @@ done
         env = dict(self.env, DN_TEST='1', DN_LOG_EVERY='99999999')
         r = subprocess.run(SHELL + [str(self.d / 'harness.sh')], capture_output=True, text=True, env=env, timeout=170)
         self.assertEqual(r.returncode, 0, r.stderr)
-        sw = [(int(a) - 1000, b) for a, b in (ln.split() for ln in (self.d / 'sw').read_text().splitlines())] \
+        sw = [(int(a) - 1000, b) for a, b in (ln.split() for ln in (self.d / 'sw').read_text(encoding="utf-8").splitlines())] \
             if (self.d / 'sw').exists() else []
-        log = (self.d / 'daynight.log').read_text() if (self.d / 'daynight.log').exists() else ''
+        log = (self.d / 'daynight.log').read_text(encoding="utf-8") if (self.d / 'daynight.log').exists() else ''
         flap = [re.sub(r'^\d\d:\d\d \[auto-night\] ', '', ln) for ln in log.splitlines()
                 if 'held back' in ln or 'hold reset' in ln]
         if parity:
             sc = Scenario(self.d)
             sc.add('conf', conf)
-            for ln in (self.d / 'trace').read_text().splitlines():
+            for ln in (self.d / 'trace').read_text(encoding="utf-8").splitlines():
                 t, ae, awb = ln.split('|')
                 sc.add('now', int(t)); sc.add('ae', ae); sc.add('awb', awb); sc.add('night')
             self.compare(sc, 'flap')
@@ -601,7 +601,7 @@ class ButtonRig:
 
     def calls(self, drop_tracker=True):
         p = self.d / 'bcalls'
-        lines = p.read_text().split('\n')[:-1] if p.exists() else []
+        lines = p.read_text(encoding="utf-8").split('\n')[:-1] if p.exists() else []
         lines = [x.replace('rescue start-ap reset button', 'rescue') for x in lines]
         return [x for x in lines if not (drop_tracker and x.startswith('tracker'))]
 
@@ -736,7 +736,7 @@ class Daemon(unittest.TestCase):
 
     def nm_calls(self):
         p = self.d / 'calls'
-        return p.read_text().split() if p.exists() else []
+        return p.read_text(encoding="utf-8").split() if p.exists() else []
 
     def test_both_jobs_in_one_process(self):
         (self.d / 'luma').write_text('10\n')
@@ -744,14 +744,14 @@ class Daemon(unittest.TestCase):
         (self.d / 'button.flag').write_text('')
         self.start()
         self.assertTrue(self.wait_for(lambda: self.nm_calls() == ['on']))                    # two dark samples: night
-        self.assertIn('NIGHT mode', (self.d / 'console').read_text())
+        self.assertIn('NIGHT mode', (self.d / 'console').read_text(encoding="utf-8"))
         (self.d / 'luma').write_text('200\n')
         self.assertTrue(self.wait_for(lambda: self.nm_calls() == ['on', 'off']))
         self.rig.press(0.3)                                                                  # 3 ticks of 50 ms: rescue
         self.assertTrue(self.wait_for(lambda: self.rig.calls() == ['rescue']))
         self.rig.press(0.55)                                                                 # 8 ticks: reboot
         self.assertTrue(self.wait_for(lambda: self.rig.calls() == ['rescue', 'reboot']))
-        self.assertEqual(int((self.d / 'sv.pid').read_text()), self.proc.pid)
+        self.assertEqual(int((self.d / 'sv.pid').read_text(encoding="utf-8")), self.proc.pid)
         self.proc.send_signal(signal.SIGTERM)
         self.assertEqual(self.proc.wait(timeout=5), 0)
         self.assertFalse((self.d / 'sv.pid').exists())
@@ -762,7 +762,7 @@ class Daemon(unittest.TestCase):
         self.assertTrue(self.wait_for((self.d / 'sv.pid').exists))
         second = subprocess.run([str(self.bin)], env=self.env, timeout=5)
         self.assertEqual(second.returncode, 0)
-        self.assertEqual(int((self.d / 'sv.pid').read_text()), self.proc.pid)               # the first one is still the daemon
+        self.assertEqual(int((self.d / 'sv.pid').read_text(encoding="utf-8")), self.proc.pid)               # the first one is still the daemon
         (self.d / 'night.flag').unlink()
         self.assertEqual(self.proc.wait(timeout=5), 0)
 
@@ -785,7 +785,7 @@ class Daemon(unittest.TestCase):
 
     def nmlog(self):
         p = self.d / 'nmlog'
-        return p.read_text().splitlines() if p.exists() else []
+        return p.read_text(encoding="utf-8").splitlines() if p.exists() else []
 
     def held(self):
         return [int(m) for m in re.findall(r'reset button held (\d+)s', '\n'.join(self.rig.calls(False)))]
@@ -827,10 +827,10 @@ class Daemon(unittest.TestCase):
         self.rig.press(3.5 * 0.25)                                                           # rescue, during the hang
         self.assertTrue(self.wait_for(lambda: self.rig.calls() == ['rescue'], 5))
         self.assertLess(time.time() - t0, 3)
-        self.assertTrue(self.wait_for(lambda: 'did not end within 4 s: killed' in (self.d / 'console').read_text(), 10))
+        self.assertTrue(self.wait_for(lambda: 'did not end within 4 s: killed' in (self.d / 'console').read_text(encoding="utf-8"), 10))
         (self.d / 'luma').write_text('200\n')                                                # day already: nothing more to switch
         self.assertEqual(self.nmlog(), ['start on'])                                         # killed before its end
-        sleeper = int((self.d / 'sleep.pid').read_text())
+        sleeper = int((self.d / 'sleep.pid').read_text(encoding="utf-8"))
         time.sleep(0.5)
         self.assertTrue(proc_alive(sleeper))                                                 # its background child lives on
         os.kill(sleeper, signal.SIGKILL)
@@ -856,7 +856,7 @@ class Daemon(unittest.TestCase):
 
         def started():                                                                       # the console file is rewritten, not appended
             c = self.d / 'console'
-            return c.exists() and 'Daemon started' in c.read_text()
+            return c.exists() and 'Daemon started' in c.read_text(encoding="utf-8")
         self.assertTrue(self.wait_for(started))
         (self.d / 'console').unlink()
         time.sleep(2.2)
@@ -876,7 +876,7 @@ class Daemon(unittest.TestCase):
         self.proc.wait(timeout=5)
 
     def test_sv_start_writes_a_nonce_and_it_changes_between_starts(self):
-        sup = (ROOT / 'scripts/supervisor.sh').read_text()
+        sup = (ROOT / 'scripts/supervisor.sh').read_text(encoding="utf-8")
         self.assertIn('echo "$$ $_sv_up" >', sup)
 
 
@@ -908,7 +908,7 @@ class Switch(unittest.TestCase):
         pid = self.d / 'run' / 'tc100-supervisord.pid'
         if pid.exists():
             try:
-                os.kill(int(pid.read_text()), signal.SIGKILL)
+                os.kill(int(pid.read_text(encoding="utf-8")), signal.SIGKILL)
             except (OSError, ValueError):
                 pass
         self.tmp.cleanup()
@@ -918,7 +918,7 @@ class Switch(unittest.TestCase):
                               capture_output=True, text=True, env=self.env, timeout=30)
 
     def daemon_pid(self):
-        return int((self.d / 'run' / 'tc100-supervisord.pid').read_text())
+        return int((self.d / 'run' / 'tc100-supervisord.pid').read_text(encoding="utf-8"))
 
     def alive(self, pid):
         try:
@@ -928,7 +928,7 @@ class Switch(unittest.TestCase):
             return False
 
     def test_default_is_the_shell_path(self):
-        self.assertIn('\nSUPERVISOR_IMPL=c\n', (ROOT / 'config/boot.conf.dist').read_text())   # C by default since the rc28
+        self.assertIn('\nSUPERVISOR_IMPL=c\n', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))   # C by default since the rc28
         (self.d / 'boot.conf').write_text('FOO=1\n')
         self.assertEqual(self.sh('sv_start night %s x' % (self.d / 'n.pid')).returncode, 1)
         (self.d / 'boot.conf').write_text('SUPERVISOR_IMPL=sh\n')
@@ -942,9 +942,9 @@ class Switch(unittest.TestCase):
         n, b = self.d / 'n.pid', self.d / 'b.pid'
         self.assertEqual(self.sh('sv_start night %s x' % n).returncode, 0)
         pid = self.daemon_pid()
-        self.assertEqual(int(n.read_text()), pid)
+        self.assertEqual(int(n.read_text(encoding="utf-8")), pid)
         self.assertEqual(self.sh('sv_start button %s y' % b).returncode, 0)
-        self.assertEqual(int(b.read_text()), pid)
+        self.assertEqual(int(b.read_text(encoding="utf-8")), pid)
         self.assertEqual(self.daemon_pid(), pid)                                             # still the same process
         self.sh('sv_stop night %s x' % n)
         self.assertTrue(self.alive(pid))                                                     # the button job still needs it
@@ -962,7 +962,7 @@ class Switch(unittest.TestCase):
     @staticmethod
     def is_zombie(pid):
         try:
-            return Path('/proc/%d/stat' % pid).read_text().split(') ')[1][0] == 'Z'
+            return Path('/proc/%d/stat' % pid).read_text(encoding="utf-8").split(') ')[1][0] == 'Z'
         except (OSError, IndexError):
             return False
 
@@ -990,8 +990,8 @@ class Switch(unittest.TestCase):
         self.assertFalse((self.d / 'run' / 'tc100-supervisord.failed').exists())
 
     def test_control_scripts_use_it_and_keep_the_shell_loop(self):
-        an = (ROOT / 'controlscripts/auto-night-detection').read_text()
-        ba = (ROOT / 'controlscripts/button-actions').read_text()
+        an = (ROOT / 'controlscripts/auto-night-detection').read_text(encoding="utf-8")
+        ba = (ROOT / 'controlscripts/button-actions').read_text(encoding="utf-8")
         self.assertIn('sv_start night "$PIDFILE" auto-night-detection', an)
         self.assertIn('/bin/sh /mnt/scripts/auto-night-daemon.sh', an)
         self.assertIn('sv_start button "$PIDFILE" button-actions', ba)
@@ -999,12 +999,12 @@ class Switch(unittest.TestCase):
         for p in ('controlscripts/auto-night-detection', 'controlscripts/button-actions', 'scripts/supervisor.sh',
                   'scripts/housekeeper.sh', 'scripts/service-watchdog.sh'):
             self.assertEqual(subprocess.run(['sh', '-n', str(ROOT / p)]).returncode, 0, p)
-        self.assertIn('auto-night-detection) _hk_wpf=', (ROOT / 'scripts/housekeeper.sh').read_text())
-        self.assertIn('button-actions)       _wd_pf=', (ROOT / 'scripts/service-watchdog.sh').read_text())
+        self.assertIn('auto-night-detection) _hk_wpf=', (ROOT / 'scripts/housekeeper.sh').read_text(encoding="utf-8"))
+        self.assertIn('button-actions)       _wd_pf=', (ROOT / 'scripts/service-watchdog.sh').read_text(encoding="utf-8"))
 
     def test_control_script_start_stop_status(self):
         """controlscripts/auto-night-detection start / status / stop with the C daemon (paths moved to a sandbox)"""
-        src = (ROOT / 'controlscripts/auto-night-detection').read_text()
+        src = (ROOT / 'controlscripts/auto-night-detection').read_text(encoding="utf-8")
         src = src.replace('/var/run/auto-night-detection.pid', str(self.d / 'run/auto-night-detection.pid'))
         src = src.replace('/mnt/scripts/supervisor.sh', str(ROOT / 'scripts/supervisor.sh'))
         src = src.replace('/mnt/bin/rwconf', 'true').replace('/mnt/scripts/auto-night-daemon.sh', str(ROOT / 'scripts/auto-night-daemon.sh'))
@@ -1033,8 +1033,8 @@ class Wiring(unittest.TestCase):
             r = subprocess.run(['sh', '-c', '. %s; tc_normalize_and_validate supervisor_impl "$1"' % shlex.quote(str(ct)), 'x', v],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, rc, (v, r.stderr))
-        self.assertIn('tc_check_flat "$_tc_file" SUPERVISOR_IMPL supervisor_impl', ct.read_text())
-        cgi = (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text().split('\n')
+        self.assertIn('tc_check_flat "$_tc_file" SUPERVISOR_IMPL supervisor_impl', ct.read_text(encoding="utf-8"))
+        cgi = (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text(encoding="utf-8").split('\n')
         rows = [i for i, ln in enumerate(cgi) if ln.strip().startswith('row("boot.conf";"flat";"root";"')]
         mine = [i for i, ln in enumerate(cgi) if '"SUPERVISOR_IMPL"' in ln]
         self.assertEqual(len(mine), 1)
@@ -1042,26 +1042,26 @@ class Wiring(unittest.TestCase):
         self.assertIn('"supervisor_impl";"general";.boot.supervisor_impl', cgi[mine[0]])
 
     def test_one_authoritative_key(self):
-        dist = (ROOT / 'config/boot.conf.dist').read_text()
+        dist = (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8")
         self.assertEqual(dist.count('\nSUPERVISOR_IMPL='), 1)
         for p in ('config/daynight.conf.dist',):
-            self.assertFalse((ROOT / p).exists() and 'SUPERVISOR_IMPL' in (ROOT / p).read_text())
+            self.assertFalse((ROOT / p).exists() and 'SUPERVISOR_IMPL' in (ROOT / p).read_text(encoding="utf-8"))
 
     def test_built_by_ci_and_packaged(self):
-        wf = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text()
+        wf = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding="utf-8")
         self.assertIn("- 'src/supervisord/**'", wf)
         self.assertIn('make -C src/supervisord CROSS=arm-linux-gnueabi-', wf)
         self.assertIn('cp src/supervisord/tc100-supervisord $P/', wf)
-        bs = (ROOT / 'v3/build-stack.sh').read_text()
+        bs = (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8")
         self.assertIn('"$PACK/tc100-supervisord"', bs)
-        ci = (ROOT / 'tests/docker/local-ci.sh').read_text()
+        ci = (ROOT / 'tests/docker/local-ci.sh').read_text(encoding="utf-8")
         self.assertIn('make -C src/supervisord', ci)
         self.assertIn('src/supervisord/tc100-supervisord', ci)
-        mk = (ROOT / 'src/supervisord/Makefile').read_text()
+        mk = (ROOT / 'src/supervisord/Makefile').read_text(encoding="utf-8")
         self.assertIn('tc100-supervisord: tc100-supervisord.dbg', mk)
 
     def test_source_rules(self):
-        src = (ROOT / 'src/supervisord/supervisord.c').read_text()
+        src = (ROOT / 'src/supervisord/supervisord.c').read_text(encoding="utf-8")
         for bad in ('system(', 'popen(', 'execl(', 'execlp(', 'execvp(', ' stat(', 'fstat(', 'sscanf', 'strtol', 'atoi(', 'math.h'):
             self.assertNotIn(bad, src)
         self.assertEqual(src.count('execv('), 2)                                  # argv vectors only (the second: no #! script)
@@ -1131,9 +1131,9 @@ class SoundScenario:
         return ['tmp/sound-detection.state', 'run/sound_level.threshold', 'tmp/vox_state', 'tmp/sound_alarm_state']
 
     def shell(self, controlscript):
-        src = Path(controlscript).read_text()
+        src = Path(controlscript).read_text(encoding="utf-8")
         head = src.split('\nstart()\n')[0]
-        cf = (ROOT / 'scripts/common_functions.sh').read_text()
+        cf = (ROOT / 'scripts/common_functions.sh').read_text(encoding="utf-8")
         head = head.replace('. /mnt/scripts/common_functions.sh',
                             sd_func(cf, 'read_kv_config_value') + sd_func(cf, 'publish_mqtt_event'))
         table = sd_map(self.d)
@@ -1240,7 +1240,7 @@ class SoundParity(unittest.TestCase):
     def collect_all(self, out):
         def rd(n):
             p = self.d / n
-            return p.read_text() if p.exists() else ''
+            return p.read_text(encoding="utf-8") if p.exists() else ''
         # the shell prints "--- " lines the same way; compare the dump, the (masked) log, the rotation and the motion flag
         return (sd_norm(out), self.mask(rd('tmp/log/sound-detection.log')), rd('tmp/log/sound-detection.log.1') != '',
                 rd('tmp/log/sound-detection.log.2') != '', (self.d / 'tmp/motion_detected').exists())
@@ -1418,7 +1418,7 @@ class SoundParity(unittest.TestCase):
     def test_rec_when_motion_in_the_real_boot_conf(self):
         # audit 2026-11-24 B2: boot.conf was read into 16 KB and REC_WHEN sits past 16 KB in the real file, so a sound
         # event never started a recording with REC_WHEN=motion (the 2-line boot.conf of the test above hid it)
-        dist = (ROOT / 'config/boot.conf.dist').read_text()
+        dist = (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8")
         self.assertGreater(dist.index('\nREC_WHEN='), 16384)      # keeps this test meaningful
         boot = re.sub(r'(?m)^REC_WHEN=.*$', 'REC_WHEN=motion', dist)
         self.assertNotEqual(boot, dist)
@@ -1435,7 +1435,7 @@ class SoundParity(unittest.TestCase):
         self.assertTrue(out[4])
 
     def test_settings_buffers_hold_twice_the_largest_dist_file(self):
-        src = (ROOT / 'src/supervisord/supervisord.c').read_text()
+        src = (ROOT / 'src/supervisord/supervisord.c').read_text(encoding="utf-8")
         cap = int(re.search(r'#define CONF_BUF (\d+)', src).group(1))
         largest = max(p.stat().st_size for p in (ROOT / 'config').glob('*.dist'))
         self.assertGreaterEqual(cap, 2 * largest)
@@ -1535,7 +1535,7 @@ class SoundDaemon(unittest.TestCase):
 
     def calls(self):
         p = self.d / 'tmp/calls'
-        return p.read_text().splitlines() if p.exists() else []
+        return p.read_text(encoding="utf-8").splitlines() if p.exists() else []
 
     def feed(self, n, db=-20):
         # written then renamed, as tc100_rtsp does: the daemon never reads a half-written line
@@ -1549,14 +1549,14 @@ class SoundDaemon(unittest.TestCase):
         self.feed(1)
         self.start(env)
         self.assertTrue(self.wait_for(lambda: (self.d / 'tmp/sd.state').exists()))
-        self.assertEqual((self.d / 'run/sound_level.threshold').read_text(), '-30\n')
-        self.assertEqual(int((self.d / 'sv.pid').read_text()), self.proc.pid)
+        self.assertEqual((self.d / 'run/sound_level.threshold').read_text(encoding="utf-8"), '-30\n')
+        self.assertEqual(int((self.d / 'sv.pid').read_text(encoding="utf-8")), self.proc.pid)
         self.assertEqual(self.calls(), [])                                                   # past events are not replayed
         self.feed(2, -17)
         self.assertTrue(self.wait_for(lambda: any(c.startswith('mqtt-bridge publish event {"type":"sound"') for c in self.calls())))
         self.assertTrue(any('"level_db":-17' in c for c in self.calls()))
         self.assertTrue(self.wait_for(lambda: any(c.startswith('notify sound Sound alert') for c in self.calls())))
-        self.assertIn('Triggered level=-17dBFS', (self.d / 'tmp/log/sd.log').read_text())
+        self.assertIn('Triggered level=-17dBFS', (self.d / 'tmp/log/sd.log').read_text(encoding="utf-8"))
         (self.d / 'sound.flag').unlink()
         self.assertEqual(self.proc.wait(timeout=5), 0)
         self.assertFalse((self.d / 'sv.pid').exists())
@@ -1577,11 +1577,11 @@ class SoundDaemon(unittest.TestCase):
         self.feed(1)
         self.start(env)
         self.assertTrue(self.wait_for(lambda: (self.d / 'calls').exists()))                  # night job: dark picture
-        self.assertEqual((self.d / 'calls').read_text().split(), ['on'])
+        self.assertEqual((self.d / 'calls').read_text(encoding="utf-8").split(), ['on'])
         self.feed(2)                                                                         # the publish hangs, is killed after 1 s
         self.assertTrue(self.wait_for(lambda: any(c.startswith('notify sound') for c in self.calls()), 30))
         (self.d / 'luma').write_text('200\n')
-        self.assertTrue(self.wait_for(lambda: (self.d / 'calls').read_text().split() == ['on', 'off'], 30))
+        self.assertTrue(self.wait_for(lambda: (self.d / 'calls').read_text(encoding="utf-8").split() == ['on', 'off'], 30))
         (self.d / 'night.flag').unlink()
         time.sleep(0.5)
         self.assertIsNone(self.proc.poll())                                                  # the sound job still needs the daemon
@@ -1624,7 +1624,7 @@ class SoundSwitch(unittest.TestCase):
         pid = self.d / 'run' / 'tc100-supervisord.pid'
         if pid.exists():
             try:
-                os.kill(int(pid.read_text()), signal.SIGKILL)
+                os.kill(int(pid.read_text(encoding="utf-8")), signal.SIGKILL)
             except (OSError, ValueError):
                 pass
         self.tmp.cleanup()
@@ -1634,13 +1634,13 @@ class SoundSwitch(unittest.TestCase):
                               capture_output=True, text=True, env=self.env, timeout=30)
 
     def daemon_pid(self):
-        return int((self.d / 'run' / 'tc100-supervisord.pid').read_text())
+        return int((self.d / 'run' / 'tc100-supervisord.pid').read_text(encoding="utf-8"))
 
     @staticmethod
     def alive(pid):
         try:
             os.kill(pid, 0)
-            return Path('/proc/%d/stat' % pid).read_text().split(') ')[1][0] != 'Z'
+            return Path('/proc/%d/stat' % pid).read_text(encoding="utf-8").split(') ')[1][0] != 'Z'
         except (OSError, IndexError):
             return False
 
@@ -1648,7 +1648,7 @@ class SoundSwitch(unittest.TestCase):
         s, n = self.d / 's.pid', self.d / 'n.pid'
         self.assertEqual(self.sh('sv_start sound %s sound-detection' % s).returncode, 0)
         pid = self.daemon_pid()
-        self.assertEqual(int(s.read_text()), pid)
+        self.assertEqual(int(s.read_text(encoding="utf-8")), pid)
         self.assertEqual(self.sh('sv_start night %s x' % n).returncode, 0)
         self.assertEqual(self.daemon_pid(), pid)
         self.sh('sv_stop sound %s sound-detection' % s)
@@ -1685,10 +1685,10 @@ class SoundSwitch(unittest.TestCase):
         return lambda a: subprocess.run(['sh', str(cs), a], capture_output=True, text=True, env=self.env, timeout=30)
 
     def test_control_script_start_status_stop_with_the_c_daemon(self):
-        run = self.control_script((ROOT / 'controlscripts/sound-detection').read_text())
+        run = self.control_script((ROOT / 'controlscripts/sound-detection').read_text(encoding="utf-8"))
         self.assertIn('Starting', run('start').stdout)
         pid = self.daemon_pid()
-        self.assertEqual(int((self.d / 'run/sound-detection.pid').read_text()), pid)
+        self.assertEqual(int((self.d / 'run/sound-detection.pid').read_text(encoding="utf-8")), pid)
         self.assertTrue(self.alive(pid))
         self.assertTrue((self.d / 'run/tc100-sv.sound').exists())
         self.assertIn('Already running', run('start').stdout)
@@ -1703,10 +1703,10 @@ class SoundSwitch(unittest.TestCase):
 
     def test_control_script_keeps_the_shell_loop_without_the_binary(self):
         self.env['SV_BIN'] = str(self.d / 'missing')
-        run = self.control_script((ROOT / 'controlscripts/sound-detection').read_text())
+        run = self.control_script((ROOT / 'controlscripts/sound-detection').read_text(encoding="utf-8"))
         subprocess.run(['sh', str(self.d / 'sd-control'), 'start'], env=self.env, timeout=30, stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)      # as the boot script starts it
-        pid = int((self.d / 'run/sound-detection.pid').read_text())
+        pid = int((self.d / 'run/sound-detection.pid').read_text(encoding="utf-8"))
         try:
             self.assertTrue(self.alive(pid))                                                 # the shell run_daemon
             self.assertFalse((self.d / 'run/tc100-sv.sound').exists())
@@ -1723,16 +1723,16 @@ class SoundSwitch(unittest.TestCase):
                 pass
 
     def test_wiring(self):
-        cs = (ROOT / 'controlscripts/sound-detection').read_text()
+        cs = (ROOT / 'controlscripts/sound-detection').read_text(encoding="utf-8")
         self.assertIn('sv_start sound "$PID_FILE" sound-detection', cs)
         self.assertIn('run_daemon >/dev/null 2>&1 &', cs)                                    # the fallback is still there
         self.assertIn('sv_stop sound "$PID_FILE" sound-detection', cs)
         for p in ('controlscripts/sound-detection', 'scripts/supervisor.sh'):
             self.assertEqual(subprocess.run(['sh', '-n', str(ROOT / p)]).returncode, 0, p)
-        self.assertIn('sound-detection)      _hk_wpf=', (ROOT / 'scripts/housekeeper.sh').read_text())
-        self.assertIn('sound-detection)      _wd_pf=', (ROOT / 'scripts/service-watchdog.sh').read_text())
-        self.assertEqual((ROOT / 'config/boot.conf.dist').read_text().count('\nSUPERVISOR_IMPL='), 1)
-        self.assertNotIn('SOUND_IMPL', (ROOT / 'config/boot.conf.dist').read_text())          # one switch for all the jobs
+        self.assertIn('sound-detection)      _hk_wpf=', (ROOT / 'scripts/housekeeper.sh').read_text(encoding="utf-8"))
+        self.assertIn('sound-detection)      _wd_pf=', (ROOT / 'scripts/service-watchdog.sh').read_text(encoding="utf-8"))
+        self.assertEqual((ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8").count('\nSUPERVISOR_IMPL='), 1)
+        self.assertNotIn('SOUND_IMPL', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))          # one switch for all the jobs
 
 
 if __name__ == '__main__':
@@ -1744,7 +1744,7 @@ class ConfReadsStartFromDefaults(unittest.TestCase):
     IR_LED_MAX_ON=120 after the file was restored: day every 2 minutes all night). Both versions reset first."""
 
     def test_c_resets_before_parsing(self):
-        src = (ROOT / 'src/supervisord/supervisord.c').read_text()
+        src = (ROOT / 'src/supervisord/supervisord.c').read_text(encoding="utf-8")
         fn = src[src.index('static void conf_daynight(void)'):]
         fn = fn[:fn.index('\n}\n')]
         reset = fn.index('IR_LED_MAX_ON = 50400; IR_LED_REST = 600;')
@@ -1754,7 +1754,7 @@ class ConfReadsStartFromDefaults(unittest.TestCase):
             self.assertIn(kv, fn[reset - 400:reset + 400])
 
     def test_shell_value_comes_back_when_the_key_goes(self):
-        src = (ROOT / 'scripts/auto-night-daemon.sh').read_text()
+        src = (ROOT / 'scripts/auto-night-daemon.sh').read_text(encoding="utf-8")
         fn = src[src.index('read_daynight() {'):]
         fn = fn[:fn.index('\n}\n') + 3]
         with tempfile.TemporaryDirectory() as t:

@@ -254,7 +254,7 @@ class ForkCuts(unittest.TestCase):
 
         it = ROOT / "scripts/isp-tune.sh"
         norm_fn = shfunc(it, "isp_tune_norm")
-        num_match = re.search(r'^_isp_num\(\).*$', it.read_text(), re.M)
+        num_match = re.search(r'^_isp_num\(\).*$', it.read_text(encoding="utf-8"), re.M)
         self.assertIsNotNone(num_match, "_isp_num helper missing")
         num_fn = num_match.group(0)
         json_fn = shfunc(it, "isp_tune_json")
@@ -272,7 +272,7 @@ class ForkCuts(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout.strip(), '42|auto|"auto"|42|null')
 
-        vid = (ROOT / "scripts/action.d/video.sh").read_text()
+        vid = (ROOT / "scripts/action.d/video.sh").read_text(encoding="utf-8")
         m = re.search(r'^[ \t]*_dn_get\(\)\s*\{[^\n]*\}', vid, re.M)
         self.assertIsNotNone(m, "_dn_get helper missing")
         dn_fn = m.group(0)

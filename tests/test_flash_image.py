@@ -15,7 +15,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-APPLETS = set((ROOT / 'tests/fixtures/busybox-6.6-applets.txt').read_text().split())
+APPLETS = set((ROOT / 'tests/fixtures/busybox-6.6-applets.txt').read_text(encoding="utf-8").split())
 RUNTIME = ['scripts', 'controlscripts', 'www/cgi-bin', 'v3/linux66-sd', 'bin/setconf', 'v3/autorun-linux66.sh',
            'v3/install/install66.sh', 'v3/install/update66.sh', 'v3/install/inventory.sh', 'v3/install/hwcheck.sh',
            'v3/install/restore-stock.sh', 'v3/install/flash-lock.sh']
@@ -38,7 +38,7 @@ def runtime_files():
 
 
 def excluded():
-    src = (ROOT / 'v3/build-stack.sh').read_text()
+    src = (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8")
     cmd = src[src.index('mksquashfs "$T" "$OUT/stack.sqfs"'):src.index('n=$(wc -c < "$OUT/stack.sqfs")')]
     return re.split(r'\s-e\s', cmd.replace('\\\n', ' '), maxsplit=1)[1].split()
 
@@ -56,14 +56,14 @@ class FlashImage(unittest.TestCase):
     def test_slimmed_applets_are_not_called(self):
         """v3/buildroot/board/tc100/busybox.fragment switches applets off; none of them may be called by the V3
         scripts, CGIs, init and install scripts (command position: line start, after ; & | { ` $( or busybox)."""
-        frag = (ROOT / 'v3/buildroot/board/tc100/busybox.fragment').read_text()
+        frag = (ROOT / 'v3/buildroot/board/tc100/busybox.fragment').read_text(encoding="utf-8")
         off = {m.group(1).lower() for m in re.finditer(r'^# CONFIG_([A-Z0-9_]+) is not set$', frag, re.M)
                if not m.group(1).startswith('FEATURE_')}
         off = {a for a in off if a not in APPLETS}
         self.assertGreater(len(off), 50)
         # the applet list in the fixture is the list after slimming: nothing switched off may still be in it
         self.assertEqual(sorted(a for a in off if a in APPLETS), [])
-        files = list(runtime_files()) + [(ROOT / 'v3/S39tc100-linux66', (ROOT / 'v3/S39tc100-linux66').read_text())]
+        files = list(runtime_files()) + [(ROOT / 'v3/S39tc100-linux66', (ROOT / 'v3/S39tc100-linux66').read_text(encoding="utf-8"))]
         bad = []
         for f, text in files:
             for n, line in enumerate(text.splitlines(), 1):
@@ -76,7 +76,7 @@ class FlashImage(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_image_links_busybox(self):
-        src = (ROOT / 'v3/build-stack.sh').read_text()
+        src = (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8")
         self.assertIn('-p "bin/busybox s 777 0 0 /bin/busybox"', src)
         self.assertIn('bin/busybox', excluded())
 
@@ -109,7 +109,7 @@ class FlashImage(unittest.TestCase):
             'scripts/sign_update.py', 'v3/install/update-keys/README.txt',
         ):
             self.assertIn(rel, exc)
-        rel_sh = (ROOT / 'v3/build-release.sh').read_text()
+        rel_sh = (ROOT / 'v3/build-release.sh').read_text(encoding="utf-8")
         for rel in (
             '$C/scripts/build-kernel-docker.sh', '$C/scripts/flash_budget.py', '$C/scripts/generate_sounds.py',
             '$C/scripts/pcm2alaw.py', '$C/scripts/sbom.py', '$C/scripts/cve-report.py', '$C/scripts/cve-report.sh',
@@ -125,10 +125,10 @@ class FlashImage(unittest.TestCase):
     def test_moved_programs_come_with_the_user_space(self):
         """What leaves the RAM initramfs for ext/ (initramfs-prune.txt, "3.0 (2026-10-30)") must be in the user space
         tree, and still be found by name (links in the initramfs, S50dropbear search path)."""
-        prune = [l.strip() for l in (ROOT / 'v3/initramfs-prune.txt').read_text().splitlines()
+        prune = [l.strip() for l in (ROOT / 'v3/initramfs-prune.txt').read_text(encoding="utf-8").splitlines()
                  if l.strip() and not l.startswith('#')]
-        stack = (ROOT / 'v3/build-stack.sh').read_text()
-        rootfs = (ROOT / 'v3/build-rootfs66.sh').read_text()
+        stack = (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8")
+        rootfs = (ROOT / 'v3/build-rootfs66.sh').read_text(encoding="utf-8")
         for b in ('usr/bin/aplay', 'usr/bin/arecord', 'usr/bin/amixer', 'usr/sbin/dropbear'):
             self.assertIn(b, prune)
             self.assertIn(b, stack)
@@ -148,7 +148,7 @@ class FlashImage(unittest.TestCase):
                 self.assertNotIn(old, text, (old, str(f.relative_to(ROOT))))
 
     def test_dropbear_start_script(self):
-        s = (ROOT / 'v3/S50dropbear-linux66').read_text()
+        s = (ROOT / 'v3/S50dropbear-linux66').read_text(encoding="utf-8")
         self.assertIn('/mnt/ext/bin/dropbear', s)
         self.assertIn('/mnt/sd/ext/bin/dropbear', s)    # SD mode: the card is at /mnt/sd before autorun mounts /mnt
         self.assertIn('--exec $DB', s)
@@ -157,11 +157,11 @@ class FlashImage(unittest.TestCase):
         self.assertEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
 
     def test_httpfront_is_freestanding(self):
-        src = (ROOT / 'src/httpfront/httpfront.c').read_text()
+        src = (ROOT / 'src/httpfront/httpfront.c').read_text(encoding="utf-8")
         self.assertNotIn('#include <', src)                             # no C library header
         self.assertEqual(re.findall(r'#include "([^"]+)"', src), ['../ssp-freestanding.h', 'md5crypt.h', 'status.h', 'dash.h', 'poll.h'])   # its own, freestanding too
         for h in ('md5crypt.h', 'status.h', 'dash.h', 'poll.h', '../ssp-freestanding.h'):
-            self.assertNotIn('#include <', (ROOT / 'src/httpfront' / h).read_text())
+            self.assertNotIn('#include <', (ROOT / 'src/httpfront' / h).read_text(encoding="utf-8"))
         b = ROOT / 'src/httpfront/httpfront'
         if b.exists():
             self.assertLess(b.stat().st_size, 30720)       # item 55: 21 KB with the native status line, 25 KB with dash.cgi too (+1.8 KB xz), 29 KB with poll.h (daynight, hw_state)

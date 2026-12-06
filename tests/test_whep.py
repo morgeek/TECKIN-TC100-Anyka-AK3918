@@ -249,7 +249,7 @@ sleep 30
 
     def tearDown(self):
         try:
-            pid = int((self.tmp / 'whep.pid').read_text())
+            pid = int((self.tmp / 'whep.pid').read_text(encoding="utf-8"))
             os.kill(pid, 9)
         except (OSError, ValueError):
             pass
@@ -261,9 +261,9 @@ sleep 30
               for _ in range(2)]
         rcs = [p.wait(timeout=30) for p in ps]
         self.assertEqual(rcs, [0, 0])
-        self.assertEqual((self.tmp / 'starts').read_text().split(), ['started'], 'only one daemon was launched')
-        pid = int((self.tmp / 'whep.pid').read_text())
-        self.assertIn('tc100-whep', Path(f'/proc/{pid}/cmdline').read_text())
+        self.assertEqual((self.tmp / 'starts').read_text(encoding="utf-8").split(), ['started'], 'only one daemon was launched')
+        pid = int((self.tmp / 'whep.pid').read_text(encoding="utf-8"))
+        self.assertIn('tc100-whep', Path(f'/proc/{pid}/cmdline').read_text(encoding="utf-8"))
         self.assertFalse((self.tmp / 'lock').exists(), 'the lock is released')
 
     def test_a_dead_daemon_never_writes_the_pid_file(self):
@@ -278,7 +278,7 @@ sleep 30
         (self.tmp / 'lock').mkdir()
         r = subprocess.run(SHELL + [str(self.ctl), 'start'], env={'PATH': os.environ['PATH']}, capture_output=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((self.tmp / 'starts').read_text().split(), ['started'])
+        self.assertEqual((self.tmp / 'starts').read_text(encoding="utf-8").split(), ['started'])
         self.assertFalse((self.tmp / 'lock').exists(), 'the lock is released')
 
     def test_sources(self):
@@ -294,12 +294,12 @@ class UdpReview20261112(unittest.TestCase):
     """read-only review of the UDP side of tc100-whep, 2026-11-12"""
 
     def setUp(self):
-        src = (ROOT / 'src/whep/tc100_whep.c').read_text()
+        src = (ROOT / 'src/whep/tc100_whep.c').read_text(encoding="utf-8")
         self.udp = src[src.index('static int on_udp(void)'):src.index('static void http_reply(')]
         self.src = src
 
     def test_net_lan_only_covers_the_udp_port(self):
-        self.assertIn('TC100_NET_ALLOW="$(netacl_allow_list 2>/dev/null)" "$BIN"', (ROOT / 'controlscripts/whep').read_text())
+        self.assertIn('TC100_NET_ALLOW="$(netacl_allow_list 2>/dev/null)" "$BIN"', (ROOT / 'controlscripts/whep').read_text(encoding="utf-8"))
         self.assertIn('wh_nets_parse(&nets, getenv("TC100_NET_ALLOW"));', self.src)
         # checked first, before STUN, DTLS or any session lookup
         self.assertLess(self.udp.index('wh_nets_ok(&nets'), self.udp.index('on_stun('))

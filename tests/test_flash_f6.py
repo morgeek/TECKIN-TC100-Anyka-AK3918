@@ -120,7 +120,7 @@ class Base(unittest.TestCase):
                         STUB_LOG=str(self.log))
 
     def calls(self):
-        return self.log.read_text().splitlines()
+        return self.log.read_text(encoding="utf-8").splitlines()
 
 
 @unittest.skipIf(os.name == 'nt', 'POSIX sh and stand-in commands')

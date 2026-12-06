@@ -51,7 +51,7 @@ class WifiCountry(unittest.TestCase):
         return r
 
     def calls(self):
-        return self.log.read_text().splitlines() if self.log.exists() else []
+        return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
 
     def test_get_accepts_only_a_two_letter_code(self):
         for line, want in (('WIFI_COUNTRY=FR', 'FR'), ('WIFI_COUNTRY="BE"', 'BE'), ('WIFI_COUNTRY=', ''),
@@ -67,14 +67,14 @@ class WifiCountry(unittest.TestCase):
         src.write_text('ctrl_interface=/var/run/wpa_supplicant\n  country=US\nnetwork={\n\tssid="Home"\n\tpsk="secret-psk"\n}\n')
         self.conf.write_text('WIFI_COUNTRY=FR\n')
         self.assertEqual(self.run_wc('conf', str(src), str(self.d / 'out')).returncode, 0)
-        out = (self.d / 'out').read_text()
+        out = (self.d / 'out').read_text(encoding="utf-8")
         self.assertTrue(out.startswith('country=FR\nctrl_interface='), out)
         self.assertEqual(out.count('country='), 1)
         self.assertIn('psk="secret-psk"', out)
         # no country: no country line at all (wpa_supplicant keeps the kernel's world rules)
         self.conf.write_text('WIFI_COUNTRY=\n')
         self.run_wc('conf', str(src), str(self.d / 'out'))
-        self.assertNotIn('country=', (self.d / 'out').read_text())
+        self.assertNotIn('country=', (self.d / 'out').read_text(encoding="utf-8"))
 
     def test_boot_reloads_the_database_once_and_sets_the_country(self):
         self.conf.write_text('WIFI_COUNTRY=FR\n')
@@ -105,14 +105,14 @@ class WifiCountry(unittest.TestCase):
         (self.d / 'wpa.running').write_text('')
         self.conf.write_text('WIFI_COUNTRY=BE\n')
         self.assertEqual(self.run_wc('apply').returncode, 0)
-        self.assertTrue(self.run_conf.read_text().startswith('country=BE\nnetwork={'))
+        self.assertTrue(self.run_conf.read_text(encoding="utf-8").startswith('country=BE\nnetwork={'))
         self.assertEqual(self.calls(), ['wpa_cli -i wlan0 set country BE', 'iw reg set BE'])
         # back to no country: the world rules ("00"), no country line in the copy
         self.log.unlink()
         (self.d / 'wpa.running').unlink()
         self.conf.write_text('WIFI_COUNTRY=\n')
         self.run_wc('apply')
-        self.assertNotIn('country=', self.run_conf.read_text())
+        self.assertNotIn('country=', self.run_conf.read_text(encoding="utf-8"))
         self.assertEqual(self.calls(), ['iw reg set 00'])     # wpa_supplicant not running: not asked
 
     def test_status(self):

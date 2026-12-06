@@ -37,22 +37,22 @@ class Rc28Defaults(unittest.TestCase):
             run = lambda: subprocess.run(SH + [str(ROOT / 'scripts/migrate-rc28-defaults.sh')], check=True,
                                          env={'MR_CONF_DIR': str(c), 'PATH': '/usr/bin:/bin'})
             run()
-            boot = (c / 'boot.conf').read_text()
+            boot = (c / 'boot.conf').read_text(encoding="utf-8")
             self.assertIn('SUPERVISOR_IMPL=c\n', boot)
             self.assertIn('WHEP=1\n', boot)
             self.assertIn('WEB_LOCKOUT=1\n', boot)              # quoted old default too
             self.assertIn('MDNS_INFO=7\n', boot)                # a value chosen by someone stays
             self.assertIn('HTTPFRONT_NATIVE=1\n', boot)          # missing: added
-            self.assertIn('ONVIF_IMPL=c\n', (c / 'onvif.conf').read_text())
-            self.assertIn('ONVIF_PORT=8081', (c / 'onvif.conf').read_text())
-            mq = (c / 'mqtt.conf').read_text()
+            self.assertIn('ONVIF_IMPL=c\n', (c / 'onvif.conf').read_text(encoding="utf-8"))
+            self.assertIn('ONVIF_PORT=8081', (c / 'onvif.conf').read_text(encoding="utf-8"))
+            mq = (c / 'mqtt.conf').read_text(encoding="utf-8")
             self.assertIn('MQTT_BRIDGE_IMPL=c\n', mq)
             self.assertIn('MQTT_DISCOVERY_IMPL=c\n', mq)
             self.assertTrue((c / '.migrated-rc28-defaults').exists())
             # the owner turns WHEP off afterwards: a second boot does not turn it on again
             (c / 'boot.conf').write_text(boot.replace('WHEP=1', 'WHEP=0'))
             run()
-            self.assertIn('WHEP=0\n', (c / 'boot.conf').read_text())
+            self.assertIn('WHEP=0\n', (c / 'boot.conf').read_text(encoding="utf-8"))
 
     def test_wiring(self):
         a = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding='utf-8')

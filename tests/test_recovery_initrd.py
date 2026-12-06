@@ -203,19 +203,19 @@ class Telnet(Base):
     def test_start_opens_the_filtered_telnet_and_marks_the_mode(self):
         r = self.run_rs('start', 'the stack partition does not mount')
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn('does not mount', (self.d / 'rescue-mode').read_text())
+        self.assertIn('does not mount', (self.d / 'rescue-mode').read_text(encoding="utf-8"))
         for _ in range(20):
             if (self.d / 'tcpsvd.args').exists():
                 break
             time.sleep(0.1)
-        a = (self.d / 'tcpsvd.args').read_text().split()
+        a = (self.d / 'tcpsvd.args').read_text(encoding="utf-8").split()
         self.assertEqual(a[:4], ['-c', '4', '0', '23'])
         self.assertEqual(a[-1], 'gate')		# every connection goes through the address check
         self.assertTrue(a[-2].endswith('initrd-rescue'))
         self.assertTrue(a[-2].startswith('/') or a[-2][1:3] == ':/')	# absolute: tcpsvd runs it from anywhere
-        self.assertTrue((self.d / 'run/telnet.pid').read_text().strip().isdigit())
-        self.assertIn('RESCUE MODE', (self.d / 'console').read_text())
-        self.assertIn('rescue help', (self.d / 'motd').read_text())
+        self.assertTrue((self.d / 'run/telnet.pid').read_text(encoding="utf-8").strip().isdigit())
+        self.assertIn('RESCUE MODE', (self.d / 'console').read_text(encoding="utf-8"))
+        self.assertIn('rescue help', (self.d / 'motd').read_text(encoding="utf-8"))
 
     def test_start_leaves_a_telnet_that_already_listens(self):
         self.listen(23)
@@ -264,7 +264,7 @@ class Telnet(Base):
                     time.sleep(0.1)
             self.assertIn(b'LOGIN-FROM-GATE', got)
         finally:
-            pid = (self.d / 'run/telnet.pid').read_text().strip()
+            pid = (self.d / 'run/telnet.pid').read_text(encoding="utf-8").strip()
             subprocess.run(['kill', pid], capture_output=True)
 
 
@@ -289,12 +289,12 @@ class Watch(Base):
         self.listen(554)	# the video server alone is not a way in
         r = self.run_rs('watch', self.p('boot.conf'), env={'RS_WAIT': '2', 'RS_STEP': '1'})
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn('no web interface, ssh or telnet 2 s after', (self.d / 'console').read_text())
+        self.assertIn('no web interface, ssh or telnet 2 s after', (self.d / 'console').read_text(encoding="utf-8"))
         # the telnet only: web-guard.sh closes it when the web interface is back, and nothing else may be left that
         # says "RESCUE MODE" on a camera whose user space runs (login banner, S50telnet)
         self.assertFalse((self.d / 'rescue-mode').exists())
         self.assertFalse((self.d / 'motd').exists())
-        self.assertNotIn('RESCUE MODE', (self.d / 'console').read_text())
+        self.assertNotIn('RESCUE MODE', (self.d / 'console').read_text(encoding="utf-8"))
         for _ in range(20):
             if (self.d / 'tcpsvd.args').exists():
                 break
@@ -334,8 +334,8 @@ class WifiTurn(Base):
         r = subprocess.run(['sh', RESCUE.as_posix(), 'wifi', a.as_posix(), c.as_posix(), b.as_posix()], capture_output=True,
                            text=True, env=dict(self.env, **env), timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn('ssid="card"', (self.d / 'wpa.conf').read_text())
-        calls = (self.d / 'calls').read_text()
+        self.assertIn('ssid="card"', (self.d / 'wpa.conf').read_text(encoding="utf-8"))
+        calls = (self.d / 'calls').read_text(encoding="utf-8")
         self.assertIn('killall wpa_supplicant', calls)
         self.assertIn('wpa_supplicant -B -i wlan0 -c ' + self.p('wpa.conf'), calls)
 
@@ -356,7 +356,7 @@ class WifiTurn(Base):
         r = subprocess.run(['sh', RESCUE.as_posix(), 'wifi', a.as_posix(), b.as_posix(), c.as_posix()], capture_output=True,
                            text=True, env=env, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
-        got = re.findall(r'ssid="(\w+)"', (self.d / 'applied').read_text())
+        got = re.findall(r'ssid="(\w+)"', (self.d / 'applied').read_text(encoding="utf-8"))
         # no link with "saved" -> "card" (up, then lost) -> "saved" again, not "card2" -> then the turn goes on: "card"
         self.assertEqual(got, ['card', 'saved', 'card'])
 
@@ -459,9 +459,9 @@ class BootScript(unittest.TestCase):
     def boot(self):
         r = subprocess.run(SHELL + [(self.d / 'block.sh').as_posix()], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
-        res = dict(kv.split('=', 1) for kv in (self.d / 'result').read_text().splitlines())
-        log = (self.d / 'log').read_text() if (self.d / 'log').exists() else ''
-        calls = (self.d / 'calls').read_text() if (self.d / 'calls').exists() else ''
+        res = dict(kv.split('=', 1) for kv in (self.d / 'result').read_text(encoding="utf-8").splitlines())
+        log = (self.d / 'log').read_text(encoding="utf-8") if (self.d / 'log').exists() else ''
+        calls = (self.d / 'calls').read_text(encoding="utf-8") if (self.d / 'calls').exists() else ''
         return res, log, calls
 
     def settings(self, files):

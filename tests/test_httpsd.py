@@ -342,7 +342,7 @@ class WebUi32ImprovementsTests(unittest.TestCase):
         self.assertEqual(r2.returncode, 0, r2.stderr)
         d2 = json.loads(r2.stdout)
         self.assertEqual((d2['ok'], d2['update_require_sig'], d2['sig_keys'], d2['effective']), (True, 1, 1, 1))
-        self.assertIn('UPDATE_REQUIRE_SIG=1', boot.read_text())
+        self.assertIn('UPDATE_REQUIRE_SIG=1', boot.read_text(encoding="utf-8"))
 
 
 if __name__ == '__main__':

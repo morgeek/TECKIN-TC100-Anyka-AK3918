@@ -191,7 +191,7 @@ class NightCeilLog(unittest.TestCase):
         out = subprocess.run([str(t / 'n'), str(d / 'logs'), str(t / 'mounts_rw'), str(t / 'mounts_ro')], env=env,
                              capture_output=True, text=True, check=True).stdout
         f = d / 'logs' / 'nightceil.csv'
-        return out, (f.read_text() if f.exists() else None)
+        return out, (f.read_text(encoding="utf-8") if f.exists() else None)
 
     def test_rows_buffering_and_columns(self):
         out, text = self.run_harness(rows='2016')

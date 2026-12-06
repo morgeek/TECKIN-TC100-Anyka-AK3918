@@ -28,7 +28,7 @@ class NotifyBurst(unittest.TestCase):
             r = subprocess.run(SH + [str(ROOT / 'scripts/notify.sh'), event, message, snap], env=env,
                                capture_output=True, text=True, timeout=30)
             self.assertEqual(r.returncode, 0, r.stderr)
-            return calls.read_text().splitlines() if calls.exists() else []
+            return calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
 
     def test_tamper_gets_a_picture_a_burst_and_the_upload(self):
         c = self.run_notify('NTFY_ENABLE=1\nNTFY_TOPIC=cam\nTELEGRAM_NOTIFY_ENABLE=1\nNOTIFY_BURST=2\n'
@@ -69,7 +69,7 @@ class NotifyBurst(unittest.TestCase):
             send('loud again')                                                      # inside the sound cooldown
             send('alarm 2', 'alarm')                                                # inside the alarm cooldown
             send('odd key', '../x')                                                 # not a key: the sound cooldown
-            c = calls.read_text().splitlines()
+            c = calls.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(c), 2, c)
             self.assertIn('[loud]', c[0])
             self.assertIn('[alarm 1]', c[1])
@@ -78,10 +78,10 @@ class NotifyBurst(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in t.glob('.notify_*')), ['.notify_sound.last', '.notify_sound_alarm.last'])
 
     def test_config_keys_validated_and_exported(self):
-        t = (ROOT / 'scripts/config-transaction.sh').read_text()
+        t = (ROOT / 'scripts/config-transaction.sh').read_text(encoding="utf-8")
         self.assertIn('tc_check_flat "$_tc_file" NOTIFY_BURST u:0:5', t)
         self.assertIn('tc_check_flat "$_tc_file" NOTIFY_UPLOAD_URL url_optional', t)
-        e = (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text()
+        e = (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text(encoding="utf-8")
         # ntfy_auth since 2026-11-11: notify.conf is sourced, the value between double quotes must not hold $ ` " \
         self.assertIn('"NOTIFY_UPLOAD_AUTH";"ntfy_auth";"credential"', e)
 

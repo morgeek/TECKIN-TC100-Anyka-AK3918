@@ -291,11 +291,11 @@
             # Take the ssid line only — `wpa_cli status` also prints `passphrase=`.
             _ssid="$(wpa_cli -i wlan0 status 2>/dev/null | awk '/^ssid=/ { print substr($0, 6); exit }')"
         fi
-        if [ -z "$_ssid" ] && command -v iwconfig >/dev/null 2>&1; then
-            _ssid="$(iwconfig wlan0 2>/dev/null | awk -F'"' '/ESSID:"/ { print $2; exit }')"
-        fi
         if [ -z "$_ssid" ] && command -v iw >/dev/null 2>&1; then
             _ssid="$(iw dev wlan0 link 2>/dev/null | awk '/^[ \t]*SSID:/ { sub(/^[ \t]*SSID: ?/, ""); print; exit }')"
+        fi
+        if [ -z "$_ssid" ] && command -v iwconfig >/dev/null 2>&1; then
+            _ssid="$(iwconfig wlan0 2>/dev/null | awk -F'"' '/ESSID:"/ { print $2; exit }')"
         fi
         if [ -z "$_ssid" ]; then
             for _wpa_conf in "$WIFI_CONFIG_PATH" /mnt/config/wpa_supplicant.conf /etc/wpa_supplicant.conf; do

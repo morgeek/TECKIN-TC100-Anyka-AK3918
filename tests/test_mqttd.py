@@ -258,7 +258,7 @@ class Daemon(unittest.TestCase):
 
     def status(self):
         try:
-            return (self.d / 'status').read_text().split()[1:]
+            return (self.d / 'status').read_text(encoding="utf-8").split()[1:]
         except (OSError, IndexError):
             return None
 
@@ -273,7 +273,7 @@ class Daemon(unittest.TestCase):
         self.assertEqual(b.subs, [('cam1/command', 0)])
         self.assertEqual(b.pub('cam1/availability')[0][1:], (b'online', True))
         self.assertEqual(self.status(), ['ok'])
-        self.assertEqual((self.d / 'pid').read_text().strip(), str(self.proc.pid))
+        self.assertEqual((self.d / 'pid').read_text(encoding="utf-8").strip(), str(self.proc.pid))
         self.assertTrue(stat.S_ISFIFO(os.stat(self.d / 'fifo').st_mode))
         # no login when none is configured: no user/password flags
         self.proc.terminate()
@@ -292,7 +292,7 @@ class Daemon(unittest.TestCase):
         self.assertEqual(b.pub('t/env')[0][1], b'1|localhost')                      # MQTT_SINK and the resolved broker host
         order = [p[0] for p in b.pubs]
         self.assertLess(order.index('t/discovery/a'), order.index('t/health'))     # discovery before the first health
-        self.assertIn('info MQTT bridge started', (self.d / 'events').read_text())
+        self.assertIn('info MQTT bridge started', (self.d / 'events').read_text(encoding="utf-8"))
 
     def test_c_discovery_is_published_by_the_daemon_and_the_script_is_told_to_skip_it(self):
         b = self.start(MQTT_DISCOVERY_IMPL='c', HA_DISCOVERY='1', HA_DISCOVERY_PREFIX='ha', HA_NODE_ID='n1',
@@ -306,7 +306,7 @@ class Daemon(unittest.TestCase):
         self.assertEqual(b.pub('ha/switch/n1/privacy_shield/config')[0][1:], (b'', True))   # removal of an old entity
         self.assertFalse(b.pub('ha/camera/n1/live/config') or b.pub('ha/number/n1/isp_hue/config'))
         self.assertEqual(len([p for p in b.pubs if p[0].startswith('ha/')]), 47)
-        self.assertEqual((self.d / 'startarg').read_text(), 'nodisc\n')            # the script skips its own discovery
+        self.assertEqual((self.d / 'startarg').read_text(encoding="utf-8"), 'nodisc\n')            # the script skips its own discovery
         order = [p[0] for p in b.pubs]
         self.assertLess(order.index('ha/sensor/n1/cpu/config'), order.index('t/health'))
 
@@ -314,7 +314,7 @@ class Daemon(unittest.TestCase):
         b = self.start(HA_DISCOVERY='1', HA_DISCOVERY_PREFIX='ha', HA_NODE_ID='n1')   # MQTT_DISCOVERY_IMPL absent
         self.assertTrue(b.wait(lambda b: b.pub('t/health')))
         self.assertFalse([p for p in b.pubs if p[0].startswith('ha/')])
-        self.assertEqual((self.d / 'startarg').read_text(), '\n')                   # plain `startup`
+        self.assertEqual((self.d / 'startarg').read_text(encoding="utf-8"), '\n')                   # plain `startup`
         self.proc.terminate()
         self.proc.wait(5)
         b = self.start(MQTT_DISCOVERY_IMPL='c', HA_DISCOVERY='0', HA_DISCOVERY_PREFIX='ha', HA_NODE_ID='n1')
@@ -329,7 +329,7 @@ class Daemon(unittest.TestCase):
         b.send_publish('cam1/command', b'   \r\n ')                                  # blank: nothing to do
         b.send_publish('cam1/command', b'reboot')
         self.assertTrue(b.wait(lambda b: len(b.pub('t/command/result')) == 2))
-        lines = (self.d / 'cmds').read_text().split('\n')
+        lines = (self.d / 'cmds').read_text(encoding="utf-8").split('\n')
         self.assertEqual(lines[0], evil.replace('\n', ' ') + '|mqtt')               # one line, newline -> space, nothing executed
         self.assertEqual(lines[1], 'reboot|mqtt')
         self.assertFalse((self.d / 'pwned').exists() or (self.d / 'pwned2').exists())
@@ -344,8 +344,8 @@ class Daemon(unittest.TestCase):
         b.send_publish('cam1/command', b'{"cmd":"reboot","secret":"s3"}', retain=True)
         b.send_publish('cam1/command', b'{"cmd":"live"}')
         self.assertTrue(b.wait(lambda b: len(b.pub('t/command/result')) == 1))
-        self.assertEqual((self.d / 'cmds').read_text(), '{"cmd":"live"}|mqtt\n')            # in order: the retained one was seen first
-        log = (self.d / 'log').read_text()
+        self.assertEqual((self.d / 'cmds').read_text(encoding="utf-8"), '{"cmd":"live"}|mqtt\n')            # in order: the retained one was seen first
+        log = (self.d / 'log').read_text(encoding="utf-8")
         self.assertIn('MQTT retained command ignored (30 bytes)', log)
         self.assertNotIn('s3', log)                                                          # never the payload
         b.drop()
@@ -354,8 +354,8 @@ class Daemon(unittest.TestCase):
         b.send_publish('cam1/command', b'{"cmd":"reboot"}', retain=True)                    # the store again, at the new SUBSCRIBE
         b.send_publish('cam1/command', b'{"cmd":"after"}')
         self.assertTrue(b.wait(lambda b: len(b.pub('t/command/result')) == 2))
-        self.assertEqual((self.d / 'cmds').read_text().split('\n'), ['{"cmd":"live"}|mqtt', '{"cmd":"after"}|mqtt', ''])
-        self.assertEqual((self.d / 'log').read_text().count('retained command ignored'), 2)
+        self.assertEqual((self.d / 'cmds').read_text(encoding="utf-8").split('\n'), ['{"cmd":"live"}|mqtt', '{"cmd":"after"}|mqtt', ''])
+        self.assertEqual((self.d / 'log').read_text(encoding="utf-8").count('retained command ignored'), 2)
 
     def test_fifo_of_the_other_scripts_publishes_and_survives_garbage(self):
         b = self.start()
@@ -381,8 +381,8 @@ class Daemon(unittest.TestCase):
         self.assertEqual(self.status(), ['fail', '4'])
         self.assertTrue(b.wait(lambda b: b.subs, 15))                               # third attempt is accepted
         self.assertEqual(self.status(), ['ok'])
-        self.assertIn('recovered after 2 error(s)', (self.d / 'log').read_text())
-        self.assertIn('error MQTT connection failed (attempt 1', (self.d / 'events').read_text())
+        self.assertIn('recovered after 2 error(s)', (self.d / 'log').read_text(encoding="utf-8"))
+        self.assertIn('error MQTT connection failed (attempt 1', (self.d / 'events').read_text(encoding="utf-8"))
 
     def test_no_broker_is_a_plain_fail_and_the_daemon_keeps_trying(self):
         s = socket.socket()
@@ -428,7 +428,7 @@ class Daemon(unittest.TestCase):
         self.assertTrue(b.wait(lambda b: 'disconnect' in b.log))
         self.assertEqual(b.pub('cam1/availability')[-1][1:], (b'offline', True))
         self.assertFalse((self.d / 'fifo').exists() or (self.d / 'pid').exists())
-        self.assertIn('MQTT bridge stopping', (self.d / 'log').read_text())
+        self.assertIn('MQTT bridge stopping', (self.d / 'log').read_text(encoding="utf-8"))
 
     def test_a_stuck_command_does_not_block_the_connection(self):
         b = self.start(MQTT_KEEPALIVE_PING_SECONDS='5')
@@ -449,7 +449,7 @@ class Daemon(unittest.TestCase):
         r = subprocess.run([str(self.bin), '-s', str(self.script), '-l', str(self.d / 'log'), '-t', str(self.d / 'status'),
                             '-f', str(self.d / 'fifo'), '-p', str(self.d / 'pid')], timeout=10)
         self.assertEqual(r.returncode, 0)
-        self.assertIn('disabled in config', (self.d / 'log').read_text())
+        self.assertIn('disabled in config', (self.d / 'log').read_text(encoding="utf-8"))
         self.assertFalse(self.broker.connects)
         r = subprocess.run([str(self.bin), '-s', str(self.d / 'nope'), '-l', str(self.d / 'log')], timeout=10)
         self.assertEqual(r.returncode, 1)
@@ -463,11 +463,11 @@ class Daemon(unittest.TestCase):
                                       '-f', str(self.d / 'fifo'), '-p', str(self.d / 'pid')])
         self.assertTrue(self.broker.wait(lambda b: b.subs))
         time.sleep(0.5)
-        lines = (self.d / 'log').read_text().split('\n')
+        lines = (self.d / 'log').read_text(encoding="utf-8").split('\n')
         self.assertLessEqual(len(lines), 110)
         self.assertIn('8999 line 8999', lines)
         self.assertTrue(any('MQTT connected' in l for l in lines))
-        self.assertNotIn('password', (self.d / 'log').read_text())
+        self.assertNotIn('password', (self.d / 'log').read_text(encoding="utf-8"))
 
 
 def sandbox(tmp):
@@ -483,7 +483,7 @@ def sandbox(tmp):
     for f in (mnt / 'scripts').rglob('*'):
         if f.is_file():
             try:
-                s = f.read_text()
+                s = f.read_text(encoding="utf-8")
             except UnicodeDecodeError:
                 continue
             where = {'mnt': str(mnt), 'tmp': str(t), 'var/run': str(run)}
@@ -585,11 +585,11 @@ class Worker(unittest.TestCase):
         import json
         env = {'MQTT_HOST_RESOLVED': 'x'}
         conf = self.mnt / 'config' / 'mqtt.conf'
-        base = conf.read_text()
+        base = conf.read_text(encoding="utf-8")
         (self.mnt / 'controlscripts').mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / 'controlscripts/privacy', self.mnt / 'controlscripts/privacy')
         priv = self.mnt / 'controlscripts/privacy'
-        priv.write_text(priv.read_text().replace('/tmp/', str(self.tmp) + '/').replace('/mnt/', str(self.mnt) + '/'))
+        priv.write_text(priv.read_text(encoding="utf-8").replace('/tmp/', str(self.tmp) + '/').replace('/mnt/', str(self.mnt) + '/'))
         priv.chmod(0o755)
         (self.mnt / 'config/boot.conf').write_text('PRIVACY_SCREEN=0\n')
 
@@ -619,7 +619,7 @@ class Worker(unittest.TestCase):
 
     def test_admin_cmds_off_withdraws_the_reboot_button_of_the_shell_discovery(self):
         conf = self.mnt / 'config' / 'mqtt.conf'
-        base = conf.read_text()
+        base = conf.read_text(encoding="utf-8")
         env = {'MQTT_HOST_RESOLVED': 'x'}
         want = 'homeassistant/button/Cam-One/reboot/config'
         for text, kept in ((base, True), (base + '\nMQTT_ADMIN_CMDS=1\n', True), (base + '\nMQTT_ADMIN_CMDS=0\n', False)):
@@ -673,7 +673,7 @@ class Worker(unittest.TestCase):
         (self.mnt / 'controlscripts').mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / 'controlscripts/privacy', self.mnt / 'controlscripts/privacy')
         priv = self.mnt / 'controlscripts/privacy'
-        priv.write_text(priv.read_text().replace('/tmp/', str(self.tmp) + '/').replace('/mnt/', str(self.mnt) + '/'))
+        priv.write_text(priv.read_text(encoding="utf-8").replace('/tmp/', str(self.tmp) + '/').replace('/mnt/', str(self.mnt) + '/'))
         priv.chmod(0o755)
         (self.mnt / 'config/boot.conf').write_text('REC_LOCAL=0\nPRIVACY_SCREEN=0\n')
         (self.mnt / 'config/rtspserver.conf').write_text('imageflip=0\n')
@@ -758,7 +758,7 @@ class DiscoveryParity(unittest.TestCase):
         for f in (self.mnt / 'scripts').rglob('*'):
             if f.is_file():
                 try:
-                    f.write_text(f.read_text().replace('/proc/sys/kernel/hostname', str(self.hostfile)))
+                    f.write_text(f.read_text(encoding="utf-8").replace('/proc/sys/kernel/hostname', str(self.hostfile)))
                 except UnicodeDecodeError:
                     pass
         self.script = self.mnt / 'scripts' / 'mqtt-bridge.sh'
@@ -865,9 +865,9 @@ class Wiring(unittest.TestCase):
     """The switch, the build and the packaging: static checks (the shell runs under sh -n)."""
 
     def test_switch_in_mqtt_conf_and_in_the_service_script(self):
-        dist = (ROOT / 'config/mqtt.conf.dist').read_text()
+        dist = (ROOT / 'config/mqtt.conf.dist').read_text(encoding="utf-8")
         self.assertIn('\nMQTT_BRIDGE_IMPL=c\n', dist)                               # c is the default now (tc100-mqttd)
-        cs = (ROOT / 'controlscripts/mqtt-bridge').read_text()
+        cs = (ROOT / 'controlscripts/mqtt-bridge').read_text(encoding="utf-8")
         self.assertIn('BIN=/mnt/tc100test/tc100-mqttd', cs)
         self.assertIn('\nMQTT_DISCOVERY_IMPL=c\n', dist)                          # the C discovery by default since the rc28
         self.assertIn('[ "$MQTT_BRIDGE_IMPL" = c ]', cs)
@@ -877,14 +877,14 @@ class Wiring(unittest.TestCase):
         self.assertEqual(subprocess.run(['sh', '-n', str(ROOT / 'scripts/mqtt-bridge.sh')]).returncode, 0)
 
     def test_built_by_ci_and_packaged(self):
-        wf = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text()
+        wf = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding="utf-8")
         self.assertIn('make -C src/mqttd CROSS=arm-linux-gnueabi-', wf)
         self.assertIn('cp src/mqttd/tc100-mqttd $P/', wf)
-        self.assertIn('"$PACK/tc100-mqttd"', (ROOT / 'v3/build-stack.sh').read_text())
-        self.assertIn('src/mqttd', (ROOT / 'tests/docker/local-ci.sh').read_text())
+        self.assertIn('"$PACK/tc100-mqttd"', (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8"))
+        self.assertIn('src/mqttd', (ROOT / 'tests/docker/local-ci.sh').read_text(encoding="utf-8"))
 
     def test_daemon_has_no_shell_string_and_no_credentials(self):
-        src = (ROOT / 'src/mqttd/mqttd.c').read_text()
+        src = (ROOT / 'src/mqttd/mqttd.c').read_text(encoding="utf-8")
         for bad in ('system(', 'popen(', 'execl(', 'execlp(', 'sh -c', ' stat(', 'fstat('):
             self.assertNotIn(bad, src)
         self.assertEqual(src.count('execv('), 1)                                     # argv vector only
