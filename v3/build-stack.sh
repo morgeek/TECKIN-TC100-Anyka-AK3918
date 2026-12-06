@@ -126,7 +126,8 @@ while [ -s "$W/todo" ]; do
 		if pruned "$p" || pruned "$rel"; then cp -L "$p" "$T/ext/lib/$n"; fi
 	done
 done
-cp -L etc/ssl/certs/ca-certificates.crt "$T/ext/etc/ssl/certs/"
+# [flash-f5] trim the Mozilla CA bundle to major public root CAs (GitHub, Telegram, ntfy, Let's Encrypt, Google, etc.)
+sh "$REPO/v3/trim-ca-bundle.sh" etc/ssl/certs/ca-certificates.crt "$T/ext/etc/ssl/certs/ca-certificates.crt"
 # ALSA configuration (the initramfs links /usr/share/alsa to /mnt/ext/share/alsa); alsactl init files, ucm and topology
 # are not used (no alsactl, no UCM on this sound chip). Of cards/ only aliases.conf: alsa.conf includes it, and without
 # it every "-c 0" (amixer -c 0, card names) fails with "cannot stat cards/aliases.conf" (rc7 on IPCAM2). The base image
