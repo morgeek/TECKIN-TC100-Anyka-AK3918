@@ -52,7 +52,21 @@ Upstream end-of-life dates for the `3.4.x` stack:
      coverage, zero dead keys, and valid regex substitutions across all `www/i18n/*.js` dictionaries (~25–30 KB
      compressed per language in `stack.sqfs`).
 
-2. **Q4 2026 / Q1 2027 — Mbed TLS 4.x & Buildroot LTS upgrade (before March 2027):**
+2. **2026 Modern Features (zero-bloat, camera-friendly):**
+   - **Installable PWA (`manifest.json` + icons):** standalone mobile/desktop home-screen app for Dashboard and
+     Multi-View without cloud or app stores (~2 KB).
+   - **Encrypted WebDAV HTTPS (`PUT`) upload:** modern TLS-encrypted replacement for plaintext FTP to push motion
+     snapshots/clips to Nextcloud, Synology, or any local NAS using `tc100-fetch`.
+   - **Prometheus / OpenMetrics endpoint (`/cgi-bin/metrics.cgi`):** exposes RTSP FPS/drops/clients, `MemAvailable`,
+     Wi-Fi RSSI, day/night state, and uptime for Grafana / Prometheus / Uptime Kuma (~0 CPU when idle).
+   - **Local zero-cloud AI Vision integration:** best-shot JPEG webhook / Home Assistant Blueprint (Ollama Vision /
+     Frigate+ / HA LLM Vision) for descriptive alerts instead of raw motion triggers.
+   - **`go2rtc` & `Scrypted` (HomeKit Secure Video) config generator:** ready-to-paste YAML/JSON snippets in
+     *Diagnostics* alongside the existing Frigate YAML generator.
+   - **Read-only Bearer API token:** revocable read-only token for `state.cgi`, `metrics.cgi`, and `snapshot.cgi`
+     so dashboards/scripts never need the admin password.
+
+3. **Q4 2026 / Q1 2027 — Mbed TLS 4.x & Buildroot LTS upgrade (before March 2027):**
    - Audit and port the 3 Mbed TLS consumers (`src/httpsd/tc100_httpsd.c`, `src/whep/tc100_whep.c`,
      `src/fetch/tc100_fetch.c`) from legacy `mbedtls_*` crypto APIs to PSA Crypto (Mbed TLS 4.x removes legacy
      non-PSA interfaces).
@@ -60,7 +74,7 @@ Upstream end-of-life dates for the `3.4.x` stack:
      F6 `stack` partition (`3.57 MiB`).
    - Run full host tests (`test_httpsd.py`, `test_fetch.py`, `whep_test.c`, libFuzzer) and camera HTTPS/WebRTC/OTA soak.
 
-3. **Q2 / Q3 2027 — Kernel LTS port (`6.12` or `6.18`, well before December 2027):**
+4. **Q2 / Q3 2027 — Kernel LTS port (`6.12` or `6.18`, well before December 2027):**
    - Forward-port `patches/kernel-6.6/series/0001–0032` to the chosen LTS branch (`patches/kernel-6.12/` or
      `patches/kernel-6.18/`), keeping the AK3918EV300 SoC, JX-F23 ISP/VI, VENC, audio, I2C (117 kHz), and RTL8188FU
      fixes intact.
