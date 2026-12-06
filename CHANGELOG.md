@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Home Assistant MQTT switches showing "Unknown" (`src/mqttd/mqttd.c`, `scripts/mqtt-bridge.sh`):** added
+  `"stat_on":"ON","stat_off":"OFF"` to all 11 MQTT switch discovery payloads (`ir_led`, `front_led`, `red_led`,
+  `motion_detection`, `night_mode`, `auto_night_mode`, `privacy`, `local_recording`, `flip`, `mirror`, `isp_tune`)
+  and seeded initial retained states for `babyphone/state`, `tamper/state`, `alarm/state`, and `update/state` at
+  bridge startup.
+
 ## [3.4.0] - 2026-12-06
 
 ### Added / Changed
