@@ -87,7 +87,7 @@ class MemWatch(unittest.TestCase):
 
     def rows(self, name='memory.csv'):
         p = self.out / name
-        return [l.split(',') for l in p.read_text().splitlines()] if p.exists() else []
+        return [l.split(',') for l in p.read_text(encoding="utf-8").splitlines()] if p.exists() else []
 
     def test_row_columns_and_flush_on_boot_kind(self):
         self.run_mw()                       # uptime 700 >= 600: the boot baseline, flushed at once
@@ -112,13 +112,13 @@ class MemWatch(unittest.TestCase):
         self.uptime(100)                    # before boot + 10 min: a plain sample, only pending
         self.run_mw()
         self.assertEqual(self.rows(), [])
-        self.assertEqual(len((self.t / 'pend/memwatch.pending').read_text().splitlines()), 1)
+        self.assertEqual(len((self.t / 'pend/memwatch.pending').read_text(encoding="utf-8").splitlines()), 1)
         self.run_mw('flush')
         rows = self.rows()
         h = dict(zip(rows[0], rows[1]))
         self.assertEqual((h['kind'], h['MemAvailable'], h['SUnreclaim'], h['nr_free_pages']), ('sample', '1', '', ''))
         self.assertEqual(len(rows[1]), 26)
-        self.assertEqual((self.t / 'pend/memwatch.pending').read_text(), '')
+        self.assertEqual((self.t / 'pend/memwatch.pending').read_text(encoding="utf-8"), '')
 
     def test_boot_once_then_hourly_with_extras(self):
         self.run_mw()                       # boot at 700 s
@@ -161,7 +161,7 @@ class MemWatch(unittest.TestCase):
         self.run_mw()
         self.uptime(700 + 3600)
         self.run_mw()
-        lines = (self.out / 'memory-hourly.csv').read_text().splitlines()
+        lines = (self.out / 'memory-hourly.csv').read_text(encoding="utf-8").splitlines()
         self.assertTrue(lines[0].endswith(',buddyinfo,rtsp_starts,pic_fail,enc_reopen,cap_stall,dq_err,sub_off,exit3'))
         self.assertEqual(lines[1], '1,2,3,4,5,6,7,8,9,10,11,12,13,14,Normal:1/2')
         self.assertEqual(len(lines), 3)
@@ -195,7 +195,7 @@ class MemWatch(unittest.TestCase):
 
     def test_row_size_estimate_stays_small(self):
         self.run_mw()
-        line = (self.out / 'memory.csv').read_text().splitlines()[1]
+        line = (self.out / 'memory.csv').read_text(encoding="utf-8").splitlines()[1]
         self.assertLess(len(line), 170)            # 1008 rows x 170 bytes = 171 KB at the very most
 
     def test_switch_off_writes_nothing(self):
@@ -231,16 +231,16 @@ class MemWatch(unittest.TestCase):
     def test_drop_writes_the_cache_file(self):
         (self.t / 'boot.conf').write_text('MEMWATCH_DROP_HOUR="04"\n')
         self.run_mw(MEMWATCH_HOUR_DAY='04 100')
-        self.assertEqual((self.proc / 'sys/vm/drop_caches').read_text().strip(), '3')
+        self.assertEqual((self.proc / 'sys/vm/drop_caches').read_text(encoding="utf-8").strip(), '3')
 
     def test_health_snapshot_hooks_it_in(self):
-        s = (ROOT / 'scripts/health-snapshot.sh').read_text()
+        s = (ROOT / 'scripts/health-snapshot.sh').read_text(encoding="utf-8")
         self.assertIn('MEMWATCH_SCRIPT" sample', s)
         self.assertIn('MEMWATCH_SCRIPT" flush', s)
 
     def test_script_is_lf_and_in_boot_conf_dist(self):
         self.assertNotIn(b'\r', Path(MW).read_bytes())
-        d = (ROOT / 'config/boot.conf.dist').read_text()
+        d = (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8")
         self.assertIn('\nMEMWATCH=1\n', d)
         self.assertIn('\nMEMWATCH_DROP_HOUR=\n', d)
 

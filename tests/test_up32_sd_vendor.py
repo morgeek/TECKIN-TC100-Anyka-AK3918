@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 class Up32SdVendorTest(unittest.TestCase):
     def test_boot_conf_has_sd_flash_vendor_switch(self):
         bc = ROOT / 'config/boot.conf.dist'
-        txt = bc.read_text()
+        txt = bc.read_text(encoding="utf-8")
         self.assertIn('SD_FLASH_VENDOR=1', txt)
         # Keep well under the 64 KiB config buffer in supervisord/onvifd
         self.assertLess(bc.stat().st_size, 65536)
@@ -19,12 +19,12 @@ class Up32SdVendorTest(unittest.TestCase):
     def test_autorun_and_rtsp_launch_mount_vendor_readonly_and_chmod_644(self):
         # AU-44 (2026-12-04): rtsp-launch.sh alone mounts the vendor partition and copies isp.conf (the boot script
         # did it a second time before); tests/test_boot_1204.py checks that autorun no longer does
-        self.assertNotIn('mount -t squashfs', (ROOT / 'v3/autorun-linux66.sh').read_text())
+        self.assertNotIn('mount -t squashfs', (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8"))
         for rel in ('v3/linux66-sd/rtsp-launch.sh',):
             p = ROOT / rel
             r = subprocess.run(['sh', '-n', str(p)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f'{rel}: {r.stderr}')
-            txt = p.read_text()
+            txt = p.read_text(encoding="utf-8")
             # read only, through the shared helper (the vendor partition, or the F6 old place by a read-only loop)
             self.assertIn('sh /mnt/v3/linux66-sd/vendor-mount /vendor', txt, rel)
             self.assertIn('SD_FLASH_VENDOR', txt, rel)
@@ -32,7 +32,7 @@ class Up32SdVendorTest(unittest.TestCase):
             self.assertIn('chmod 644 /lib/firmware/anyka/isp.conf', txt, rel)
 
     def test_rtsp_launch_sd_flash_vendor_parsing(self):
-        txt = (ROOT / 'v3/linux66-sd/rtsp-launch.sh').read_text()
+        txt = (ROOT / 'v3/linux66-sd/rtsp-launch.sh').read_text(encoding="utf-8")
         snippet = None
         for line in txt.splitlines():
             if '_sd_fv=' in line:
@@ -67,23 +67,23 @@ class Up32SdVendorTest(unittest.TestCase):
                 self.assertEqual(r.stdout.strip(), expected, f'content={content!r}')
 
     def test_onboard_packaging_and_config_switches(self):
-        bc = (ROOT / 'config/boot.conf.dist').read_text()
+        bc = (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8")
         self.assertIn('SD_FLASH_WIFI=1', bc)
         tpl = ROOT / 'v3/install/wifi.txt.dist'
         self.assertTrue(tpl.is_file())
-        tpl_txt = tpl.read_text()
+        tpl_txt = tpl.read_text(encoding="utf-8")
         self.assertIn('SSID=\n', tpl_txt)
         self.assertIn('PASSWORD=\n', tpl_txt)
-        br = (ROOT / 'v3/build-release.sh').read_text()
+        br = (ROOT / 'v3/build-release.sh').read_text(encoding="utf-8")
         self.assertIn('v3/install/wifi.txt.dist', br)
         self.assertIn('ESSAI.txt.example', br)
-        bs = (ROOT / 'v3/build-stack.sh').read_text()
+        bs = (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8")
         self.assertIn('v3/install/wifi.txt.dist', bs)
 
     def test_sd_flash_wifi_fallback_and_ssh_key_persistence(self):
-        s39 = (ROOT / 'v3/S39tc100-linux66').read_text()
-        s50 = (ROOT / 'v3/S50dropbear-linux66').read_text()
-        wg = (ROOT / 'scripts/web-guard.sh').read_text()
+        s39 = (ROOT / 'v3/S39tc100-linux66').read_text(encoding="utf-8")
+        s50 = (ROOT / 'v3/S50dropbear-linux66').read_text(encoding="utf-8")
+        wg = (ROOT / 'scripts/web-guard.sh').read_text(encoding="utf-8")
         for rel in ('v3/S39tc100-linux66', 'v3/S50dropbear-linux66', 'scripts/web-guard.sh'):
             r = subprocess.run(['sh', '-n', str(ROOT / rel)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f'{rel}: {r.stderr}')
@@ -131,7 +131,7 @@ class Up32SdVendorTest(unittest.TestCase):
                     + code
                 )
                 subprocess.run(['sh', '-c', script], check=True)
-                return out_wpa.read_text() if out_wpa.exists() else None
+                return out_wpa.read_text(encoding="utf-8") if out_wpa.exists() else None
 
             self.assertIn('ssid="FlashNet"', run_wf(''))
             self.assertFalse((d / 'tmp_sfc').exists())

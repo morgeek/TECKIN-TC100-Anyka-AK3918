@@ -66,11 +66,11 @@ class RescueApTool(unittest.TestCase):
                        WR_HOSTAPD=str(d / 'hostapd') if with_hostapd else str(d / 'none'),
                        WR_WIFI_APPLY=str(d / 'none'), WR_PSK_FILE=str(d / 'psk'))
             r = subprocess.run(SHELL + [str(d / 'drv.sh')], capture_output=True, text=True, env=env, timeout=60)
-            calls = (d / 'calls').read_text() if (d / 'calls').exists() else ''
-            conf = (d / 'wpa-ap.conf.seen').read_text() if (d / 'wpa-ap.conf.seen').exists() else ''
-            tool = (run / 'ap.tool').read_text().strip() if (run / 'ap.tool').exists() else ''
-            log = (run / 'log').read_text() if (run / 'log').exists() else ''
-            pid = (run / 'hostapd.pid').read_text().strip() if (run / 'hostapd.pid').exists() else ''
+            calls = (d / 'calls').read_text(encoding="utf-8") if (d / 'calls').exists() else ''
+            conf = (d / 'wpa-ap.conf.seen').read_text(encoding="utf-8") if (d / 'wpa-ap.conf.seen').exists() else ''
+            tool = (run / 'ap.tool').read_text(encoding="utf-8").strip() if (run / 'ap.tool').exists() else ''
+            log = (run / 'log').read_text(encoding="utf-8") if (run / 'log').exists() else ''
+            pid = (run / 'hostapd.pid').read_text(encoding="utf-8").strip() if (run / 'hostapd.pid').exists() else ''
             if pid:
                 try:
                     os.kill(int(pid), 15)
@@ -117,7 +117,7 @@ class RescueApTool(unittest.TestCase):
         self.assertIn('\tpsk="a\\b%sxyz12"\n', conf)
 
     def test_build_and_switch_are_shipped(self):
-        self.assertIn('BR2_PACKAGE_WPA_SUPPLICANT_AP_SUPPORT=y', (ROOT / 'v3/buildroot/configs/tc100_defconfig').read_text())
+        self.assertIn('BR2_PACKAGE_WPA_SUPPLICANT_AP_SUPPORT=y', (ROOT / 'v3/buildroot/configs/tc100_defconfig').read_text(encoding="utf-8"))
         self.assertIn('\nWIFI_RESCUE_HOSTAPD=0\n', (ROOT / 'config/boot.conf.dist').read_text(encoding='utf-8'))
         # Buildroot turns Wi-Fi Direct on with the AP mode: kept off
         mk = (ROOT / 'v3/buildroot/external.mk').read_text(encoding='utf-8')

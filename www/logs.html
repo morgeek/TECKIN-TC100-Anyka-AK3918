@@ -18,6 +18,7 @@
         </div>
         <div class="logs-actions">
           <button class="button is-small is-light" id="logsRefreshBtn" type="button">Refresh</button>
+          <button class="button is-small is-light" id="logsCopyBtn" type="button" disabled>Copy</button>
           <button class="button is-small is-light" id="logsDownloadBtn" type="button" disabled>Download</button>
           <button class="button is-small is-warning is-light" id="logsClearBtn" type="button">Clear current</button>
         </div>
@@ -115,6 +116,7 @@
   var refreshBtn = document.getElementById("logsRefreshBtn");
   var clearBtn = document.getElementById("logsClearBtn");
   var downloadBtn = document.getElementById("logsDownloadBtn");
+  var copyBtn = document.getElementById("logsCopyBtn");
   var sortBySelect = document.getElementById("logsSortBy");
   var sortDirBtn = document.getElementById("logsSortDir");
   var viewModeSelect = document.getElementById("logsViewMode");
@@ -217,6 +219,7 @@
     state.rawText = "";
     state.entries = [];
     if (downloadBtn) { downloadBtn.disabled = true; }
+    if (copyBtn) { copyBtn.disabled = true; }
     if (summaryNode) { summaryNode.innerHTML = ""; }
     rawOutput.textContent = "";
     if (parseNoticeNode) {
@@ -549,6 +552,9 @@
     if (downloadBtn) {
       downloadBtn.disabled = !state.rawText;
     }
+    if (copyBtn) {
+      copyBtn.disabled = !state.rawText;
+    }
     if (viewModeSelect) {
       viewModeSelect.value = state.viewMode;
     }
@@ -675,6 +681,28 @@
 
   if (downloadBtn) {
     downloadBtn.addEventListener("click", downloadCurrentLog);
+  }
+  if (copyBtn) {
+    copyBtn.addEventListener("click", function () {
+      if (!state.rawText) return;
+      var done = function () {
+        var orig = copyBtn.textContent;
+        copyBtn.textContent = T("Copied");
+        setTimeout(function () { copyBtn.textContent = orig; }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(state.rawText).then(done).catch(function () {});
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = state.rawText;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); done(); } catch (e) {}
+        ta.remove();
+      }
+    });
   }
 
   if (sortBySelect) {

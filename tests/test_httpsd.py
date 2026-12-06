@@ -48,7 +48,8 @@ class HttpsdCTests(unittest.TestCase):
         self.assertIn('mbedtls_ssl_cache_set_max_entries', src)
         self.assertIn('HTTPSD_BODY_CHUNKED_OUT', src)
         self.assertIn('nice(G.nice_val)', src)
-        self.assertIn('setuid(0) == 0', src)
+        self.assertIn('#include "priv_drop.h"', src)
+        self.assertIn('setuid(0) == 0', read('src/common/priv_drop.h'))
         self.assertIn('HTTPSD_MAX_HS', src)
 
 
@@ -341,7 +342,7 @@ class WebUi32ImprovementsTests(unittest.TestCase):
         self.assertEqual(r2.returncode, 0, r2.stderr)
         d2 = json.loads(r2.stdout)
         self.assertEqual((d2['ok'], d2['update_require_sig'], d2['sig_keys'], d2['effective']), (True, 1, 1, 1))
-        self.assertIn('UPDATE_REQUIRE_SIG=1', boot.read_text())
+        self.assertIn('UPDATE_REQUIRE_SIG=1', boot.read_text(encoding="utf-8"))
 
 
 if __name__ == '__main__':

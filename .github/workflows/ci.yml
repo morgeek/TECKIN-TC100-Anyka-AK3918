@@ -103,7 +103,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq -o Acquire::Retries=3 qemu-user
           sh v3/musl/build-musl.sh
-          python3 -m unittest -v tests.test_musl_programs_qemu tests.test_uclibc_standin_qemu tests.test_harden 2>&1 | tee /tmp/musl.log
+          python3 -m unittest -v tests.test_musl_programs_qemu tests.test_harden 2>&1 | tee /tmp/musl.log
           grep -q '^OK' /tmp/musl.log && ! grep -q 'skipped' /tmp/musl.log
       # audit 2026-11-24 T1: the native routes of httpfront (status line, dash, daynight, hw_state, health, isp_tune)
       # against their CGIs under busybox ash, as local-ci.sh cross. They skip without qemu-arm (the "Python regressions"

@@ -1,5 +1,5 @@
 From d3c01bfda78111ea68085b54d3a192595f37e1e2 Mon Sep 17 00:00:00 2001
-From: test <test@localhost>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Fri, 13 Nov 2026 14:18:17 +0100
 Subject: [PATCH] usb: host: anyka: read-only NAK counters
 

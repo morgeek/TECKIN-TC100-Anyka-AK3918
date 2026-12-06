@@ -44,6 +44,8 @@ struct httpsd_req {
 	int keepalive;
 	int has_cl;
 	int is_chunked;
+	int has_host;
+	char host[128];
 	size_t content_length;
 };
 
@@ -343,12 +345,68 @@ static inline int httpsd_parse_req(const char *buf, size_t len, struct httpsd_re
 		} else if (httpsd_ieq_n(buf + pos, colon - pos, "Connection")) {
 			if (httpsd_has_token_ci(buf + vstart, vend - vstart, "close")) conn_close = 1;
 			if (httpsd_has_token_ci(buf + vstart, vend - vstart, "keep-alive")) conn_ka = 1;
+		} else if (httpsd_ieq_n(buf + pos, colon - pos, "Host")) {
+			size_t hlen = vend - vstart;
+			if (req->has_host || hlen == 0 || hlen >= sizeof req->host) return -1;
+			memcpy(req->host, buf + vstart, hlen);
+			req->host[hlen] = '\0';
+			req->has_host = 1;
 		}
 		pos = lend + 2;
 	}
 	if (req->has_cl && req->is_chunked) return -1; /* CL + TE smuggling */
 	req->keepalive = (req->http_minor == 1) ? !conn_close : (conn_ka && !conn_close);
 	return hdr_end;
+}
+
+/* AU-17 (DNS rebinding guard): allow IPv4 literal, localhost, camera hostname, <hostname>.local, or an entry in
+ * extra_csv (comma/space-separated allow-list for reverse proxies). Returns 1 if allowed, 0 if rejected (421). */
+static inline int httpsd_host_allowed(const char *host, const char *hostname, const char *extra_csv)
+{
+	const char *colon;
+	size_t hlen, nlen;
+	uint32_t ipv4;
+
+	if (!host || !host[0]) return 1; /* HTTP/1.0 without Host */
+	colon = strchr(host, ':');
+	if (colon) {
+		const char *p;
+		hlen = (size_t)(colon - host);
+		if (!colon[1]) return 0;
+		for (p = colon + 1; *p; p++) {
+			if (*p < '0' || *p > '9') return 0;
+		}
+	} else {
+		hlen = strlen(host);
+	}
+	if (hlen == 0) return 0;
+	if (httpsd_parse_u32_ipv4(host, hlen, &ipv4) == 0) return 1;
+	if (httpsd_ieq_n(host, hlen, "localhost")) return 1;
+	if (hostname && hostname[0]) {
+		nlen = strlen(hostname);
+		if (httpsd_ieq_n(host, hlen, hostname)) return 1;
+		if (hlen == nlen + 6 && httpsd_ieq_n(host, nlen, hostname) &&
+		    httpsd_ieq_n(host + nlen, 6, ".local")) return 1;
+	}
+	if (extra_csv && extra_csv[0]) {
+		const char *s = extra_csv;
+		while (*s) {
+			const char *e;
+			while (*s == ',' || *s == ' ' || *s == '\t') s++;
+			e = s;
+			while (*e && *e != ',' && *e != ' ' && *e != '\t') e++;
+			if (e > s && (size_t)(e - s) == hlen) {
+				size_t k;
+				int eq = 1;
+				for (k = 0; k < hlen; k++) {
+					if (httpsd_lc((unsigned char)host[k]) != httpsd_lc((unsigned char)s[k])) { eq = 0; break; }
+				}
+				if (eq) return 1;
+			}
+			s = e;
+		}
+	}
+	return 0;
 }
 
 static inline int httpsd_rewrite_req(const char *buf, size_t hdr_len, const char *peer_ip, char *out, size_t out_cap)

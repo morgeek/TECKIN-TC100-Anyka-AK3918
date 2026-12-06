@@ -101,8 +101,8 @@ class SigcheckTool(unittest.TestCase):
             from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
         except ImportError:
             self.skipTest('no python cryptography module')
-        pub = bytes.fromhex(self.p1.read_text().split()[0])
-        sig = bytes.fromhex(self.sig.read_text().split()[2])
+        pub = bytes.fromhex(self.p1.read_text(encoding="utf-8").split()[0])
+        sig = bytes.fromhex(self.sig.read_text(encoding="utf-8").split()[2])
         Ed25519PublicKey.from_public_bytes(pub).verify(sig, self.f.read_bytes())
 
     def test_changed_file_is_bad(self):
@@ -129,14 +129,14 @@ class SigcheckTool(unittest.TestCase):
 
     def test_same_id_wrong_signature_is_bad(self):
         """a signature that names an installed key and does not verify is BAD, not 'unknown'"""
-        parts = self.sig.read_text().split()
+        parts = self.sig.read_text(encoding="utf-8").split()
         flipped = parts[2][:-1] + ('0' if parts[2][-1] != '0' else '1')
         g = self.d / 'flipped.sig'
         g.write_text('tc100-sig1 %s %s\n' % (parts[1], flipped))
         self.assertEqual(self.verify(None, g).returncode, 1)
 
     def test_malformed_signatures_are_bad(self):
-        good = self.sig.read_text()
+        good = self.sig.read_text(encoding="utf-8")
         cases = {'empty': '', 'garbage': 'hello world\n', 'truncated': good[:60] + '\n', 'half': good[:-40],
                  'extra word': good.strip() + ' x\n', 'no tag': good.split(' ', 1)[1], 'non hex': good.replace(good.split()[2][:4], 'zzzz'),
                  'binary': '\x00\x01\x02' * 40, 'old tag': good.replace('sig1', 'sig0')}
@@ -172,14 +172,14 @@ class SigcheckTool(unittest.TestCase):
 
     def test_pub_with_comments(self):
         g = self.d / 'commented.pub'
-        g.write_text('# my key\n\n' + self.p1.read_text())
+        g.write_text('# my key\n\n' + self.p1.read_text(encoding="utf-8"))
         self.assertEqual(self.verify(None, None, g).returncode, 0)
 
     def test_keygen(self):
         d = TMP / 'kg'
         k, p, kid = keygen(d, 'x')
         self.assertEqual(run(TOOL, 'id', p).stdout.strip(), kid)
-        self.assertEqual(len(k.read_text().strip()), 64)
+        self.assertEqual(len(k.read_text(encoding="utf-8").strip()), 64)
         if os.name == 'posix':
             self.assertEqual(stat.S_IMODE(k.stat().st_mode), 0o600)
         r = run(TOOL, 'keygen', d / 'x')                  # never overwrites a private key
@@ -188,9 +188,9 @@ class SigcheckTool(unittest.TestCase):
         self.assertNotEqual(kid, kid2)
 
     def test_camera_build_has_no_signing_code(self):
-        c = (ROOT / 'src/sigcheck/sigcheck.c').read_text()
+        c = (ROOT / 'src/sigcheck/sigcheck.c').read_text(encoding="utf-8")
         self.assertIn('#ifdef SIGCHECK_HOST', c)
-        mk = (ROOT / 'src/sigcheck/Makefile').read_text()
+        mk = (ROOT / 'src/sigcheck/Makefile').read_text(encoding="utf-8")
         self.assertNotIn('-DSIGCHECK_HOST', mk[:mk.index('host:')])
 
 
@@ -214,7 +214,7 @@ class UpdaterCheck(unittest.TestCase):
             (mtd / ('mtd%d' % i) / 'name').write_text(n + '\n')
             (mtd / ('mtd%d' % i) / 'size').write_text('%d\n' % size)
         (cls.root / 'flashmode').write_text('')
-        s = (ROOT / 'v3/install/update66.sh').read_text()
+        s = (ROOT / 'v3/install/update66.sh').read_text(encoding="utf-8")
         s = s.replace('/tmp/flashmode', str(cls.root / 'flashmode')).replace('/sys/class/mtd', str(mtd))
         cls.script = cls.root / 'update66.sh'
         cls.script.write_text(s)
@@ -252,7 +252,7 @@ class UpdaterCheck(unittest.TestCase):
             env['UPDATE_REQUIRE_SIG'] = str(require)
         r = subprocess.run(SH + [str(self.script), 'check', str(d)], capture_output=True, text=True, env=env, timeout=60)
         out = r.stdout.strip()
-        return r.returncode, out, (self.sigst.read_text().strip() if self.sigst.exists() else '')
+        return r.returncode, out, (self.sigst.read_text(encoding="utf-8").strip() if self.sigst.exists() else '')
 
     # ---- signed packages
     def test_valid_signature_both_policies(self):
@@ -287,7 +287,7 @@ class UpdaterCheck(unittest.TestCase):
         self.install_key(self.pA)
         d = self.package(self.kA)
         (d / 'c66.img').write_bytes(b'evil')
-        (d / 'MD5SUMS').write_text((d / 'MD5SUMS').read_text().replace(
+        (d / 'MD5SUMS').write_text((d / 'MD5SUMS').read_text(encoding="utf-8").replace(
             hashlib.md5(b'x').hexdigest(), 'x'))                      # no-op, then rebuild properly:
         (d / 'MD5SUMS').write_text(''.join('%s  %s\n' % (hashlib.md5((d / n).read_bytes()).hexdigest(), n)
                                            for n in ('stack.sqfs', 'c66.img', 'c66rd.gz', 'VERSION')))
@@ -318,7 +318,7 @@ class UpdaterCheck(unittest.TestCase):
     def test_forged_signature_with_an_installed_key_id(self):
         self.install_key(self.pA)
         d = self.package(self.kA)
-        parts = (d / 'SHA256SUMS.sig').read_text().split()
+        parts = (d / 'SHA256SUMS.sig').read_text(encoding="utf-8").split()
         (d / 'SHA256SUMS.sig').write_text('tc100-sig1 %s %s\n' % (parts[1], 'ab' * 64))
         for req in (0, 1):
             self.assertEqual(self.check(d, req)[0], 1)
@@ -326,7 +326,7 @@ class UpdaterCheck(unittest.TestCase):
     def test_garbage_and_truncated_signatures_are_refused(self):
         self.install_key(self.pA)
         d = self.package(self.kA)
-        good = (d / 'SHA256SUMS.sig').read_text()
+        good = (d / 'SHA256SUMS.sig').read_text(encoding="utf-8")
         for name, content in (('garbage', 'not a signature at all\n'), ('truncated', good[:50]), ('empty', ''), ('binary', '\x00' * 200)):
             with self.subTest(name):
                 (d / 'SHA256SUMS.sig').write_bytes(content.encode('latin-1'))
@@ -408,7 +408,7 @@ class UpdaterCheck(unittest.TestCase):
     # ---- the rest of the package checks still run
     def test_sha256sums_must_list_the_package_files_once(self):
         d = self.package()
-        good = (d / 'SHA256SUMS').read_text()
+        good = (d / 'SHA256SUMS').read_text(encoding="utf-8")
         bad = {'extra file': good + '%s  /dev/zero\n' % ('0' * 64), 'missing file': ''.join(good.splitlines(True)[1:]),
                'twice': good + good.splitlines()[0] + '\n', 'short sum': good.replace(good[:64], good[:60], 1),
                'weird': 'x\t' + good}
@@ -428,7 +428,7 @@ class UpdaterCheck(unittest.TestCase):
 
     def test_md5_check_still_runs(self):
         d = self.package()
-        (d / 'MD5SUMS').write_text((d / 'MD5SUMS').read_text().replace('stack.sqfs', 'stack.sqfs', 1))
+        (d / 'MD5SUMS').write_text((d / 'MD5SUMS').read_text(encoding="utf-8").replace('stack.sqfs', 'stack.sqfs', 1))
         # SHA256SUMS now disagrees with MD5SUMS' bytes only if changed: change a file and fix SHA256SUMS to isolate md5
         (d / 'c66.img').write_bytes(b'changed')
         (d / 'SHA256SUMS').write_text(''.join('%s  %s\n' % (hashlib.sha256((d / n).read_bytes()).hexdigest(), n) for n in NAMES))
@@ -437,7 +437,7 @@ class UpdaterCheck(unittest.TestCase):
         self.assertIn('md5', out)
 
     def test_check_never_writes_the_flash(self):
-        s = (ROOT / 'v3/install/update66.sh').read_text()
+        s = (ROOT / 'v3/install/update66.sh').read_text(encoding="utf-8")
         body = s[s.index('\ncheck() {'):s.index('\ncase "$1" in')]
         for word in ('flashw', 'flashcp', 'mtd', 'envtool', 'reboot', 'write_part'):
             if word == 'mtd':
@@ -496,7 +496,7 @@ class UpdaterCheck(unittest.TestCase):
     def test_bad_signature_refused_without_sha256sum(self):
         self.install_key(self.pA)
         d = self.package(self.kA)
-        (d / 'SHA256SUMS').write_text((d / 'SHA256SUMS').read_text() + ' ')
+        (d / 'SHA256SUMS').write_text((d / 'SHA256SUMS').read_text(encoding="utf-8") + ' ')
         self.assertEqual(self.check(d, 0, sha='no-such-sha256sum-applet')[0], 1)
 
     def test_sigcheck_command_runs_outside_flash_mode(self):
@@ -510,8 +510,8 @@ class UpdaterCheck(unittest.TestCase):
                        UPDATE66_BOOTCONF=str(self.bootconf), UPDATE_REQUIRE_SIG='1')
             r = subprocess.run(SH + [str(self.script), 'sigcheck', str(d)], capture_output=True, text=True, env=env)
             self.assertEqual((r.returncode, r.stdout.strip()), (0, 'ok'), r.stderr)
-            self.assertEqual(self.sigst.read_text().strip(), 'signed ' + self.idA)
-            (d / 'SHA256SUMS').write_text((d / 'SHA256SUMS').read_text() + ' ')
+            self.assertEqual(self.sigst.read_text(encoding="utf-8").strip(), 'signed ' + self.idA)
+            (d / 'SHA256SUMS').write_text((d / 'SHA256SUMS').read_text(encoding="utf-8") + ' ')
             r = subprocess.run(SH + [str(self.script), 'sigcheck', str(d)], capture_output=True, text=True, env=env)
             self.assertEqual(r.returncode, 1)
             self.assertIn('not valid', r.stdout)
@@ -540,44 +540,44 @@ class UpdaterCheck(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_release_script_adds_sha256sums_and_never_signs(self):
-        s = (ROOT / 'v3/build-release.sh').read_text()
+        s = (ROOT / 'v3/build-release.sh').read_text(encoding="utf-8")
         self.assertIn('SHA256SUMS', s)
         self.assertIn('VERSION stack.sqfs c66.img c66rd.gz MD5SUMS SHA256SUMS', s)
         self.assertNotIn('SHA256SUMS.sig', s.replace('# SHA256SUMS.sig is NOT made here', ''))
         self.assertIn('md5sum stack.sqfs', s)                      # kept for flashw
 
     def test_switch_documented_once(self):
-        d = (ROOT / 'config/boot.conf.dist').read_text()
-        self.assertEqual(d.count('\nUPDATE_REQUIRE_SIG=0\n'), 1)
+        d = (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8")
+        self.assertEqual(d.count('\nUPDATE_REQUIRE_SIG=1\n'), 1)
         for p in ROOT.glob('config/*.dist'):
             if p.name != 'boot.conf.dist':
-                self.assertNotIn('UPDATE_REQUIRE_SIG', p.read_text(), p.name)
+                self.assertNotIn('UPDATE_REQUIRE_SIG', p.read_text(encoding="utf-8"), p.name)
 
     def test_busybox_has_sha256sum(self):
-        self.assertIn('CONFIG_SHA256SUM=y', (ROOT / 'v3/buildroot/board/tc100/busybox.fragment').read_text())
+        self.assertIn('CONFIG_SHA256SUM=y', (ROOT / 'v3/buildroot/board/tc100/busybox.fragment').read_text(encoding="utf-8"))
 
     def test_sigcheck_in_the_image_and_ci(self):
-        self.assertIn('tc100-sigcheck', (ROOT / 'v3/build-stack.sh').read_text())
-        ci = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text()
+        self.assertIn('tc100-sigcheck', (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8"))
+        ci = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding="utf-8")
         self.assertIn('make -C src/sigcheck', ci)
         self.assertIn("'src/sigcheck/**'", ci)
-        self.assertIn('src/sigcheck', (ROOT / 'tests/docker/local-ci.sh').read_text())
+        self.assertIn('src/sigcheck', (ROOT / 'tests/docker/local-ci.sh').read_text(encoding="utf-8"))
 
     def test_monocypher_vendored_with_licence_and_credits(self):
         self.assertTrue((ROOT / 'src/sigcheck/LICENCE-monocypher.md').is_file())
-        self.assertIn('Monocypher version 4.0.2', (ROOT / 'src/sigcheck/monocypher.c').read_text().splitlines()[0])
-        self.assertIn('Monocypher', (ROOT / 'CREDITS.md').read_text())
+        self.assertIn('Monocypher version 4.0.2', (ROOT / 'src/sigcheck/monocypher.c').read_text(encoding="utf-8").splitlines()[0])
+        self.assertIn('Monocypher', (ROOT / 'CREDITS.md').read_text(encoding="utf-8"))
 
     def test_no_private_key_in_the_repository(self):
         d = ROOT / 'v3/install/update-keys'
         for p in d.iterdir():
             self.assertIn(p.suffix, ('.pub', '.txt'), p.name)
             if p.suffix == '.pub':
-                self.assertEqual(len(p.read_text().split()[0]), 64)
+                self.assertEqual(len(p.read_text(encoding="utf-8").split()[0]), 64)
 
     def test_cgi_members(self):
         """update.cgi turns the state line of update66.sh into JSON members; the page shows them"""
-        s = (ROOT / 'www/cgi-bin/update.cgi').read_text()
+        s = (ROOT / 'www/cgi-bin/update.cgi').read_text(encoding="utf-8")
         self.assertIn('SHA256SUMS SHA256SUMS.sig', s)
         js = [l for l in s.splitlines() if l.startswith('js()')][0]
         fn = s[s.index('sig_json() {'):s.index('\n}\n', s.index('sig_json() {')) + 3]
@@ -636,8 +636,8 @@ class RestoreKeepsThePolicy(unittest.TestCase):
         self.assertTrue(res.get('ok'), res)
         self.assertEqual(res['skipped_update_keys'], 2)
         self.assertEqual(sorted(p.name for p in (self.cfg / 'update-keys').iterdir()), ['mine.pub'])
-        self.assertEqual((self.cfg / 'update-keys' / 'mine.pub').read_text(), 'ab' * 32 + ' mine\n')
-        conf = (self.cfg / 'boot.conf').read_text()
+        self.assertEqual((self.cfg / 'update-keys' / 'mine.pub').read_text(encoding="utf-8"), 'ab' * 32 + ' mine\n')
+        conf = (self.cfg / 'boot.conf').read_text(encoding="utf-8")
         self.assertIn('BOOT_GUARD=0', conf)                      # the other settings are restored
         self.assertIn('WIFI_COUNTRY=FR', conf)
         self.assertEqual(conf.count('UPDATE_REQUIRE_SIG='), 1)
@@ -648,7 +648,7 @@ class RestoreKeepsThePolicy(unittest.TestCase):
         (self.cfg / 'boot.conf').write_text('BOOT_GUARD=1\n')           # this camera has no setting: 0
         res = self.restore([('config/boot.conf', b'BOOT_GUARD=0\nUPDATE_REQUIRE_SIG=1\n')])
         self.assertTrue(res.get('ok'), res)
-        self.assertEqual((self.cfg / 'boot.conf').read_text(), 'BOOT_GUARD=0\n')
+        self.assertEqual((self.cfg / 'boot.conf').read_text(encoding="utf-8"), 'BOOT_GUARD=0\n')
 
     @unittest.skipUnless(shutil.which('bash'), 'needs bash')
     def test_an_empty_boot_conf_in_the_archive_never_empties_the_camera_one(self):
@@ -656,18 +656,18 @@ class RestoreKeepsThePolicy(unittest.TestCase):
         UPDATE_REQUIRE_SIG and every boot setting"""
         res = self.restore([('config/boot.conf', b''), ('config/notes.txt', b'kept\n')])
         self.assertTrue(res.get('ok'), res)
-        self.assertEqual((self.cfg / 'boot.conf').read_text(), 'BOOT_GUARD=1\nUPDATE_REQUIRE_SIG=1\n')
-        self.assertEqual((self.cfg / 'notes.txt').read_text(), 'kept\n')
+        self.assertEqual((self.cfg / 'boot.conf').read_text(encoding="utf-8"), 'BOOT_GUARD=1\nUPDATE_REQUIRE_SIG=1\n')
+        self.assertEqual((self.cfg / 'notes.txt').read_text(encoding="utf-8"), 'kept\n')
 
     @unittest.skipUnless(shutil.which('bash'), 'needs bash')
     def test_an_archive_boot_conf_with_only_the_policy_line_never_empties_the_camera_one(self):
         (self.cfg / 'boot.conf').write_text('BOOT_GUARD=1' + chr(10))          # a 3.0.x boot.conf: no policy line
         res = self.restore([('config/boot.conf', b'UPDATE_REQUIRE_SIG=0' + bytes([10])), ('config/notes.txt', b'kept' + bytes([10]))])
         self.assertTrue(res.get('ok'), res)
-        self.assertEqual((self.cfg / 'boot.conf').read_text(), 'BOOT_GUARD=1' + chr(10))
+        self.assertEqual((self.cfg / 'boot.conf').read_text(encoding="utf-8"), 'BOOT_GUARD=1' + chr(10))
 
     def test_cfg_persist_keeps_update_keys_and_never_deletes_them(self):
-        s = (ROOT / 'v3/linux66-sd/cfg-persist').read_text()
+        s = (ROOT / 'v3/linux66-sd/cfg-persist').read_text(encoding="utf-8")
         self.assertIn('*/update-keys/*) continue', s)               # apply_deleted skips them
         # list() stores every non-default file: the keys are saved to the flash slots and restored at boot
         d = Path(self.tmp.name)

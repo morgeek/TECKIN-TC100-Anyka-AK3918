@@ -27,12 +27,12 @@ class ControlScript(unittest.TestCase):
             self.assertEqual(run('status').stdout, '')
             run('start')
             self.assertTrue(flag.exists())
-            self.assertIn('PRIVACY_SCREEN=1', conf.read_text())
+            self.assertIn('PRIVACY_SCREEN=1', conf.read_text(encoding="utf-8"))
             self.assertEqual(run('status').stdout.strip(), 'PID: on')
             run('stop')
             self.assertFalse(flag.exists())
-            self.assertEqual(conf.read_text().count('PRIVACY_SCREEN='), 1)
-            self.assertIn('PRIVACY_SCREEN=0', conf.read_text())
+            self.assertEqual(conf.read_text(encoding="utf-8").count('PRIVACY_SCREEN='), 1)
+            self.assertIn('PRIVACY_SCREEN=0', conf.read_text(encoding="utf-8"))
 
 
 class Wiring(unittest.TestCase):

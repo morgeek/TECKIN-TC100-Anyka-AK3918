@@ -25,9 +25,9 @@ def sh(code, env=None, timeout=20):
 
 def state_text(path):
     """A CGI's text; state.cgi's helpers shared with statusline.cgi live in statelib.cgi."""
-    t = (ROOT / path).read_text()
+    t = (ROOT / path).read_text(encoding="utf-8")
     if path.endswith('cgi-bin/state.cgi'):
-        t += '\n' + (ROOT / 'www/cgi-bin/statelib.cgi').read_text()
+        t += '\n' + (ROOT / 'www/cgi-bin/statelib.cgi').read_text(encoding="utf-8")
     return t
 
 
@@ -144,7 +144,7 @@ class DayNightFromExposure(unittest.TestCase):
         r = sh('. %s\nDN_LOG_EVERY=300\nDN_NOW=1000; dn_log\nDN_NOW=1100; dn_log\nDN_NOW=1300; dn_log\n'
                'rm -f "$CAM_AE"; DN_NOW=1700; dn_log\n' % self.daemon, dict(self.env, DN_LOG=str(log)))
         self.assertEqual(r.returncode, 0, r.stderr)
-        lines = log.read_text().splitlines()
+        lines = log.read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), 3, lines)                 # 1100 is within 300 s of 1000
         self.assertTrue(lines[0].endswith('mode=night src=luma luma=47 ae=9 1124 6840 256 256 0 idx=30031 lum=30368 awb=-'), lines[0])
         self.assertTrue(lines[2].endswith('ae=- idx=- lum=- awb=-'), lines[2])
@@ -232,7 +232,7 @@ class DayNightFromExposure(unittest.TestCase):
         self.assertEqual(r.stdout.split(), ['0', '1'])
 
     def test_state_cgi_reading(self):
-        src = (ROOT / 'www/cgi-bin/state.cgi').read_text()
+        src = (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8")
         a = src.index('  daynight)')
         b = src.index('  lumawb)', a)
         (self.d / 'ae').write_text('60 1000 512 256 256 1\n')
@@ -253,7 +253,7 @@ class DayNightFromExposure(unittest.TestCase):
 
 class FrameRateSetting(unittest.TestCase):
     def fps_opt(self, value):
-        text = (ROOT / 'v3/linux66-sd/rtsp-launch.sh').read_text()
+        text = (ROOT / 'v3/linux66-sd/rtsp-launch.sh').read_text(encoding="utf-8")
         line = next(l for l in text.split('\n') if l.startswith('fps_opt()'))
         r = sh(line + '\nfps_opt "$1"\n'.replace('"$1"', "'%s'" % value))
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -266,11 +266,11 @@ class FrameRateSetting(unittest.TestCase):
             self.assertEqual(self.fps_opt(v), '', v)
 
     def test_launcher_uses_it_and_default_stays_15(self):
-        text = (ROOT / 'v3/linux66-sd/rtsp-launch.sh').read_text()
+        text = (ROOT / 'v3/linux66-sd/rtsp-launch.sh').read_text(encoding="utf-8")
         self.assertIn('ENCOPT="$ENCOPT $(fps_opt "$(LD_LIBRARY_PATH=/mnt/lib /mnt/bin/rwconf $CONF r 0 fps', text)
-        c = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text()
+        c = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding="utf-8")
         self.assertIn('fps = 15,', c)
-        dist = (ROOT / 'config/rtspserver.conf.dist').read_text()
+        dist = (ROOT / 'config/rtspserver.conf.dist').read_text(encoding="utf-8")
         self.assertRegex(dist, r'(?s)\[0\].*?\nfps=15\n.*?\[1\]')
 
     def test_state_reports_a_valid_rate_for_both_streams(self):
@@ -280,7 +280,7 @@ class FrameRateSetting(unittest.TestCase):
             self.assertEqual(r.stdout.strip().split('\n')[-1], want, (conf, r.stderr))
 
     def test_video_settings_write_one_rate(self):
-        t = (ROOT / 'scripts/action.d/video.sh').read_text()
+        t = (ROOT / 'scripts/action.d/video.sh').read_text(encoding="utf-8")
         a = t.index('    set_video_params)')
         b = t.index('    isp_pro)')
         arm = t[a:b]
@@ -297,14 +297,14 @@ class FrameRateSetting(unittest.TestCase):
 
 class IdleFrameRateWiring(unittest.TestCase):
     def test_switch_and_setting_are_wired(self):
-        c = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text()
+        c = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding="utf-8")
         self.assertIn('"IDLE_FPS"', c)
         self.assertIn('"IDLE_AFTER"', c)
         self.assertIn('idle_fps_now(', c)
-        boot = (ROOT / 'config/boot.conf.dist').read_text()
+        boot = (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8")
         self.assertIn('\nIDLE_FPS=0\n', boot)          # off by default
         self.assertIn('IDLE_AFTER=10', boot)
-        arm = (ROOT / 'scripts/action.d/stream.sh').read_text()
+        arm = (ROOT / 'scripts/action.d/stream.sh').read_text(encoding="utf-8")
         self.assertIn('rewrite_config /mnt/config/boot.conf IDLE_FPS', arm)
         self.assertIn('0 24 0', arm)
 
@@ -350,10 +350,10 @@ class LogPersist(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         b = self.d / 'sd' / 'logs' / 'boot-0001'
         self.assertEqual(sorted(p.name for p in b.iterdir()), ['dmesg.log', 'meta.txt', 'other.log', 'syslog.log', 'tc100_rtsp.log'])
-        self.assertEqual((b / 'dmesg.log').read_text(), 'kernel line\n' * 50)
-        self.assertIn('guard line', (b / 'other.log').read_text())
-        self.assertIn('why=test', (b / 'meta.txt').read_text())
-        self.assertEqual((self.d / 'sd' / 'logs' / '.bootcount').read_text().strip(), '0001')
+        self.assertEqual((b / 'dmesg.log').read_text(encoding="utf-8"), 'kernel line\n' * 50)
+        self.assertIn('guard line', (b / 'other.log').read_text(encoding="utf-8"))
+        self.assertIn('why=test', (b / 'meta.txt').read_text(encoding="utf-8"))
+        self.assertEqual((self.d / 'sd' / 'logs' / '.bootcount').read_text(encoding="utf-8").strip(), '0001')
 
     def test_counter_with_leading_zeros_is_decimal(self):
         # F-05 on IPCAM2: 0008 was read as octal by ash, no folder after the 8th boot
@@ -365,7 +365,7 @@ class LogPersist(unittest.TestCase):
                 self.new_boot()
             r = self.lp('save')
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual((logs / '.bootcount').read_text().strip(), new)
+            self.assertEqual((logs / '.bootcount').read_text(encoding="utf-8").strip(), new)
             self.assertTrue((logs / ('boot-' + new)).is_dir(), self.boots())
 
     def test_second_save_of_the_same_boot_reuses_the_folder_and_skips_unchanged_files(self):
@@ -377,7 +377,7 @@ class LogPersist(unittest.TestCase):
         self.lp('save')
         self.assertEqual(self.boots(), ['boot-0001'])
         self.assertEqual((b / 'dmesg.log').stat().st_mtime_ns, m1)          # unchanged: not rewritten
-        self.assertIn('new', (b / 'tc100_rtsp.log').read_text())
+        self.assertIn('new', (b / 'tc100_rtsp.log').read_text(encoding="utf-8"))
 
     def test_keeps_the_last_five_boots(self):
         for _ in range(8):
@@ -391,7 +391,7 @@ class LogPersist(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         b = self.d / 'sd' / 'logs' / 'boot-0001'
         self.assertEqual((b / 'dmesg.log').stat().st_size, 1000)
-        self.assertTrue((b / 'dmesg.log').read_text().endswith('END\n'))      # the tail is kept
+        self.assertTrue((b / 'dmesg.log').read_text(encoding="utf-8").endswith('END\n'))      # the tail is kept
         self.assertLessEqual((b / 'other.log').stat().st_size, 500)
 
     def test_a_boot_stays_under_its_cap(self):
@@ -434,7 +434,7 @@ class LogPersist(unittest.TestCase):
         (self.d / 'lock' / 'pid').write_text('999999\n')
         self.lp('shutdown', 'web UI: reboot')
         b = self.d / 'sd' / 'logs' / 'boot-0001'
-        self.assertIn('why=shutdown: web UI: reboot', (b / 'meta.txt').read_text())
+        self.assertIn('why=shutdown: web UI: reboot', (b / 'meta.txt').read_text(encoding="utf-8"))
         self.assertFalse((self.d / 'lock').exists())
 
     def test_list_and_cat(self):
@@ -452,12 +452,12 @@ class LogPersist(unittest.TestCase):
             self.assertNotEqual(self.lp('cat', *bad).returncode, 0, bad)
 
     def test_reboot_tracker_and_autorun_call_it(self):
-        t = (ROOT / 'scripts/reboot-tracker.sh').read_text()
+        t = (ROOT / 'scripts/reboot-tracker.sh').read_text(encoding="utf-8")
         self.assertIn('log-persist.sh', t)
-        a = (ROOT / 'v3/autorun-linux66.sh').read_text()
+        a = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8")
         self.assertIn('log-persist.sh run', a)
         self.assertIn('"$BC_LOG_PERSIST" != 0', a)
-        self.assertIn('\nLOG_PERSIST=1\n', (ROOT / 'config/boot.conf.dist').read_text())
+        self.assertIn('\nLOG_PERSIST=1\n', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))
 
     def test_reboot_tracker_intent_saves_first(self):
         (self.d / 'rt').mkdir()
@@ -467,7 +467,7 @@ class LogPersist(unittest.TestCase):
                dict(REBOOT_TRACKER_DIR=str(self.d / 'rt'), REBOOT_TRACKER_MARK=str(self.d / 'ram' / 'm'),
                     LOG_PERSIST_SH=str(fake)))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((self.d / 'called').read_text().strip(), 'shutdown web UI: test')
+        self.assertEqual((self.d / 'called').read_text(encoding="utf-8").strip(), 'shutdown web UI: test')
         self.assertTrue((self.d / 'rt' / '.reboot-intent').exists())
 
     def test_reboot_tracker_intent_keeps_the_day_night_log(self):
@@ -481,8 +481,8 @@ class LogPersist(unittest.TestCase):
                dict(REBOOT_TRACKER_DIR=str(self.d / 'rt'), REBOOT_TRACKER_MARK=str(self.d / 'ram' / 'm'),
                     LOG_PERSIST_SH=str(fake), DAYNIGHT_LOG=str(dn), DAYNIGHT_KEEP_LINES='20'))
         self.assertEqual(r.returncode, 0, r.stderr)
-        kept = (self.d / 'rt' / 'daynight-last.log').read_text().splitlines()
-        self.assertEqual(kept, dn.read_text().splitlines()[-20:])
+        kept = (self.d / 'rt' / 'daynight-last.log').read_text(encoding="utf-8").splitlines()
+        self.assertEqual(kept, dn.read_text(encoding="utf-8").splitlines()[-20:])
         self.assertFalse((self.d / 'rt' / '.daynight-last.tmp').exists())
         self.assertTrue((self.d / 'seen-by-persist').exists())       # written before the logs are saved
         # no log (first boot, or the daemon off): nothing written, no error
@@ -504,7 +504,7 @@ class MemoryGuardDefaults(unittest.TestCase):
             code += '\nget_now_ts() { echo 1; }\nLOGPATH=%s/mg.log; CONFIGPATH=%s\nmg_migrate_defaults\nmg_migrate_defaults\n' % (d, d)
             r = sh(code, dict(MEM_GUARD_BOOTCONF=str(bc)))
             self.assertEqual(r.returncode, 0, r.stderr)
-            return bc.read_text()
+            return bc.read_text(encoding="utf-8")
 
     OLD = ('MEM_GUARD_ENABLE=1\nMEM_GUARD_WARN_KB=8192\nMEM_GUARD_CRITICAL_KB=4096\nMEM_GUARD_EMERGENCY_KB=2048\n'
            'MEM_GUARD_SOFT_SERVICES="network-monitor auto-night-detection"\nMEM_GUARD_CRITICAL_SERVICES="ftp-server telnet-server motion-detection"\n')
@@ -537,17 +537,17 @@ class MemoryGuardDefaults(unittest.TestCase):
         self.assertNotIn('network-monitor', out)
 
     def test_defaults_everywhere(self):
-        boot = (ROOT / 'config/boot.conf.dist').read_text()
+        boot = (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8")
         self.assertIn('\nMEM_GUARD_WARN_KB=6144\n', boot)
         self.assertIn('\nMEM_GUARD_CRITICAL_KB=3072\n', boot)
         self.assertIn('\nMEM_GUARD_SOFT_SERVICES=""\n', boot)
         self.assertNotIn('network-monitor', boot)
-        mg = (ROOT / 'controlscripts/memory-guard').read_text()
+        mg = (ROOT / 'controlscripts/memory-guard').read_text(encoding="utf-8")
         self.assertIn('MEM_GUARD_WARN_KB:-6144', mg)
         self.assertIn('MEM_GUARD_CRITICAL_KB:-3072', mg)
         self.assertNotIn('_auto_warn', mg)
-        self.assertIn('6144', (ROOT / 'www/cgi-bin/state.cgi').read_text())
-        self.assertIn('6144', (ROOT / 'scripts/action.d/video.sh').read_text())
+        self.assertIn('6144', (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8"))
+        self.assertIn('6144', (ROOT / 'scripts/action.d/video.sh').read_text(encoding="utf-8"))
 
 
 class WifiRecover(unittest.TestCase):
@@ -577,12 +577,12 @@ class WifiRecover(unittest.TestCase):
     def test_probe_then_power_cycle_then_gives_up(self):
         r = sh('sh %s run; echo rc=$?' % self.script, self.env, timeout=30)
         self.assertIn('rc=1', r.stdout)
-        log = (self.d / 'console').read_text()
+        log = (self.d / 'console').read_text(encoding="utf-8")
         self.assertIn('probing the Wi-Fi chip again', log)
         self.assertIn('power cycle of the Wi-Fi chip (GPIO 523)', log)
         self.assertIn('not recovered', log)
-        self.assertEqual((self.d / 'class/gpio/gpio523/value').read_text().strip(), '1')   # power back on
-        self.assertEqual((self.d / 'usb/authorized').read_text().strip(), '1')
+        self.assertEqual((self.d / 'class/gpio/gpio523/value').read_text(encoding="utf-8").strip(), '1')   # power back on
+        self.assertEqual((self.d / 'usb/authorized').read_text(encoding="utf-8").strip(), '1')
         # a second call right away is spaced out (net-guard calls it every minute)
         (self.d / 'console').unlink()
         r = sh('sh %s run; echo rc=$?' % self.script, self.env)
@@ -592,13 +592,13 @@ class WifiRecover(unittest.TestCase):
     def test_gpio_can_be_left_alone(self):
         (self.d / 'boot.conf').write_text('WIFI_POWER_GPIO=0\n')
         sh('sh %s run' % self.script, self.env, timeout=30)
-        self.assertNotIn('power cycle', (self.d / 'console').read_text())
+        self.assertNotIn('power cycle', (self.d / 'console').read_text(encoding="utf-8"))
         self.assertFalse((self.d / 'class/gpio/gpio523/value').exists())
 
     def test_wired_into_boot_and_net_guard(self):
-        self.assertIn('sh /mnt/scripts/wifi-recover.sh run', (ROOT / 'v3/autorun-linux66.sh').read_text())
-        self.assertIn('wifi-recover.sh}" run', (ROOT / 'scripts/net-guard.sh').read_text())
-        self.assertIn('wifi_power_fail=', (ROOT / 'scripts/log-persist.sh').read_text())
+        self.assertIn('sh /mnt/scripts/wifi-recover.sh run', (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8"))
+        self.assertIn('wifi-recover.sh}" run', (ROOT / 'scripts/net-guard.sh').read_text(encoding="utf-8"))
+        self.assertIn('wifi_power_fail=', (ROOT / 'scripts/log-persist.sh').read_text(encoding="utf-8"))
 
 
 class Rc9SocWiring(unittest.TestCase):
@@ -634,15 +634,15 @@ class Rc9SocWiring(unittest.TestCase):
         self.assertIn('id="isp_power_hz_base"', html)
         src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
         self.assertIn('POWER_HZ_BASE=%d', src)
-        self.assertIn('POWER_HZ_BASE', (ROOT / 'scripts/isp-tune.sh').read_text())
+        self.assertIn('POWER_HZ_BASE', (ROOT / 'scripts/isp-tune.sh').read_text(encoding="utf-8"))
         self.assertIn('"Camera default: " + hb + " Hz."', (ROOT / 'www/scripts/index.bundle.min.js').read_text(encoding='utf-8'))
 
     def test_settings_saved_before_a_deliberate_reboot(self):
         """rc11: cfg-persist flush from reboot-tracker intent (R10-01 lost a setting changed 35 s before)"""
-        rt = (ROOT / 'scripts/reboot-tracker.sh').read_text()
+        rt = (ROOT / 'scripts/reboot-tracker.sh').read_text(encoding="utf-8")
         self.assertIn('sh "$_cp" flush', rt)
         self.assertLess(rt.index('flush'), rt.index('log-persist.sh'))
-        cp = (ROOT / 'v3/linux66-sd/cfg-persist').read_text()
+        cp = (ROOT / 'v3/linux66-sd/cfg-persist').read_text(encoding="utf-8")
         flush = cp[cp.index('flush)'):cp.index('saved)')]
         self.assertIn('[ "$(signature)" = "$(cat /tmp/cfg-persist.sig)" ] && exit 0', flush)
 
@@ -694,23 +694,23 @@ class Rc9SocWiring(unittest.TestCase):
         for f in ('vbr0', 'dn_vendor_night', 'dn_vendor_day', 'dn_ir_max_h', 'dn_nightstyle', 'dn_lowlight', 'dn_live_lum'):
             self.assertIn('id="%s"' % f, html)
         self.assertIn('<option value="vendor">', html)
-        video = (ROOT / 'scripts/action.d/video.sh').read_text()
+        video = (ROOT / 'scripts/action.d/video.sh').read_text(encoding="utf-8")
         for k in ('F_vbr0', 'F_smart0', 'F_dn_vendor_night', 'F_dn_vendor_day', 'F_dn_ir_max_h', 'F_dn_nightstyle', 'F_dn_lowlight',
                   'VENDOR_NIGHT_LUM=%s', 'IR_LED_MAX_ON=%s', 'NIGHT_STYLE=%s', 'LOWLIGHT_FPS=%s'):
             self.assertIn(k, video)
-        state = (ROOT / 'www/cgi-bin/state.cgi').read_text()
+        state = (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8")
         for k in ('"vbr":%s', '"smart":%s', '"vendor_lum":%s', '"night_style":%s', '"lowlight_fps":%s', 'ae|isp|vendor'):
             self.assertIn(k, state)
         bundle = (ROOT / 'www/scripts/index.bundle.min.js').read_text(encoding='utf-8')
         for k in ("setVal('vbr0'", 'put("dn_vendor_night"', 'chk("dn_nightstyle"', 'set("dn_live_lum"'):
             self.assertIn(k, bundle)
-        launch = (ROOT / 'v3/linux66-sd/rtsp-launch.sh').read_text()
+        launch = (ROOT / 'v3/linux66-sd/rtsp-launch.sh').read_text(encoding="utf-8")
         for k in ('RTSP_VBR_CONFIG=1', 'RTSP_SMART_CONFIG=$2', 'export RTSP_NIGHTSTYLE=0', 'export RTSP_LOWLIGHT_FPS=0'):
             self.assertIn(k, launch)
         src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
         for k in ('getenv("RTSP_NIGHTSTYLE")', 'getenv("RTSP_LOWLIGHT_FPS")', 'ISP_SET_TUNING_STYLE', 'style_switch(bw)'):
             self.assertIn(k, src)
-        daemon = (ROOT / 'scripts/auto-night-daemon.sh').read_text()
+        daemon = (ROOT / 'scripts/auto-night-daemon.sh').read_text(encoding="utf-8")
         self.assertIn('VENDOR_NIGHT_LUM|VENDOR_DAY_LUM|AWB_DAY_CNT|AWB_NIGHT_CNT|VENDOR_LOCK|IR_LED_MAX_ON|IR_LED_REST)', daemon)
 
     def test_speaker_amplifier_active_low(self):
@@ -723,10 +723,10 @@ class Rc9SocWiring(unittest.TestCase):
 
     def test_manual_daynight_is_said(self):
         """rc10: daynight=3 kept the automatic switching off without a word (R9-02)"""
-        self.assertIn('not started: manual day/night mode (daynight=3)', (ROOT / 'v3/autorun-linux66.sh').read_text())
+        self.assertIn('not started: manual day/night mode (daynight=3)', (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8"))
         d = Path(tempfile.mkdtemp())
         (d / 'rtspserver.conf').write_text('daynight=3\n')
-        cs = (ROOT / 'controlscripts/auto-night-detection').read_text().replace('/mnt/config/rtspserver.conf', str(d / 'rtspserver.conf'))
+        cs = (ROOT / 'controlscripts/auto-night-detection').read_text(encoding="utf-8").replace('/mnt/config/rtspserver.conf', str(d / 'rtspserver.conf'))
         cs = cs.replace('L66=0; [ -f /tmp/linux66 ] && L66=1', 'L66=1').replace('PIDFILE="/var/run/', 'PIDFILE="%s/' % d)
         (d / 'cs').write_text(cs)
         r = sh('sh %s health' % (d / 'cs'))
@@ -854,20 +854,20 @@ class Lot1B(unittest.TestCase):
             shutil.rmtree(d)
 
     def test_mdns_daemon_is_freestanding_answer_only_and_off_by_default(self):
-        src = (ROOT / 'src/mdnsd/mdnsd.c').read_text()
+        src = (ROOT / 'src/mdnsd/mdnsd.c').read_text(encoding="utf-8")
         self.assertEqual(re.findall(r'#include\s+(\S+)', src), ['"../ssp-freestanding.h"', '"mdns_pkt.h"'])   # [harden] the canary
         self.assertIn('(src.addr & mask) != (ip & mask)', src)      # same subnet only
         # DNS-SD and the TXT information only when asked (-s / -v, item 38): off by default
         self.assertIn('int s, on = 1, ttl = 255, loop = 0, svcs = 0, info = 0;', src)
-        self.assertIn("grep -q '^MDNS_SERVICES=1' /mnt/config/boot.conf", (ROOT / 'controlscripts/mdns').read_text())
+        self.assertIn("grep -q '^MDNS_SERVICES=1' /mnt/config/boot.conf", (ROOT / 'controlscripts/mdns').read_text(encoding="utf-8"))
         self.assertTrue((ROOT / 'config/autostart/mdns').exists())  # enabled by default in 3.0.1-rc23
-        cs = (ROOT / 'controlscripts/mdns').read_text()
+        cs = (ROOT / 'controlscripts/mdns').read_text(encoding="utf-8")
         self.assertIn('/mnt/tc100test/tc100-mdnsd', cs)
         self.assertEqual(sh('sh -n %s' % (ROOT / 'controlscripts/mdns')).returncode, 0)
-        self.assertIn('src/mdnsd/mdnsd.c -o $P/tc100-mdnsd', (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text())
-        self.assertIn('"$PACK/tc100-mdnsd"', (ROOT / 'v3/build-stack.sh').read_text())
-        self.assertIn(' mdns"', (ROOT / 'www/cgi-bin/scripts.cgi').read_text())
-        self.assertIn('mdns)            _pf_file="/var/run/mdns.pid"', (ROOT / 'scripts/health-probe.sh').read_text())
+        self.assertIn('src/mdnsd/mdnsd.c -o $P/tc100-mdnsd', (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding="utf-8"))
+        self.assertIn('"$PACK/tc100-mdnsd"', (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8"))
+        self.assertIn(' mdns"', (ROOT / 'www/cgi-bin/scripts.cgi').read_text(encoding="utf-8"))
+        self.assertIn('mdns)            _pf_file="/var/run/mdns.pid"', (ROOT / 'scripts/health-probe.sh').read_text(encoding="utf-8"))
 
     def test_wifi_quality_samples_and_hour_summary(self):
         d = Path(tempfile.mkdtemp())
@@ -886,9 +886,9 @@ class Lot1B(unittest.TestCase):
             (d / 'wireless').write_text(' wlan0: 0000   30.  -80.  -256        0      0\n')
             (d / 'ping').write_text('3 packets transmitted, 3 packets received, 0% packet loss\n')
             sh('WQ_NOW=1060 sh %s sample' % script, env)
-            lines = (d / 'log').read_text().split('\n')
+            lines = (d / 'log').read_text(encoding="utf-8").split('\n')
             self.assertEqual(lines[:2], ['1000 -66 0 0 33', '1060 -80 30 2 0'])   # first sample: no deltas yet
-            summ = dict(l.split('=') for l in (d / 'sum').read_text().split())
+            summ = dict(l.split('=') for l in (d / 'sum').read_text(encoding="utf-8").split())
             self.assertEqual((summ['rssi'], summ['rssi_min_1h'], summ['rssi_avg_1h'], summ['loss_pct_1h'],
                               summ['retries_1h'], summ['failed_1h'], summ['samples_1h']),
                              ('-80', '-80', '-73', '17', '30', '2', '2'))
@@ -896,63 +896,63 @@ class Lot1B(unittest.TestCase):
             (d / 'ping').write_text('')
             (d / 'wireless').write_text(' wlan0: 0000   0.  -256.  -256        0      0\n')
             sh('WQ_NOW=5000 sh %s sample' % script, env)
-            summ = dict(l.split('=') for l in (d / 'sum').read_text().split())
+            summ = dict(l.split('=') for l in (d / 'sum').read_text(encoding="utf-8").split())
             self.assertEqual((summ['samples_1h'], summ['loss_pct_1h']), ('1', 'null'))
             self.assertEqual((summ['rssi'], summ['rssi_min_1h']), ('null', 'null'))
         finally:
             shutil.rmtree(d)
 
     def test_wifi_quality_is_off_by_default_and_reaches_mqtt(self):
-        self.assertIn('\nWIFI_QUALITY=1\n', (ROOT / 'config/boot.conf.dist').read_text())   # on by default since the rc28
-        ar = (ROOT / 'v3/autorun-linux66.sh').read_text()
+        self.assertIn('\nWIFI_QUALITY=1\n', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))   # on by default since the rc28
+        ar = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8")
         self.assertIn('on "$BC_WIFI_QUALITY"', ar)
         self.assertIn('job add wifi-quality bg 60 30', ar)
-        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text()
+        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
         for k in ('\\"wifi_loss_pct\\":${_dg_wloss}', '\\"wifi_tx_retries\\":${_dg_wretry}', '\\"wifi_rssi_min\\":${_dg_wmin}', 'value_json.diag.wifi_loss_pct'):
             self.assertIn(k, mq)
 
     def test_sd_health_counts_kernel_errors_and_keeps_the_state(self):
-        s = (ROOT / 'v3/linux66-sd/sdinfo-sd.sh').read_text()
+        s = (ROOT / 'v3/linux66-sd/sdinfo-sd.sh').read_text(encoding="utf-8")
         self.assertIn("printf 'state=%s\\nerrors=%s\\nreadonly=%s\\n'", s)
-        self.assertIn('errors) _hb_err=', (ROOT / 'scripts/reboot-tracker.sh').read_text())
-        self.assertIn('kernel error(s) since boot', (ROOT / 'www/cgi-bin/disk.cgi').read_text())
+        self.assertIn('errors) _hb_err=', (ROOT / 'scripts/reboot-tracker.sh').read_text(encoding="utf-8"))
+        self.assertIn('kernel error(s) since boot', (ROOT / 'www/cgi-bin/disk.cgi').read_text(encoding="utf-8"))
 
 
 class Lot2BabyphoneAndTamper(unittest.TestCase):
     """Lot 2: Babyphone / Vox mode and Camera Tamper / Occlusion detection."""
 
     def test_vox_mode_in_sound_detection(self):
-        sd = (ROOT / 'controlscripts/sound-detection').read_text()
+        sd = (ROOT / 'controlscripts/sound-detection').read_text(encoding="utf-8")
         self.assertIn('VOX_MODE) vox_mode="$_lc_v" ;;', sd)
         self.assertIn('VOX_HOLD_SECONDS) vox_hold="$_lc_v" ;;', sd)
         self.assertIn('babyphone/state "ON"', sd)
         self.assertIn('babyphone/state "OFF"', sd)
-        conf = (ROOT / 'config/sound_detection.conf.dist').read_text()
+        conf = (ROOT / 'config/sound_detection.conf.dist').read_text(encoding="utf-8")
         self.assertIn('VOX_MODE=0', conf)
         self.assertIn('VOX_HOLD_SECONDS=5', conf)
 
     def test_tamper_detection_script_and_transition_guard(self):
         script = ROOT / 'scripts/tamper-detect.sh'
         self.assertTrue(script.is_file())
-        s = script.read_text()
+        s = script.read_text(encoding="utf-8")
         self.assertIn('TAMPER_CONF="/mnt/config/tamper.conf"', s)
         self.assertIn('nightmode.last', s)
         self.assertIn('tamper/state "ON"', s)
         self.assertIn('tamper/state "OFF"', s)
         self.assertEqual(sh('sh -n %s' % script).returncode, 0)
-        self.assertIn('\nENABLE=0\n', (ROOT / 'config/tamper.conf.dist').read_text())
-        self.assertNotIn('TAMPER_DETECT', (ROOT / 'config/boot.conf.dist').read_text())
-        self.assertIn('job add tamper-detect bg 2 5', (ROOT / 'v3/autorun-linux66.sh').read_text())
+        self.assertIn('\nENABLE=0\n', (ROOT / 'config/tamper.conf.dist').read_text(encoding="utf-8"))
+        self.assertNotIn('TAMPER_DETECT', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))
+        self.assertIn('job add tamper-detect bg 2 5', (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8"))
 
     def test_mqtt_discovery_for_babyphone_and_tamper(self):
-        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text()
+        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
         self.assertIn('binary_sensor/${node_id}/babyphone/config', mq)
         self.assertIn('binary_sensor/${node_id}/tamper/config', mq)
         self.assertIn('"dev_cla":"sound"', mq)
         self.assertIn('"dev_cla":"problem"', mq)
 
     def test_sound_db_in_statelib(self):
-        lib = (ROOT / 'www/cgi-bin/statelib.cgi').read_text()
+        lib = (ROOT / 'www/cgi-bin/statelib.cgi').read_text(encoding="utf-8")
         self.assertIn(r'\"sound_db\":$sound_db_json', lib)
         self.assertIn('/var/run/sound_level', lib)
         self.assertEqual(sh('sh -n %s' % (ROOT / 'www/cgi-bin/statelib.cgi')).returncode, 0)
@@ -962,7 +962,7 @@ class Lot4NotificationsAndMetrics(unittest.TestCase):
     """Lot 4: Webhook / Ntfy / Telegram notification dispatcher and Prometheus exporter."""
 
     def test_notify_conf_dist_and_defaults(self):
-        conf = (ROOT / 'config/notify.conf.dist').read_text()
+        conf = (ROOT / 'config/notify.conf.dist').read_text(encoding="utf-8")
         self.assertIn('WEBHOOK_ENABLE=0', conf)
         self.assertIn('NTFY_ENABLE=0', conf)
         self.assertIn('TELEGRAM_NOTIFY_ENABLE=0', conf)
@@ -972,16 +972,16 @@ class Lot4NotificationsAndMetrics(unittest.TestCase):
         script = ROOT / 'scripts/notify.sh'
         self.assertTrue(script.exists())
         self.assertEqual(sh('sh -n %s' % script).returncode, 0)
-        s = script.read_text()
+        s = script.read_text(encoding="utf-8")
         self.assertIn('NTFY_ENABLE', s)
         self.assertIn('WEBHOOK_ENABLE', s)
         self.assertIn('TELEGRAM_NOTIFY_ENABLE', s)
         self.assertIn('NOTIFY_COOLDOWN_SECONDS', s)
 
     def test_event_scripts_wire_notify(self):
-        motion = (ROOT / 'scripts/motion-event.sh').read_text()
-        sound = (ROOT / 'controlscripts/sound-detection').read_text()
-        tamper = (ROOT / 'scripts/tamper-detect.sh').read_text()
+        motion = (ROOT / 'scripts/motion-event.sh').read_text(encoding="utf-8")
+        sound = (ROOT / 'controlscripts/sound-detection').read_text(encoding="utf-8")
+        tamper = (ROOT / 'scripts/tamper-detect.sh').read_text(encoding="utf-8")
 
         self.assertIn('/mnt/scripts/notify.sh motion', motion)
         self.assertIn('/mnt/scripts/notify.sh sound', sound)
@@ -1003,7 +1003,7 @@ class Lot4NotificationsAndMetrics(unittest.TestCase):
         self.assertIn('tc100_audio_level_dbfs', r.stdout)
 
     def test_mqtt_bridge_camera_snapshot_image(self):
-        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text()
+        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
         self.assertIn('snapshot/image', mq)
         self.assertIn('mqtt_publish_file', mq)
         self.assertEqual(sh('sh -n %s' % (ROOT / 'scripts/mqtt-bridge.sh')).returncode, 0)
@@ -1013,24 +1013,24 @@ class Lot2BestShotAndZones(unittest.TestCase):
     """Lot 2 completion: Best-shot selection, named motion zones, pre-roll RAM config."""
 
     def test_motion_conf_best_shot_default(self):
-        conf = (ROOT / 'config/motion.conf.dist').read_text()
+        conf = (ROOT / 'config/motion.conf.dist').read_text(encoding="utf-8")
         self.assertIn('motion_best_shot=0', conf)
 
     def test_detection_on_best_shot_logic(self):
         script = ROOT / 'scripts/detectionOn.sh'
-        s = script.read_text()
+        s = script.read_text(encoding="utf-8")
         self.assertIn('motion_best_shot', s)
         self.assertIn('_best_size', s)
         self.assertEqual(sh('sh -n %s' % script).returncode, 0)
 
     def test_action_detection_named_zones(self):
-        det = (ROOT / 'scripts/action.d/detection.sh').read_text()
+        det = (ROOT / 'scripts/action.d/detection.sh').read_text(encoding="utf-8")
         self.assertIn('MDZ${_mz_k}_NAME', det)
         self.assertIn('names', det)
         self.assertEqual(sh('sh -n %s' % (ROOT / 'scripts/action.d/detection.sh')).returncode, 0)
 
     def test_boot_conf_rec_ring_kb_pre_roll(self):
-        boot = (ROOT / 'config/boot.conf.dist').read_text()
+        boot = (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8")
         self.assertIn('REC_RING_KB=1024', boot)
 
 
@@ -1045,13 +1045,13 @@ class Lot3AudioAndSounds(unittest.TestCase):
             self.assertGreater(p.stat().st_size, 1000)
 
     def test_action_play_sound_endpoint(self):
-        act = (ROOT / 'scripts/action.d/audio.sh').read_text()
+        act = (ROOT / 'scripts/action.d/audio.sh').read_text(encoding="utf-8")
         self.assertIn('play_sound)', act)
         self.assertIn('/mnt/scripts/speaker-play.sh', act)
         self.assertEqual(sh('sh -n %s' % (ROOT / 'scripts/action.d/audio.sh')).returncode, 0)
 
     def test_mqtt_bridge_audio_commands_and_buttons(self):
-        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text()
+        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
         self.assertIn('play_sound|chime|siren|alarm)', mq)
         self.assertIn('publish_discovery_config "${discovery_prefix}/button/${node_id}/chime/config" ""', mq)   # removed
         for gone in ('chime', 'alert', 'startup_2', 'startup_complete'):
@@ -1061,10 +1061,10 @@ class Lot3AudioAndSounds(unittest.TestCase):
         self.assertEqual(sh('sh -n %s' % (ROOT / 'scripts/mqtt-bridge.sh')).returncode, 0)
 
     def test_alarm_detection_logic_and_config(self):
-        conf = (ROOT / 'config/sound_detection.conf.dist').read_text()
+        conf = (ROOT / 'config/sound_detection.conf.dist').read_text(encoding="utf-8")
         self.assertIn('ALARM_DETECT=0', conf)
         self.assertIn('ALARM_HOLD_SECONDS=15', conf)
-        sd = (ROOT / 'controlscripts/sound-detection').read_text()
+        sd = (ROOT / 'controlscripts/sound-detection').read_text(encoding="utf-8")
         self.assertIn('alarm_detect', sd)
         self.assertIn('sound_alarm_state', sd)
         self.assertIn('alarm/state "ON"', sd)
@@ -1077,7 +1077,7 @@ class Lot5MultiViewAndTools(unittest.TestCase):
     def test_multiview_html_exists_and_structure(self):
         mv_path = ROOT / 'www/multiview.html'
         self.assertTrue(mv_path.exists())
-        html = mv_path.read_text()
+        html = mv_path.read_text(encoding="utf-8")
         self.assertIn('mv-grid', html)
         self.assertIn('mv-card', html)
         self.assertIn('mv_img_1', html)
@@ -1088,7 +1088,7 @@ class Lot5MultiViewAndTools(unittest.TestCase):
         self.assertIn('refreshMultiView', html)
 
     def test_index_html_multiview_nav_item(self):
-        index_html = (ROOT / 'www/index.html').read_text()
+        index_html = (ROOT / 'www/index.html').read_text(encoding="utf-8")
         self.assertIn('id="multiview_nav"', index_html)
         self.assertIn('data-target="multiview.html"', index_html)
         self.assertIn('Multi-View', index_html)
@@ -1097,10 +1097,10 @@ class Lot5MultiViewAndTools(unittest.TestCase):
         diag_path = ROOT / 'scripts/sd-diag.sh'
         self.assertTrue(diag_path.exists())
         self.assertEqual(sh('sh -n %s' % diag_path).returncode, 0)
-        storage_sh = (ROOT / 'scripts/action.d/storage.sh').read_text()
+        storage_sh = (ROOT / 'scripts/action.d/storage.sh').read_text(encoding="utf-8")
         self.assertIn('sd_card_check)', storage_sh)
         self.assertIn('sd_card_repair)', storage_sh)
-        settings_html = (ROOT / 'www/settings.html').read_text()
+        settings_html = (ROOT / 'www/settings.html').read_text(encoding="utf-8")
         self.assertIn('id="btnSdCheck"', settings_html)
         self.assertIn('id="btnSdRepair"', settings_html)
 
@@ -1108,13 +1108,13 @@ class Lot5MultiViewAndTools(unittest.TestCase):
         hm_path = ROOT / 'scripts/motion-heatmap.sh'
         self.assertTrue(hm_path.exists())
         self.assertEqual(sh('sh -n %s' % hm_path).returncode, 0)
-        action_sh = (ROOT / 'scripts/action.d/detection.sh').read_text()
+        action_sh = (ROOT / 'scripts/action.d/detection.sh').read_text(encoding="utf-8")
         self.assertIn('motion_heatmap)', action_sh)
-        action_cgi = (ROOT / 'www/cgi-bin/action.cgi').read_text()
+        action_cgi = (ROOT / 'www/cgi-bin/action.cgi').read_text(encoding="utf-8")
         self.assertIn('motion_heatmap|', action_cgi)
-        det_on = (ROOT / 'scripts/detectionOn.sh').read_text()
+        det_on = (ROOT / 'scripts/detectionOn.sh').read_text(encoding="utf-8")
         self.assertIn('motion-heatmap.sh record', det_on)
-        settings_html = (ROOT / 'www/settings.html').read_text()
+        settings_html = (ROOT / 'www/settings.html').read_text(encoding="utf-8")
         self.assertIn('id="motion_heatmap_bar"', settings_html)
 
     def test_duplicate_services_are_gone(self):
@@ -1124,7 +1124,7 @@ class Lot5MultiViewAndTools(unittest.TestCase):
             self.assertFalse((ROOT / gone).exists(), gone)
         for f in ('www/cgi-bin/scripts.cgi', 'scripts/health-probe.sh', 'www/cgi-bin/health.cgi', 'scripts/mqtt-bridge.sh',
                   'scripts/health-snapshot.sh', 'www/cgi-bin/action.cgi', 'scripts/action.d/system.sh', 'scripts/net-guard.sh'):
-            text = (ROOT / f).read_text()
+            text = (ROOT / f).read_text(encoding="utf-8")
             self.assertNotIn('webdav', text, f)
             self.assertNotIn('network-monitor', text, f)
 
@@ -1135,8 +1135,8 @@ class EventsSettingsActions(unittest.TestCase):
 
     def setUp(self):
         self.d = Path(tempfile.mkdtemp())
-        (self.d / 'notify.conf').write_text((ROOT / 'config/notify.conf.dist').read_text())
-        (self.d / 'tamper.conf').write_text((ROOT / 'config/tamper.conf.dist').read_text())
+        (self.d / 'notify.conf').write_text((ROOT / 'config/notify.conf.dist').read_text(encoding="utf-8"))
+        (self.d / 'tamper.conf').write_text((ROOT / 'config/tamper.conf.dist').read_text(encoding="utf-8"))
 
     def tearDown(self):
         shutil.rmtree(self.d)
@@ -1148,7 +1148,7 @@ class EventsSettingsActions(unittest.TestCase):
                              function('www/cgi-bin/action.cgi', 'sanitize_int_range'),
                              function('www/cgi-bin/func.cgi', 'json_escape')])
         helpers += ('\ninstall_config() { :; }\njson_body_ok() { echo "OK $1"; }\njson_body_err() { echo "ERR $2"; }\n')
-        body = (ROOT / 'scripts/action.d/events.sh').read_text().replace('/mnt/config', str(self.d)) \
+        body = (ROOT / 'scripts/action.d/events.sh').read_text(encoding="utf-8").replace('/mnt/config', str(self.d)) \
             .replace('/mnt/scripts/housekeeper.sh', '/nonexistent')
         env = {'F_cmd': cmd}
         env.update({'F_' + k: v for k, v in fields.items()})
@@ -1157,11 +1157,11 @@ class EventsSettingsActions(unittest.TestCase):
         return r.stdout
 
     def test_notify_values_are_checked_before_the_file(self):
-        before = (self.d / 'notify.conf').read_text()
+        before = (self.d / 'notify.conf').read_text(encoding="utf-8")
         for bad in ({'webhook_url': 'http://x/$(reboot)'}, {'webhook_url': 'http://x/"a'}, {'ntfy_topic': 'a b'},
                     {'ntfy_topic': 'a;b'}, {'ntfy_auth': 'Bearer `id`'}, {'webhook_url': 'ftp://x'}):
             self.assertIn('ERR', self.run_cmd('set_notify_config', **bad), bad)
-            self.assertEqual((self.d / 'notify.conf').read_text(), before, bad)
+            self.assertEqual((self.d / 'notify.conf').read_text(encoding="utf-8"), before, bad)
 
     def test_notify_saved_and_sourceable(self):
         out = self.run_cmd('set_notify_config', ntfy_enable='on', ntfy_url='https://ntfy.example.org/', ntfy_topic='cam_1',
@@ -1172,20 +1172,20 @@ class EventsSettingsActions(unittest.TestCase):
                % (self.d / 'notify.conf'))
         self.assertEqual(r.stdout.strip(), '1|https://ntfy.example.org|cam_1|high|Bearer tk_abc|motion tamper|30|0')
         self.run_cmd('set_notify_config', ntfy_enable='on', ntfy_topic='cam_1', ntfy_auth='')   # empty keeps the token
-        self.assertIn('NTFY_AUTH="Bearer tk_abc"', (self.d / 'notify.conf').read_text())
+        self.assertIn('NTFY_AUTH="Bearer tk_abc"', (self.d / 'notify.conf').read_text(encoding="utf-8"))
         info = json.loads(self.run_cmd('events_info'))
         self.assertEqual((info['notify']['ntfy_topic'], info['notify']['ntfy_auth_set']), ('cam_1', 1))
         self.assertNotIn('tk_abc', json.dumps(info))                                            # never sent back
 
     def test_tamper_and_sound_options(self):
         self.assertIn('OK', self.run_cmd('set_tamper_config', tamper_enable='on', tamper_hold='500', tamper_drop_pct='40'))
-        t = (self.d / 'tamper.conf').read_text()
+        t = (self.d / 'tamper.conf').read_text(encoding="utf-8")
         self.assertIn('\nENABLE=1\n', '\n' + t)
         self.assertIn('TAMPER_HOLD_SEC=120', t)        # out of range: clamped
         self.assertIn('TAMPER_JPEG_DROP_PCT=40', t)
         (self.d / 'sound_detection.conf').write_text('ENABLE=1\n')
         self.assertIn('OK', self.run_cmd('set_sound_options', vox_mode='on', vox_hold='20', alarm_detect='on'))
-        s = (self.d / 'sound_detection.conf').read_text()
+        s = (self.d / 'sound_detection.conf').read_text(encoding="utf-8")
         for k in ('VOX_MODE=1', 'VOX_HOLD_SECONDS=20', 'ALARM_DETECT=1', 'ALARM_HOLD_SECONDS=15', 'MIN_LOUD_SECONDS=1'):
             self.assertIn(k, s)
 
@@ -1208,10 +1208,10 @@ class OneSwitchPerService(unittest.TestCase):
         (self.c / 'boot.conf').write_text('A=1\nREC_LOCAL=0\n')
         self.assertNotEqual(self.sw('svc_on recording').returncode, 0)
         self.assertEqual(self.sw('svc_set recording 1; svc_on recording').returncode, 0)
-        self.assertIn('\nREC_LOCAL=1\n', (self.c / 'boot.conf').read_text())
+        self.assertIn('\nREC_LOCAL=1\n', (self.c / 'boot.conf').read_text(encoding="utf-8"))
         self.assertEqual(self.sw('svc_on wifi-rescue').returncode, 0)           # missing key: on by default
         self.assertEqual(self.sw('svc_set mqtt-bridge 1; svc_on mqtt-bridge').returncode, 0)
-        self.assertIn('MQTT_ENABLE=1', (self.c / 'mqtt.conf').read_text())       # created when missing
+        self.assertIn('MQTT_ENABLE=1', (self.c / 'mqtt.conf').read_text(encoding="utf-8"))       # created when missing
         self.assertNotEqual(self.sw('svc_switch ssh-server').returncode, 0)     # autostart file stays its switch
 
     def test_migration_keeps_what_the_camera_did(self):
@@ -1222,28 +1222,28 @@ class OneSwitchPerService(unittest.TestCase):
         env = dict(MS_CONF_DIR=str(self.c), MS_SWITCH=str(ROOT / 'scripts/service-switch.sh'))
         r = sh('sh %s' % (ROOT / 'scripts/migrate-switches.sh'), env)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn('TELEGRAM_NOTIFY_ENABLE=1', (self.c / 'notify.conf').read_text())
-        self.assertNotIn('send_telegram', (self.c / 'motion.conf').read_text())
-        self.assertIn('ENABLE=0', (self.c / 'tamper.conf').read_text())         # both were needed: off
-        boot = (self.c / 'boot.conf').read_text()
+        self.assertIn('TELEGRAM_NOTIFY_ENABLE=1', (self.c / 'notify.conf').read_text(encoding="utf-8"))
+        self.assertNotIn('send_telegram', (self.c / 'motion.conf').read_text(encoding="utf-8"))
+        self.assertIn('ENABLE=0', (self.c / 'tamper.conf').read_text(encoding="utf-8"))         # both were needed: off
+        boot = (self.c / 'boot.conf').read_text(encoding="utf-8")
         self.assertNotIn('TAMPER_', boot)
         self.assertIn('REC_LOCAL=1', boot)
         self.assertFalse((self.c / 'autostart' / 'recording').exists())
         (self.c / 'boot.conf').write_text('TAMPER_DETECT=1\n')                  # once only
         sh('sh %s' % (ROOT / 'scripts/migrate-switches.sh'), env)
-        self.assertEqual((self.c / 'boot.conf').read_text(), 'TAMPER_DETECT=1\n')
+        self.assertEqual((self.c / 'boot.conf').read_text(encoding="utf-8"), 'TAMPER_DETECT=1\n')
 
     def test_boot_and_services_page_use_the_key(self):
-        a = (ROOT / 'v3/autorun-linux66.sh').read_text()
+        a = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8")
         self.assertIn('for n in sound-detection syslog-forward memory-guard wifi-rescue telegram-bot; do', a)
         self.assertIn('sh /mnt/controlscripts/whep start', (ROOT / 'www/cgi-bin/whep.cgi').read_text(encoding='utf-8'))
         self.assertIn('svc_switch $n && continue', a)
         self.assertNotIn('autostart/recording', a)
         self.assertNotIn('[ "$PROFILE" = frigate_ha ] && case', a)
-        s = (ROOT / 'www/cgi-bin/scripts.cgi').read_text()
+        s = (ROOT / 'www/cgi-bin/scripts.cgi').read_text(encoding="utf-8")
         self.assertIn('if svc_switch "$script"; then svc_set "$script" 0;', s)
         for gone in ('send_telegram', 'TELEGRAM_MOTION_SNAPSHOT'):
-            self.assertNotIn(gone, (ROOT / 'scripts/detectionOn.sh').read_text() + (ROOT / 'scripts/motion-event.sh').read_text())
+            self.assertNotIn(gone, (ROOT / 'scripts/detectionOn.sh').read_text(encoding="utf-8") + (ROOT / 'scripts/motion-event.sh').read_text(encoding="utf-8"))
 
     def test_net_guard_waits_two_rescue_cycles(self):
         conf = self.d / 'boot.conf'
@@ -1284,11 +1284,11 @@ class BootGuard(unittest.TestCase):
         return r.stdout
 
     def count(self):
-        return (self.d / 'cfg' / '.boot-guard').read_text().strip()
+        return (self.d / 'cfg' / '.boot-guard').read_text(encoding="utf-8").strip()
 
     def saves(self):
         p = self.d / 'saves'
-        return len(p.read_text().split()) if p.exists() else 0
+        return len(p.read_text(encoding="utf-8").split()) if p.exists() else 0
 
     def test_boot_save_runs_in_the_background(self):
         # 2026-11-14: the flash save (~10 s) no longer delays the boot; the count in RAM is written at once
@@ -1314,7 +1314,7 @@ class BootGuard(unittest.TestCase):
             self.assertFalse((self.d / 'safemode').exists(), n)
         self.bg('start')
         self.assertTrue((self.d / 'safemode').exists())
-        self.assertIn('SAFE MODE', (self.d / 'motd').read_text())
+        self.assertIn('SAFE MODE', (self.d / 'motd').read_text(encoding="utf-8"))
         self.assertEqual((self.count(), self.saves()), ('4', 4))
         self.bg('start')            # a loop that goes on: count stays at 4, the flash is not written again
         self.assertEqual((self.count(), self.saves()), ('4', 4))
@@ -1347,16 +1347,16 @@ class BootGuard(unittest.TestCase):
         self.assertEqual(self.saves(), 0)
 
     def test_autorun_safe_mode_and_owner_reboots(self):
-        a = (ROOT / 'v3/autorun-linux66.sh').read_text()
+        a = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8")
         self.assertLess(a.index('boot-guard start'), a.index('rtsp-launch.sh'))
         self.assertLess(a.index('reboot-tracker.sh boot'), a.index('boot-guard start'))
         for step in ('elif [ -x $TB/tc100_rtsp ]', '"$SAFE" = 0 ] && [ -f $CS/mqtt-bridge', '"$SAFE" = 0 ] && [ -f $CS/onvif',
                      'ssh-server|telnet-server|button-actions) ;;', '[ "$SAFE" = 1 ] && [ "$n" != wifi-rescue ]'):
             self.assertIn(step, a)
-        rt = (ROOT / 'scripts/reboot-tracker.sh').read_text()
+        rt = (ROOT / 'scripts/reboot-tracker.sh').read_text(encoding="utf-8")
         self.assertIn('"web UI"*|"reset button"*)', rt)
         self.assertIn('LOGDIR=/mnt/config/log', rt)
-        self.assertIn('\nBOOT_GUARD=1\n', (ROOT / 'config/boot.conf.dist').read_text())
+        self.assertIn('\nBOOT_GUARD=1\n', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))
 
     def test_reboot_tracker_flash_mode_dirs(self):
         (self.d / 'fm').write_text('')
@@ -1377,7 +1377,7 @@ class CfgPersistBlockRead(unittest.TestCase):
     """2026-11-14: cfg-persist reads a slot in 4 KiB blocks, not one flash read per byte (dd bs=1: 2.5 s at 100 % CPU)."""
 
     def test_slot_data_reads_blocks_and_cuts_exactly(self):
-        src = (ROOT / 'v3/linux66-sd/cfg-persist').read_text()
+        src = (ROOT / 'v3/linux66-sd/cfg-persist').read_text(encoding="utf-8")
         fn = src[src.index('slot_data() {'):src.index('slot_valid() {')]
         self.assertNotIn('bs=1 ', fn)
         with tempfile.TemporaryDirectory() as t:

@@ -28,19 +28,19 @@ class LogCap(unittest.TestCase):
             env = dict(os.environ, LC_CONF=str(t / 'boot.conf'))
             r = subprocess.run(SH + [str(ROOT / 'scripts/log-cap.sh'), str(d)], env=env, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
-            lines = big.read_text().splitlines()
+            lines = big.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(lines), 200)
             self.assertEqual(lines[-1], 'line 02999')
             self.assertEqual(os.stat(big).st_ino, ino)                              # same file
             os.write(fd, b'after\n'); os.close(fd)
-            self.assertEqual(big.read_text().splitlines()[-1], 'after')             # the writer still reaches it
-            self.assertEqual((d / 'small.log').read_text(), 'x\n')
-            self.assertEqual(len((d / 'tc100_rtsp.log').read_text()), 20000)
-            self.assertEqual(len((d / 'old.log.1').read_text()), 20000)
+            self.assertEqual(big.read_text(encoding="utf-8").splitlines()[-1], 'after')             # the writer still reaches it
+            self.assertEqual((d / 'small.log').read_text(encoding="utf-8"), 'x\n')
+            self.assertEqual(len((d / 'tc100_rtsp.log').read_text(encoding="utf-8")), 20000)
+            self.assertEqual(len((d / 'old.log.1').read_text(encoding="utf-8")), 20000)
             self.assertFalse(any(p.name.endswith('.tmp') for p in d.iterdir()))
 
     def test_registered_by_autorun(self):
-        a = (ROOT / 'v3/autorun-linux66.sh').read_text()
+        a = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8")
         self.assertIn('housekeeper.sh job add log-cap bg 600 600 - sh /mnt/scripts/log-cap.sh', a)
 
 

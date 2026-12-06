@@ -115,6 +115,10 @@ wr_link_ok()
 _wr_channel()
 {
     if _wr_carrier; then
+        if command -v iw >/dev/null 2>&1; then
+            _c="$(iw dev "$STA" info 2>/dev/null | awk '$1 == "channel" { print $2; exit }')"
+            case "$_c" in [1-9]|1[0-3]) echo "$_c"; return ;; esac
+        fi
         _f="$(iwconfig "$STA" 2>/dev/null | sed -n 's/.*Frequency[:=]\([0-9.]*\).*/\1/p')"
         case "$_f" in
             2.412) echo 1; return ;; 2.417) echo 2; return ;; 2.422) echo 3; return ;;

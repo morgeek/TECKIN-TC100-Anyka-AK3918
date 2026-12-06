@@ -58,6 +58,14 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### DEV-3.4.0 — 3.4.0-dev1 bundle on branch `DEV` (`AU-01`, `AU-25`, `F3`, `AU-23`, `AU-49`, `AU-17`, `AU-45`) — `passed (2026-12-05, IPCAM1/.24 SD trial, run 47549342460)`
+- **`AU01-I2C-CLK` (kernel patch `0031`, branch `DEV`):** fixes `i2c_val |= ~AK39_I2C_CLR_DELAY` -> `&= ~AK39_I2C_CLR_DELAY` in `drivers/i2c/busses/i2c-ak39.c`. **Switch:** `i2c_ak39.legacy_sda_mask=1` (0644) restores the old `|=` behaviour. **Result (2026-12-05, `.24` SD):** **PASS** — `devmem 0x20150000 32` dropped from `0x000383FF` (~7.3 kHz) to **`0x000083F0`** (`NOSTOP=0`, `NACKEN=0`, `TX_CLK_DIV=0` -> 117 kHz, 16x faster); `legacy_sda_mask=N`; `sensor id 0xf23` probed cleanly, 0 I2C timeouts.
+- **`AU25-SIMD-LUMA` (`tc100_rtsp.c`, branch `DEV`):** 128-byte AWB grid step and aligned 32-bit luma reads in `qp_skip_update`. **Result (2026-12-05, `.24` SD):** **PASS** — `STAT cap 51 enc 51 clients 2 dropped 0 pic_fail 0`, AWB converged (`rex=256 bex=256 u=-6 v=6`).
+- **`FLASH-F3-FINAL` (`v3/build-stack.sh`, `action.cgi`, `state.cgi`, branch `DEV`):** `ext/bin/curl`, `libcurl.so.4`, `libz.so.1`, `libatomic.so.1` dropped from `stack.sqfs` (total `stack.sqfs` = **`1,536,000 B`**, ~1.46 MiB, ~2.21 MiB free on F6); RTSP DESCRIBE uses BusyBox `nc`. **Result (2026-12-05, `.24` SD):** **PASS** — `nc` DESCRIBE returned `RTSP/1.0 401 Unauthorized` (`Server: tc100-rtsp`), `tc100-fetch` HTTPS GET to GitHub returned `200`.
+- **`AU23-MBEDTLS` (`v3/buildroot/external.mk`, branch `DEV`):** drops unused Mbed TLS ciphers/curves (`libmbedcrypto.so.16` `488,788 -> 386,356 B`, `libmbedtls.so.21` `287,816 -> 267,336 B`). **Result (2026-12-05, `.24` SD):** **PASS** — `tc100-httpsd` TLS handshake and `tc100-fetch` HTTPS GET (`200`) both clean.
+- **`AU49-HTTPS-CERT` & `AU17-HOST-GUARD` (`src/httpsd/`, branch `DEV`):** leaf cert (`CA:FALSE`, `digitalSignature`, `EKU serverAuth`, 820-day validity) and DNS-rebinding `Host` guard (`421 Misdirected Request`; switch `HTTPSD_HOST_CHECK=0` or `HTTPSD_ALLOWED_HOSTS=...`). **Result (2026-12-05, `.24` SD):** **PASS** — fresh cert verified `CA:FALSE`, `Key Usage: critical Digital Signature`, `EKU: TLS Web Server Authentication`, validity `Dec 4 2026 .. Mar 4 2029` (820 days), full SANs; `Host: 192.168.1.24` -> `302`, `Host: evil.example` -> **`421`**.
+- **`UPDATE_REQUIRE_SIG=1` default (`config/boot.conf.dist`, branch `DEV`):** signed updates required by default when a public key is installed.
+
 ### FETCH-01 `tc100-fetch` replaces `curl` in the scripts (`[flash-f3]`, item F3) — `to test` (SD card, both cameras)
 - **What changed:** new small client `src/fetch` (`tc100-fetch`, Mbed TLS, IPv4, no heap allocation) shipped next to `curl`.
   `/mnt/bin/curl` is now a wrapper (`v3/curl-wrapper.sh`): it runs `tc100-fetch` by default and the real curl when

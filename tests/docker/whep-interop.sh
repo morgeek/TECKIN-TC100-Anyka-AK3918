@@ -22,13 +22,13 @@ fi
 cd "$W"
 gcc -O2 -Wall -Wextra -Werror -Wno-unused-function -o whep_test "$REPO/src/whep/whep_test.c"
 ./whep_test
-gcc -Os -Wall -Wextra -Werror -I "mbedtls-$MB/include" -o tc100-whep "$REPO/src/whep/tc100_whep.c" \
+gcc -Os -Wall -Wextra -Werror -I "mbedtls-$MB/include" -I "$REPO/src/common" -o tc100-whep "$REPO/src/whep/tc100_whep.c" \
 	-L "mbedtls-$MB/library" -lmbedtls -lmbedx509 -lmbedcrypto
 strip tc100-whep
 echo "tc100-whep (host build, stripped, bytes): $(wc -c < tc100-whep)"
 gcc -O2 -Wall -Wextra -Werror -Wno-unused-function -o httpsd_test "$REPO/src/httpsd/httpsd_test.c"
 ./httpsd_test
-gcc -Os -Wall -Wextra -Werror -I "mbedtls-$MB/include" -o tc100-httpsd "$REPO/src/httpsd/tc100_httpsd.c" \
+gcc -Os -Wall -Wextra -Werror -I "mbedtls-$MB/include" -I "$REPO/src/common" -o tc100-httpsd "$REPO/src/httpsd/tc100_httpsd.c" \
 	-L "mbedtls-$MB/library" -lmbedtls -lmbedx509 -lmbedcrypto
 strip tc100-httpsd
 echo "tc100-httpsd (host build, stripped, bytes): $(wc -c < tc100-httpsd)"

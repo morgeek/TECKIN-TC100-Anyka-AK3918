@@ -90,6 +90,9 @@
       <button id="mv_btn_start" type="button" class="button is-small is-primary ml-2" onclick="startAllMultiView()">
         Start all videos
       </button>
+      <button id="mv_btn_stop" type="button" class="button is-small is-danger is-light ml-2" onclick="stopAllMultiView()">
+        Stop all
+      </button>
     </div>
   </div>
 
@@ -143,6 +146,8 @@
     </div>
     <div class="buttons">
       <button class="button is-small is-primary" onclick="saveMultiViewConfig()">Save</button>
+      <button class="button is-small is-light" type="button" onclick="exportMultiViewConfig()">Export JSON</button>
+      <button class="button is-small is-light" type="button" onclick="importMultiViewConfig()">Import JSON</button>
       <button class="button is-small" onclick="toggleMultiViewConfig()">Close</button>
     </div>
   </div>
@@ -356,13 +361,29 @@
           var queue = [];
           var pumping = false;
 
+          function trimBuffer() {
+            if (!sb || sb.updating || !sb.buffered || sb.buffered.length === 0) return false;
+            var start = sb.buffered.start(0);
+            var end = sb.buffered.end(sb.buffered.length - 1);
+            if (videoEl && !videoEl.paused && end - videoEl.currentTime > 2.5) {
+              try { videoEl.currentTime = end - 0.3; } catch(e) {}
+            }
+            if (end - start > 10) {
+              try { sb.remove(start, end - 4); return true; } catch(e) {}
+            }
+            return false;
+          }
           function pump() {
-            if (pumping || !sb || sb.updating || queue.length === 0) return;
+            if (pumping || !sb || sb.updating) return;
+            if (trimBuffer()) { pumping = true; return; }
+            if (queue.length === 0) return;
             pumping = true;
             try {
               sb.appendBuffer(queue.shift());
             } catch(e) {
-              console.warn("SB append error", e);
+              pumping = false;
+              if (e && e.name === "QuotaExceededError") { queue.length = 0; trimBuffer(); }
+              else console.warn("SB append error", e);
             }
           }
           sb.addEventListener("updateend", function() {
@@ -462,6 +483,54 @@
     for (var k = 1; k <= 4; k++) {
       if (cams[k - 1] && cams[k - 1].url && !activeStreams[k]) window.toggleCamVideo(k, true);
     }
+  };
+
+  window.stopAllMultiView = function() {
+    for (var k = 1; k <= 4; k++) {
+      if (activeStreams[k]) window.toggleCamVideo(k);
+    }
+  };
+
+  window.exportMultiViewConfig = function() {
+    var blob = new Blob([JSON.stringify(loadCams(), null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "tc100-multiview.json";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  };
+
+  window.importMultiViewConfig = function() {
+    var inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = ".json,application/json";
+    inp.onchange = function() {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      var fr = new FileReader();
+      fr.onload = function() {
+        try {
+          var arr = JSON.parse(fr.result);
+          if (!Array.isArray(arr) || arr.length === 0) throw new Error("invalid");
+          var clean = [];
+          for (var i = 0; i < 4; i++) {
+            var it = arr[i] || {};
+            clean.push({ url: String(it.url || "").trim(), name: String(it.name || "").trim() });
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+          for (var j = 1; j <= 4; j++) {
+            var u = document.getElementById("mv_cam" + j + "_url");
+            var n = document.getElementById("mv_cam" + j + "_name");
+            if (u) u.value = clean[j - 1].url;
+            if (n) n.value = clean[j - 1].name;
+          }
+          renderGrid();
+        } catch(e) { alert(T("Invalid Multi-View JSON file.")); }
+      };
+      fr.readAsText(f);
+    };
+    inp.click();
   };
 
   renderGrid();

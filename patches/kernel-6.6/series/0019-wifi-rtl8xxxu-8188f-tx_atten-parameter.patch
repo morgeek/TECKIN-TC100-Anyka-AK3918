@@ -1,5 +1,5 @@
 From 3ec62d17f66ea138b7de4fb978dd3e15eed37977 Mon Sep 17 00:00:00 2001
-From: test <test@localhost>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Fri, 13 Nov 2026 00:10:04 +0100
 Subject: [PATCH] wifi: rtl8xxxu: 8188f runtime tx_atten parameter
 

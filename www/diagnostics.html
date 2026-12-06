@@ -13,8 +13,34 @@
         </ul>
     </div>
     <div class="buttons is-right mb-2">
+        <button class="button is-small is-light" type="button" id="diag_copy">Copy</button>
         <button class="button is-small is-light" type="button" id="diag_refresh">Refresh</button>
     </div>
+    <script>
+    (function () {
+        var btn = document.getElementById('diag_copy');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+            var active = document.querySelector('.diag-panel:not([hidden])');
+            var txt = active ? (active.innerText || active.textContent || '').trim() : '';
+            if (!txt) return;
+            var done = function () {
+                var orig = btn.textContent;
+                btn.textContent = (window.tc100T || String)('Copied');
+                setTimeout(function () { btn.textContent = orig; }, 1500);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(txt).then(done).catch(function () {});
+            } else {
+                var ta = document.createElement('textarea');
+                ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.appendChild(ta); ta.select();
+                try { document.execCommand('copy'); done(); } catch (e) {}
+                ta.remove();
+            }
+        });
+    })();
+    </script>
     <div class="diag-panel" id="diag_system" data-src="cgi-bin/sysusageinfo.cgi"></div>
     <div class="diag-panel" id="diag_stability" hidden>
         <div class="diagnostics-head">

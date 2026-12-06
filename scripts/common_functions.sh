@@ -398,6 +398,8 @@ http_server(){
       ( TC100_NET_ALLOW="$(netacl_allow_list)"; export TC100_NET_ALLOW   # NET_LAN_ONLY (src/httpfront)
         TC100_WEB_LOCKOUT="$(read_kv_config_value /mnt/config/boot.conf WEB_LOCKOUT 0)"; export TC100_WEB_LOCKOUT
         TC100_NATIVE_STATUS="$(read_kv_config_value /mnt/config/boot.conf HTTPFRONT_NATIVE 0)"; export TC100_NATIVE_STATUS
+        HTTPSD_HOST_CHECK="$(read_kv_config_value /mnt/config/boot.conf HTTPSD_HOST_CHECK 1)"; export HTTPSD_HOST_CHECK
+        HTTPSD_ALLOWED_HOSTS="$(read_kv_config_value /mnt/config/boot.conf HTTPSD_ALLOWED_HOSTS "")"; export HTTPSD_ALLOWED_HOSTS
         exec /mnt/tc100test/httpfront -p 80 -h /tmp/www ) </dev/null >/dev/null 2>&1 &
     else
       /usr/sbin/httpd -p 80 -h /tmp/www

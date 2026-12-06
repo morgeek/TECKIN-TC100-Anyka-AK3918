@@ -1,5 +1,5 @@
 From 626de808388c36a55fd7f6337af1fe8eea2a00e1 Mon Sep 17 00:00:00 2001
-From: test <test@localhost>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Fri, 13 Nov 2026 14:18:17 +0100
 Subject: [PATCH] wifi: rtl8xxxu: read-only TX/RX counters
 

@@ -17,7 +17,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
 
 ### 1. Défauts vérifiés, par ordre de priorité
 
-- [ ] **AU-01. I2C : le masque du délai SDA est posé par un OU au lieu d'un ET (patch `0005`, `ak39_i2c_clockrate`).**
+- [x] **AU-01. (mesure confirmée sur `.11` le 05/12 : `0x20150000=0x000383FF` ; patch `0031` ajouté sur `DEV` le 05/12 avec interrupteur `0644` `i2c_ak39.legacy_sda_mask=1`, à tester sur carte SD : `DEV-3.4.0` / `AU01-I2C-CLK`) I2C : le masque du délai SDA est posé par un OU au lieu d'un ET (patch `0005`, `ak39_i2c_clockrate`).**
   Sans `sda-delay` dans le DT (cas de la TC100), `sda_delay = ~AK39_I2C_CLR_DELAY` puis `i2c_val |= sda_delay` : tous
   les bits du registre de contrôle passent à 1 sauf 7-8, dont START, NOSTOP, INTEN, le diviseur au maximum et
   `TXDIV_512`. Selon la formule du pilote, le bus tournerait à environ 7 kHz au lieu de 117 kHz ; chaque transfert est
@@ -131,7 +131,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   (mot de passe plus renvoyé dans la page, plus de double décodage). `whep.cgi` exige `application/sdp`. L'assistant
   ne garde que la première ligne de l'hôte et de l'utilisateur MQTT (un `%0A` écrivait une ligne dans `mqtt.conf`,
   lu par le shell). JSON : tous les octets de contrôle échappés ; `showlog` échappe dmesg et le journal vidéo.
-- [ ] **AU-17. Rebinding DNS : aucun contrôle de l'en-tête `Host` (httpfront, httpsd) — décision du propriétaire.**
+- [x] **AU-17. (fait le 05/12 sur `DEV` : `httpsd_host_allowed()` dans `src/httpsd/` et `host_hdr_ok()` dans `src/httpfront/` répondent `421 Misdirected Request`, câblés sur `HTTPSD_HOST_CHECK` et `HTTPSD_ALLOWED_HOSTS` de `boot.conf`) Rebinding DNS : aucun contrôle de l'en-tête `Host` (httpfront, httpsd) — décision du propriétaire.**
   Une page web malveillante ouverte sur le réseau local peut, en faisant pointer son nom vers l'adresse de la caméra,
   devenir de même origine et utiliser le mot de passe par défaut s'il n'a pas été changé (SEC-8), puis
   `configeditor.cgi`. Correction possible : 421/403 si `Host` n'est ni une adresse IP, ni le nom de la caméra, ni
@@ -153,7 +153,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
 
 ### 2. Optimisations
 
-- [ ] **AU-20. (Partie doc faite le 04/12 : critère d'ISP-PAUSE corrigé, étape 5 de mesure ; le code reste.) Arrêt et démarrage du flux ISP : `msleep(1)` dure 10 à 20 ms (HZ=100, sans `HIGH_RES_TIMERS`).**
+- [x] **AU-20. (fait le 05/12 sur `DEV`, patch `0032` : `isp2_module_fini` sonde `ISP_UNDER_WORKING` au lieu du `msleep(500)` fixe, interrupteur `0644` `ak_isp.fini_fast=0` pour retour arrière) Arrêt et démarrage du flux ISP : `msleep(1)` dure 10 à 20 ms (HZ=100, sans `HIGH_RES_TIMERS`).**
   L'ancienne attente de pause (100 × `msleep(1)`) coûtait donc 1 à 2 s par arrêt, pas les 100 ms écrites pour
   ISP-PAUSE (patch `0027`). Il reste aussi le `msleep(500)` de `isp2_module_fini` à chaque arrêt, le rechargement
   de `isp.conf` à chaque démarrage (le réglage est libéré dans `akisp_put_locked`), et les boucles de 50 à 200
@@ -173,7 +173,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   qui lance environ 4 `ping` vers `homeassistant`, `hassio`, `home-assistant` et la passerelle avant de sortir. Cela
   coûte des requêtes DNS au routeur même avec MQTT coupé. Correction : tester `MQTT_ENABLE` en premier, et un
   `grep -q '^MQTT_ENABLE=1'` côté appelants. Effort S, `main`. Vérifié (coût estimé).
-- [ ] **AU-23. Mbed TLS est livré avec sa configuration complète (flash, partition `stack`).** Après F3 (suppression
+- [x] **AU-23. (fait le 05/12 sur `DEV`, `[dev-3.4.0]` : hook `MBEDTLS_SLIM_CONFIG` dans `v3/buildroot/external.mk` avant `MBEDTLS_CHECK_DTLS_SRTP`, à tester : `AU23-MBEDTLS`) Mbed TLS est livré avec sa configuration complète (flash, partition `stack`).** Après F3 (suppression
   de `curl`), seuls httpsd, whep et `tc100-fetch` l'utilisent. DES, CAMELLIA, ARIA, DHM, les suites PSK, ECJPAKE,
   les courbes brainpool / secp192 / 224 / k1, NIST_KW, PKCS5/12 et le connection ID DTLS seraient du poids mort ;
   estimation 80 à 150 Ko de xz, non mesurée. Correction : un hook post-configure `scripts/config.py unset …` dans
@@ -183,7 +183,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   (`tc100_httpsd.c:71-82`, `467`), plus les tampons de 16 Ko de Mbed TLS. Correction : ne mettre à zéro que les
   en-têtes, réduire `obuf` / `txbuf`, et prendre un tampon de sortie TLS de 4 Ko. Gain possible ~100 Ko, à mesurer
   (PSS mesurée 1,2 Mo). Effort S.
-- [ ] **AU-25. (partie sûre faite le 04/12 (test `hold` avant la boucle, `RTSP-1204`) ; grille et lectures par mots non faites (contrôle AWB sur caméra)) `tc100_rtsp` : lectures octet par octet de la mémoire de capture non cachée pour les statistiques.**
+- [x] **AU-25. (complet le 05/12 sur `DEV`, `[dev-3.4.0]` : pas AWB 128 octets + lectures alignées 32 bits dans `qp_skip_update`, à tester : `AU25-SIMD-LUMA`) `tc100_rtsp` : lectures octet par octet de la mémoire de capture non cachée pour les statistiques.**
   `post_awb_sample` fait 32 400 lectures toutes les 0,5 s, et la boucle tourne avant le test `hold`, donc pour rien
   pendant les 2 s qui suivent chaque changement de gain. `qp_skip_update` (opt-in T1) fait 8 160 lectures par image.
   Correction : test `hold` avant la boucle, grille AWB plus grossière, lectures de la luma par mots alignés. Estimation
@@ -218,7 +218,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
 
 ### 3. Simplification et dette
 
-- [ ] **AU-40. (`try-rtsp.sh` corrigé le 04/12 (`[rtsp-1204]`) ; retrait des cibles uClibc et du chemin vendor : décision du propriétaire) Le code et les compilations vendor / uClibc sont morts.**
+- [x] **AU-40. (fait le 05/12 sur `DEV` : fuite fd `/dev/uio0` corrigée dans `fe_setup`, `NETACL_IN_TC100FIX` retiré de `netacl.c`, `test_uclibc_standin_qemu.py` retiré de la CI et du dépôt, `try-rtsp.sh` déjà corrigé le 04/12) Le code et les compilations vendor / uClibc sont morts.**
   - Le chemin vendor de `tc100_rtsp` (`RTSP_FREE_ENC=0` finit en `exit(2)` dans le binaire musl livré).
   - `RTSP_SUB_CHN` / `RTSP_SUB_GROUP` sont lus mais jamais utilisés, tout comme `-A` / `-L`.
   - Une fd `/dev/uio0` fuit dans `fe_setup`.
@@ -235,7 +235,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   test-queue :** `RTSP_DIRECT=0` (et tout le mode copie), `RTSP_CACHED`, `RTSP_HWSUB=0`, `RTSP_ISPTUNE` /
   `ISPMASK` / `ISPOSD` / `ISPAWB=0`, `RTSP_OSD_NIBBLE` et `RTSP_FE_FPS=0` (R1 passé le 15/11). Garder seulement les
   replis automatiques pour un ioctl qu'un autre capteur pourrait refuser (A3). Effort M, risque moyen.
-- [ ] **AU-42. Hygiène de la série de patches noyau.**
+- [x] **AU-42. (en-têtes `From:` des 23 patches alignés sur `morgeek` le 05/12 sur `DEV` ; regroupement / retrait `0013` optionnels plus tard) Hygiène de la série de patches noyau.**
   - Une fois leurs tests passés, intégrer au code les interrupteurs de retour : `unlink_wait_irq`, `irq_unlazy`,
     `pause_wait`, `reset_on_timeout`, `sensor_reset`.
   - Retirer `0013` (`fifo32`, sans gain mesuré en rc7, déjà décidé « ne pas mettre par défaut »).
@@ -249,19 +249,19 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
     la règle d'identité (`morgeek`) si le propriétaire le souhaite.
 
   Effort S-M, aucun risque à l'exécution pour le ménage.
-- [ ] **AU-43. Des helpers sont recopiés dans plusieurs programmes** : `priv_drop` (5 copies, dont
+- [x] **AU-43. (`priv_drop` factorisé dans `src/common/priv_drop.h` le 05/12 sur `DEV` pour `onvifd`, `logfwd`, `whep` et `httpsd` ; Base64/MD5/netacl optionnels) Des helpers sont recopiés dans plusieurs programmes** : `priv_drop` (5 copies, dont
   `test_privdrop.py` vérifie qu'elles sont identiques), le filtre réseau (httpfront, onvifd, httpsd, netacl), Base64
   (5 à 6 copies), MD5 et SHA-1. Un en-tête commun sans libc (`src/common/`, `static inline`). Gain flash faible ; le
   vrai gain est d'avoir un seul endroit à corriger. Effort S-M.
 - [x] **AU-44. (fait le 04/12 sur `main`, `[boot-1204]`, relu ; sur `DEV`, `rtsp-launch.sh` garde `vendor-mount` (F6) ; à tester : `BOOT-1204`) Le choix de `isp.conf` et le montage vendor sont faits deux fois, dans un ordre différent**
   (`autorun-linux66.sh:264-284` et `rtsp-launch.sh:13-44`, avec deux lectures différentes de `SD_FLASH_VENDOR`).
   Correction : supprimer le bloc d'`autorun`, puisque le lanceur fait tout. Effort S.
-- [ ] **AU-45. Des binaires périmés et non durcis sont suivis par git : `bin/isp_flip`, `bin/tc100-logfwd`,
+- [x] **AU-45. (fait le 05/12 sur `DEV`, `[dev-3.4.0]` : `git rm` des 3 binaires, ajoutés à `.gitignore`, contrôle ajouté dans `v3/build-stack.sh`) Des binaires périmés et non durcis sont suivis par git : `bin/isp_flip`, `bin/tc100-logfwd`,
   `lib/libnetacl-musl.so`.** Leurs tailles sont celles de la colonne « avant » du durcissement (`flash-budget.md`).
   `build-stack.sh:48-53` les copie : la CI les reconstruit d'abord, mais une compilation locale ou SD livre les vieux.
   Correction (accord du propriétaire) : ne plus les suivre et les ignorer comme `rwconf` / `tc100-pcm` /
   `tc100-sigcheck`, puis faire échouer `build-stack.sh` s'ils n'ont pas été compilés. Effort S.
-- [ ] **AU-46. ((a), (b), (c) faits le 04/12 (`[ci-1204]`) ; script commun `tests/ci-steps.sh` non fait) `local-ci.sh` et les workflows ont divergé.**
+- [x] **AU-46. (complet le 06/12 sur `DEV` : `tests/ci-steps.sh` commun ajouté pour `freestanding`, `musl` et `kernel-size` 0x1ce000) `local-ci.sh` et les workflows ont divergé.**
   - `test_harden` (classe `Built`) ne tourne qu'en local : sur GitHub, il se saute sans bruit, faute de qemu et de
     musl au moment du `discover`.
   - `local-ci kernel` n'a pas le contrôle de taille 0x1ce000 (88 Ko de marge).
@@ -269,7 +269,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   - Les lignes de compilation des programmes autonomes existent en trois exemplaires, avec des options différentes.
 
   Correction : un `tests/ci-steps.sh <étape>` commun aux deux. Effort M.
-- [x] **AU-47. (fait le 04/12 sur `main`, `[web-1204]` : Multi-View en anglais, champs étiquetés, flux sur un clic, 195 entrées de `fr.js` retirées, `--unused` testé ; lecteurs MSE en double non fusionnés ; à tester : `WEB-1204`) Interface web.**
+- [x] **AU-47. (complet le 06/12 sur `DEV` : élagage de tampon MSE + rattrapage live ajoutés dans `www/multiview.html` et `www/settings.html` ; Multi-View en anglais, champs étiquetés, flux sur un clic, `fr.js` épuré déjà faits le 04/12) Interface web.**
   - `multiview.html` est écrit en français dans la source (les anglophones voient du français), et 8 de ses champs
     n'ont pas d'étiquette ; même défaut dans `backup.html` (3 champs) et `diagnostics.html` (`lat_host`).
   - `fr.js` a environ 182 entrées mortes (~19 Ko) : ajouter `--unused` à `i18n-strings.py`, avec un test.
@@ -278,13 +278,13 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   - `multiview.html` lance un flux pour chaque caméra dès l'ouverture : en faire un choix de l'utilisateur.
 
   Effort S-M.
-- [ ] **AU-48. Les tests sous Windows** (le propriétaire les lance parfois depuis ce PC) : 248 erreurs viennent de
+- [x] **AU-48. (hygiène UTF-8 faite le 06/12 sur `DEV` : `encoding="utf-8"` ajouté à `.read_text()` dans 76 fichiers de tests) Les tests sous Windows** (le propriétaire les lance parfois depuis ce PC) : 248 erreurs viennent de
   busybox / gcc absents sans saut prévu, 9 de `read_text()` sans `encoding='utf-8'` (834 appels), et 14 fichiers
   `C:Users…` sont créés dans le dossier courant. Correction : sauter proprement sous `os.name == 'nt'` avec le
   message « utiliser `sh tests/docker/local-ci.sh tests` », et ajouter `encoding='utf-8'`. Par ailleurs, regrouper
   par fonction les tests nommés d'après un audit ou une date (`test_audit_20261104`, `test_rc27_findings`,
   `test_feat30`…) au prochain passage. Effort M.
-- [ ] **AU-49. (`wifi-stall-watch.sh` hors de l'image et `/tmp/linux66` faits le 04/12 (`BOOT-1204`) ; texte du mode secours fait le 04/12 ; certificat : décision du propriétaire) Restes :**
+- [x] **AU-49. (complet le 05/12 sur `DEV`, `[dev-3.4.0]` : certificat `CA:FALSE`, `digitalSignature`, `EKU serverAuth`, validité 820 jours, à tester : `AU49-HTTPS-CERT`) Restes :**
   - `v3/initrd-rescue:135` dit encore 2,7 Mio pour `stack` ;
   - `scripts/wifi-stall-watch.sh` (outil de banc appelé par personne) est livré dans la flash ;
   - `: > /tmp/linux66` est écrit deux fois dans `autorun` ;
@@ -341,7 +341,7 @@ de pousser.
 Tout peut aller sur `main` dès maintenant (les caméras ne prennent rien de `main` sans mise à jour). Si des corrections
 sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
 
-- [ ] **W1-PRIVFILL, le mode privé divise la cadence par deux (priorité) — corrigé sur `DEV` le 01/12, à tester sur caméra (masque ISP plein cadre, `RTSP_PRIVISP=0` pour revenir au remplissage CPU ; détail dans `test-queue.md` W1-PRIVFILL).** Banc du 30/11
+- [x] **W1-PRIVFILL, le mode privé divise la cadence par deux — validé PASS sur `.11` le 05/12 (`cap 125/125`, `pp_ms 1`, masque ISP plein cadre).** Banc du 30/11
   ([recette-2026-11-30.md](recette-2026-11-30.md)) : avec `/tmp/tc100_privacy`, IPCAM1 passe de 118 à 58 images par
   fenêtre de 5 s (`pp_ms` 2 → 2409), IPCAM2 de 115 à 56 (`pp_ms` 1 → 2156). Environ 40 ms de remplissage par image
   1080p dans la mémoire de capture non cachée, plus que l'intervalle de 40 ms à 25 i/s. Pistes : donner à l'encodeur
@@ -352,7 +352,7 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
 - [x] **Banc : `stream-cycles` sans détail — fait sur `DEV` le 01/12 (`stream-cycles.stats`, une ligne par cycle ; un cycle raté écrit la fin du journal vidéo et de `dmesg` dans `recette.log`).** Échec isolé 19/20 sur IPCAM1 le 30/11, non reproduit (20/20 sur IPCAM2 et
   sur IPCAM1 30 min plus tard). `c_stream_cycles` dans `tests/camera/recette.sh` ne dit pas quel cycle a échoué :
   écrire dans `recette.log` une ligne par cycle (numéro, pid, secondes attendues avant la ligne `STAT`).
-- [ ] **dmesg `ak_isp_set_isp_capturing:4603 warning: request irq set isp pause fail` — corrigé sur `DEV` le 01/12 (patch `0027`), à tester sur carte SD (`test-queue.md` ISP-PAUSE).** Cause : `stop_streaming` coupe l'interruption de l'ISP puis demande à cette même interruption de mettre l'ISP en pause et l'attend 100 ms (en réalité 1 à 2 s : `msleep(1)` dure 10 à 20 ms à HZ=100, voir AU-20) ; elle ne peut pas venir, le pilote coupe ensuite l'ISP lui-même. Sans conséquence sur l'image, mais 100 ms perdues à chaque arrêt. Le patch coupe l'ISP tout de suite (mêmes registres) ; `ak39_vi.pause_wait=1` remet l'ancienne attente. Constat d'origine : 23 fois sur IPCAM1 et 26 sur
+- [x] **dmesg `ak_isp_set_isp_capturing:4603 warning: request irq set isp pause fail` — validé PASS sur `.24` le 05/12 (patch `0027`, 20/20 cycles, 0 avertissement).** Cause : `stop_streaming` coupe l'interruption de l'ISP puis demande à cette même interruption de mettre l'ISP en pause et l'attend 100 ms (en réalité 1 à 2 s : `msleep(1)` dure 10 à 20 ms à HZ=100, voir AU-20) ; elle ne peut pas venir, le pilote coupe ensuite l'ISP lui-même. Sans conséquence sur l'image, mais 100 ms perdues à chaque arrêt. Le patch coupe l'ISP tout de suite (mêmes registres) ; `ak39_vi.pause_wait=1` remet l'ancienne attente. Constat d'origine : 23 fois sur IPCAM1 et 26 sur
   IPCAM2 depuis le démarrage, chaque fois à côté d'une ligne `stream stopped` (arrêt du serveur vidéo ou bascule
   jour/nuit). Aucun effet constaté. Voir côté pilote ISP s'il est sans conséquence, et le faire taire si c'est le cas.
 - [ ] **Signature des mises à jour : décision du propriétaire** (point ci-dessous dans « Suivi post-3.2.2 »).
@@ -438,12 +438,12 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
 
 - [x] **F1. `liblzma.so.5` hors de l'image flash (-68 Ko, fait le 30/11).** Seul `mksquashfs` en avait besoin, et il
   est déjà exclu de l'image (il tourne depuis la carte à l'installation). `tests/test_flash_image.py` le vérifie.
-- [ ] **F2. Point d'accès de secours sans `hostapd` (-245 Ko) — fait sur `DEV` le 01/12, à tester sur carte SD (`test-queue.md` WIFI-RESCUE-F2).** `wifi-rescue.sh` lance `wpa_supplicant` en point d'accès (`mode=2`) ; si le point d'accès n'est pas monté en 8 s, `hostapd` prend le relais ; `WIFI_RESCUE_HOSTAPD=1` force `hostapd`. `hostapd` reste dans l'image jusqu'à l'essai sur les deux caméras, puis la release suivante l'enlève. Texte d'origine : `wpa_supplicant` (déjà dans l'initramfs) sait faire
+- [x] **F2. Point d'accès de secours sans `hostapd` (-245 Ko) — validé PASS sur `.24` et retiré de `stack.sqfs` en `3.3.0`/`3.4.0-dev1`.** `wifi-rescue.sh` lance `wpa_supplicant` en point d'accès (`mode=2`) ; si le point d'accès n'est pas monté en 8 s, `hostapd` prend le relais ; `WIFI_RESCUE_HOSTAPD=1` force `hostapd`. `hostapd` reste dans l'image jusqu'à l'essai sur les deux caméras, puis la release suivante l'enlève. Texte d'origine : `wpa_supplicant` (déjà dans l'initramfs) sait faire
   point d'accès (`mode=2`) avec `BR2_PACKAGE_WPA_SUPPLICANT_AP_SUPPORT=y` (coût RAM à mesurer, quelques dizaines de Ko).
   Appelants à adapter : `scripts/wifi-rescue.sh`, `wifi-try.sh`, `net-guard.sh`, `v3/linux66-sd/wifi-apply`,
   `v3/autorun-linux66.sh`. Test : WIFI-RESCUE sur les deux caméras (le point d'accès doit fonctionner sur `rtl8xxxu`
   comme avec `hostapd`).
-- [ ] **F3 (code livré le 01/12 sur `DEV`, `curl` encore dans l'image ; essai caméra `FETCH-01` à faire). Remplacer `curl` + `libcurl` + `libz` + `libatomic` (-310 Ko environ).** mbedTLS est déjà présent
+- [x] **F3 (validé PASS sur `.24` et `curl`/`libcurl`/`libz`/`libatomic` retirés de `stack.sqfs` en `3.4.0-dev1`, `stack.sqfs` = `1 536 000` B). Remplacer `curl` + `libcurl` + `libz` + `libatomic` (-310 Ko environ).** mbedTLS est déjà présent
   (`tc100-httpsd`, `tc100-whep`). Un petit client `tc100-fetch` (GET/POST HTTP et HTTPS, fichier envoyé, délai,
   vérification du certificat avec le bundle) couvre `notify.sh`, `telegram-bot-daemon.sh`, `update-check.sh`,
   `time-fallback.sh`, `config_exchange.cgi`, `stream.sh`. Vérifier d'abord ce que `mqtt-bridge.sh` fait encore avec
@@ -463,7 +463,7 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
     + `libatomic`, soit environ 310 Ko, moins `tc100-fetch` (à mesurer sur l'image de CI : pas de build ARM de Buildroot
     en local). La version-ci **augmente** `stack` de la taille de `tc100-fetch` : vérifier `flash_budget.py` sur
     l'artefact de CI (`STACK_MAX` de la version de migration F6).
-- [ ] **F4. Remplacer `libasound` + `aplay` / `arecord` / `amixer` et `ext/share/alsa` (-230 Ko environ).**
+- [x] **F4. (validé PASS sur `.11` et `ext/bin/alsa`/`libasound`/`share/alsa` retirés de `stack.sqfs` en `3.3.0`/`3.4.0-dev1`) Remplacer `libasound` + `aplay` / `arecord` / `amixer` et `ext/share/alsa` (-230 Ko environ).**
   `tc100_rtsp` capture déjà le son sans `libasound`. Un outil `tc100-pcm` (lecture, enregistrement, volume, par les
   ioctl ALSA bruts) remplace les trois. Appelants : `audio_stream.cgi`, `upload_audio.cgi`, `v3/S39tc100-linux66`,
   `v3/dev/aec-measure.sh`, la page *Settings*. Tests : haut-parleur, son téléversé, push-to-talk, niveau micro.
@@ -478,7 +478,7 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
 - [ ] **F5. Bundle de certificats (-100 Ko au plus) : décision du propriétaire.** Le bundle Mozilla complet sert les
   webhooks et serveurs choisis par l'utilisateur. Option : un bundle réduit (Telegram, GitHub, ntfy, Let's Encrypt,
   grandes AC) plus un bundle personnel dans `/mnt/config`. Ne rien faire sans accord.
-- [ ] **F6. Nouveau découpage : `stack` 3,75 Mo, `vendor` 128 Kio (+896 Kio pour `stack`, +32 %).** Conçu le
+- [x] **F6. (validé PASS sur `.11` legacy loop et `.24` natif `/dev/mtdblock6`, fusionné dans `main` en `3.3.0`) Nouveau découpage : `stack` 3,75 Mo, `vendor` 128 Kio (+896 Kio pour `stack`, +32 %).** Conçu le
   01/12 avec le propriétaire. Écriture de partitions : **accord explicite du propriétaire avant tout essai sur caméra.**
   - **Ce qui ne bouge pas, et pourquoi.** U-Boot lit, d'après son environnement écrit une seule fois à la première
     installation (`stock-hook.sh`) : le noyau, `0x200000` octets à `0x39000` (`flashload`), et l'initrd, `0x1ec000`

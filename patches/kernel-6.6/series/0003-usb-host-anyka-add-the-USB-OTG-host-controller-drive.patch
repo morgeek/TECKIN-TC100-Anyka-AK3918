@@ -1,5 +1,5 @@
 From 7d827f476418f1146b51fab701f2bc3387ed9e8f Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Thu, 22 Oct 2026 10:09:15 +0200
 Subject: [PATCH] usb: host: anyka: add the USB OTG host controller driver
 

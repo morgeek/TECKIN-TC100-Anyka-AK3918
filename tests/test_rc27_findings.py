@@ -31,7 +31,7 @@ class ServiceRestart(unittest.TestCase):
             code = 'start() { echo start >> %s; }\nstop() { echo stop >> %s; }\nstatus() { :; }\nhealth() { :; }\nset -- restart\n%s' % (
                 log.as_posix(), log.as_posix(), disp)
             subprocess.run(SH + ['-c', code], check=True)
-            self.assertEqual(log.read_text().split(), ['stop', 'start'])
+            self.assertEqual(log.read_text(encoding="utf-8").split(), ['stop', 'start'])
 
 
 class OnvifAdvertisedStream(unittest.TestCase):

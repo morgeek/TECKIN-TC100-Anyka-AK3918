@@ -533,6 +533,19 @@ read_rtsp_stream_summary() {
     cfg_int maxqp0 0_maxqp 51
     cfg_int smartmode0 0_smartmode 1
     cfg_int vbr0 0_vbr 0; cfg_int smart0 0_smart 0
+    qp_skip0=1
+    if [ -r /mnt/config/rtsp.env ]; then
+      while IFS= read -r _qpl || [ -n "$_qpl" ]; do
+        case "$_qpl" in
+          RTSP_QP_SKIP=*)
+            _qpv="${_qpl#RTSP_QP_SKIP=}"
+            _qpv="${_qpv#\"}" ; _qpv="${_qpv%\"}"
+            _qpv="${_qpv#\'}" ; _qpv="${_qpv%\'}"
+            case "$_qpv" in 0|1|2) qp_skip0="$_qpv" ;; esac
+            ;;
+        esac
+      done < /mnt/config/rtsp.env
+    fi
     cfg_int smartgoplen0 0_smartgoplen 0
     cfg_int smartquality0 0_smartquality 100
     cfg_int smartstatic0 0_smartstatic 500
@@ -931,17 +944,12 @@ if [ -n "$F_cmd" ]; then
     rtsp_main_status="fail"
     rtsp_main_detail="RTSP service is not running."
     if [ -x /mnt/controlscripts/rtsp-h26x ] && /mnt/controlscripts/rtsp-h26x status >/dev/null 2>&1; then
-      if [ -x /mnt/bin/curl ]; then
-        if rtsp_describe_local_ok "video0_unicast" "$rtsp_port" "$rtsp_username_test" "$rtsp_password_test" "$rtsp_timeout_test"; then
-          rtsp_main_status="ok"
-          rtsp_main_detail="RTSP endpoint responded for video0_unicast."
-        else
-          rtsp_main_status="fail"
-          rtsp_main_detail="RTSP endpoint did not respond for video0_unicast."
-        fi
-      else
+      if rtsp_describe_local_ok "video0_unicast" "$rtsp_port" "$rtsp_username_test" "$rtsp_password_test" "$rtsp_timeout_test"; then
         rtsp_main_status="ok"
-        rtsp_main_detail="RTSP service is running; DESCRIBE skipped because curl is unavailable."
+        rtsp_main_detail="RTSP endpoint responded for video0_unicast."
+      else
+        rtsp_main_status="fail"
+        rtsp_main_detail="RTSP endpoint did not respond for video0_unicast."
       fi
     fi
 
@@ -951,17 +959,12 @@ if [ -n "$F_cmd" ]; then
       rtsp_sub_status="fail"
       rtsp_sub_detail="RTSP substream check failed because RTSP service is not running."
       if [ -x /mnt/controlscripts/rtsp-h26x ] && /mnt/controlscripts/rtsp-h26x status >/dev/null 2>&1; then
-        if [ -x /mnt/bin/curl ]; then
-          if rtsp_describe_local_ok "video1_unicast" "$rtsp_port" "$rtsp_username_test" "$rtsp_password_test" "$rtsp_timeout_test"; then
-            rtsp_sub_status="ok"
-            rtsp_sub_detail="RTSP endpoint responded for video1_unicast."
-          else
-            rtsp_sub_status="fail"
-            rtsp_sub_detail="RTSP endpoint did not respond for video1_unicast."
-          fi
-        else
+        if rtsp_describe_local_ok "video1_unicast" "$rtsp_port" "$rtsp_username_test" "$rtsp_password_test" "$rtsp_timeout_test"; then
           rtsp_sub_status="ok"
-          rtsp_sub_detail="RTSP service is running; substream DESCRIBE skipped because curl is unavailable."
+          rtsp_sub_detail="RTSP endpoint responded for video1_unicast."
+        else
+          rtsp_sub_status="fail"
+          rtsp_sub_detail="RTSP endpoint did not respond for video1_unicast."
         fi
       fi
     fi
@@ -1414,10 +1417,10 @@ if [ -n "$F_cmd" ]; then
     fi
 
     # Feature blocks
-    printf '{"boot":{"perf_profile":"%s","service_trim":%s,"topology":"%s","lightweight_mode":%s,"security_hardening":%s},"video":{"rtsp_port":%s,"main_720":%s,"main":{"codec":%s,"profile":%s,"width":%s,"height":%s,"fps":%s,"bitrate":%s,"gop":%s,"format":"%s","minqp":%s,"maxqp":%s,"smartmode":%s,"smartgoplen":%s,"smartquality":%s,"smartstatic":%s,"maxkbps":%s,"targetkbps":%s,"vbr":%s,"smart":%s},"sub":{"codec":%s,"profile":%s,"width":%s,"height":%s,"fps":%s,"bitrate":%s,"gop":%s,"format":"%s","minqp":%s,"maxqp":%s,"smartmode":%s,"smartgoplen":%s,"smartquality":%s,"smartstatic":%s,"maxkbps":%s,"targetkbps":%s},"flip":%s,"rtsp_log":%s},"audio":{"samplerate":%s,"volume":%s,"codec_main":%s,"codec_sub":%s,"mic_sens":%s},"isp":{"daynight_lum":%s,"daynight_awb":%s,"nightday_lum":%s,"nightday_awb":%s},"osd":{"enabled":%s,"text":"%s","alpha":%s,"fontsize0":%s,"frontcolor":%s,"backcolor":%s,"edgecolor":%s,"x0":%s,"y0":%s},"mqtt":{"enabled":%s,"host":"%s","port":%s,"user":"%s","topic_root":"%s","discovery":%s,"discovery_prefix":"%s"},"recording":{"postrec":%s,"maxduration":%s,"reserved_mb":%s,"motion_activated":%s},"system":{"hostname":"%s","timezone":"%s","ntp_server":"%s","setup_wizard_done":%s,"gateway":"%s","reboot_schedule":{"enable":%s,"hour":%s,"min":%s,"dow":"%s"},"mem_guard":{"enable":%s,"warn_kb":%s,"crit_kb":%s,"interval":%s,"hits_warn":%s,"hits_crit":%s,"cooldown":%s}},"timelapse":{"interval":%s,"duration":%s},"services":{"telnet_port":%s,"sound_det_enable":%s,"sound_det_threshold":%s,"sound_det_interval":%s,"motion_sens":%s,"motion_led":%s,"motion_best_shot":%s},"telegram":{"enabled":%s,"token":"%s","token_set":%s,"chat_id":"%s"},"syslog":{"enabled":%s,"host":"%s","port":%s},"frigate":{"url":"%s","camera":"%s"},"peripherals":{"led_front":%s,"led_red":%s}}\n' \
+    printf '{"boot":{"perf_profile":"%s","service_trim":%s,"topology":"%s","lightweight_mode":%s,"security_hardening":%s},"video":{"rtsp_port":%s,"main_720":%s,"main":{"codec":%s,"profile":%s,"width":%s,"height":%s,"fps":%s,"bitrate":%s,"gop":%s,"format":"%s","minqp":%s,"maxqp":%s,"smartmode":%s,"smartgoplen":%s,"smartquality":%s,"smartstatic":%s,"maxkbps":%s,"targetkbps":%s,"vbr":%s,"smart":%s,"qp_skip":%s},"sub":{"codec":%s,"profile":%s,"width":%s,"height":%s,"fps":%s,"bitrate":%s,"gop":%s,"format":"%s","minqp":%s,"maxqp":%s,"smartmode":%s,"smartgoplen":%s,"smartquality":%s,"smartstatic":%s,"maxkbps":%s,"targetkbps":%s},"flip":%s,"rtsp_log":%s},"audio":{"samplerate":%s,"volume":%s,"codec_main":%s,"codec_sub":%s,"mic_sens":%s},"isp":{"daynight_lum":%s,"daynight_awb":%s,"nightday_lum":%s,"nightday_awb":%s},"osd":{"enabled":%s,"text":"%s","alpha":%s,"fontsize0":%s,"frontcolor":%s,"backcolor":%s,"edgecolor":%s,"x0":%s,"y0":%s},"mqtt":{"enabled":%s,"host":"%s","port":%s,"user":"%s","topic_root":"%s","discovery":%s,"discovery_prefix":"%s"},"recording":{"postrec":%s,"maxduration":%s,"reserved_mb":%s,"motion_activated":%s},"system":{"hostname":"%s","timezone":"%s","ntp_server":"%s","setup_wizard_done":%s,"gateway":"%s","reboot_schedule":{"enable":%s,"hour":%s,"min":%s,"dow":"%s"},"mem_guard":{"enable":%s,"warn_kb":%s,"crit_kb":%s,"interval":%s,"hits_warn":%s,"hits_crit":%s,"cooldown":%s}},"timelapse":{"interval":%s,"duration":%s},"services":{"telnet_port":%s,"sound_det_enable":%s,"sound_det_threshold":%s,"sound_det_interval":%s,"motion_sens":%s,"motion_led":%s,"motion_best_shot":%s},"telegram":{"enabled":%s,"token":"%s","token_set":%s,"chat_id":"%s"},"syslog":{"enabled":%s,"host":"%s","port":%s},"frigate":{"url":"%s","camera":"%s"},"peripherals":{"led_front":%s,"led_red":%s}}\n' \
       "$(get_perf_profile)" "$_fc_st" "$(json_escape "${C_STREAM_TOPOLOGY:-dual}")" "$_fc_lm" "$_fc_sh" \
       "$rtsp_port" "$main_720" \
-      "$codec0" "$profile0" "$width0" "$height0" "$fps0" "$bps0" "$goplen0" "$brmode0" "$minqp0" "$maxqp0" "$smartmode0" "$smartgoplen0" "$smartquality0" "$smartstatic0" "$maxkbps0" "$targetkbps0" "$vbr0" "$smart0" \
+      "$codec0" "$profile0" "$width0" "$height0" "$fps0" "$bps0" "$goplen0" "$brmode0" "$minqp0" "$maxqp0" "$smartmode0" "$smartgoplen0" "$smartquality0" "$smartstatic0" "$maxkbps0" "$targetkbps0" "$vbr0" "$smart0" "$qp_skip0" \
       "$codec1" "$profile1" "$width1" "$height1" "$fps1" "$bps1" "$goplen1" "$brmode1" "$minqp1" "$maxqp1" "$smartmode1" "$smartgoplen1" "$smartquality1" "$smartstatic1" "$maxkbps1" "$targetkbps1" \
       "$_fc_flip" "$_fc_rl" \
       "$samplerate" "$audio_vol" "$_fc_c2" "$_fc_c3" "$audio_vol" \

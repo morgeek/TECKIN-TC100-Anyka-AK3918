@@ -24,9 +24,9 @@ def sh(code, env=None, timeout=20):
 
 def state_text(path):
     """A CGI's text; state.cgi's helpers shared with statusline.cgi live in statelib.cgi."""
-    t = (ROOT / path).read_text()
+    t = (ROOT / path).read_text(encoding="utf-8")
     if path.endswith('cgi-bin/state.cgi'):
-        t += '\n' + (ROOT / 'www/cgi-bin/statelib.cgi').read_text()
+        t += '\n' + (ROOT / 'www/cgi-bin/statelib.cgi').read_text(encoding="utf-8")
     return t
 
 
@@ -38,7 +38,7 @@ def function(path, name):
 
 
 def read(path):
-    return (ROOT / path).read_text()
+    return (ROOT / path).read_text(encoding="utf-8")
 
 
 class Tmp(unittest.TestCase):
@@ -68,7 +68,7 @@ class DashinfoCache(Tmp):
 
     def calls(self):
         p = self.d / 'calls'
-        return len(p.read_text().split()) if p.exists() else 0
+        return len(p.read_text(encoding="utf-8").split()) if p.exists() else 0
 
     def test_cached_until_ttl_host_change_or_newer_config(self):
         a = self.call(1000)
@@ -115,7 +115,7 @@ class CsrfGuardOnGet(Tmp):
                  'head() { echo 0123456789abcdef; }\nhexdump() { cat; }\nlogger() { :; }\n' % (self.d / 'trlog'))
         r = sh(stubs + code + '\ncsrf_guard\necho rc=$?', env={'REQUEST_METHOD': method, 'HTTP_X_CSRF_TOKEN': header})
         trlog = self.d / 'trlog'
-        return r.stdout, (trlog.read_text().split() if trlog.exists() else [])
+        return r.stdout, (trlog.read_text(encoding="utf-8").split() if trlog.exists() else [])
 
     def test_get_with_a_clean_token_forks_nothing(self):
         out, tr = self.run_guard('GET', 'ab12\n')
@@ -125,12 +125,12 @@ class CsrfGuardOnGet(Tmp):
     def test_get_still_creates_a_missing_token(self):
         out, _ = self.run_guard('GET', None)
         self.assertIn('rc=0', out)
-        self.assertEqual((self.d / 'token').read_text().strip(), '0123456789abcdef')
+        self.assertEqual((self.d / 'token').read_text(encoding="utf-8").strip(), '0123456789abcdef')
 
     def test_get_with_a_dirty_token_cleans_it(self):
         out, tr = self.run_guard('HEAD', 'zz\n')
         self.assertIn('rc=0', out)
-        self.assertEqual((self.d / 'token').read_text().strip(), '0123456789abcdef')   # nothing hex left: new token
+        self.assertEqual((self.d / 'token').read_text(encoding="utf-8").strip(), '0123456789abcdef')   # nothing hex left: new token
 
     def test_post_still_needs_the_token(self):
         out, tr = self.run_guard('POST', 'ab12\n', header='ab12')
@@ -185,7 +185,7 @@ class HealthProbe(Tmp):
 
     def count(self, name):
         p = self.d / (name + '.log')
-        return len(p.read_text().split()) if p.exists() else 0
+        return len(p.read_text(encoding="utf-8").split()) if p.exists() else 0
 
     def test_motion_detection_off_is_disabled_without_running_the_script(self):
         self.script('motion-detection', 'echo "ok: running"')

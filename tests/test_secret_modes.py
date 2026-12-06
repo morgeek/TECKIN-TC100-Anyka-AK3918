@@ -84,7 +84,7 @@ class SecretModes(unittest.TestCase):
     def test_content_is_kept(self):
         p = self.make('wpa_supplicant.conf', 0o644)
         run_fix(self.tmp)
-        self.assertEqual(p.read_text(), 'secret\n')
+        self.assertEqual(p.read_text(encoding="utf-8"), 'secret\n')
 
     def test_the_library_only_defines(self):
         # sourcing it must not run anything: no file is changed by the bare source

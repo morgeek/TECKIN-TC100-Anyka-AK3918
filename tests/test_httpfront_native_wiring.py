@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def text(p):
-    return (ROOT / p).read_text()
+    return (ROOT / p).read_text(encoding="utf-8")
 
 
 class Wiring(unittest.TestCase):
@@ -34,7 +34,7 @@ class Wiring(unittest.TestCase):
             r = subprocess.run(['sh', '-c', '. "$1"; tc_normalize_and_validate bool "$2"', 'x', str(ct), v],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, rc, (v, r.stderr))
-        self.assertIn('tc_check_flat "$_tc_file" HTTPFRONT_NATIVE bool', ct.read_text())
+        self.assertIn('tc_check_flat "$_tc_file" HTTPFRONT_NATIVE bool', ct.read_text(encoding="utf-8"))
         rows = [ln for ln in text('www/cgi-bin/config_exchange.cgi').splitlines() if ln.strip().startswith('row("')]
         mine = [n for n, ln in enumerate(rows) if '"HTTPFRONT_NATIVE"' in ln]
         self.assertEqual(len(mine), 1)

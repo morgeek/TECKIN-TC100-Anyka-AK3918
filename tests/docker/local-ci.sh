@@ -48,7 +48,7 @@ run_cross() {
 		apt-get update -qq >/dev/null && apt-get install -y -qq gcc-arm-linux-gnueabi make gcc libc6-dev qemu-user python3 busybox-static curl ca-certificates >/dev/null 2>&1
 		cp -r /src /w && cd /w && rm -rf /w/.claude && set -e
 		# versioned binaries that nothing ships (audit D2): a failed make must not pass on them
-		rm -f src/libakuio/libakuio.so src/tc100rtsp/tc100_rtsp src/mqttd/tc100-mqttd src/supervisord/tc100-supervisord src/onvifd/tc100-onvifd src/rwconf/rwconf src/pcm/tc100-pcm src/sigcheck/tc100-sigcheck src/logfwd/tc100-logfwd src/netacl/libnetacl.so
+		rm -f src/libakuio/libakuio-musl.so src/tc100rtsp/tc100_rtsp src/mqttd/tc100-mqttd src/supervisord/tc100-supervisord src/onvifd/tc100-onvifd src/rwconf/rwconf src/pcm/tc100-pcm src/sigcheck/tc100-sigcheck src/logfwd/tc100-logfwd src/netacl/libnetacl-musl.so
 		case "$HARDEN" in 0) FSSP=-fno-stack-protector ;; *) FSSP=-fstack-protector-strong ;; esac
 		arm-linux-gnueabi-gcc -Os -Wall $FSSP -marm -march=armv5te -nostdlib -static -fno-builtin -fno-pic -no-pie -Wl,--build-id=none -s src/httpfront/httpfront.c -o /tmp/httpfront
 		arm-linux-gnueabi-gcc -Os -Wall $FSSP -marm -march=armv5te -nostdlib -static -fno-builtin -fno-pic -no-pie -Wl,--build-id=none -s src/mdnsd/mdnsd.c -o /tmp/tc100-mdnsd
@@ -68,9 +68,9 @@ run_cross() {
 		# [t1-qp] the T1 bench (docs/linux-port/frontier/t1-qp-bench.md): a bench tool, in the test pack only
 		make -C src/h265enc CROSS=arm-linux-gnueabi- CFLAGS="-O2 -Wall -Wextra -Werror -march=armv5te -mtune=arm926ej-s -mfloat-abi=soft" qpbench >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }
 		qemu-arm src/h265enc/qpbench --dry -x map=+10,top | grep -q "^p tables 0x0040 1020 0x0a" || { echo "qpbench --dry (qemu)"; exit 1; }
-		make -C src/libakuio CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/tc100rtsp CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		sh v3/musl/build-musl.sh	# 2026-11-07: the daemons below are musl programs (src/musl.mk)
+		make -C src/libakuio CROSS=arm-linux-gnueabi- musl >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/mqttd CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/supervisord CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/onvifd CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
@@ -78,9 +78,8 @@ run_cross() {
 		make -C src/pcm CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/sigcheck CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/logfwd CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
-		make -C src/netacl CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
-		make -C src/netacl CROSS=arm-linux-gnueabi- musl >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }
-		sh tests/check-libc-data-imports.sh src/tc100rtsp src/netacl src/libakuio	# rc27 R3: no libc variable through the stand-in libc
+		make -C src/netacl CROSS=arm-linux-gnueabi- musl >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
+		sh tests/check-libc-data-imports.sh src/tc100rtsp	# rc27 R3: no libc variable through the stand-in libc
 		python3 -m unittest tests.test_musl_programs_qemu	# the musl programs under qemu with the real musl loader
 		# [harden] the canary and full RELRO in the ARM builds (and a smashed stack caught under qemu); HARDEN=0: absent
 		python3 -m unittest tests.test_harden
@@ -93,7 +92,7 @@ run_cross() {
 			if [ "$HARDEN" != 0 ]; then grep -q "stack smashing detected" $b || { echo "$b: no stack protector"; exit 1; }; fi
 		done
 		echo "harden (HARDEN=$HARDEN): ok"
-		test -s src/tc100rtsp/tc100_rtsp && test -s src/libakuio/libakuio.so && test -s src/mqttd/tc100-mqttd && test -s src/supervisord/tc100-supervisord && test -s src/onvifd/tc100-onvifd && test -s src/rwconf/rwconf && test -s src/sigcheck/tc100-sigcheck && test -s src/logfwd/tc100-logfwd && test -s src/netacl/libnetacl.so
+		test -s src/tc100rtsp/tc100_rtsp && test -s src/libakuio/libakuio-musl.so && test -s src/mqttd/tc100-mqttd && test -s src/supervisord/tc100-supervisord && test -s src/onvifd/tc100-onvifd && test -s src/rwconf/rwconf && test -s src/pcm/tc100-pcm && test -s src/sigcheck/tc100-sigcheck && test -s src/logfwd/tc100-logfwd && test -s src/netacl/libnetacl-musl.so
 		echo "rwconf (stripped, bytes): $(wc -c < src/rwconf/rwconf)"
 		echo "tc100-pcm (stripped, bytes): $(wc -c < src/pcm/tc100-pcm)"
 		echo "tc100-sigcheck (stripped, bytes): $(wc -c < src/sigcheck/tc100-sigcheck)"
@@ -102,11 +101,11 @@ run_cross() {
 		echo "tc100-supervisord (stripped, bytes): $(wc -c < src/supervisord/tc100-supervisord)"
 		echo "tc100-onvifd (stripped, bytes): $(wc -c < src/onvifd/tc100-onvifd)"
 		echo "tc100-logfwd (stripped, bytes): $(wc -c < src/logfwd/tc100-logfwd)"
-		echo "libnetacl.so (stripped, bytes): $(wc -c < src/netacl/libnetacl.so)"
+		echo "libnetacl-musl.so (stripped, bytes): $(wc -c < src/netacl/libnetacl-musl.so)"
 		make -C src/tc100rtsp test_rtsp >/dev/null 2>&1 && echo "host test build: ok"
 		# the httpfront native routes against their CGIs under busybox ash (audit 2026-11-24 T1: test_httpfront_poll ran
 		# nowhere); they skip without qemu-arm, which is here: a skip is a failure
-		python3 -m unittest -v tests.test_httpfront_qemu tests.test_httpfront_native tests.test_httpfront_dash tests.test_httpfront_poll tests.test_uclibc_standin_qemu >/tmp/hf.log 2>&1 || { cat /tmp/hf.log; exit 1; }; grep -E "^(Ran|OK)|skipped" /tmp/hf.log
+		python3 -m unittest -v tests.test_httpfront_qemu tests.test_httpfront_native tests.test_httpfront_dash tests.test_httpfront_poll >/tmp/hf.log 2>&1 || { cat /tmp/hf.log; exit 1; }; grep -E "^(Ran|OK)|skipped" /tmp/hf.log
 		! grep -q "skipped" /tmp/hf.log || { echo "httpfront qemu tests skipped"; exit 1; }
 		echo "cross: ok"' || rc=1
 }

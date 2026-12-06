@@ -14,24 +14,24 @@
             </div>
     </div>
     <div class="settings-layout">
-    <aside class="settings-nav" id="settings_nav" aria-label="Settings sections">
-        <input class="input settings-search" type="search" id="settings_search" placeholder="Search settings…" aria-label="Search settings" autocomplete="off">
+    <aside class="settings-nav" id="settings_nav" role="tablist" aria-label="Settings sections">
+        <input class="input settings-search" type="search" id="settings_search" placeholder="Search settings…" title="Search settings (/)" aria-label="Search settings" autocomplete="off">
         <p class="settings-empty" id="settings_search_empty" hidden>No setting matches.</p>
         <p class="settings-nav-group">Camera</p>
-        <a href="javascript: void(0)" data-tab="tab-image" class="is-active" aria-current="page"><span>Picture</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-overlay"><span>Privacy &amp; overlay</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-daynight"><span>Day/night</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-video"><span>Streams, audio &amp; sounds</span><b class="settings-hits"></b></a>
+        <a href="#tab-image" role="tab" aria-selected="true" data-tab="tab-image" class="is-active" aria-current="page"><span>Picture</span><b class="settings-hits"></b></a>
+        <a href="#tab-overlay" role="tab" aria-selected="false" data-tab="tab-overlay"><span>Privacy &amp; overlay</span><b class="settings-hits"></b></a>
+        <a href="#tab-daynight" role="tab" aria-selected="false" data-tab="tab-daynight"><span>Day/night</span><b class="settings-hits"></b></a>
+        <a href="#tab-video" role="tab" aria-selected="false" data-tab="tab-video"><span>Streams, audio &amp; sounds</span><b class="settings-hits"></b></a>
         <p class="settings-nav-group">Automation</p>
-        <a href="javascript: void(0)" data-tab="tab-detect"><span>Detection</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-record"><span>Recording</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-notify"><span>Alerts</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-integrations"><span>Integrations</span><b class="settings-hits"></b></a>
+        <a href="#tab-detect" role="tab" aria-selected="false" data-tab="tab-detect"><span>Detection</span><b class="settings-hits"></b></a>
+        <a href="#tab-record" role="tab" aria-selected="false" data-tab="tab-record"><span>Recording</span><b class="settings-hits"></b></a>
+        <a href="#tab-notify" role="tab" aria-selected="false" data-tab="tab-notify"><span>Alerts</span><b class="settings-hits"></b></a>
+        <a href="#tab-integrations" role="tab" aria-selected="false" data-tab="tab-integrations"><span>Integrations</span><b class="settings-hits"></b></a>
         <p class="settings-nav-group">System</p>
-        <a href="javascript: void(0)" data-tab="tab-system"><span>System</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-network"><span>Network</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-memory"><span>Memory</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-backup"><span>Update &amp; backup</span><b class="settings-hits"></b></a>
+        <a href="#tab-system" role="tab" aria-selected="false" data-tab="tab-system"><span>System</span><b class="settings-hits"></b></a>
+        <a href="#tab-network" role="tab" aria-selected="false" data-tab="tab-network"><span>Network</span><b class="settings-hits"></b></a>
+        <a href="#tab-memory" role="tab" aria-selected="false" data-tab="tab-memory"><span>Memory</span><b class="settings-hits"></b></a>
+        <a href="#tab-backup" role="tab" aria-selected="false" data-tab="tab-backup"><span>Update &amp; backup</span><b class="settings-hits"></b></a>
     </aside>
     <div class="settings-main">
     <!-- Live picture for the Image sections (Picture, Day/night): every change is seen at once -->
@@ -241,7 +241,7 @@
                         <details class="settings-advanced">
                             <summary>Advanced encoding</summary>
                             <p class="help mb-3">Keep these values unless your recorder requires a change. A shorter keyframe interval creates more keyframes.</p>
-                        <div class="columns is-multiline"><div class="column is-half"><label class="label is-small" for="video_codec0">Video codec</label><div class="select is-small is-fullwidth"><select name="video_codec0" id="video_codec0"><option value="0">H.264</option><option value="2">H.265</option></select></div></div><div class="column is-half"><label class="label is-small" for="goplen0">Keyframe interval (frames)</label><input class="input is-small" name="goplen0" id="goplen0" type="number" min="1" max="300" step="1" required></div><div class="column is-half"><label class="label is-small" for="minqp0">Minimum QP (both streams)</label><input class="input is-small" name="minqp0" id="minqp0" type="number" min="10" max="51" step="1" required></div><div class="column is-half"><label class="label is-small" for="maxqp0">Maximum QP (both streams)</label><input class="input is-small" name="maxqp0" id="maxqp0" type="number" min="10" max="51" step="1" required></div><div class="column is-half"><label class="label is-small" for="vbr0">Bit rate mode (both streams)</label><div class="select is-small is-fullwidth"><select name="vbr0" id="vbr0"><option value="0">Constant (CBR)</option><option value="1">Variable (VBR, the bit rate is a ceiling)</option></select></div><p class="help">This global setting applies to both video streams. Smart mode is separate and off by default. Advanced overrides for the sub-stream only are <code>RTSP_VBR_SUB</code> and <code>RTSP_SMART_SUB</code> in <code>/mnt/config/rtsp.env</code>; global mode stays in rtspserver.conf.</p></div></div>
+                        <div class="columns is-multiline"><div class="column is-half"><label class="label is-small" for="video_codec0">Video codec</label><div class="select is-small is-fullwidth"><select name="video_codec0" id="video_codec0"><option value="0">H.264</option><option value="2">H.265</option></select></div></div><div class="column is-half"><label class="label is-small" for="goplen0">Keyframe interval (frames)</label><input class="input is-small" name="goplen0" id="goplen0" type="number" min="1" max="300" step="1" required></div><div class="column is-half"><label class="label is-small" for="minqp0">Minimum QP (both streams)</label><input class="input is-small" name="minqp0" id="minqp0" type="number" min="10" max="51" step="1" required></div><div class="column is-half"><label class="label is-small" for="maxqp0">Maximum QP (both streams)</label><input class="input is-small" name="maxqp0" id="maxqp0" type="number" min="10" max="51" step="1" required></div><div class="column is-half"><label class="label is-small" for="vbr0">Bit rate mode (both streams)</label><div class="select is-small is-fullwidth"><select name="vbr0" id="vbr0"><option value="0">Constant (CBR)</option><option value="1">Variable (VBR, the bit rate is a ceiling)</option></select></div><p class="help">This global setting applies to both video streams. Smart mode is separate and off by default. Advanced overrides for the sub-stream only are <code>RTSP_VBR_SUB</code> and <code>RTSP_SMART_SUB</code> in <code>/mnt/config/rtsp.env</code>; global mode stays in rtspserver.conf.</p></div><div class="column is-half"><label class="label is-small" for="qp_skip0">Night bitrate saver (HEVC QP skip)</label><div class="select is-small is-fullwidth"><select name="qp_skip0" id="qp_skip0"><option value="1">Night only (recommended)</option><option value="2">Day and night</option><option value="0">Off</option></select></div><p class="help">Skips static areas in H.265 to cut night bitrate without losing motion detail. Stored as <code>RTSP_QP_SKIP</code> in <code>/mnt/config/rtsp.env</code>.</p></div></div>
                         </details>
                         <p class="help">Saving this stream may briefly interrupt video.</p>
                         <div class="buttons is-right mt-3"><button class="button is-primary" type="submit">Save main stream</button></div>
@@ -861,6 +861,18 @@
                             </label>
                             <p id="sec_require_sig_help" class="help">Controls UPDATE_REQUIRE_SIG in boot.conf. Unsigned packages are refused only when at least one .pub key is installed.</p>
                         </div>
+                        <div class="field">
+                            <label class="checkbox is-size-7" for="sec_host_check">
+                                <input type="checkbox" switch id="sec_host_check" name="host_check" value="1" aria-describedby="sec_host_check_help">
+                                <span>Block unknown Host headers (DNS rebinding guard)</span>
+                            </label>
+                            <p id="sec_host_check_help" class="help">Controls HTTPSD_HOST_CHECK in boot.conf. Rejects requests whose Host header is not this camera's IP, hostname or an allowed extra host.</p>
+                        </div>
+                        <div class="field">
+                            <label class="label is-small" for="sec_allowed_hosts">Allowed extra hostnames (optional)</label>
+                            <input class="input is-small" type="text" id="sec_allowed_hosts" name="allowed_hosts" placeholder="cam.example.com, cam.lan" autocomplete="off" spellcheck="false" aria-describedby="sec_allowed_hosts_help">
+                            <p id="sec_allowed_hosts_help" class="help">Comma-separated hostnames accepted through a reverse proxy (HTTPSD_ALLOWED_HOSTS in boot.conf).</p>
+                        </div>
                         <div class="buttons">
                             <button type="submit" class="button is-small is-primary" id="btnSaveSigPolicy">Save policy</button>
                         </div>
@@ -1027,8 +1039,10 @@
             navLinks.forEach(function (t) {
                 var on = t.dataset.tab === targetId;
                 t.classList.toggle('is-active', on);
+                t.setAttribute('aria-selected', on ? 'true' : 'false');
                 if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
             });
+            try { if (window.location.hash !== '#' + targetId) history.replaceState(null, '', '#' + targetId); } catch (e) {}
             var title = document.getElementById('settings_title');
             if (title && linkFor[targetId]) title.textContent = linkFor[targetId].querySelector('span').textContent;
             else if (title && document.getElementById(targetId).dataset.title) title.textContent = (window.tc100T || String)(document.getElementById(targetId).dataset.title);
@@ -1091,10 +1105,27 @@
                             var sb = ms.addSourceBuffer(mime);
                             var queue = [];
                             var pumping = false;
+                            function trimBuffer() {
+                                if (!sb || sb.updating || !sb.buffered || sb.buffered.length === 0) return false;
+                                var start = sb.buffered.start(0);
+                                var end = sb.buffered.end(sb.buffered.length - 1);
+                                if (video && !video.paused && end - video.currentTime > 2.5) {
+                                    try { video.currentTime = end - 0.3; } catch(e) {}
+                                }
+                                if (end - start > 10) {
+                                    try { sb.remove(start, end - 4); return true; } catch(e) {}
+                                }
+                                return false;
+                            }
                             function pump() {
-                                if (pumping || !sb || sb.updating || queue.length === 0) return;
+                                if (pumping || !sb || sb.updating) return;
+                                if (trimBuffer()) { pumping = true; return; }
+                                if (queue.length === 0) return;
                                 pumping = true;
-                                try { sb.appendBuffer(queue.shift()); } catch(e) {}
+                                try { sb.appendBuffer(queue.shift()); } catch(e) {
+                                    pumping = false;
+                                    if (e && e.name === 'QuotaExceededError') { queue.length = 0; trimBuffer(); }
+                                }
                             }
                             sb.addEventListener('updateend', function () { pumping = false; pump(); });
                             fetch('cgi-bin/live.cgi', { cache: 'no-store', signal: ctl.signal })
@@ -1182,10 +1213,44 @@
             if (f) { try { f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); } catch (e) {} }
             else window.scrollTo(0, 0);
         });
-        navLinks.forEach(function(tab) {
-            tab.addEventListener('click', function() { showTab(tab.dataset.tab); });
+        var navArr = Array.prototype.slice.call(navLinks);
+        navLinks.forEach(function(tab, idx) {
+            tab.addEventListener('click', function(ev) { ev.preventDefault(); showTab(tab.dataset.tab); });
+            tab.addEventListener('keydown', function(ev) {
+                if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight') {
+                    ev.preventDefault();
+                    var nxt = navArr[(idx + 1) % navArr.length];
+                    nxt.focus(); showTab(nxt.dataset.tab);
+                } else if (ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') {
+                    ev.preventDefault();
+                    var prv = navArr[(idx - 1 + navArr.length) % navArr.length];
+                    prv.focus(); showTab(prv.dataset.tab);
+                }
+            });
         });
-        showTab(currentTab);
+        // Keyboard shortcut '/' focuses settings search; unsaved-changes guard tracks dirty forms
+        var settingsDirty = false;
+        var tabRoot = document.getElementById('tab-contents');
+        if (tabRoot) {
+            tabRoot.addEventListener('change', function(ev) {
+                if (ev.target && /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName) && ev.target.type !== 'search') settingsDirty = true;
+            });
+            tabRoot.addEventListener('submit', function() { settingsDirty = false; });
+        }
+        if (window.__tcSettingsKey) document.removeEventListener('keydown', window.__tcSettingsKey);
+        window.__tcSettingsKey = function(ev) {
+            if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+            var el = document.activeElement;
+            if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+            var s = document.getElementById('settings_search');
+            if (s && s.isConnected) { ev.preventDefault(); s.focus(); s.select(); }
+        };
+        document.addEventListener('keydown', window.__tcSettingsKey);
+        window.addEventListener('beforeunload', function(ev) {
+            if (settingsDirty && document.getElementById('settings_container')) { ev.preventDefault(); ev.returnValue = ''; }
+        });
+        var hashTab = (window.location.hash || '').replace(/^#/, '');
+        showTab(hashTab && document.getElementById(TAB_ALIAS[hashTab] || hashTab) ? hashTab : currentTab);
 
         function applySearch(q) {
             q = (q || '').trim().toLowerCase();
@@ -1648,6 +1713,8 @@
             var sum = document.getElementById('sec32Summary');
             var form = document.getElementById('secSigForm');
             var chk = document.getElementById('sec_require_sig');
+            var hchk = document.getElementById('sec_host_check');
+            var ahosts = document.getElementById('sec_allowed_hosts');
             var btn = document.getElementById('btnSaveSigPolicy');
             var msg = document.getElementById('secPolicyMsg');
             if (!card || !form || !chk || !btn) return;
@@ -1656,10 +1723,13 @@
             function render(d) {
                 if (!d || !d.ok) { if (sum) sum.textContent = T('Security status unavailable.'); return; }
                 chk.checked = d.update_require_sig === 1;
+                if (hchk) hchk.checked = d.host_check !== 0;
+                if (ahosts) ahosts.value = d.allowed_hosts || '';
                 if (sum) {
                     sum.textContent = T('Privilege drop:') + ' ' + (d.privdrop ? T('On') : T('Off')) + ' · ' +
                         T('Signing keys:') + ' ' + (d.sig_keys || 0) + (d.sig_key_ids ? ' (' + d.sig_key_ids + ')' : '') + ' · ' +
-                        T('HTTPS proxy:') + ' ' + (d.https_enabled ? (':' + (d.https_port || 443)) : T('Off'));
+                        T('HTTPS proxy:') + ' ' + (d.https_enabled ? (':' + (d.https_port || 443)) : T('Off')) + ' · ' +
+                        T('Host guard:') + ' ' + (d.host_check !== 0 ? T('On') : T('Off'));
                 }
             }
             function load() {
@@ -1674,10 +1744,13 @@
                 btn.disabled = true;
                 btn.classList.add('is-loading');
                 if (msg) msg.textContent = T('Saving…');
+                var body = 'require_sig=' + (chk.checked ? '1' : '0');
+                if (hchk) body += '&host_check=' + (hchk.checked ? '1' : '0');
+                if (ahosts) body += '&allowed_hosts=' + encodeURIComponent((ahosts.value || '').trim());
                 cf('cgi-bin/action.cgi?cmd=set_update_sig_policy&format=json', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: 'require_sig=' + (chk.checked ? '1' : '0')
+                    body: body
                 })
                     .then(function (r) { return r.json(); })
                     .then(function (d) {

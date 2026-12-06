@@ -107,7 +107,7 @@ class Identity(unittest.TestCase):
                         (rig.d / "prev.win").unlink()
                     rig.run(now)
                 self.same(old, new, "minute %d" % i)
-            self.assertGreater(len((new.d / "log").read_text().split("\n")), 100)
+            self.assertGreater(len((new.d / "log").read_text(encoding="utf-8").split("\n")), 100)
             self.assertIn(b"samples_1h=", new.outputs()["sum"])
 
     def test_upgrade_from_a_full_day_log_and_trim(self):
@@ -130,7 +130,7 @@ class Identity(unittest.TestCase):
                     rig.run(now)
                 self.same(old, new, "minute %d" % i)
                 now += 60
-            self.assertEqual(len((new.d / "log").read_text().splitlines()), 1440 + 19)    # trimmed to 1440 at the 61st
+            self.assertEqual(len((new.d / "log").read_text(encoding="utf-8").splitlines()), 1440 + 19)    # trimmed to 1440 at the 61st
 
     def test_summary_command_reads_the_whole_log_like_before(self):
         with tempfile.TemporaryDirectory() as t:
@@ -169,7 +169,7 @@ class Forks(unittest.TestCase):
             for n in ("old", "new"):
                 (t / n).mkdir()
             # the old script reads the real /proc/net/route: point it at the fake one (the new one has WQ_ROUTE)
-            (t / "wq.sh").write_text(Path(script).read_text().replace("/proc/net/route", str(t / "route")))
+            (t / "wq.sh").write_text(Path(script).read_text(encoding="utf-8").replace("/proc/net/route", str(t / "route")))
             shutil.copy(ROOT / "scripts/wifi-signal.sh", t / "wifi-signal.sh")
             (t / "route").write_text("Iface\tDestination\tGateway\tFlags\nwlan0\t00000000\t0101A8C0\t0003\n")
             (t / "up").write_text("1000.00 1\n")
@@ -184,7 +184,7 @@ class Forks(unittest.TestCase):
             r = subprocess.run([BB, "ash", "-c", code], env=env, capture_output=True, text=True, timeout=60)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue((t / "sum").exists())
-            self.assertIn("-55", (t / "avg").read_text())
+            self.assertIn("-55", (t / "avg").read_text(encoding="utf-8"))
             return int(r.stdout.split()[-1])
 
     def test_fork_count_went_down(self):

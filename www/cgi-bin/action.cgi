@@ -699,14 +699,9 @@ rtsp_quick_health_check() {
   if [ ! -x /mnt/controlscripts/rtsp-h26x ] || ! /mnt/controlscripts/rtsp-h26x status >/dev/null 2>&1; then
     return 1
   fi
-  if [ ! -x /mnt/bin/curl ]; then
-    return 0
-  fi
 
   rtsp_port="$(read_config rtspserver.conf PORT)"
   [ -n "$rtsp_port" ] || rtsp_port=554
-  rtsp_user="$(read_config rtspserver.conf USERNAME)"
-  rtsp_pass="$(read_config rtspserver.conf USERPASSWORD)"
   rtsp_substream="$(read_kv_or_default /mnt/config/boot.conf RTSP_SUBSTREAM 1)"
   onvif_policy="$(read_kv_or_default /mnt/config/boot.conf ONVIF_STREAM_POLICY main-primary)"
   health_stream="video0_unicast"
@@ -719,13 +714,13 @@ rtsp_quick_health_check() {
   esac
 
   # Process-level status is authoritative for rollback.
-  # DESCRIBE probe is best-effort and should not force rollback on flaky stacks.
-  if [ -n "$rtsp_user" ]; then
-    sdp="$(/mnt/bin/curl -s -S -m 2 -X DESCRIBE -u "${rtsp_user}:${rtsp_pass}" "rtsp://127.0.0.1:${rtsp_port}/${health_stream}" 2>/dev/null)" || return 0
-  else
-    sdp="$(/mnt/bin/curl -s -S -m 2 -X DESCRIBE "rtsp://127.0.0.1:${rtsp_port}/${health_stream}" 2>/dev/null)" || return 0
-  fi
-  echo "$sdp" | grep -q "m=video" || return 0
+  # DESCRIBE probe uses BusyBox nc (same as state.cgi, no curl dependency: item F3).
+  describe_uri="rtsp://127.0.0.1:${rtsp_port}/${health_stream}"
+  sdp="$(printf 'DESCRIBE %s RTSP/1.0\r\nCSeq: 1\r\nAccept: application/sdp\r\n\r\n' "$describe_uri" \
+    | nc -w 2 127.0.0.1 "$rtsp_port" 2>/dev/null)" || return 0
+  case "$sdp" in
+    *'RTSP/1.0 401 Unauthorized'*|*'m=video'*) return 0 ;;
+  esac
   return 0
 }
 

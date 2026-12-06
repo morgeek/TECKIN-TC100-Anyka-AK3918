@@ -57,7 +57,7 @@ class Au21BootConfOnce(unittest.TestCase):
         return r.stdout.strip()
 
     def test_ircut_reassert_min_from_the_parsed_value(self):
-        line = next(l for l in AUTORUN.read_text().splitlines() if l.startswith('_ira='))
+        line = next(l for l in AUTORUN.read_text(encoding="utf-8").splitlines() if l.startswith('_ira='))
         self.assertEqual(line, '_ira=$BC_IRCUT_REASSERT_MIN')
         expr = line + '\ncase "${_ira:=30}" in \'\'|*[!0-9]*) _ira=30 ;; esac\necho "$_ira"\n'
         for content, want in (('', '30'), ('IRCUT_REASSERT_MIN=15\n', '15'), ('IRCUT_REASSERT_MIN="20"\n', '20'),
@@ -66,7 +66,7 @@ class Au21BootConfOnce(unittest.TestCase):
             self.assertEqual(self.autorun_value(content, expr), want, content)
 
     def test_privacy_screen_from_the_parsed_value(self):
-        a = AUTORUN.read_text()
+        a = AUTORUN.read_text(encoding="utf-8")
         self.assertNotIn("grep -q '^PRIVACY_SCREEN=1'", a)
         self.assertIn('[ "$BC_PRIVACY_SCREEN" = 1 ] && : > /tmp/tc100_privacy', a)
         expr = '[ "$BC_PRIVACY_SCREEN" = 1 ] && echo on || echo off\n'
@@ -75,7 +75,7 @@ class Au21BootConfOnce(unittest.TestCase):
             self.assertEqual(self.autorun_value(content, expr), want, content)
 
     def test_no_sed_rereads_after_the_parse(self):
-        a = AUTORUN.read_text()
+        a = AUTORUN.read_text(encoding="utf-8")
         tail = a[a.index('SW_BC=1\n'):]
         self.assertNotIn("sed -n 's/^IRCUT_REASSERT_MIN", tail)
         self.assertNotIn('/mnt/config/boot.conf 2>/dev/null | tail', tail)
@@ -111,7 +111,7 @@ class Au21BootConfOnce(unittest.TestCase):
                 self.assertEqual(self.svc('svc_on %s' % n, True), self.svc('svc_on %s' % n, False), (content, n))
 
     def test_autorun_sets_sw_bc_after_the_parse_and_before_svc_on(self):
-        a = AUTORUN.read_text()
+        a = AUTORUN.read_text(encoding="utf-8")
         self.assertLess(a.index('done < /mnt/config/boot.conf'), a.index('SW_BC=1'))
         self.assertLess(a.index('SW_BC=1'), a.index('svc_on mqtt-bridge'))
         self.assertNotIn('export SW_BC', a)   # never seen by the scripts autorun starts
@@ -119,7 +119,7 @@ class Au21BootConfOnce(unittest.TestCase):
 
 class Au44IspConfOnce(unittest.TestCase):
     def test_autorun_leaves_the_choice_to_rtsp_launch(self):
-        a = AUTORUN.read_text()
+        a = AUTORUN.read_text(encoding="utf-8")
         self.assertNotIn('mount -t squashfs', a)
         code = [l for l in a[:a.index('sh $TB/rtsp-launch.sh')].splitlines() if not l.lstrip().startswith('#')]
         self.assertEqual([l for l in code if 'isp.conf' in l or 'ISP_CONF' in l], [])
@@ -150,7 +150,7 @@ class RtspLaunchIsp(unittest.TestCase):
     def isp(self):
         self.l.run()
         p = self.r / 'lib/firmware/anyka/isp.conf'
-        return p.read_text().strip() if p.exists() else None
+        return p.read_text(encoding="utf-8").strip() if p.exists() else None
 
     def test_card_copy_before_the_firmware_folder(self):
         self.put('mnt/sd/config/isp_f23_mipi_2lane.conf', 'sd\n')
@@ -189,7 +189,7 @@ class Au49(unittest.TestCase):
         self.assertEqual(users, [])
 
     def test_linux66_marker_written_once_at_the_top(self):
-        a = AUTORUN.read_text()
+        a = AUTORUN.read_text(encoding="utf-8")
         self.assertEqual(a.count(': > /tmp/linux66'), 1)
         self.assertLess(a.index(': > /tmp/linux66'), a.index('wifi-country.sh'))
 
@@ -209,7 +209,7 @@ class Au19UpdateButton(unittest.TestCase):
                      'ps() { printf "%%s\\n" "$PS_OUT"; }\n' % log.as_posix())
             r = sh(stubs + s[i:j] + 'UPDATE_DONE=%s\nexit 3\n' % done, {'BTN_STATUS': status, 'PS_OUT': ps_out})
             self.assertEqual(r.returncode, 3, r.stderr)     # the trap keeps the exit status
-            return log.read_text().split() if log.exists() else []
+            return log.read_text(encoding="utf-8").split() if log.exists() else []
         finally:
             shutil.rmtree(d, ignore_errors=True)
 

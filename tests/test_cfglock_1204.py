@@ -77,7 +77,7 @@ class Helper(Base):
         self.assertGreaterEqual(time.time() - t0, 0.9)
         self.assertLess(time.time() - t0, 6)
         self.assertIn("nothing written", r.stderr)
-        self.assertEqual((d / "pid").read_text().strip(), str(os.getpid()))      # left alone
+        self.assertEqual((d / "pid").read_text(encoding="utf-8").strip(), str(os.getpid()))      # left alone
 
     def test_live_lock_released_during_the_wait(self):
         d = self.hold("boot.conf", os.getpid())
@@ -139,7 +139,7 @@ class ConcurrentWriters(Base):
         return '. %s; rewrite_config %s %s %s' % (ROOT / "scripts/common_functions.sh", f, k, v)
 
     def check_all(self, f, keys):
-        body = f.read_text()
+        body = f.read_text(encoding="utf-8")
         for k in keys:
             self.assertIn("%s=new" % k, body, body)
         self.assertEqual(list(self.locks.iterdir()), [])
@@ -181,7 +181,7 @@ class ConcurrentWriters(Base):
         self.hold("boot.conf", os.getpid())
         r = self.ash('. %s; set_conf %s K0 later' % (lib, f), CFG_LOCK_WAIT="0")
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("K0=new", f.read_text())
+        self.assertIn("K0=new", f.read_text(encoding="utf-8"))
 
     def test_rewrite_config_refuses_while_held_and_skips_the_lock_when_unchanged(self):
         f = self.t / "boot.conf"
@@ -189,7 +189,7 @@ class ConcurrentWriters(Base):
         self.hold("boot.conf", os.getpid())
         self.assertEqual(self.ash(self.rewrite(f, "A", "1"), CFG_LOCK_WAIT="0").returncode, 0)   # no change: no lock
         self.assertEqual(self.ash(self.rewrite(f, "A", "2"), CFG_LOCK_WAIT="0").returncode, 1)
-        self.assertEqual(f.read_text(), "A=1\n")
+        self.assertEqual(f.read_text(encoding="utf-8"), "A=1\n")
 
     @unittest.skipUnless(CC, "needs a C compiler")
     def test_rwconf_lock_rules(self):
@@ -201,7 +201,7 @@ class ConcurrentWriters(Base):
         r = subprocess.run([str(exe), str(f), "w", " ", "PORT", "8554"], capture_output=True, text=True,
                            env=dict(self.env, CFG_LOCK_WAIT="0"))
         self.assertEqual(r.returncode, 1)
-        self.assertEqual(f.read_text(), "PORT=554\n")
+        self.assertEqual(f.read_text(encoding="utf-8"), "PORT=554\n")
         # a read takes no lock
         r = subprocess.run([str(exe), str(f), "r", " ", "PORT"], capture_output=True, text=True, env=self.env)
         self.assertEqual(r.stdout, "554\n")
@@ -210,7 +210,7 @@ class ConcurrentWriters(Base):
         r = subprocess.run([str(exe), str(f), "w", " ", "PORT", "8554"], capture_output=True, text=True,
                            env=dict(self.env, CFG_LOCK_WAIT="0"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(f.read_text(), "PORT=8554\n")
+        self.assertEqual(f.read_text(encoding="utf-8"), "PORT=8554\n")
         self.assertEqual(list(self.locks.iterdir()), [])
 
 
@@ -252,7 +252,7 @@ class Editor(Base):
         self.assertFalse(d["ok"])
         self.assertEqual(d.get("code"), "stale")
         self.assertIn("reload", d["error"])
-        self.assertEqual(p.read_text(), "ONVIF_PORT=8001\n")
+        self.assertEqual(p.read_text(encoding="utf-8"), "ONVIF_PORT=8001\n")
         # reloaded: the save goes through and gives the next rev
         rev = self.run_cgi("cmd=read&file=onvif.conf", method="GET")["rev"]
         d = self.run_cgi("cmd=save&file=onvif.conf&rev=" + rev, b"ONVIF_PORT=8080\n")
@@ -274,7 +274,7 @@ class Editor(Base):
         lock = self.hold("onvif.conf", os.getpid())
         d = self.run_cgi("cmd=save&file=onvif.conf", b"ONVIF_PORT=8080\n", CFG_LOCK_WAIT="0")
         self.assertEqual(d.get("code"), "busy")
-        self.assertEqual(p.read_text(), "ONVIF_PORT=8000\n")
+        self.assertEqual(p.read_text(encoding="utf-8"), "ONVIF_PORT=8000\n")
         self.assertTrue(lock.exists())
         self.assertFalse(list(self.cfg.glob("*.write.*")))
 
@@ -337,7 +337,7 @@ class RefusedWrites(Base):
         r = self.ash('. %s; . %s; rewrite_config %s A 2; echo AFTER-REWRITE' % (cf, lib, f), CFG_LOCK_WAIT="0")
         self.assertIn('"code":"CONFIG_WRITE_FAILED"', r.stdout)
         self.assertNotIn("AFTER-REWRITE", r.stdout)
-        self.assertEqual(f.read_text(), "A=1\n")
+        self.assertEqual(f.read_text(encoding="utf-8"), "A=1\n")
         # a busy rwconf: the same answer, nothing after it runs (no restart scheduled)
         r = self.ash('. %s; . %s; false || config_write_failed; echo RESTART' % (cf, lib))
         self.assertIn('"code":"CONFIG_WRITE_FAILED"', r.stdout)
@@ -354,11 +354,11 @@ class RefusedWrites(Base):
         r = self.ash('. %s; command_rc=0; CFG_WRITE_REFUSED=1; publish_command_result flip applied "Applied flip=on." 1 '
                      'mqtt command; echo "rc=$command_rc"' % lib)
         self.assertIn("rc=1", r.stdout)
-        res = json.loads(log.read_text().split("\n")[0].split(" ", 1)[1])
+        res = json.loads(log.read_text(encoding="utf-8").split("\n")[0].split(" ", 1)[1])
         self.assertEqual((res["status"], res["ok"]), ("failed", 0))
         log.unlink()
         self.ash('. %s; CFG_WRITE_REFUSED=; publish_command_result flip applied "Applied flip=on." 1 mqtt command' % lib)
-        res = json.loads(log.read_text().split("\n")[0].split(" ", 1)[1])
+        res = json.loads(log.read_text(encoding="utf-8").split("\n")[0].split(" ", 1)[1])
         self.assertEqual((res["status"], res["ok"]), ("applied", 1))
         self.assertIn("CFG_WRITE_REFUSED=\t", m[m.index("handle_command_payload()"):])
         self.assertIn('imageflip "$_fm_new" || CFG_WRITE_REFUSED=1', m)
@@ -392,7 +392,7 @@ class RefusedWrites(Base):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn("taken over", r.stderr + err)
         self.assertIn('"saved":true', out, err)
-        body = conf.read_text()
+        body = conf.read_text(encoding="utf-8")
         self.assertIn("OTHER=new", body)
         self.assertIn("PRESENCE_AWAY_CONFIGURED=1", body)
         self.assertIn("PRESENCE_AWAY_MOTION=0", body)

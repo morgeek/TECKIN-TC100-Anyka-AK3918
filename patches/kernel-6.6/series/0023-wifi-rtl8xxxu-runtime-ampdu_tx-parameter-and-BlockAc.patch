@@ -1,5 +1,5 @@
 From b55a8fed1aaa87671386e2d052d5aaa20415ec5d Mon Sep 17 00:00:00 2001
-From: test <test@localhost>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Sat, 14 Nov 2026 11:59:28 +0100
 Subject: [PATCH] wifi: rtl8xxxu: runtime ampdu_tx parameter and BlockAck
  counters

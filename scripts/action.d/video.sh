@@ -68,6 +68,10 @@
         fi
         exit 0
       fi
+      if [ "$stream_idx" = "0" ] && [ -n "${F_qp_skip0:-}" ]; then
+        _qps="$(sanitize_int_range "$F_qp_skip0" 0 2 1)"
+        rewrite_config /mnt/config/rtsp.env RTSP_QP_SKIP "$_qps" || true
+      fi
 
       # tc100_rtsp reads bit rate, codec, QP range (main stream, both streams) and keyframe interval at its start
       # (a range with the maximum below the minimum is ignored by rtsp-launch.sh)
