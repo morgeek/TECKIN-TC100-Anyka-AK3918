@@ -1095,7 +1095,7 @@ DIAG
     [ "$cmd" = "auto_night_mode" ] && stat_field="auto_night_enabled"
 
     switch_cfg_topic="${discovery_prefix}/switch/${node_id}/${cmd}/config"
-    switch_cfg_payload="$(printf '{"name":"%s %s","uniq_id":"%s","stat_t":"%s","val_tpl":"{{ \"ON\" if value_json.%s == 1 else \"OFF\" }}","cmd_t":"%s","pl_on":"{\"cmd\":\"%s\",\"value\":\"on\"}","pl_off":"{\"cmd\":\"%s\",\"value\":\"off\"}","avty_t":"%s","ic":"%s","dev":{"ids":["%s"],"name":"%s","mf":"Morgeek","mdl":"TC100/AK3918"}}' "$device_name_json" "$name_suffix" "$uniq_id" "$health_topic_json" "$stat_field" "$cmd_json" "$cmd" "$cmd" "$avail_topic_json" "$ic" "$device_id_json" "$device_name_json")"
+    switch_cfg_payload="$(printf '{"name":"%s %s","uniq_id":"%s","stat_t":"%s","val_tpl":"{{ \"ON\" if value_json.%s == 1 else \"OFF\" }}","cmd_t":"%s","pl_on":"{\"cmd\":\"%s\",\"value\":\"on\"}","pl_off":"{\"cmd\":\"%s\",\"value\":\"off\"}","stat_on":"ON","stat_off":"OFF","avty_t":"%s","ic":"%s","dev":{"ids":["%s"],"name":"%s","mf":"Morgeek","mdl":"TC100/AK3918"}}' "$device_name_json" "$name_suffix" "$uniq_id" "$health_topic_json" "$stat_field" "$cmd_json" "$cmd" "$cmd" "$avail_topic_json" "$ic" "$device_id_json" "$device_name_json")"
     publish_discovery_config "$switch_cfg_topic" "$switch_cfg_payload"
   done
 
@@ -1110,7 +1110,7 @@ DIAG
       mirror)          name_suffix="Mirror Horizontal"; ic="mdi:flip-horizontal"; stat_field="mirror_on" ;;
     esac
     switch_cfg_topic="${discovery_prefix}/switch/${node_id}/${cmd}/config"
-    switch_cfg_payload="$(printf '{"name":"%s %s","uniq_id":"%s","stat_t":"%s","val_tpl":"{{ \"ON\" if value_json.%s == 1 else \"OFF\" }}","cmd_t":"%s","pl_on":"{\"cmd\":\"%s\",\"value\":\"on\"}","pl_off":"{\"cmd\":\"%s\",\"value\":\"off\"}","avty_t":"%s","ic":"%s","dev":{"ids":["%s"],"name":"%s","mf":"Morgeek","mdl":"TC100/AK3918"}}' "$device_name_json" "$name_suffix" "$uniq_id" "$health_topic_json" "$stat_field" "$cmd_json" "$cmd" "$cmd" "$avail_topic_json" "$ic" "$device_id_json" "$device_name_json")"
+    switch_cfg_payload="$(printf '{"name":"%s %s","uniq_id":"%s","stat_t":"%s","val_tpl":"{{ \"ON\" if value_json.%s == 1 else \"OFF\" }}","cmd_t":"%s","pl_on":"{\"cmd\":\"%s\",\"value\":\"on\"}","pl_off":"{\"cmd\":\"%s\",\"value\":\"off\"}","stat_on":"ON","stat_off":"OFF","avty_t":"%s","ic":"%s","dev":{"ids":["%s"],"name":"%s","mf":"Morgeek","mdl":"TC100/AK3918"}}' "$device_name_json" "$name_suffix" "$uniq_id" "$health_topic_json" "$stat_field" "$cmd_json" "$cmd" "$cmd" "$avail_topic_json" "$ic" "$device_id_json" "$device_name_json")"
     publish_discovery_config "$switch_cfg_topic" "$switch_cfg_payload"
   done
 
@@ -1156,7 +1156,7 @@ DIAG
     isp_pl_on_json="$(json_escape '{"cmd":"isp_tune","value":"on"}')"
     isp_pl_off_json="$(json_escape '{"cmd":"isp_tune","value":"off"}')"
     publish_discovery_config "${discovery_prefix}/switch/${node_id}/isp_tune/config" \
-      "$(printf '{"name":"%s Image Tuning","uniq_id":"%s_isp_tune","stat_t":"%s","val_tpl":"%s","cmd_t":"%s","pl_on":"%s","pl_off":"%s","ent_cat":"config","avty_t":"%s","ic":"mdi:tune","dev":{"ids":["%s"],"name":"%s","mf":"Morgeek","mdl":"TC100/AK3918"}}' \
+      "$(printf '{"name":"%s Image Tuning","uniq_id":"%s_isp_tune","stat_t":"%s","val_tpl":"%s","cmd_t":"%s","pl_on":"%s","pl_off":"%s","stat_on":"ON","stat_off":"OFF","ent_cat":"config","avty_t":"%s","ic":"mdi:tune","dev":{"ids":["%s"],"name":"%s","mf":"Morgeek","mdl":"TC100/AK3918"}}' \
         "$device_name_json" "$device_id_json" "$isp_state_json" "$isp_en_tpl_json" "$cmd_json" "$isp_pl_on_json" "$isp_pl_off_json" "$avail_topic_json" "$device_id_json" "$device_name_json")"
   fi
 
@@ -3027,6 +3027,11 @@ run_loop()
   publish_integration_manifest force >/dev/null 2>&1 || true
   publish_homeassistant_discovery
   publish_event_simple "bridge.start" "online"
+  # Seed event-driven binary_sensor and update topics with initial retained states so HA does not show "Unknown"
+  mqtt_publish_topic_suffix "babyphone/state" "OFF" 1 >/dev/null 2>&1 || true
+  mqtt_publish_topic_suffix "tamper/state" "OFF" 1 >/dev/null 2>&1 || true
+  mqtt_publish_topic_suffix "alarm/state" "OFF" 1 >/dev/null 2>&1 || true
+  mqtt_publish_topic_suffix "update/state" '{"update_status":"none"}' 1 >/dev/null 2>&1 || true
 
 
   if is_truthy_local "$MQTT_PERSISTENT_SUBSCRIBE"; then
@@ -3221,6 +3226,11 @@ startup_mode()
   publish_integration_manifest force >/dev/null 2>&1 || true
   [ "$1" = nodisc ] || publish_homeassistant_discovery
   publish_event_simple "bridge.start" "online"
+  # Seed event-driven binary_sensor and update topics with initial retained states so HA does not show "Unknown"
+  mqtt_publish_topic_suffix "babyphone/state" "OFF" 1 >/dev/null 2>&1 || true
+  mqtt_publish_topic_suffix "tamper/state" "OFF" 1 >/dev/null 2>&1 || true
+  mqtt_publish_topic_suffix "alarm/state" "OFF" 1 >/dev/null 2>&1 || true
+  mqtt_publish_topic_suffix "update/state" '{"update_status":"none"}' 1 >/dev/null 2>&1 || true
 }
 
 # one health cycle of run_loop

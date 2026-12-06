@@ -576,7 +576,7 @@ static void discovery_publish(void)
 		char uid[400];
 
 		snprintf(uid, sizeof uid, "%s_%s", C.node, sw_tab[i].cmd);
-		dpub("switch", sw_tab[i].cmd, "{\"name\":\"%s %s\",\"uniq_id\":\"%s\",\"stat_t\":\"%s\",\"val_tpl\":\"{{ \\\"ON\\\" if value_json.%s == 1 else \\\"OFF\\\" }}\",\"cmd_t\":\"%s\",\"pl_on\":\"{\\\"cmd\\\":\\\"%s\\\",\\\"value\\\":\\\"on\\\"}\",\"pl_off\":\"{\\\"cmd\\\":\\\"%s\\\",\\\"value\\\":\\\"off\\\"}\",\"avty_t\":\"%s\",\"ic\":\"%s\"," DEV "}",
+		dpub("switch", sw_tab[i].cmd, "{\"name\":\"%s %s\",\"uniq_id\":\"%s\",\"stat_t\":\"%s\",\"val_tpl\":\"{{ \\\"ON\\\" if value_json.%s == 1 else \\\"OFF\\\" }}\",\"cmd_t\":\"%s\",\"pl_on\":\"{\\\"cmd\\\":\\\"%s\\\",\\\"value\\\":\\\"on\\\"}\",\"pl_off\":\"{\\\"cmd\\\":\\\"%s\\\",\\\"value\\\":\\\"off\\\"}\",\"stat_on\":\"ON\",\"stat_off\":\"OFF\",\"avty_t\":\"%s\",\"ic\":\"%s\"," DEV "}",
 		     dn, sw_tab[i].name, uid, ht, sw_tab[i].field, cj, sw_tab[i].cmd, sw_tab[i].cmd, av, sw_tab[i].ic, di, dn);
 	}
 	dpub_raw("switch", "privacy_shield", "");	/* removed on 3.0: drops what older versions announced */
@@ -584,7 +584,7 @@ static void discovery_publish(void)
 		char uid[400];
 
 		snprintf(uid, sizeof uid, "%s_%s", C.node, sw2_tab[i].cmd);
-		dpub("switch", sw2_tab[i].cmd, "{\"name\":\"%s %s\",\"uniq_id\":\"%s\",\"stat_t\":\"%s\",\"val_tpl\":\"{{ \\\"ON\\\" if value_json.%s == 1 else \\\"OFF\\\" }}\",\"cmd_t\":\"%s\",\"pl_on\":\"{\\\"cmd\\\":\\\"%s\\\",\\\"value\\\":\\\"on\\\"}\",\"pl_off\":\"{\\\"cmd\\\":\\\"%s\\\",\\\"value\\\":\\\"off\\\"}\",\"avty_t\":\"%s\",\"ic\":\"%s\"," DEV "}",
+		dpub("switch", sw2_tab[i].cmd, "{\"name\":\"%s %s\",\"uniq_id\":\"%s\",\"stat_t\":\"%s\",\"val_tpl\":\"{{ \\\"ON\\\" if value_json.%s == 1 else \\\"OFF\\\" }}\",\"cmd_t\":\"%s\",\"pl_on\":\"{\\\"cmd\\\":\\\"%s\\\",\\\"value\\\":\\\"on\\\"}\",\"pl_off\":\"{\\\"cmd\\\":\\\"%s\\\",\\\"value\\\":\\\"off\\\"}\",\"stat_on\":\"ON\",\"stat_off\":\"OFF\",\"avty_t\":\"%s\",\"ic\":\"%s\"," DEV "}",
 		     dn, sw2_tab[i].name, uid, ht, sw2_tab[i].field, cj, sw2_tab[i].cmd, sw2_tab[i].cmd, av, sw2_tab[i].ic, di, dn);
 	}
 
@@ -604,7 +604,7 @@ static void discovery_publish(void)
 		}
 		dpub("select", "isp_power_hz", "{\"name\":\"%s Anti-flicker\",\"uniq_id\":\"%s_isp_power_hz\",\"stat_t\":\"%s\",\"val_tpl\":\"{{ value_json.conf.POWER_HZ | string if value_json.conf.POWER_HZ else 'unchanged' }}\",\"cmd_t\":\"%s\",\"cmd_tpl\":\"{\\\"cmd\\\":\\\"isp_power_hz\\\",\\\"value\\\":\\\"{{ value }}\\\"}\",\"options\":[\"unchanged\",\"50\",\"60\",\"auto\"],\"ent_cat\":\"config\",\"avty_t\":\"%s\",\"ic\":\"mdi:sine-wave\"," DEV "}",
 		     dn, di, ist, cj, av, di, dn);
-		dpub("switch", "isp_tune", "{\"name\":\"%s Image Tuning\",\"uniq_id\":\"%s_isp_tune\",\"stat_t\":\"%s\",\"val_tpl\":\"{{ 'ON' if value_json.enabled == 1 else 'OFF' }}\",\"cmd_t\":\"%s\",\"pl_on\":\"{\\\"cmd\\\":\\\"isp_tune\\\",\\\"value\\\":\\\"on\\\"}\",\"pl_off\":\"{\\\"cmd\\\":\\\"isp_tune\\\",\\\"value\\\":\\\"off\\\"}\",\"ent_cat\":\"config\",\"avty_t\":\"%s\",\"ic\":\"mdi:tune\"," DEV "}", dn, di, ist, cj, av, di, dn);
+		dpub("switch", "isp_tune", "{\"name\":\"%s Image Tuning\",\"uniq_id\":\"%s_isp_tune\",\"stat_t\":\"%s\",\"val_tpl\":\"{{ 'ON' if value_json.enabled == 1 else 'OFF' }}\",\"cmd_t\":\"%s\",\"pl_on\":\"{\\\"cmd\\\":\\\"isp_tune\\\",\\\"value\\\":\\\"on\\\"}\",\"pl_off\":\"{\\\"cmd\\\":\\\"isp_tune\\\",\\\"value\\\":\\\"off\\\"}\",\"stat_on\":\"ON\",\"stat_off\":\"OFF\",\"ent_cat\":\"config\",\"avty_t\":\"%s\",\"ic\":\"mdi:tune\"," DEV "}", dn, di, ist, cj, av, di, dn);
 	}
 
 	if (C.ha_noadmin)
