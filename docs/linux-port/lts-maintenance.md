@@ -69,6 +69,20 @@ Upstream end-of-life dates for the `3.4.x` stack:
      QR codes directly from 640×360 luma frames (~20–25 KB in `stack.sqfs`, 0 RAM when idle), strictly gated to
      unconfigured/offline boot or a deliberate 3 s physical button press (60 s scan window), with speaker beep / LED
      feedback and automatic rollback if the new network fails.
+   - **RAM pre-roll recording (3–5 s before motion):** circular H.265 ring buffer in `tc100_rtsp` (~600–800 KB RAM)
+     so motion clips (SD or WebDAV) start 5 seconds before the trigger.
+   - **Rich video-clip notifications (3–5 s MP4):** send short already-encoded H.264/H.265 MP4 clips to Telegram /
+     ntfy / Home Assistant with zero CPU re-encoding.
+   - **Blackbox SD failover mode:** automatically switches to local SD recording if Wi-Fi or the NVR/Frigate drops,
+     then syncs/resumes when connectivity returns.
+   - **One-click signed OTA update from Web UI (outbound HTTPS only):** on-demand outbound HTTPS fetch from GitHub
+     Releases when triggered by the owner (**zero inbound/listening ports on the internet**), strict Ed25519
+     verification before applying.
+   - **Native Linux 6.6 WireGuard VPN (`CONFIG_WIREGUARD` + `wg`):** lightweight kernel-space encrypted tunnel
+     (~70 KB kernel + ~20 KB `wg`, < 1 MB RAM) to a home router/VPS/Home Assistant peer (bridging cleanly into an
+     existing Tailscale tailnet via a peer/subnet router, since Go `tailscaled` does not fit 64 MB RAM).
+   - **Timelapse mode with in-browser accelerated player:** scheduled captures on time windows with daily WebDAV
+     export and fast playback directly in the web UI.
 
 3. **Q4 2026 / Q1 2027 — Mbed TLS 4.x & Buildroot LTS upgrade (before March 2027):**
    - Audit and port the 3 Mbed TLS consumers (`src/httpsd/tc100_httpsd.c`, `src/whep/tc100_whep.c`,
