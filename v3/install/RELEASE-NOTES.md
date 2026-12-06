@@ -2,7 +2,7 @@ Free firmware for the **TECKIN TC100** camera: Linux 6.6, RTSP H.264 / H.265 for
 Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
 [README](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918#is-it-safe) first.
 
-## What is new in 3.4.0 (upcoming on `DEV`)
+## What is new in 3.4.0
 3.4.0 builds on 3.3.0 with two validated kernel improvements, a much smaller flash image (~1.46 MiB), stricter web
 security defaults, night HEVC bitrate savings on by default, and web UI polish. **Updating from 3.3.0 / 3.2.x keeps
 all settings.**
