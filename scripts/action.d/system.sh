@@ -598,7 +598,7 @@
       _sec_ckeys="${TC100_USER_KEYS:-/mnt/config/update-keys}"
       _sec_cert="${HTTPS_CERT_FILE:-/mnt/config/https-cert.pem}"
       _sec_flash="${TC100_FLASHMODE_FILE:-/tmp/flashmode}"
-      _sec_pd=1; _sec_req=0; _sec_https=1; _sec_hport=443
+      _sec_pd=1; _sec_req=0; _sec_https=1; _sec_hport=443; _sec_hchk=1; _sec_ahosts=""
       if [ -r "$_sec_cfg" ]; then
         # the privilege-drop switch has one reader, privdrop_enabled of scripts/secret-modes.sh (tests/test_privdrop.py)
         _sec_sm="${TC100_SECRET_MODES:-/mnt/scripts/secret-modes.sh}"
@@ -609,6 +609,10 @@
         case "$_sv" in 0|no|off|false) _sec_https=0 ;; esac
         _sv=$(sed -n "s/^[[:space:]]*HTTPS_PORT=[\"']\{0,1\}\([^\"' 	#]*\).*\$/\1/p" "$_sec_cfg" 2>/dev/null | tail -n 1)
         case "$_sv" in ''|*[!0-9]*) ;; *) [ "$_sv" -ge 1 ] && [ "$_sv" -le 65535 ] && _sec_hport="$_sv" ;; esac
+        _sv=$(sed -n "s/^[[:space:]]*HTTPSD_HOST_CHECK=[\"']\{0,1\}\([^\"' 	#]*\).*\$/\1/p" "$_sec_cfg" 2>/dev/null | tail -n 1)
+        case "$_sv" in 0|no|off|false) _sec_hchk=0 ;; esac
+        _sv=$(sed -n "s/^[[:space:]]*HTTPSD_ALLOWED_HOSTS=[\"']\{0,1\}\([^\"'#]*\)[\"']\{0,1\}.*\$/\1/p" "$_sec_cfg" 2>/dev/null | tail -n 1)
+        _sec_ahosts=$(printf '%s' "$_sv" | tr -cd 'A-Za-z0-9._,:-')
       fi
       _sec_kcnt=0; _sec_kids=""
       for _sec_kd in "$_sec_vkeys" "$_sec_ckeys"; do
@@ -626,11 +630,11 @@
       _sec_fm=0; [ -f "$_sec_flash" ] && _sec_fm=1
       _sec_eff=0; [ "$_sec_req" = 1 ] && [ "$_sec_kcnt" -gt 0 ] && _sec_eff=1
       if wants_json_response; then
-        printf '{"ok":true,"status":"success","privdrop":%s,"update_require_sig":%s,"effective":%s,"sig_keys":%s,"sig_key_ids":"%s","https_enabled":%s,"https_port":%s,"https_running":%s,"https_cert":%s,"flashmode":%s}\n' \
-          "$_sec_pd" "$_sec_req" "$_sec_eff" "$_sec_kcnt" "$_sec_kids" "$_sec_https" "$_sec_hport" "$_sec_hr" "$_sec_hc" "$_sec_fm"
+        printf '{"ok":true,"status":"success","privdrop":%s,"update_require_sig":%s,"effective":%s,"sig_keys":%s,"sig_key_ids":"%s","https_enabled":%s,"https_port":%s,"https_running":%s,"https_cert":%s,"flashmode":%s,"host_check":%s,"allowed_hosts":"%s"}\n' \
+          "$_sec_pd" "$_sec_req" "$_sec_eff" "$_sec_kcnt" "$_sec_kids" "$_sec_https" "$_sec_hport" "$_sec_hr" "$_sec_hc" "$_sec_fm" "$_sec_hchk" "$_sec_ahosts"
       else
         # the names of the JSON answer (a settings key spelled out here would be a second reader of that switch)
-        echo "privdrop=$_sec_pd update_require_sig=$_sec_req sig_keys=$_sec_kcnt https_enabled=$_sec_https https_port=$_sec_hport"
+        echo "privdrop=$_sec_pd update_require_sig=$_sec_req sig_keys=$_sec_kcnt https_enabled=$_sec_https https_port=$_sec_hport host_check=$_sec_hchk"
       fi
     ;;
 
@@ -649,6 +653,24 @@
           fi
           exit 0 ;;
       esac
+      _sec_hc_set=0; _sec_hchk=""
+      if [ -n "${F_host_check+x}" ] && [ -n "$F_host_check" ]; then
+        case "$F_host_check" in
+          0|1) _sec_hc_set=1; _sec_hchk="$F_host_check" ;;
+          *)
+            if wants_json_response; then
+              json_body_err "INVALID_VALUE" "host_check must be 0 or 1"
+            else
+              echo "ERROR: host_check must be 0 or 1"
+            fi
+            exit 0 ;;
+        esac
+      fi
+      _sec_ah_set=0; _sec_ahosts=""
+      if [ -n "${F_allowed_hosts+x}" ]; then
+        _sec_ah_set=1
+        _sec_ahosts=$(printf '%s' "$F_allowed_hosts" | tr -cd 'A-Za-z0-9._,:-' | cut -c1-256)
+      fi
       [ -f "$_sec_cfg" ] || install_config "$_sec_cfg" 2>/dev/null || true
       if [ ! -f "$_sec_cfg" ]; then
         if ! : > "$_sec_cfg" 2>/dev/null; then
@@ -660,6 +682,15 @@
         if wants_json_response; then json_body_err "WRITE_ERROR" "Cannot write boot.conf"; else echo "ERROR: Cannot write boot.conf"; fi
         exit 0
       fi
+      if [ "$_sec_hc_set" = 1 ]; then
+        rewrite_config "$_sec_cfg" HTTPSD_HOST_CHECK "$_sec_hchk" || true
+      fi
+      if [ "$_sec_ah_set" = 1 ]; then
+        rewrite_config "$_sec_cfg" HTTPSD_ALLOWED_HOSTS "\"$_sec_ahosts\"" || true
+      fi
+      if [ "$_sec_hc_set" = 1 ] || [ "$_sec_ah_set" = 1 ]; then
+        command -v schedule_service_restart >/dev/null 2>&1 && schedule_service_restart /mnt/controlscripts/https-server 2
+      fi
       _sec_kcnt=0
       for _sec_kd in "$_sec_vkeys" "$_sec_ckeys"; do
         [ -d "$_sec_kd" ] || continue
@@ -669,8 +700,8 @@
       done
       _sec_eff=0; [ "$_sec_req" = 1 ] && [ "$_sec_kcnt" -gt 0 ] && _sec_eff=1
       if wants_json_response; then
-        printf '{"ok":true,"status":"success","update_require_sig":%s,"sig_keys":%s,"effective":%s}\n' \
-          "$_sec_req" "$_sec_kcnt" "$_sec_eff"
+        printf '{"ok":true,"status":"success","update_require_sig":%s,"sig_keys":%s,"effective":%s,"host_check":%s,"allowed_hosts":"%s"}\n' \
+          "$_sec_req" "$_sec_kcnt" "$_sec_eff" "${_sec_hchk:-1}" "$_sec_ahosts"
       else
         echo "UPDATE_REQUIRE_SIG=$_sec_req (keys=$_sec_kcnt, effective=$_sec_eff)"
       fi

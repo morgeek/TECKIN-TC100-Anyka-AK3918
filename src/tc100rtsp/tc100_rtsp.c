@@ -4197,16 +4197,16 @@ static void smart_setup(struct strm *s)
 	    ((struct fe_enc *)s->enc)->gop_long, ((struct fe_enc *)s->enc)->idr_extra);
 }
 
-/* ---- T1-QP-SKIP: opt-in per-CTB static skip / +QP map (RTSP_QP_SKIP=0 default = off) ---- */
+/* ---- T1-QP-SKIP: per-CTB static skip / +QP map (RTSP_QP_SKIP=1 default = night only; 0 = off, 2 = day+night) ---- */
 #define QPSKIP_MAX_CTB 2040
 #define QPSKIP_HOLD_FR 15
-static int qp_skip_mode, qp_skip_thr = 12;
+static int qp_skip_mode = 1, qp_skip_thr = 12;
 static uint8_t qp_skip_val = FE_QPMAP_SKIP;
 
 static void qp_skip_cfg_init(void)
 {
 	const char *m = getenv("RTSP_QP_SKIP"), *d = getenv("RTSP_QP_SKIP_DELTA"), *t = getenv("RTSP_QP_SKIP_THR");
-	int mv = m && *m ? atoi_(m) : 0, dv = d && *d ? atoi_(d) : 0, tv = t && *t ? atoi_(t) : 12;
+	int mv = m && *m ? atoi_(m) : 1, dv = d && *d ? atoi_(d) : 0, tv = t && *t ? atoi_(t) : 12;
 
 	qp_skip_mode = mv < 0 ? 0 : mv > 2 ? 2 : mv;
 	qp_skip_val = (dv >= 1 && dv <= 15) ? (uint8_t)dv : FE_QPMAP_SKIP;
