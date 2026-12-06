@@ -14,24 +14,24 @@
             </div>
     </div>
     <div class="settings-layout">
-    <aside class="settings-nav" id="settings_nav" aria-label="Settings sections">
-        <input class="input settings-search" type="search" id="settings_search" placeholder="Search settings…" aria-label="Search settings" autocomplete="off">
+    <aside class="settings-nav" id="settings_nav" role="tablist" aria-label="Settings sections">
+        <input class="input settings-search" type="search" id="settings_search" placeholder="Search settings…" title="Search settings (/)" aria-label="Search settings" autocomplete="off">
         <p class="settings-empty" id="settings_search_empty" hidden>No setting matches.</p>
         <p class="settings-nav-group">Camera</p>
-        <a href="javascript: void(0)" data-tab="tab-image" class="is-active" aria-current="page"><span>Picture</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-overlay"><span>Privacy &amp; overlay</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-daynight"><span>Day/night</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-video"><span>Streams, audio &amp; sounds</span><b class="settings-hits"></b></a>
+        <a href="#tab-image" role="tab" aria-selected="true" data-tab="tab-image" class="is-active" aria-current="page"><span>Picture</span><b class="settings-hits"></b></a>
+        <a href="#tab-overlay" role="tab" aria-selected="false" data-tab="tab-overlay"><span>Privacy &amp; overlay</span><b class="settings-hits"></b></a>
+        <a href="#tab-daynight" role="tab" aria-selected="false" data-tab="tab-daynight"><span>Day/night</span><b class="settings-hits"></b></a>
+        <a href="#tab-video" role="tab" aria-selected="false" data-tab="tab-video"><span>Streams, audio &amp; sounds</span><b class="settings-hits"></b></a>
         <p class="settings-nav-group">Automation</p>
-        <a href="javascript: void(0)" data-tab="tab-detect"><span>Detection</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-record"><span>Recording</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-notify"><span>Alerts</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-integrations"><span>Integrations</span><b class="settings-hits"></b></a>
+        <a href="#tab-detect" role="tab" aria-selected="false" data-tab="tab-detect"><span>Detection</span><b class="settings-hits"></b></a>
+        <a href="#tab-record" role="tab" aria-selected="false" data-tab="tab-record"><span>Recording</span><b class="settings-hits"></b></a>
+        <a href="#tab-notify" role="tab" aria-selected="false" data-tab="tab-notify"><span>Alerts</span><b class="settings-hits"></b></a>
+        <a href="#tab-integrations" role="tab" aria-selected="false" data-tab="tab-integrations"><span>Integrations</span><b class="settings-hits"></b></a>
         <p class="settings-nav-group">System</p>
-        <a href="javascript: void(0)" data-tab="tab-system"><span>System</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-network"><span>Network</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-memory"><span>Memory</span><b class="settings-hits"></b></a>
-        <a href="javascript: void(0)" data-tab="tab-backup"><span>Update &amp; backup</span><b class="settings-hits"></b></a>
+        <a href="#tab-system" role="tab" aria-selected="false" data-tab="tab-system"><span>System</span><b class="settings-hits"></b></a>
+        <a href="#tab-network" role="tab" aria-selected="false" data-tab="tab-network"><span>Network</span><b class="settings-hits"></b></a>
+        <a href="#tab-memory" role="tab" aria-selected="false" data-tab="tab-memory"><span>Memory</span><b class="settings-hits"></b></a>
+        <a href="#tab-backup" role="tab" aria-selected="false" data-tab="tab-backup"><span>Update &amp; backup</span><b class="settings-hits"></b></a>
     </aside>
     <div class="settings-main">
     <!-- Live picture for the Image sections (Picture, Day/night): every change is seen at once -->
@@ -1027,8 +1027,10 @@
             navLinks.forEach(function (t) {
                 var on = t.dataset.tab === targetId;
                 t.classList.toggle('is-active', on);
+                t.setAttribute('aria-selected', on ? 'true' : 'false');
                 if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
             });
+            try { if (window.location.hash !== '#' + targetId) history.replaceState(null, '', '#' + targetId); } catch (e) {}
             var title = document.getElementById('settings_title');
             if (title && linkFor[targetId]) title.textContent = linkFor[targetId].querySelector('span').textContent;
             else if (title && document.getElementById(targetId).dataset.title) title.textContent = (window.tc100T || String)(document.getElementById(targetId).dataset.title);
@@ -1199,10 +1201,44 @@
             if (f) { try { f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); } catch (e) {} }
             else window.scrollTo(0, 0);
         });
-        navLinks.forEach(function(tab) {
-            tab.addEventListener('click', function() { showTab(tab.dataset.tab); });
+        var navArr = Array.prototype.slice.call(navLinks);
+        navLinks.forEach(function(tab, idx) {
+            tab.addEventListener('click', function(ev) { ev.preventDefault(); showTab(tab.dataset.tab); });
+            tab.addEventListener('keydown', function(ev) {
+                if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight') {
+                    ev.preventDefault();
+                    var nxt = navArr[(idx + 1) % navArr.length];
+                    nxt.focus(); showTab(nxt.dataset.tab);
+                } else if (ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') {
+                    ev.preventDefault();
+                    var prv = navArr[(idx - 1 + navArr.length) % navArr.length];
+                    prv.focus(); showTab(prv.dataset.tab);
+                }
+            });
         });
-        showTab(currentTab);
+        // Keyboard shortcut '/' focuses settings search; unsaved-changes guard tracks dirty forms
+        var settingsDirty = false;
+        var tabRoot = document.getElementById('tab-contents');
+        if (tabRoot) {
+            tabRoot.addEventListener('change', function(ev) {
+                if (ev.target && /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName) && ev.target.type !== 'search') settingsDirty = true;
+            });
+            tabRoot.addEventListener('submit', function() { settingsDirty = false; });
+        }
+        if (window.__tcSettingsKey) document.removeEventListener('keydown', window.__tcSettingsKey);
+        window.__tcSettingsKey = function(ev) {
+            if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+            var el = document.activeElement;
+            if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+            var s = document.getElementById('settings_search');
+            if (s && s.isConnected) { ev.preventDefault(); s.focus(); s.select(); }
+        };
+        document.addEventListener('keydown', window.__tcSettingsKey);
+        window.addEventListener('beforeunload', function(ev) {
+            if (settingsDirty && document.getElementById('settings_container')) { ev.preventDefault(); ev.returnValue = ''; }
+        });
+        var hashTab = (window.location.hash || '').replace(/^#/, '');
+        showTab(hashTab && document.getElementById(TAB_ALIAS[hashTab] || hashTab) ? hashTab : currentTab);
 
         function applySearch(q) {
             q = (q || '').trim().toLowerCase();
