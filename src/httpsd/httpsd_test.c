@@ -319,6 +319,26 @@ static void test_body_deadline_and_buffers(void)
 	assert(memcmp(out + rw - 4, "\r\n\r\n", 4) == 0);
 }
 
+static void test_host_rebinding_guard(void)
+{
+	struct httpsd_req r;
+	const char *ok = "GET / HTTP/1.1\r\nHost: 192.168.77.11:443\r\n\r\n";
+	const char *dup = "GET / HTTP/1.1\r\nHost: 192.168.77.11\r\nHost: evil.example\r\n\r\n";
+
+	assert(httpsd_parse_req(ok, strlen(ok), &r) > 0 && r.has_host && strcmp(r.host, "192.168.77.11:443") == 0);
+	assert(httpsd_parse_req(dup, strlen(dup), &r) == -1);
+
+	assert(httpsd_host_allowed("", "IPCAMERA1", NULL) == 1);
+	assert(httpsd_host_allowed("192.168.77.11", "IPCAMERA1", NULL) == 1);
+	assert(httpsd_host_allowed("192.168.77.11:443", "IPCAMERA1", NULL) == 1);
+	assert(httpsd_host_allowed("localhost:443", "IPCAMERA1", NULL) == 1);
+	assert(httpsd_host_allowed("ipcamera1", "IPCAMERA1", NULL) == 1);
+	assert(httpsd_host_allowed("IPCAMERA1.local:443", "IPCAMERA1", NULL) == 1);
+	assert(httpsd_host_allowed("cam.home.arpa", "IPCAMERA1", "cam.home.arpa,other.lan") == 1);
+	assert(httpsd_host_allowed("evil.example", "IPCAMERA1", "cam.home.arpa") == 0);
+	assert(httpsd_host_allowed("192.168.77.11:badport", "IPCAMERA1", NULL) == 0);
+}
+
 int main(void)
 {
 	test_req_parsing_and_smuggling();
@@ -330,6 +350,7 @@ int main(void)
 	test_full_table_reclaim();
 	test_forwarded_spellings_stripped();
 	test_body_deadline_and_buffers();
+	test_host_rebinding_guard();
 	printf("httpsd_test: all checks passed\n");
 	return 0;
 }

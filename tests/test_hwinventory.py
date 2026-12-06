@@ -219,15 +219,15 @@ class Inventory(unittest.TestCase):
         self.assertEqual(hwcheck('firmware=stock\nkernel=3.4.35\nsensor_module=sensor_f22+f23+f28+f35+f37_mipi\nwifi_usb=0bda:8179\nwifi_driver=8188fu\nflash_size=8388608\n')[0], 1)
 
     def test_hooks_check_before_writing(self):
-        hook = (ROOT / 'v3/install/stock-hook.sh').read_text()
+        hook = (ROOT / 'v3/install/stock-hook.sh').read_text(encoding="utf-8")
         self.assertLess(hook.index('hwcheck.sh'), hook.index('envtool" set'))
         self.assertLess(hook.index('hwcheck.sh'), hook.index('of="$K/backup/flash-stock.bin"'))
         self.assertLess(hook.index('INVENTORY-ONLY'), hook.index('envtool" set'))
         self.assertIn('HWCHECK_TRIAL=1', hook)
         self.assertIn('FORCE-TRIAL', hook)
-        self.assertIn('FORCE-TRIAL', (ROOT / 'v3/install/auto-install.sh').read_text())
-        self.assertIn('tc100-trial-report.txt', (ROOT / 'v3/autorun-linux66.sh').read_text())
-        inst = (ROOT / 'v3/install/install66.sh').read_text()
+        self.assertIn('FORCE-TRIAL', (ROOT / 'v3/install/auto-install.sh').read_text(encoding="utf-8"))
+        self.assertIn('tc100-trial-report.txt', (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8"))
+        inst = (ROOT / 'v3/install/install66.sh').read_text(encoding="utf-8")
         self.assertIn('HWCHECK_FLASH_ID=1', inst.split('check() {')[1].split('\n}')[0])
         # since 3.0.1-rc35 (item 62.3), neither stock-hook.sh nor install66.sh copies vendor .so libraries,
         # and v3/install/collect-vendor.sh + lib/libnetacl.so are removed from the repository
@@ -244,19 +244,19 @@ class Inventory(unittest.TestCase):
         self.assertIn('! sh $V/linux66-sd/cfg-persist saved', skip)
         self.assertLess(skip.index('cfg-persist saved'), skip.index('restore-stock.sh --check'))
         for f in (INV, HW):
-            src = f.read_text()
+            src = f.read_text(encoding="utf-8")
             for w in ('flashcp', 'flash_erase ', 'flash_eraseall', 'fw_setenv', 'mtd_debug', 'envtool', 'of=/dev', 'of=$DEV', 'of=$B'):
                 self.assertNotIn(w, src, (f.name, w))
 
     def test_board_profiles(self):
         for f in (ROOT / 'v3/board').glob('*.conf'):
-            keys = dict(l.split('=', 1) for l in f.read_text().splitlines() if re.match(r'^[A-Z_]+=', l))
+            keys = dict(l.split('=', 1) for l in f.read_text(encoding="utf-8").splitlines() if re.match(r'^[A-Z_]+=', l))
             for k in ('SENSOR_ID', 'STOCK_SENSOR_MODULE', 'WIFI_USB', 'FLASH_SIZE', 'ISP_CONF', 'IRCUT_DAY_GPIO',
                       'IRCUT_NIGHT_GPIO'):
                 self.assertIn(k, keys, (f.name, k))
 
     def test_stock_hook_uboot_vars_under_256(self):
-        hook = (ROOT / 'v3/install/stock-hook.sh').read_text()
+        hook = (ROOT / 'v3/install/stock-hook.sh').read_text(encoding="utf-8")
         initrd_m = re.search(r'^INITRD_SIZE=(\d+)$', hook, re.M)
         self.assertIsNotNone(initrd_m)
         bootargs_m = re.search(r'^BOOTARGS="([^"]+)"$', hook, re.M)

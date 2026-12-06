@@ -308,6 +308,7 @@ jobs:
           cp src/logfwd/tc100-logfwd bin/tc100-logfwd
           # libnetacl-musl: the accept/bind filter for the base system's musl busybox telnetd/ftpd
           make -C src/netacl CROSS=arm-linux-gnueabi- musl >/dev/null
+          mkdir -p lib
           cp src/netacl/libnetacl-musl.so lib/libnetacl-musl.so
           gcc -O2 -Wall -o /tmp/envtool-host v3/install/envtool.c
           # audit 2026-11-06 S5: the web JavaScript and inline scripts/styles of the image are minified (esbuild, pinned)

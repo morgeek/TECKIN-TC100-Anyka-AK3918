@@ -1,5 +1,5 @@
 From 324a25ea5e30e5e0952536bb9800c57cc80a21ad Mon Sep 17 00:00:00 2001
-From: test <test@localhost>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Sat, 14 Nov 2026 11:58:04 +0100
 Subject: [PATCH] usb: host: anyka: do not read the URB after giveback
 

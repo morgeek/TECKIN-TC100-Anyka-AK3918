@@ -2,6 +2,29 @@ Free firmware for the **TECKIN TC100** camera: Linux 6.6, RTSP H.264 / H.265 for
 Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
 [README](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918#is-it-safe) first.
 
+## What is new in 3.4.0 (upcoming on `DEV`)
+3.4.0 builds on 3.3.0 with two validated kernel improvements, a much smaller flash image (~1.46 MiB), stricter web
+security defaults, night HEVC bitrate savings on by default, and web UI polish. **Updating from 3.3.0 / 3.2.x keeps
+all settings.**
+
+- **Faster I2C & teardown (kernel patches `0031`–`0032`):**
+  - Fixes the AK39 I2C SDA delay mask (`0031`), restoring the sensor bus from ~7.3 kHz to **117 kHz (16× faster)**.
+  - Replaces the fixed 500 ms sleep at ISP teardown with a bounded hardware poll (`0032`).
+- **Smaller flash image (`stack.sqfs` ≈ 1.46 MiB, ~60% free on F6):**
+  - Drops `curl`/`libcurl`/`libz`/`libatomic` from flash (`F3`, kept on SD for `FETCH_CURL=1`), slims Mbed TLS 3.6,
+    minifies standalone CSS in the build tree, and trims the CA bundle (`F5`) to major global root CAs.
+- **Night HEVC bitrate saver on by default (`RTSP_QP_SKIP=1`):**
+  - Skips static CTBs at night (validated overnight on both cameras, quiet-night bitrate ~34 kbit/s with 0 drops).
+    Configurable in *Settings → Streams → Main stream → Advanced encoding* (*Night only / Day and night / Off*).
+- **Security defaults & controls:**
+  - Leaf HTTPS certificates (`CA:FALSE`, 820-day validity, automatic upgrade of older certs), DNS rebinding `Host` guard
+    (`HTTPSD_HOST_CHECK` / `HTTPSD_ALLOWED_HOSTS`) in both `tc100-httpsd` and `httpfront`, and `UPDATE_REQUIRE_SIG=1`
+    by default — all controllable in *Settings → Security & update policy*.
+- **Web UI polish:**
+  - Accessible keyboard tab navigation, `#tab-*` URL persistence, `/` search shortcut, unsaved-changes guard, MSE live
+    buffer trimming, Multi-View *Stop all* + JSON export/import, one-click *Copy* on Logs & Diagnostics, and playback
+    keyboard shortcuts (`Space`, `←`, `→`).
+
 ## What is new in 3.3.0
 3.3.0 unifies the `3.2.3` reliability/security fixes and the `DEV` flash, kernel, and userspace upgrades into one
 release. **Updating from 3.2.x keeps all the settings** and works directly from the web UI (`STACK_MAX` stays at

@@ -34,7 +34,7 @@ class WifiRoam(unittest.TestCase):
                    WRO_NOW=str(now), WRO_SCAN_WAIT='0')
         subprocess.run(SH + [str(ROOT / 'scripts/wifi-roam.sh'), 'once'], env=env, capture_output=True, timeout=10)
         c = self.t / 'calls'
-        return c.read_text().splitlines() if c.exists() else []
+        return c.read_text(encoding="utf-8").splitlines() if c.exists() else []
 
     def test_roams_after_two_weak_checks_then_holds(self):
         self.assertEqual(self.once(-80, 100), [])                         # first weak check: wait
@@ -53,7 +53,7 @@ class WifiRoam(unittest.TestCase):
         self.assertFalse(any(' roam ' in c for c in calls))
 
     def test_registered_by_autorun(self):
-        a = (ROOT / 'v3/autorun-linux66.sh').read_text()
+        a = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8")
         self.assertIn('on "$BC_WIFI_ROAM" && sh /mnt/scripts/housekeeper.sh job add wifi-roam bg 60 120 -', a)
 
 

@@ -92,7 +92,7 @@ class GpioCheck(unittest.TestCase):
         self.assertIn('blue: brightness 1 trigger none', o)
         self.assertIn('IR-cut state file: 0', o)
         self.assertNotIn('pin 3 (', o, 'an input outside the TC100 map is not listed')
-        self.assertEqual(self.out.read_text(), o, 'the report file holds what the console showed')
+        self.assertEqual(self.out.read_text(encoding="utf-8"), o, 'the report file holds what the console showed')
         self.assertEqual(self.log.exists(), False, 'read mode drives nothing')
 
     def test_read_uses_devmem_when_configured(self):
@@ -131,8 +131,8 @@ class GpioCheck(unittest.TestCase):
         r = self.run_mode('outputs')
         self.assertEqual(r.returncode, 0, r.stderr)
         for name, b in (('blue', '1'), ('red', '0'), ('ir', '0')):
-            self.assertEqual((self.sys / 'class/leds' / name / 'brightness').read_text().strip(), b, name)
-        calls = self.log.read_text().splitlines()
+            self.assertEqual((self.sys / 'class/leds' / name / 'brightness').read_text(encoding="utf-8").strip(), b, name)
+        calls = self.log.read_text(encoding="utf-8").splitlines()
         # IR-cut night -> day -> back to the state file's night, then the speaker
         self.assertEqual(calls[:3], ['setconf -k e -v 0', 'setconf -k e -v 1', 'setconf -k e -v 0'])
         self.assertEqual(calls[3], f'play {self.clip} 80')

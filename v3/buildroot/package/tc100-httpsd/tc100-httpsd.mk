@@ -10,7 +10,7 @@ TC100_HTTPSD_DEPENDENCIES = mbedtls
 TC100_HTTPSD_LICENSE = GPL-2.0
 
 define TC100_HTTPSD_BUILD_CMDS
-	$(TARGET_CC) $(TARGET_CFLAGS) -Os -Wall -Wextra -ffunction-sections -fdata-sections $(TARGET_LDFLAGS) \
+	$(TARGET_CC) $(TARGET_CFLAGS) -Os -Wall -Wextra -ffunction-sections -fdata-sections -I$(BR2_EXTERNAL_TC100_PATH)/../../src/common $(TARGET_LDFLAGS) \
 		-Wl,--gc-sections -o $(@D)/tc100-httpsd $(@D)/tc100_httpsd.c -lmbedtls -lmbedx509 -lmbedcrypto
 endef
 

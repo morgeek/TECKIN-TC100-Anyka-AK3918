@@ -41,7 +41,7 @@ def build(base, over):
         for name in names:
             p = base / 'mnt' / src / name
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(RW.sub(lambda m: str(base) + '/' + m.group(1) + '/', (ROOT / src / name).read_text()))
+            p.write_text(RW.sub(lambda m: str(base) + '/' + m.group(1) + '/', (ROOT / src / name).read_text(encoding="utf-8")))
     # state.cgi fills its 1 s answer cache with `sh "$0"`: the same shell as the outer one
     (base / 'bin/sh').write_text('#!/bin/sh\nexec %s "$@"\n' % ' '.join(ts.SHELL))
     (base / 'bin/sh').chmod(0o755)
@@ -290,14 +290,14 @@ IT_SCEN = {
     'enabled_no_newline': {'mnt/config/boot.conf': 'LOW_CPU_PROFILE=0\nISP_TUNE=true'},
     'disabled': {'mnt/config/boot.conf': 'ISP_TUNE=0\nISP_TUNE=1\n'},
     'no_boot_conf': {'mnt/config/boot.conf': None},
-    'boot_conf_dist': {'mnt/config/boot.conf': (ROOT / 'config/boot.conf.dist').read_text()},
+    'boot_conf_dist': {'mnt/config/boot.conf': (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8")},
     'status_empty': {'var/run/isp_tune.status': ''},
     'status_odd': {'var/run/isp_tune.status': 'BRIGHTNESS=abc\nCONTRAST=auto\nSATURATION=--1\nMASKS=\nMASK1=1,2,3,4\n'
                                               'MASK_COLOR=gray\nMASK_RC=-5\nEXPOSURE_ORIG=1125'},
     'status_first_wins': {'var/run/isp_tune.status': 'EXPOSURE_NOW=1\nEXPOSURE_NOW=2\nEXPOSURE_NOW\nPOWER_HZ_BASE=0\n'},
 }
 if (ROOT / 'config/isp_tune.conf.dist').exists():
-    IT_SCEN['isp_tune_conf_dist'] = {'mnt/config/isp_tune.conf': (ROOT / 'config/isp_tune.conf.dist').read_text()}
+    IT_SCEN['isp_tune_conf_dist'] = {'mnt/config/isp_tune.conf': (ROOT / 'config/isp_tune.conf.dist').read_text(encoding="utf-8")}
 # printed as they are by _isp_num: not JSON, on both sides
 IT_NOT_JSON = ('odd_numbers', 'zeros', 'status_odd')
 IT_FALL = {
@@ -443,11 +443,11 @@ class Poll(unittest.TestCase):
             with self.subTest(name), tempfile.TemporaryDirectory() as b:
                 fb = build_fall(b, over)
                 log = fb / 'tmp/log/audit.log'
-                before = log.read_text() if log.is_file() else None
+                before = log.read_text(encoding="utf-8") if log.is_file() else None
                 self.start(fb)
                 resp, req = self.ask(HW)
                 self.assertEqual(resp, b'HTTPD:' + req, name)
-                self.assertEqual(log.read_text() if log.is_file() else None, before, name)   # the CGI writes its line itself
+                self.assertEqual(log.read_text(encoding="utf-8") if log.is_file() else None, before, name)   # the CGI writes its line itself
 
     def test_hw_state_a_get_needs_no_csrf_header(self):
         """action.cgi answers this read to a plain GET (ACTION_GET_READS, csrf_guard lets GET through): so does the native
@@ -532,7 +532,7 @@ class Poll(unittest.TestCase):
                 'tmp/health_snapshot.cache': '1700000090\n' + sample,
             })
             (fb / 'mnt/www/cgi-bin/health.cgi').write_text(
-                RW.sub(lambda m: str(fb) + '/' + m.group(1) + '/', (ROOT / 'www/cgi-bin/health.cgi').read_text()))
+                RW.sub(lambda m: str(fb) + '/' + m.group(1) + '/', (ROOT / 'www/cgi-bin/health.cgi').read_text(encoding="utf-8")))
             self.start(fb)
             # Fresh cache -> byte-for-byte identical to health.cgi
             expected = cgi(fb, '/cgi-bin/health.cgi').encode()
@@ -548,15 +548,15 @@ class Poll(unittest.TestCase):
             self.assertEqual(resp, b'HTTPD:' + req)
 
     def test_wiring(self):
-        src = (ROOT / 'src/httpfront/httpfront.c').read_text()
+        src = (ROOT / 'src/httpfront/httpfront.c').read_text(encoding="utf-8")
         self.assertIn('#include "poll.h"', src)
         self.assertIn('pl_route(b)', src)
         self.assertIn('poll_response(route, st_root, ip, &len)', src)
         # the CGIs stay the fallback, and the pages poll exactly what the router knows
-        self.assertIn('  daynight)', (ROOT / 'www/cgi-bin/state.cgi').read_text())
-        self.assertIn('    hw_state)', (ROOT / 'scripts/action.d/hardware.sh').read_text())
-        self.assertIn('"cgi-bin/state.cgi?cmd=daynight&format=json&_="', (ROOT / 'src/webui/index/80-camera-controls.js').read_text())
-        self.assertIn("'cgi-bin/action.cgi?cmd=hw_state&format=json&_='", (ROOT / 'www/hardware.html').read_text())
+        self.assertIn('  daynight)', (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8"))
+        self.assertIn('    hw_state)', (ROOT / 'scripts/action.d/hardware.sh').read_text(encoding="utf-8"))
+        self.assertIn('"cgi-bin/state.cgi?cmd=daynight&format=json&_="', (ROOT / 'src/webui/index/80-camera-controls.js').read_text(encoding="utf-8"))
+        self.assertIn("'cgi-bin/action.cgi?cmd=hw_state&format=json&_='", (ROOT / 'www/hardware.html').read_text(encoding="utf-8"))
 
     # ---- isp_tune
     def test_isp_tune_parity_with_the_cgi(self):
@@ -619,7 +619,7 @@ class Poll(unittest.TestCase):
                     self.assertEqual(resp, b'HTTPD:' + req, q)
             resp, req = self.ask('/cgi-bin/action.cgi?cmd=isp_tune&format=json')
             self.assertEqual(resp, b'HTTPD:' + req)
-        self.assertNotIn('fc_json', (ROOT / 'src/httpfront/poll.h').read_text())
+        self.assertNotIn('fc_json', (ROOT / 'src/httpfront/poll.h').read_text(encoding="utf-8"))
 
 if __name__ == '__main__':
     unittest.main()

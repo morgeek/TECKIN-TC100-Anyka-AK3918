@@ -58,8 +58,8 @@ class UpdateWritePath(unittest.TestCase):
         env = dict(os.environ, STUBLOG=str(self.d / 'log'), SAY=str(self.d / 'say'), WANT=md5, FAIL=fail, FAILN=failn,
                    FLASHW=str(self.d / 'flashw'), SIMFAIL=str(self.simfail), FWLOG=str(self.d / 'fw.log'), RETRY_SLEEP='0')
         r = subprocess.run(SHELL + ['-c', code], capture_output=True, text=True, env=env)
-        log = (self.d / 'log').read_text() if (self.d / 'log').exists() else ''
-        say = (self.d / 'say').read_text() if (self.d / 'say').exists() else ''
+        log = (self.d / 'log').read_text(encoding="utf-8") if (self.d / 'log').exists() else ''
+        say = (self.d / 'say').read_text(encoding="utf-8") if (self.d / 'say').exists() else ''
         return r.stdout.strip(), log.splitlines(), say
 
     def test_first_attempt_passes_the_sum_of_the_package(self):
@@ -150,7 +150,7 @@ class WizardCsrf(unittest.TestCase):
             head, r = self.post(tok)
             self.assertEqual(r, {'ok': False, 'error': 'csrf_invalid'}, tok)
             self.assertIn('403', head)
-        self.assertEqual((self.d / 'config/boot.conf').read_text(), 'REC_LOCAL=0\n')
+        self.assertEqual((self.d / 'config/boot.conf').read_text(encoding="utf-8"), 'REC_LOCAL=0\n')
         self.assertTrue((self.d / 'first').exists())
         self.assertFalse((self.d / 'config/.wizard3_done').exists())
 
@@ -162,7 +162,7 @@ class WizardCsrf(unittest.TestCase):
     def test_post_with_token_works_once(self):
         head, r = self.post('abcdef0123456789abcdef0123456789')
         self.assertTrue(r['ok'], r)
-        self.assertIn('REC_LOCAL=0', (self.d / 'config/boot.conf').read_text())
+        self.assertIn('REC_LOCAL=0', (self.d / 'config/boot.conf').read_text(encoding="utf-8"))
         self.assertTrue((self.d / 'config/.wizard3_done').exists())
         self.assertFalse((self.d / 'first').exists())
         self.assertEqual(self.post('abcdef0123456789abcdef0123456789')[1]['error'], 'wizard_already_completed')

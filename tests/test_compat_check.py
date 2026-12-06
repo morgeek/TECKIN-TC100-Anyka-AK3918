@@ -78,7 +78,7 @@ class CompatCheck(unittest.TestCase):
         self.assertIn('id 0xf23, MIPI 2 lane(s), reset pulsed', out)
         self.assertIn('not the file of the tested cameras', out)   # the profile was read (ISP_MD5)
         self.assertIn('124 pictures per 5 s window', out)
-        self.assertEqual((self.sd / 'tc100-3/compat-report.txt').read_text(), out)
+        self.assertEqual((self.sd / 'tc100-3/compat-report.txt').read_text(encoding="utf-8"), out)
         self.assertEqual(sorted(p.name for p in (self.sd / 'tc100-3').iterdir()),
                          ['compat-manual.txt', 'compat-report.txt'], 'the write test file was left behind')
 
@@ -86,7 +86,7 @@ class CompatCheck(unittest.TestCase):
         # the board profile carries the md5 of the tested tuning file; a stand-in profile gives it for this content
         boards = self.t / 'boards'
         boards.mkdir()
-        prof = (ROOT / 'v3/board/tc100-f23-rtl8188fu.conf').read_text()
+        prof = (ROOT / 'v3/board/tc100-f23-rtl8188fu.conf').read_text(encoding="utf-8")
         import hashlib
         data = b'tuning of the tested cameras'
         prof = re.sub(r'^ISP_MD5=.*$', 'ISP_MD5=' + hashlib.md5(data).hexdigest(), prof, flags=re.M)
@@ -151,7 +151,7 @@ class Wiring(unittest.TestCase):
         return (ROOT / p).read_text(encoding='utf-8')
 
     def test_script_writes_nothing_but_the_card_report(self):
-        code = '\n'.join(l for l in SCRIPT.read_text().splitlines() if not l.lstrip().startswith('#'))
+        code = '\n'.join(l for l in SCRIPT.read_text(encoding="utf-8").splitlines() if not l.lstrip().startswith('#'))
         for bad in ('flashw', 'flash_erase', 'envtool', '/dev/mtd', 'setconf', 'devmem', '/dev/mem'):
             self.assertNotIn(bad, code)
 

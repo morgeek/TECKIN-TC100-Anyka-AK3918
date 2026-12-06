@@ -57,8 +57,8 @@ class CheckNeeded(unittest.TestCase):
         self.assertNotIn('busybox', r.stderr)                  # skipped on request
 
     def test_wired_into_the_builds(self):
-        self.assertIn('check-needed.sh', (ROOT / 'v3/build-rootfs66.sh').read_text())
-        self.assertIn('check-needed.sh', (ROOT / 'v3/build-stack.sh').read_text())
+        self.assertIn('check-needed.sh', (ROOT / 'v3/build-rootfs66.sh').read_text(encoding="utf-8"))
+        self.assertIn('check-needed.sh', (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8"))
 
 
 if __name__ == '__main__':

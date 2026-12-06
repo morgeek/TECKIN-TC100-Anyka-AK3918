@@ -104,7 +104,7 @@ logger() {{ :; }}
         runs = ' '.join(['( _mount_card; echo "rc=$?" >> ' + str(t / 'rcs') + ' ) &'] * parallel) + ' wait'
         r = subprocess.run(SH + ['-c', code + '\n' + runs], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
-        return (log.read_text() if log.exists() else ''), (t / 'mounts').read_text(), (t / 'rcs').read_text()
+        return (log.read_text(encoding="utf-8") if log.exists() else ''), (t / 'mounts').read_text(encoding="utf-8"), (t / 'rcs').read_text(encoding="utf-8")
 
     def test_boot_card_never_mounted_read_write(self):
         with tempfile.TemporaryDirectory() as t:

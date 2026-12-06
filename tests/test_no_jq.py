@@ -15,7 +15,7 @@ JSONFLAT = str(ROOT / 'scripts/jsonflat.awk')
 
 
 def function(path, name):
-    m = re.search(r'^' + re.escape(name) + r'\(\)\s*\{.*?^}', (ROOT / path).read_text(), re.M | re.S)
+    m = re.search(r'^' + re.escape(name) + r'\(\)\s*\{.*?^}', (ROOT / path).read_text(encoding="utf-8"), re.M | re.S)
     if not m:
         raise AssertionError((path, name))
     return m.group(0)
@@ -54,13 +54,13 @@ printf 'rc=%s\\nok=%s\\nchat=%s\\ncmd=%s\\nupd=%s\\nuser=%s\\nfirst=%s\\n' "$rc"
             os.remove('/tmp/tc100-pwned')
         self.assertEqual(self.parse(doc)['cmd'], evil)
         self.assertFalse(os.path.exists('/tmp/tc100-pwned'))
-        src = (ROOT / 'scripts/telegram-bot-daemon.sh').read_text()
+        src = (ROOT / 'scripts/telegram-bot-daemon.sh').read_text(encoding="utf-8")
         self.assertNotIn('eval', re.sub(r'(?m)^\s*#.*$', '', src))
 
 
 class UpdateCheckWithoutJq(unittest.TestCase):
     def test_tag_name(self):
-        src = (ROOT / 'scripts/update-check.sh').read_text()
+        src = (ROOT / 'scripts/update-check.sh').read_text(encoding="utf-8")
         line = next(l for l in src.splitlines() if l.startswith('LATEST_TAG='))
         doc = json.dumps({'url': 'x', 'assets': [{'name': 'a', 'tag_name': 'nested-not-this'}], 'tag_name': 'v3.0.1',
                           'body': 'notes "quoted" \\ and\ttab'})
@@ -71,12 +71,12 @@ class UpdateCheckWithoutJq(unittest.TestCase):
 
 class NoJqShipped(unittest.TestCase):
     def test_build_and_base_have_no_jq(self):
-        stack = (ROOT / 'v3/build-stack.sh').read_text()
+        stack = (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8")
         self.assertNotIn('usr/bin/jq', stack)
         self.assertRegex(stack, r'(?m)^for b in curl; do')
-        self.assertNotIn('BR2_PACKAGE_JQ', (ROOT / 'v3/buildroot/configs/tc100_defconfig').read_text())
+        self.assertNotIn('BR2_PACKAGE_JQ', (ROOT / 'v3/buildroot/configs/tc100_defconfig').read_text(encoding="utf-8"))
         for rel in ('scripts/telegram-bot-daemon.sh', 'scripts/update-check.sh', 'scripts/common_functions.sh'):
-            code = re.sub(r'(?m)^\s*#.*$', '', (ROOT / rel).read_text())
+            code = re.sub(r'(?m)^\s*#.*$', '', (ROOT / rel).read_text(encoding="utf-8"))
             self.assertNotRegex(code, r'/mnt/bin/jq|\bjq\b', rel)
 
 

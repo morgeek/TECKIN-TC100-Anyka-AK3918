@@ -32,7 +32,7 @@ class WifiStallWatch(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_names_match_the_patches(self):
-        src = SCRIPT.read_text()
+        src = SCRIPT.read_text(encoding="utf-8")
         self.assertIn('RTL_NAMES="' + ' '.join(RTL + RTL23) + '"', src)
         self.assertIn('HCD_NAMES="' + ' '.join(HCD) + '"', src)
         p20, p21 = patch('0020'), patch('0021')

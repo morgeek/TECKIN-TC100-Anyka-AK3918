@@ -31,7 +31,7 @@ def script(path, *args, env=None, timeout=60):
 
 def lines(p):
     p = Path(p)
-    return p.read_text().split() if p.exists() else []
+    return p.read_text(encoding="utf-8").split() if p.exists() else []
 
 
 def wait_for(cond, timeout=15):
@@ -60,12 +60,12 @@ class Base(unittest.TestCase):
     def tearDown(self):
         if (self.d / 'hk.pid').exists():
             try:
-                os.kill(int((self.d / 'hk.pid').read_text().split()[0]), signal.SIGKILL)
+                os.kill(int((self.d / 'hk.pid').read_text(encoding="utf-8").split()[0]), signal.SIGKILL)
             except (OSError, ValueError):
                 pass
         for p in (self.d / 'hk' / 'run').glob('*') if (self.d / 'hk' / 'run').exists() else []:
             try:
-                os.kill(int(p.read_text().split()[0]), signal.SIGKILL)
+                os.kill(int(p.read_text(encoding="utf-8").split()[0]), signal.SIGKILL)
             except (OSError, ValueError, IndexError):
                 pass
         self.tmp.cleanup()
@@ -153,7 +153,7 @@ class DaemonLifecycle(Base):
         return script(HK, *args, env=dict(self.env, HK_WAITMODE='fifo', HK_MAXWAIT='2', **(env or {})))
 
     def pid(self):
-        return int((self.d / 'hk.pid').read_text().split()[0])
+        return int((self.d / 'hk.pid').read_text(encoding="utf-8").split()[0])
 
     def alive(self, pid):
         try:
@@ -161,7 +161,7 @@ class DaemonLifecycle(Base):
         except OSError:
             return False
         try:
-            return 'Z' not in Path('/proc/%d/stat' % pid).read_text().rsplit(')', 1)[1].split()[0]
+            return 'Z' not in Path('/proc/%d/stat' % pid).read_text(encoding="utf-8").rsplit(')', 1)[1].split()[0]
         except OSError:
             return True
 
@@ -180,7 +180,7 @@ class DaemonLifecycle(Base):
         pid = self.pid()
         self.assertEqual(self.hk('job', 'add', 'a', 'bg', '1', '0', str(pa), 'sh', str(ja)).returncode, 0)
         self.assertEqual(self.hk('job', 'add', 'b', 'bg', '1', '0', '-', 'sh', str(jb)).returncode, 0)
-        self.assertEqual(int(pa.read_text()), pid, 'the pid file of a job holds the housekeeper pid')
+        self.assertEqual(int(pa.read_text(encoding="utf-8")), pid, 'the pid file of a job holds the housekeeper pid')
         self.assertTrue(wait_for(lambda: len(lines(a)) >= 2 and len(lines(b)) >= 2, 12), (lines(a), lines(b)))
         # stop job a: no more runs, pid file gone; b goes on
         self.assertEqual(self.hk('job', 'del', 'a').returncode, 0)
@@ -199,7 +199,7 @@ class DaemonLifecycle(Base):
         # start it again
         self.assertEqual(self.hk('job', 'add', 'a', 'bg', '1', '0', str(pa), 'sh', str(ja)).returncode, 0)
         self.assertTrue(wait_for(lambda: len(lines(a)) > n, 8))
-        self.assertEqual(int(pa.read_text()), pid)
+        self.assertEqual(int(pa.read_text(encoding="utf-8")), pid)
         # stop the loop: the pid file of the job then names a dead process (the Services page says "stopped")
         self.assertEqual(self.hk('stop').returncode, 0)
         self.assertFalse(self.alive(pid))
@@ -211,11 +211,11 @@ class DaemonLifecycle(Base):
         self.hk('start')
         self.hk('job', 'add', 'long', 'bg', '60', '0', '-', 'sh', str(long_job))
         self.assertTrue(wait_for(marker.exists, 8))
-        lp = int(marker.read_text())
+        lp = int(marker.read_text(encoding="utf-8"))
         self.assertTrue(self.alive(lp))
         # the loop records the run's pid just after the fork: a del before that leaves the run to finish (harmless)
         run = self.d / 'hk' / 'run' / 'long'
-        self.assertTrue(wait_for(lambda: run.exists() and run.read_text().strip() == str(lp), 5))
+        self.assertTrue(wait_for(lambda: run.exists() and run.read_text(encoding="utf-8").strip() == str(lp), 5))
         self.hk('job', 'del', 'long')
         self.assertTrue(wait_for(lambda: not self.alive(lp), 5), 'the run in progress must be stopped')
 
@@ -228,7 +228,7 @@ class DaemonLifecycle(Base):
         self.hk('stop')
         self.hk('start')
         new = self.pid()
-        self.assertTrue(wait_for(lambda: pa.exists() and pa.read_text().strip() == str(new), 5), (old, new))
+        self.assertTrue(wait_for(lambda: pa.exists() and pa.read_text(encoding="utf-8").strip() == str(new), 5), (old, new))
 
     def test_read_t_probe_picks_a_wait_mode(self):
         r = script(HK, 'start', env=dict(self.env, HK_MAXWAIT='2'))
@@ -254,7 +254,7 @@ class WatchdogJobs(Base):
         r = self.ticks([0, 60, 120, 180], setup)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertFalse((self.d / 'launch.log').exists())
-        self.assertEqual((self.d / 'wd' / 'rtsp-h26x').read_text().split(), ['0', '3', '-', '0'])
+        self.assertEqual((self.d / 'wd' / 'rtsp-h26x').read_text(encoding="utf-8").split(), ['0', '3', '-', '0'])
 
     def test_dead_service_launches_a_tick_with_the_environment_of_the_job(self):
         (self.d / 'run' / 'v4l2rtspserver.pid').write_text('999999\n')
@@ -273,7 +273,7 @@ class WatchdogJobs(Base):
         (self.d / 'run' / 'onvif.pid').write_text('%d\n' % os.getpid())
         self.ticks([0, 60], setup, after='wait')
         self.assertTrue(wait_for(lambda: len(lines(self.d / 'launch.log')) >= 8, 5))
-        got = (self.d / 'launch.log').read_text()
+        got = (self.d / 'launch.log').read_text(encoding="utf-8")
         self.assertIn('--tick /mnt/controlscripts/telegram-bot 0 status', got)
         self.assertIn('--tick /mnt/controlscripts/onvif 0 health', got)
 
@@ -283,7 +283,7 @@ class WatchdogJobs(Base):
         env = dict(self.env, CHECK_TIMEOUT_SECONDS='2', WATCHDOG_LOG_BACKUPS='4', WATCHDOG_NO_REBOOT_MAX_DELAY_SECONDS='x; rm -rf /')
         r = script(HK, 'watch-add', 'rtsp-h26x', str(pf), env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
-        spec = (self.d / 'hk' / 'jobs' / 'watch-rtsp-h26x').read_text().split(None, 5)
+        spec = (self.d / 'hk' / 'jobs' / 'watch-rtsp-h26x').read_text(encoding="utf-8").split(None, 5)
         self.assertEqual(spec[1:5], ['wd', '5', '5', str(pf)])             # at least 5 s
         self.assertEqual(spec[5].strip(), '/mnt/controlscripts/rtsp-h26x 0 status WATCHDOG_LOG_BACKUPS=4')
         self.assertTrue(pf.exists())
@@ -296,7 +296,7 @@ class WatchdogJobs(Base):
         d = self.d
         (d / 'event-logger.sh').write_text('log_event() { echo "$*" >> %s; }\n' % (d / 'events'))
         (d / 'reboot-tracker.sh').write_text('echo "$@" >> %s\n' % (d / 'tracker'))
-        s = (ROOT / 'scripts/service-watchdog.sh').read_text()
+        s = (ROOT / 'scripts/service-watchdog.sh').read_text(encoding="utf-8")
         s = s.replace('/mnt/scripts/event-logger.sh', str(d / 'event-logger.sh'))
         s = s.replace('/mnt/scripts/reboot-tracker.sh', str(d / 'reboot-tracker.sh'))
         s = s.replace('/sbin/reboot -f', 'echo reboot >> %s' % (d / 'tracker'))
@@ -315,14 +315,14 @@ class WatchdogJobs(Base):
         r = script(wd, '--tick', str(svc), '0', 'status', env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(lines(self.d / 'svc.calls'), ['start'])
-        e, s, delay, last = (self.d / 'wd' / 'svc').read_text().split()
+        e, s, delay, last = (self.d / 'wd' / 'svc').read_text(encoding="utf-8").split()
         self.assertEqual((e, s, delay), ('0', '0', '35'))                  # backoff 20 s -> 35 s
         self.assertGreater(int(last), 0)
         # the next check comes at once: the restart is deferred, as in the loop
         time.sleep(1.2)
         script(wd, '--tick', str(svc), '0', 'status', env=env)
         self.assertEqual(lines(self.d / 'svc.calls'), ['start'])
-        self.assertIn('restart deferred', (self.d / 'wd.log').read_text())
+        self.assertIn('restart deferred', (self.d / 'wd.log').read_text(encoding="utf-8"))
 
     def test_tick_error_count_and_reboot_limit(self):
         wd = self.service_watchdog()
@@ -332,9 +332,9 @@ class WatchdogJobs(Base):
         env = dict(self.env, LOGPATH=str(self.d / 'wd.log'), CHECK_TIMEOUT_SECONDS='5')
         r = script(wd, '--tick', str(svc), '1', 'status', env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((self.d / 'wd' / 'svc').read_text().split()[0], '6')
-        self.assertIn('perform reboot', (self.d / 'wd.log').read_text())   # more than MAX_ERRORS_TO_REBOOT (5)
-        self.assertIn('reboot', (self.d / 'tracker').read_text())
+        self.assertEqual((self.d / 'wd' / 'svc').read_text(encoding="utf-8").split()[0], '6')
+        self.assertIn('perform reboot', (self.d / 'wd.log').read_text(encoding="utf-8"))   # more than MAX_ERRORS_TO_REBOOT (5)
+        self.assertIn('reboot', (self.d / 'tracker').read_text(encoding="utf-8"))
 
     def test_tick_success_resets_after_thirty(self):
         wd = self.service_watchdog()
@@ -343,10 +343,10 @@ class WatchdogJobs(Base):
         (self.d / 'wd' / 'svc').write_text('3 30 77 0\n')
         env = dict(self.env, LOGPATH=str(self.d / 'wd.log'), CHECK_TIMEOUT_SECONDS='5')
         script(wd, '--tick', str(svc), '1', 'status', env=env)
-        self.assertEqual((self.d / 'wd' / 'svc').read_text().split(), ['0', '0', '-', '0'])
+        self.assertEqual((self.d / 'wd' / 'svc').read_text(encoding="utf-8").split(), ['0', '0', '-', '0'])
 
     def test_loop_mode_is_still_there(self):
-        s = (ROOT / 'scripts/service-watchdog.sh').read_text()
+        s = (ROOT / 'scripts/service-watchdog.sh').read_text(encoding="utf-8")
         self.assertIn('monitor_service "$1" "${2:-1}" "${3:-status}"', s)
         self.assertIn('sleep $CHECK_TIMEOUT_SECONDS', s)
 
@@ -371,7 +371,7 @@ class WebGuardJobs(Base):
         p = self.d / 'rescue.pid'
         if p.exists():
             try:
-                os.kill(int(p.read_text().strip()), signal.SIGKILL)
+                os.kill(int(p.read_text(encoding="utf-8").strip()), signal.SIGKILL)
             except (OSError, ValueError):
                 pass
         super().tearDown()
@@ -402,9 +402,9 @@ class WebGuardJobs(Base):
 
     def test_web_down_restarts_once_then_opens_rescue_telnet_then_closes_it(self):
         self.run_ticks(3)
-        self.assertEqual((self.d / 'restarts').read_text(), 'restart\n')
+        self.assertEqual((self.d / 'restarts').read_text(encoding="utf-8"), 'restart\n')
         self.assertTrue(wait_for((self.d / 'rescue.pid').exists, 5))
-        pid = (self.d / 'rescue.pid').read_text().strip()
+        pid = (self.d / 'rescue.pid').read_text(encoding="utf-8").strip()
         os.kill(int(pid), 0)
         # web back for two checks: the rescue telnet is closed
         (self.d / 'ports').write_text('80\n')
@@ -437,18 +437,18 @@ class OneShotModes(Base):
         self.assertEqual(script(hs, 'interval', env=dict(env, HEALTH_SNAPSHOT_INTERVAL_SECONDS='999')).stdout.strip(), '300')
         r = script(hs, 'once', env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((d / 'hs.pid').read_text(), '4242\n')
-        self.assertTrue((d / 'cache').read_text().split('\n', 1)[1].startswith('{"ok":true'))
-        self.assertEqual((d / 'elapsed').read_text().strip(), '30')
+        self.assertEqual((d / 'hs.pid').read_text(encoding="utf-8"), '4242\n')
+        self.assertTrue((d / 'cache').read_text(encoding="utf-8").split('\n', 1)[1].startswith('{"ok":true'))
+        self.assertEqual((d / 'elapsed').read_text(encoding="utf-8").strip(), '30')
         self.assertFalse((d / 'pending').exists())
         script(hs, 'once', env=env)                                # 60 s: one sample is due
-        self.assertEqual((d / 'elapsed').read_text().strip(), '0')
-        self.assertEqual(len((d / 'pending').read_text().splitlines()), 1)
+        self.assertEqual((d / 'elapsed').read_text(encoding="utf-8").strip(), '0')
+        self.assertEqual(len((d / 'pending').read_text(encoding="utf-8").splitlines()), 1)
         r = script(hs, 'flush', env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(len((d / 'stab.csv').read_text().splitlines()), 2)   # header + the sample
-        self.assertEqual((d / 'pending').read_text(), '')
-        self.assertEqual((d / 'hs.pid').read_text(), '4242\n')
+        self.assertEqual(len((d / 'stab.csv').read_text(encoding="utf-8").splitlines()), 2)   # header + the sample
+        self.assertEqual((d / 'pending').read_text(encoding="utf-8"), '')
+        self.assertEqual((d / 'hs.pid').read_text(encoding="utf-8"), '4242\n')
 
     def test_log_persist_hk_tells_the_housekeeper_its_next_period(self):
         d = self.d
@@ -458,14 +458,14 @@ class OneShotModes(Base):
         (d / 'mounts').write_text('')
         r = script(ROOT / 'scripts/log-persist.sh', 'hk', env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((d / 'hk' / 'period' / 'log-persist').read_text().strip(), '180')
+        self.assertEqual((d / 'hk' / 'period' / 'log-persist').read_text(encoding="utf-8").strip(), '180')
         (d / 'boot.conf').write_text('LOG_PERSIST_MIN=99999\n')
         script(ROOT / 'scripts/log-persist.sh', 'hk', env=env)
-        self.assertEqual((d / 'hk' / 'period' / 'log-persist').read_text().strip(), '600')
+        self.assertEqual((d / 'hk' / 'period' / 'log-persist').read_text(encoding="utf-8").strip(), '600')
         self.assertFalse((d / 'lp.pid').exists())                  # the loop's pid file is not written
 
     def test_log_persist_loop_is_still_there(self):
-        s = (ROOT / 'scripts/log-persist.sh').read_text()
+        s = (ROOT / 'scripts/log-persist.sh').read_text(encoding="utf-8")
         self.assertIn('run) lp_run ;;', s)
         self.assertIn('sleep $((_m * 60))', s)
 
@@ -478,13 +478,13 @@ class Supervisor(Base):
         d = self.d
         (d / 'event-logger.sh').write_text('log_event() { echo "$*" >> %s; }\n' % (d / 'events'))
         (d / 'reboot-tracker.sh').write_text('echo "$@" >> %s\n' % (d / 'tracker'))
-        s = (ROOT / 'scripts/service-watchdog.sh').read_text()
+        s = (ROOT / 'scripts/service-watchdog.sh').read_text(encoding="utf-8")
         s = s.replace('/mnt/scripts/event-logger.sh', str(d / 'event-logger.sh'))
         s = s.replace('/mnt/scripts/reboot-tracker.sh', str(d / 'reboot-tracker.sh'))
         s = s.replace('/sbin/reboot -f', 'echo reboot >> %s' % (d / 'tracker'))
         (d / 'scripts' / 'service-watchdog.sh').write_text(s)
         # a copy without the x bit: the restarter must run it through sh
-        (d / 'scripts' / 'housekeeper.sh').write_text(Path(HK).read_text())
+        (d / 'scripts' / 'housekeeper.sh').write_text(Path(HK).read_text(encoding="utf-8"))
         self.hkc = str(d / 'scripts' / 'housekeeper.sh')
         self.wpid = d / 'hkw.pid'
         self.env.update(HK_WAITMODE='fifo', HK_MAXWAIT='2', HK_WATCHPID=str(self.wpid), HK_SUP_PERIOD='5',
@@ -493,7 +493,7 @@ class Supervisor(Base):
     def tearDown(self):
         if self.wpid.exists():
             try:
-                os.kill(int(self.wpid.read_text().split()[0]), signal.SIGKILL)
+                os.kill(int(self.wpid.read_text(encoding="utf-8").split()[0]), signal.SIGKILL)
             except (OSError, ValueError):
                 pass
         super().tearDown()
@@ -503,7 +503,7 @@ class Supervisor(Base):
 
     def hkpid(self):
         try:
-            return int((self.d / 'hk.pid').read_text().split()[0])
+            return int((self.d / 'hk.pid').read_text(encoding="utf-8").split()[0])
         except (OSError, ValueError, IndexError):
             return 0
 
@@ -513,30 +513,30 @@ class Supervisor(Base):
         ja = self.prog('ja.sh', 'echo a >> %s\n' % a)
         self.assertEqual(self.hk('start').returncode, 0)
         self.assertEqual(self.hk('supervise').returncode, 0)
-        sup = int(self.wpid.read_text())
+        sup = int(self.wpid.read_text(encoding="utf-8"))
         self.assertTrue(wait_for(lambda: self.hkpid() > 0, 3))
         old = self.hkpid()
         self.assertEqual(self.hk('job', 'add', 'a', 'bg', '2', '1', str(pa), 'sh', str(ja)).returncode, 0)
         self.assertTrue(wait_for(lambda: len(lines(a)) >= 1, 8))
         self.assertEqual(self.hk('supervise').returncode, 0)          # a second call starts no second restarter
-        self.assertEqual(int(self.wpid.read_text()), sup)
+        self.assertEqual(int(self.wpid.read_text(encoding="utf-8")), sup)
         os.kill(old, signal.SIGKILL)
         n = len(lines(a))
         # the check is every 5 s (the floor of service-watchdog.sh)
         self.assertTrue(wait_for(lambda: self.hkpid() not in (0, old) and self.hk('active').returncode == 0, 25),
                         'the restarter did not bring the loop back')
         new = self.hkpid()
-        self.assertTrue(wait_for(lambda: pa.exists() and pa.read_text().strip() == str(new), 5),
+        self.assertTrue(wait_for(lambda: pa.exists() and pa.read_text(encoding="utf-8").strip() == str(new), 5),
                         'pid files of the jobs are rewritten')
         self.assertIn('a kind=bg period=2', self.hk('status').stdout)
         self.assertTrue(wait_for(lambda: len(lines(a)) > n, 8), 'the registered job runs again')
-        self.assertIn('housekeeper.sh - unhealthy', (self.d / 'wd.log').read_text())
+        self.assertIn('housekeeper.sh - unhealthy', (self.d / 'wd.log').read_text(encoding="utf-8"))
         self.assertFalse((self.d / 'tracker').exists(), 'no reboot from this path')
         # stop = the restarter goes first, the loop stays down
         self.assertEqual(self.hk('stop').returncode, 0)
         self.assertFalse(self.wpid.exists())
         self.assertTrue(wait_for(lambda: not Path('/proc/%d' % sup).exists()
-                                 or 'Z' in Path('/proc/%d/stat' % sup).read_text().rsplit(')', 1)[1].split()[0], 5))
+                                 or 'Z' in Path('/proc/%d/stat' % sup).read_text(encoding="utf-8").rsplit(')', 1)[1].split()[0], 5))
         self.assertNotEqual(self.hk('active').returncode, 0)
 
     def test_failures_back_off_instead_of_looping(self):
@@ -548,7 +548,7 @@ class Supervisor(Base):
         got = len(lines(self.d / 'starts'))
         self.assertGreaterEqual(got, 1)
         self.assertLessEqual(got, 3, 'checks every 5 s, restarts spaced by 20 s, 35 s ...')
-        self.assertIn('restart deferred', (self.d / 'wd.log').read_text())
+        self.assertIn('restart deferred', (self.d / 'wd.log').read_text(encoding="utf-8"))
         self.assertFalse((self.d / 'tracker').exists())
         script(HK, 'unsupervise', env=self.env)
 
@@ -565,7 +565,7 @@ class RemoteShells(unittest.TestCase):
         self.tmp.cleanup()
 
     def read(self, p):
-        return (ROOT / p).read_text()
+        return (ROOT / p).read_text(encoding="utf-8")
 
     def fake(self, name):
         p = self.d / 'bin' / name
@@ -615,7 +615,7 @@ class RemoteShells(unittest.TestCase):
                 (dict(marker=False, autostart=False, flash=True), True)):
             r = self.s50(n, **kw)
             self.assertEqual(r.returncode, 0, (kw, r.stderr))
-            called = 'start-stop-daemon' in (self.d / 'calls').read_text()
+            called = 'start-stop-daemon' in (self.d / 'calls').read_text(encoding="utf-8")
             self.assertEqual(called, expect, (kw, r.stdout))
             if not expect:
                 self.assertIn('off (Services page)', r.stdout)
@@ -623,16 +623,16 @@ class RemoteShells(unittest.TestCase):
     def test_dropbear_missing_still_exits_cleanly(self):
         r = self.s50('v3/S50dropbear-linux66', marker=False, autostart=False, dropbear=False)
         self.assertEqual(r.returncode, 0)
-        self.assertNotIn('start-stop-daemon', (self.d / 'calls').read_text())
+        self.assertNotIn('start-stop-daemon', (self.d / 'calls').read_text(encoding="utf-8"))
 
     def test_boot_telnetd_is_off_unless_there_is_no_dropbear(self):
         r = self.s50('v3/S50telnet-linux66', marker=False, autostart=False, dropbear=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertNotIn('telnetd', (self.d / 'calls').read_text())
+        self.assertNotIn('telnetd', (self.d / 'calls').read_text(encoding="utf-8"))
         self.assertIn('off', r.stdout)
         r = self.s50('v3/S50telnet-linux66', marker=False, autostart=False, dropbear=False)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn('telnetd', (self.d / 'calls').read_text())
+        self.assertIn('telnetd', (self.d / 'calls').read_text(encoding="utf-8"))
         for p in ('v3/S50telnet-linux66', 'v3/S50dropbear-linux66'):
             self.assertEqual(subprocess.run(SH + ['-n', str(ROOT / p)], capture_output=True).returncode, 0, p)
         b = self.read('v3/build-rootfs66.sh')
@@ -659,7 +659,7 @@ class RemoteShells(unittest.TestCase):
         self.assertTrue((cfg / 'autostart' / 'ssh-server').exists())
         self.assertTrue((cfg / '.services_ssh_done').exists())
         self.assertFalse((cfg / 'autostart' / 'telnet-server').exists())
-        self.assertIn('ssh-server start', (cfg / 'autostart' / 'ssh-server').read_text())
+        self.assertIn('ssh-server start', (cfg / 'autostart' / 'ssh-server').read_text(encoding="utf-8"))
 
     def test_after_the_marker_a_missing_entry_stays_off_and_an_explicit_telnet_stays(self):
         cfg = self.migration(['telnet-server'], marker=True)
@@ -686,7 +686,7 @@ class RemoteShells(unittest.TestCase):
 
 class BootWiring(unittest.TestCase):
     def read(self, p):
-        return (ROOT / p).read_text()
+        return (ROOT / p).read_text(encoding="utf-8")
 
     def test_housekeeper_switch_and_separate_daemons_path(self):
         a = self.read('v3/autorun-linux66.sh')

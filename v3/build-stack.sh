@@ -50,6 +50,7 @@ for b in busybox isp_flip rwconf setconf tc100-logfwd tc100-sigcheck telegram; d
 	[ -f "bin/$b" ] || { echo "build-stack: bin/$b missing (rwconf, tc100-sigcheck and isp_flip are built from src/ by the release build: make -C src/rwconf, see build-kernel-linux66.yml)"; exit 1; }
 	cp "bin/$b" "$T/bin/"
 done
+[ -f "lib/libnetacl-musl.so" ] || { echo "build-stack: lib/libnetacl-musl.so missing (built from src/netacl by the release build, see build-kernel-linux66.yml)"; exit 1; }
 cp lib/libnetacl-musl.so "$T/lib/"	# the filter for the musl programs (busybox telnetd/ftpd; netacl_exec preloads it)
 # what CI compiles
 cp "$PACK/tc100_rtsp" "$PACK/httpfront" "$PACK/tc100-mdnsd" "$PACK/tc100-mqttd" "$PACK/tc100-onvifd" "$T/tc100test/"
@@ -125,7 +126,8 @@ while [ -s "$W/todo" ]; do
 		if pruned "$p" || pruned "$rel"; then cp -L "$p" "$T/ext/lib/$n"; fi
 	done
 done
-cp -L etc/ssl/certs/ca-certificates.crt "$T/ext/etc/ssl/certs/"
+# [flash-f5] trim the Mozilla CA bundle to major public root CAs (GitHub, Telegram, ntfy, Let's Encrypt, Google, etc.)
+sh "$REPO/v3/trim-ca-bundle.sh" etc/ssl/certs/ca-certificates.crt "$T/ext/etc/ssl/certs/ca-certificates.crt"
 # ALSA configuration (the initramfs links /usr/share/alsa to /mnt/ext/share/alsa); alsactl init files, ucm and topology
 # are not used (no alsactl, no UCM on this sound chip). Of cards/ only aliases.conf: alsa.conf includes it, and without
 # it every "-c 0" (amixer -c 0, card names) fails with "cannot stat cards/aliases.conf" (rc7 on IPCAM2). The base image
@@ -198,7 +200,9 @@ chmod -R a+rX "$T"; chmod 755 "$T"/bin/* "$T"/ext/bin/* "$T"/tc100test/tc100_rts
 #    - ext/bin/alsa, ext/lib/libasound.so.2, ext/share/alsa (item F4, ~230 KB): tc100-pcm passed FLASH-F4 on hardware
 #      and no binary in stack.sqfs links libasound; the real alsa-utils stay in the SD card tree (/mnt/sd/ext/bin/alsa)
 #      for PCM_ALSA_UTILS=1 fallback.
-#    - ext/bin/curl stays in stack.sqfs for 3.3.0 because action.cgi/state.cgi still call curl for rtsp:// DESCRIBE.
+#    - ext/bin/curl, ext/lib/libcurl.so.4, ext/lib/libz.so.1, ext/lib/libatomic.so.1 (item F3, ~310 KB): tc100-fetch
+#      passed FETCH-01 on hardware, action.cgi/state.cgi DESCRIBE use BusyBox nc, and no other binary in stack.sqfs
+#      links libcurl, libz, or libatomic; curl stays in the SD card tree for FETCH_CURL=1 fallback.
 # 128 KiB blocks: a page read from the flash decompresses half as much as with 256 KiB, and the kernel's squashfs
 # caches (data, fragment, xz dictionary: one block each) take about 384 KB less RAM; about 45 KB more flash
 # (2026-10-30: 2,240,512 B against 2,195,456; lzo 2.96 MB and lz4 3.2-3.9 MB do not fit the 2.83 MB partition)
@@ -214,7 +218,7 @@ sdt=; [ -z "${SOURCE_DATE_EPOCH:-}" ] || sdt="-mkfs-time $SOURCE_DATE_EPOCH -all
 # shellcheck disable=SC2086
 env -u SOURCE_DATE_EPOCH mksquashfs "$T" "$OUT/stack.sqfs" -comp xz $bcj $sdt -b 128K -noappend -all-root -quiet \
 	-p "bin/busybox s 777 0 0 /bin/busybox" \
-	-e ext/bin/mksquashfs ext/lib/liblzma.so.5 ext/bin/hostapd ext/bin/alsa ext/lib/libasound.so.2 ext/share/alsa bin/busybox scripts/build-kernel-docker.sh scripts/flash_budget.py scripts/generate_sounds.py scripts/pcm2alaw.py \
+	-e ext/bin/mksquashfs ext/lib/liblzma.so.5 ext/bin/hostapd ext/bin/alsa ext/lib/libasound.so.2 ext/share/alsa ext/bin/curl ext/lib/libcurl.so.4 ext/lib/libz.so.1 ext/lib/libatomic.so.1 bin/busybox scripts/build-kernel-docker.sh scripts/flash_budget.py scripts/generate_sounds.py scripts/pcm2alaw.py \
 	scripts/sbom.py scripts/cve-report.py scripts/cve-report.sh scripts/sign_update.py scripts/wifi-stall-watch.sh \
 	v3/install/envtool.c v3/install/RELEASE-NOTES.md v3/install/README-SD.txt \
 	v3/install/LISEZ-MOI.txt v3/install/LISEZ-MOI-INVENTAIRE.txt v3/install/stock-hook.sh \

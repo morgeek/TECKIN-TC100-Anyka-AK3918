@@ -216,7 +216,7 @@ class AudioProcessing(unittest.TestCase):
         self.assertIn('all OK', r.stdout)
 
     def test_aec_is_off_by_default_and_ordered_in_the_pump(self):
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         self.assertIn("if (ae && ae[0] == '1') {", src)                       # RTSP_AUDIO_AEC=1 only; unset or 0 allocates nothing
         pump = src[src.index('static void aud_pump(void)'):src.index('static int send_pkt(')]
         self.assertIn('else if (dsp) s = adsp_sample(&aud_dsp, s, spk);', pump)  # the switch off path is the old one
@@ -224,7 +224,7 @@ class AudioProcessing(unittest.TestCase):
         self.assertLess(helper.index('adsp_hpf('), helper.index('aec_process('))      # high-pass, AEC (suppressor inside), level control
         self.assertLess(helper.index('aec_process('), helper.index('adsp_rest('))
         self.assertLess(pump.index('lvl_add(&snd_w, s)'), pump.index('aud_aec_sample(s, spk)'))
-        talk = (SRC / 'talk.c').read_text()
+        talk = (SRC / 'talk.c').read_text(encoding="utf-8")
         self.assertIn('hold ? "-hold" : "-"', talk)                           # without the canceller the player is started as before
 
     def test_speaker_script_hold_mode(self):
@@ -253,7 +253,7 @@ class AudioProcessing(unittest.TestCase):
             ready.unlink(missing_ok=True)
 
     def test_meter_before_the_processing_and_switches_on_unless_zero(self):
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         pump = src[src.index('static void aud_pump(void)'):src.index('static int send_pkt(')]
         self.assertLess(pump.index('lvl_add(&snd_w, s)'), pump.index('s = adsp_sample(&aud_dsp, s, spk)'))
         self.assertLess(pump.index('s = adsp_sample(&aud_dsp, s, spk)'), pump.index('aud_buf[aud_n++] = alaw(s)'))
@@ -264,7 +264,7 @@ class AudioProcessing(unittest.TestCase):
     def test_idle_mic_skips_dsp_and_resets_on_resume(self):
         """When only snd_on keeps the mic open (no RTSP audio client, no Listen FIFO, no audio recording),
         aud_pump skips access(speaker-play.lock) and adsp_sample, and resets adsp/aec filter state on resume."""
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         pump = src[src.index('static void aud_pump(void)'):src.index('static int send_pkt(')]
         self.assertIn('lis = lis_count() > 0;', pump)
         self.assertIn('int rec_w = rec_audio_wanted(), out = aud_tx || rec_w || lis;', pump)
@@ -332,7 +332,7 @@ class Retention(unittest.TestCase):
             # item 36: the times of the event inside the file, for the web page's timeline (motion all along: "on 0"
             # at the first picture of each file, no "off")
             for p in d.glob('*.evt'):
-                self.assertEqual(p.read_text(), 'on 0\n', p.name)
+                self.assertEqual(p.read_text(encoding="utf-8"), 'on 0\n', p.name)
 
 
 class Recorder(unittest.TestCase):
@@ -385,7 +385,7 @@ class Recorder(unittest.TestCase):
                     files = self.run_rec(Path(d), codec, drop)
                     # 840 frames, 30 s files cut at keyframes (every 2 s); a lost frame skips to the next keyframe (72)
                     self.check_files(files, codec, 840 if drop is None else 840 - 22)
-                    st = (Path(d) / 'status').read_text()
+                    st = (Path(d) / 'status').read_text(encoding="utf-8")
                     self.assertIn('codec=%s' % codec, st)
                     self.assertIn('thumbs=3', st)
 
@@ -465,7 +465,7 @@ class Recorder(unittest.TestCase):
                     self.assertEqual(len(files), 3)
                     n = self.check_audio(files, hole)
                     self.assertGreater(n, 60 * 8000)
-                    st = (Path(d) / 'status').read_text()
+                    st = (Path(d) / 'status').read_text(encoding="utf-8")
                     self.assertIn('audio=alaw', st)
 
     # ---- RTSP_REC_AAC=1: the audio track as AAC-LC (aacenc.c), browsers play it -------------------------------------
@@ -501,7 +501,7 @@ class Recorder(unittest.TestCase):
                     env['REC_TEST_AUDIO_HOLE'] = str(kw['hole'])
                 files = self.run_rec(Path(d), codec, kw.get('drop'), **env)
                 self.assertEqual(len(files), 3)
-                self.assertIn('audio=aac', (Path(d) / 'status').read_text())
+                self.assertIn('audio=aac', (Path(d) / 'status').read_text(encoding="utf-8"))
                 for f in files:
                     self.assertEqual(Mp4Audio(Mp4(f)).ntrak, 2)
                     raw = f.read_bytes()
@@ -564,7 +564,7 @@ class Recorder(unittest.TestCase):
             self.assertLess(bps, 16000 * 1.1)
 
     def test_aac_switch_is_on_unless_zero(self):
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         self.assertIn("rc.aac = !(ea && ea[0] == '0');", src)                    # AU-09
         self.assertIn('getenv("RTSP_REC_AAC")', src)
 
@@ -573,7 +573,7 @@ class Recorder(unittest.TestCase):
             files = self.run_rec(Path(d), 'h264')
             m = Mp4(files[0])
             self.assertEqual(Mp4Audio(m).ntrak, 1)
-            self.assertIn('audio=off', (Path(d) / 'status').read_text())
+            self.assertIn('audio=off', (Path(d) / 'status').read_text(encoding="utf-8"))
 
     def test_cut_file_still_parses(self):
         """a file cut by a power loss: the header and every complete fragment stay readable"""
@@ -768,7 +768,7 @@ class Server(unittest.TestCase):
             self.proc.wait(10)
         except subprocess.TimeoutExpired:
             self.proc.kill()
-        log = Path(self.log.name).read_text()
+        log = Path(self.log.name).read_text(encoding="utf-8")
         self.log.close()
         free = wait_speaker_free(2.0)
         if os.environ.get('TC100_TEST_VERBOSE'):
@@ -872,8 +872,8 @@ class FailCounters(unittest.TestCase):
         finally:
             proc.terminate()
             proc.wait(10)
-        stat = [l for l in log.read_text().splitlines() if l.startswith('STAT')]
-        self.assertTrue(stat, log.read_text())
+        stat = [l for l in log.read_text(encoding="utf-8").splitlines() if l.startswith('STAT')]
+        self.assertTrue(stat, log.read_text(encoding="utf-8"))
         return stat[-1]
 
     def test_stat_line_ends_with_the_new_fields_and_old_ones_keep_their_order(self):
@@ -893,10 +893,10 @@ class FailCounters(unittest.TestCase):
             c.write_text('starts=4 pic_fail=17 enc_reopen=2 cap_stall=1 dq_err=0 sub_off=3 exit3=2\n')
             stat = self.run_once(tmp, c)
             self.assertTrue(stat.endswith('starts 5 pic_fail 17 enc_reopen 2 cap_stall 1 dq_err 0 sub_off 3 exit3 2'), stat)
-            self.assertEqual(c.read_text(), 'starts=5 pic_fail=17 enc_reopen=2 cap_stall=1 dq_err=0 sub_off=3 exit3=2\n')
+            self.assertEqual(c.read_text(encoding="utf-8"), 'starts=5 pic_fail=17 enc_reopen=2 cap_stall=1 dq_err=0 sub_off=3 exit3=2\n')
             stat = self.run_once(tmp, c)        # a kill -TERM and a start again: starts +1, the rest kept
             self.assertTrue(stat.endswith('starts 6 pic_fail 17 enc_reopen 2 cap_stall 1 dq_err 0 sub_off 3 exit3 2'), stat)
-            self.assertEqual(c.read_text().split()[0], 'starts=6')
+            self.assertEqual(c.read_text(encoding="utf-8").split()[0], 'starts=6')
             self.assertFalse(Path(str(c) + '.tmp').exists())
 
     def test_garbage_in_the_file_is_ignored(self):
@@ -907,7 +907,7 @@ class FailCounters(unittest.TestCase):
             self.assertTrue(stat.endswith('starts 1 pic_fail 0 enc_reopen 3 cap_stall 0 dq_err 0 sub_off 0 exit3 0'), stat)
 
     def test_every_failure_path_is_counted_where_it_happens(self):
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         i = src.index('s->fails++;')
         self.assertIn('ct_cur[CT_PIC_FAIL]++', src[i:i + 60])
         i = src.index('core reset, encoder closed and opened again')
@@ -940,7 +940,7 @@ class MainSize(unittest.TestCase):
                     if b'tc100_rtsp: rtsp://' in log.read_bytes():
                         break
                     time.sleep(0.05)
-                return log.read_text()
+                return log.read_text(encoding="utf-8")
             finally:
                 proc.terminate()
                 proc.wait(10)
@@ -960,7 +960,7 @@ class MainSize(unittest.TestCase):
         self.assertIn('/  1920x1080 ', out)
 
     def test_samplers_follow_the_picture_size(self):
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         self.assertIn('const int k = W / SW, c = k / 2;', src)                  # CPU sub picture: 1 pixel in 3 or 2
         self.assertIn('sy[(y * (H / MD_GH) + H / MD_GH / 2) * W + x * (W / MD_GW) + W / MD_GW / 2]', src)
         self.assertNotIn('#define W 1920', src)
@@ -1000,7 +1000,7 @@ class InterleavedFrame(Server):
         c.interleaved(1, b'\x80' * 40)                             # a small one still goes the old way
         self.assertIn('m=video', self.describe(c, require=False))
         self.assertIsNone(self.proc.poll(), 'the server died')
-        log = Path(self.log.name).read_text()
+        log = Path(self.log.name).read_text(encoding="utf-8")
         self.assertIn('interleaved frame of 10244 bytes on channel 1 is larger than the 4095-byte buffer: discarded', log)
         self.assertNotRegex(log, r'client 1 \(.*closed')           # (client 0: the start probe of setUp)
 
@@ -1020,7 +1020,7 @@ class IdleClients(Server):
                 s.close()
 
     def test_a_playing_client_is_never_evicted(self):
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         accept = src[src.index('static int cli_victim'):]
         self.assertIn('cl[k].authed || cl[k].playing', accept[:600])                # unauthenticated first, never a playing one
         self.assertIn('!cl[k].playing && nowt - cl[k].last >= 2', accept[:1400])
@@ -1278,7 +1278,7 @@ class CloseReasons(DigestAuth):
         pass
 
     def all_closes(self):
-        return [ln for ln in Path(self.log.name).read_text().splitlines() if re.match(r'rtsp: client \d+ \(.*\) closed after ', ln)]
+        return [ln for ln in Path(self.log.name).read_text(encoding="utf-8").splitlines() if re.match(r'rtsp: client \d+ \(.*\) closed after ', ln)]
 
     def setUp(self):
         super().setUp()
@@ -1290,7 +1290,7 @@ class CloseReasons(DigestAuth):
         return self.all_closes()[self.base:]
 
     def test_startup_line_states_the_announced_timeout_and_the_rule(self):
-        log = Path(self.log.name).read_text()
+        log = Path(self.log.name).read_text(encoding="utf-8")
         self.assertIn('rtsp: SETUP announces Session timeout=60 s;', log)
         self.assertIn('RTCP does not', log)
         self.assertIn('2 s not playing', log)                    # the host-test override of CLI_IDLE_S
@@ -1351,7 +1351,7 @@ class CloseReasons(DigestAuth):
         self.assertGreaterEqual(len(lines), 15)
 
     def test_every_close_goes_through_the_logging_helper(self):
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         self.assertEqual(len(re.findall(r'cli_close\(', src)), 3, 'only its definition and the helper call it')
         self.assertIn('cli_end(&cl[k], exit_code == 3', src)        # server shutdown and encoder failure
         self.assertIn('keepalive timeout (UDP:', src)               # the UDP rule, not reachable without a video stream on the host
@@ -1454,11 +1454,11 @@ class Backchannel(Server):
         pcm = self.out.read_bytes()
         self.assertAlmostEqual(len(pcm), 60 * 160 * 2, delta=1600)
         self.assertAlmostEqual(freq(pcm), 600, delta=12)
-        args = Path(str(self.out) + '.args').read_text()
+        args = Path(str(self.out) + '.args').read_text(encoding="utf-8")
         self.assertIn('-D plughw:0,0', args)
         self.assertIn('-r 8000', args)
         self.assertFalse(os.path.isdir('/tmp/speaker-play.lock'), 'the lock is released with the player')
-        self.assertIn('talk: client', Path(self.log.name).read_text())
+        self.assertIn('talk: client', Path(self.log.name).read_text(encoding="utf-8"))
 
     def test_udp_talk_reaches_the_speaker(self):
         c = self.client()
@@ -1550,7 +1550,7 @@ class Backchannel(Server):
         pcm = self.out.read_bytes()
         self.assertGreater(len(pcm), 30 * 160 * 2, 'plays as soon as the speaker is free, without the 2 s penalty')
         self.assertAlmostEqual(freq(pcm), 400, delta=10)
-        self.assertEqual(Path(self.log.name).read_text().count('talks'), 1)
+        self.assertEqual(Path(self.log.name).read_text(encoding="utf-8").count('talks'), 1)
 
     def test_push_to_talk_is_refused_while_a_client_talks(self):
         c = self.client()
@@ -1602,7 +1602,7 @@ class AudioTrack(Server):
     def test_tcp_audio_is_flushed_once_per_pump_in_order(self):
         """AU-26 (c): over TCP aud_send only queues; aud_flush sends once at the end of aud_pump. Nothing is lost or
         reordered: RTP sequence numbers step by 1 and timestamps by 160 (20 ms)"""
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         body = src[src.index('static void aud_send('):src.index('static void aud_flush(')]
         self.assertNotIn('qflush', body)
         pump = src[src.index('static void aud_pump('):src.index('static int send_pkt(')]
@@ -1636,7 +1636,7 @@ class AudioTrackSwitchedOff(AudioTrack):
 
     def test_log_says_off(self):
         self.client()
-        log = Path(self.log.name).read_text()
+        log = Path(self.log.name).read_text(encoding="utf-8")
         self.assertNotIn('audio: processing:', log)
         self.assertNotIn('motion from the encoder frame sizes: on', log)
 
@@ -1647,7 +1647,7 @@ class AudioTrackDefaults(AudioTrack):
 
     def test_log_says_on(self):
         self.client()
-        log = Path(self.log.name).read_text()
+        log = Path(self.log.name).read_text(encoding="utf-8")
         self.assertIn('audio: processing: high-pass on, gate and level on, muted while the speaker plays on', log)
         self.assertIn('motion from the encoder frame sizes: on', log)
 
@@ -1665,7 +1665,7 @@ class PrivacySilence(Server):
         fr = [p for ch, p in c.frames(3) if ch == 2]
         self.assertGreater(len(fr), 40)
         self.assertTrue(all(set(p[12:]) == {0xD5} for p in fr[25:]))   # after the first second (the flag is read once a second)
-        self.assertIn('privacy mode on', Path(self.log.name).read_text())
+        self.assertIn('privacy mode on', Path(self.log.name).read_text(encoding="utf-8"))
 
 
 class Listen(Server):
@@ -1706,7 +1706,7 @@ class Listen(Server):
         self.assertEqual(len(pcm) % 2, 0)
         self.assertAlmostEqual(freq(pcm[16000:]), 440, delta=6)
         self.assertFalse((self.listen / '1.fifo').exists(), 'its FIFO is removed')
-        pid = int(self.pidf.read_text())
+        pid = int(self.pidf.read_text(encoding="utf-8"))
         for _ in range(200):                                     # 10 s after the last listener the microphone is released
             try:
                 os.kill(pid, 0)
@@ -1943,7 +1943,7 @@ class LiveServer(Server):
 
     def wait_status(self):
         for _ in range(60):
-            if (self.live / 'status').exists() and 'codec=' in (self.live / 'status').read_text():
+            if (self.live / 'status').exists() and 'codec=' in (self.live / 'status').read_text(encoding="utf-8"):
                 return
             time.sleep(0.1)
         self.fail('no live status')
@@ -2240,7 +2240,7 @@ class RtpPath(Server):
             self.start(**env)
             try:
                 time.sleep(0.5)
-                log = Path(self.log.name).read_text()
+                log = Path(self.log.name).read_text(encoding="utf-8")
             finally:
                 self.stop()
             self.assertEqual('sender thread on' in log, want, (env, log))
@@ -2251,7 +2251,7 @@ class RtpPath(Server):
             self.start(**env)
             try:
                 time.sleep(0.3)
-                log = Path(self.log.name).read_text()
+                log = Path(self.log.name).read_text(encoding="utf-8")
             finally:
                 self.stop()
             self.assertIn(want, log)
@@ -2261,13 +2261,13 @@ class Sources(unittest.TestCase):
     def test_no_uclibc_missing_imports(self):
         """the camera's uClibc 0.9.33 has no __isoc23_* (glibc 2.38 C2x redirects), no libm in tc100_rtsp"""
         for name in ('tc100_rtsp.c', 'rec.c', 'util.h', 'talk.c', 'alisten.c', 'mp4box.c', 'livemp4.c', 'aec.c', 'apb.c'):
-            s = re.sub(r'/\*.*?\*/|//[^\n]*', '', (SRC / name).read_text(), flags=re.S)  # code only
+            s = re.sub(r'/\*.*?\*/|//[^\n]*', '', (SRC / name).read_text(encoding="utf-8"), flags=re.S)  # code only
             self.assertIsNone(re.search(r'\b(sscanf|fscanf|strtol|strtoul|atoi|atol|log10|sqrt|lrint)\s*\(', s), name)
 
     def test_udp_backpressure_idr_request_is_rate_limited(self):
         """UDP EAGAIN: the client waits for an IDR, but the encoder is asked for one at most every UDP_IDR_MIN_S per stream;
         sg_pkt stops queuing the rest of a frame for a UDP client in wait_idr (TCP unchanged)"""
-        s = (SRC / 'tc100_rtsp.c').read_text()
+        s = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         m = re.search(r'static int udp_err_ok\(struct cli \*c\)\n\{.*?\n\}\n', s, flags=re.S)
         self.assertIsNotNone(m)
         body = m.group(0)
@@ -2282,7 +2282,7 @@ class Sources(unittest.TestCase):
         self.assertIn('if (!c->tcp && c->wait_idr) return 0;', m.group(0))
 
     def test_nr3d_auto_needs_capture_fps_at_most_15(self):
-        s = (SRC / 'tc100_rtsp.c').read_text()
+        s = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         m = re.search(r'static void nr3d_auto_sync\(void\)\n\{.*?\n\}\n', s, flags=re.S)
         self.assertIsNotNone(m)
         self.assertRegex(m.group(0), r'want = dim && fps <= 15')
@@ -2295,11 +2295,11 @@ class Sources(unittest.TestCase):
         # AWB-02 (rounding, unit steps near zero, lock) + AWB-03 (2026-11-14: wait AWB_HOLD samples (0.5 s each) after a change,
         # decide on the mean of AWB_AVG samples, half step): the .11 kept pumping, the error changed sign at nearly
         # every sample because the ISP shows a change only 2-3 samples later
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         start = src.index('#ifndef AWB_HOLD')
         end = src.index('\n/* The capture memory is uncached', start)
         # post_awb_sample steps its grid with awb_grid_next of util.h (W2, audit 2026-11-24)
-        util = (SRC / 'util.h').read_text()
+        util = (SRC / 'util.h').read_text(encoding="utf-8")
         grid = util[util.index('static inline void awb_grid_next('):]
         grid = grid[:grid.index('\n}\n') + 3]
         fn = grid + src[start:end]
@@ -2396,7 +2396,7 @@ class IspAwbHysteresis(unittest.TestCase):
     """AWB-04 (2026-11-14): the ISP's colour-temperature hysteresis raised to RTSP_ISP_AWB_STABLE (default 60)."""
 
     def test_raised_at_start_and_rechecked(self):
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         self.assertIn('#define ISP_GET_AWB _IOR(\'I\', 86, int)', src)
         self.assertIn('#define ISP_SET_AWB _IOW(\'I\', 85, int)', src)
         self.assertIn('static int awb_stable_want = 60;', src)
@@ -2426,7 +2426,7 @@ class IspAwbHysteresis(unittest.TestCase):
         self.assertEqual(16 + 3 + 6 * 10 + 3 + 10, 92)
 
     def test_fe_hw_init_after_reqbufs(self):
-        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text()
+        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding="utf-8")
         fe_setup_body = src[src.index('static int fe_setup(void)'):src.index('static uint32_t jpeg_run(')]
         self.assertNotIn('fe_hw_init', fe_setup_body)
         req_pos = src.index('if (ioctl(fd, VIDIOC_REQBUFS, &rq) < 0)')
@@ -2435,7 +2435,7 @@ class IspAwbHysteresis(unittest.TestCase):
         self.assertLess(hw_pos, src.index('S[0].enc = p_open('))
 
     def test_awb05_saved_manual_gains(self):
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         self.assertIn('#define AWB_STATE_MAX_AGE (6 * 3600)', src)
         self.assertIn('if (awb_manual && !mwb_r && awb_loaded_mr)', src)
         fn_load = src[src.index('static const char *awb_next_tok'):src.index('static void awb_hw_init(void)')]
@@ -2532,7 +2532,7 @@ int main(int argc, char **argv) {
 
     def test_awb_night_pause_and_day_resume(self):
         # AWB-NIGHT: the loop hands white balance back to the ISP at night and takes the day gains again at dawn
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         seg = src[src.index('struct isp_awb_ctrl'):src.index('static void awb_manual_start(void)')]
         self.assertIn('if (awb_night_on && !awb_paused) awb_night_pause();', src)
         self.assertIn('if (awb_hw == 1 && awb_paused) awb_day_resume();', src)
@@ -2603,7 +2603,7 @@ int main(void)
         self.assertIn('getenv("RTSP_AWB_SHORT_DAY")', src)
 
     def _nightstyle_harness(self):
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         seg = src[src.index('struct isp_awb_ctrl'):src.index('/* The sensor runs at 25 fps')]
         atoi_fn = src[src.index('static int atoi_(const char *s)'):src.index('static void sscanf_4')]
         self.assertIn('static int first = 1;', seg)
@@ -2801,7 +2801,7 @@ int main(void)
 """
 
     def test_hue_kept_across_switches_and_reinit(self):
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         a = src[src.index('static int atoi_(const char *s)'):src.index('/* hue: rotate (U,V)')]
         b = src[src.index('struct isp_effect {'):src.index('/* ---- more of the picture work in the ISP')]
         c = c_function(src, 'static void isp_bases_reset(void)')
@@ -2882,7 +2882,7 @@ int main(void)
 """
 
     def test_byte_identical_to_the_old_loop(self):
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         fn = c_function(src, 'static void fill(unsigned char *y, int w, int h, int x1, int y1, int x2, int y2, int col)\n{')
         self.assertNotIn('r[x + 1] = 128', fn)
         self.assertIn('memset(y + w * h + yy * w + x1, 128, (size_t)(x2 - x1));', fn)
@@ -2898,7 +2898,7 @@ int main(void)
 
     def test_every_caller_wants_neutral_chroma(self):
         # the chroma is 128 whatever col is: privacy black (16), masks (16 / 235 / 128), the clock box (16)
-        src = (SRC / 'tc100_rtsp.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         calls = re.findall(r'\n\t+(fill\([^;]*;)', src)
         self.assertEqual(len(calls), 3, calls)                         # priv_black, the masks, the clock box
         self.assertTrue(all(c.startswith('fill(p, w, h, ') for c in calls), calls)
@@ -2970,9 +2970,9 @@ int main(void)
         self.assertIn('MAIN_BLOCK_MB 7.4', out)
 
     def test_wiring(self):
-        src = (SRC / 'tc100_rtsp.c').read_text()
-        fe = (ROOT / 'src/h265enc/freeenc.h').read_text()
-        ak = (ROOT / 'src/libakuio/libakuio.c').read_text()
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        fe = (ROOT / 'src/h265enc/freeenc.h').read_text(encoding="utf-8")
+        ak = (ROOT / 'src/libakuio/libakuio.c').read_text(encoding="utf-8")
         setup = c_function(src, 'static int fe_setup(void)\n{')
         self.assertIn('fe_env.alloc = (unsigned long (*)(int))dlsym(RTLD_DEFAULT, "akuio_alloc_pmem_nozero");', setup)
         self.assertIn('if (!fe_env.alloc) fe_env.alloc = p_alloc;', setup)      # a vendor libakuio: as before
@@ -2995,7 +2995,7 @@ class PrivacyInTheIsp(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.src = (SRC / 'tc100_rtsp.c').read_text()
+        cls.src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
 
     def harness(self, main):
         s = self.src

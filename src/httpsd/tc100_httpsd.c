@@ -232,7 +232,13 @@ static int cert_init(void)
 	mbedtls_x509_crt_init(&G.crt);
 	if (!mbedtls_pk_parse_keyfile(&G.key, kp, NULL, mbedtls_ctr_drbg_random, &G.drbg) &&
 	    !mbedtls_x509_crt_parse_file(&G.crt, cp)) {
-		return 0;
+		if (G.crt.valid_to.year - G.crt.valid_from.year > 3) {
+			LOG("upgrading legacy long-lived CA:TRUE certificate in %s to leaf cert (AU-49)", G.cdir);
+		} else if (mbedtls_x509_time_is_past(&G.crt.valid_to)) {
+			LOG("renewing expired certificate in %s", G.cdir);
+		} else {
+			return 0;
+		}
 	}
 	mbedtls_pk_free(&G.key);
 	mbedtls_x509_crt_free(&G.crt);
@@ -252,6 +258,23 @@ static int cert_init(void)
 	snprintf(subj, sizeof subj, "CN=%s", G.hostname[0] ? G.hostname : "tc100");
 	slen = httpsd_build_san_der(G.hostname, G.ip_str, san, sizeof san);
 
+	static const unsigned char eku_server_auth[] = {
+		0x30, 0x0a, 0x06, 0x08, 0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01
+	};
+	char nb[16] = "20250101000000", na[16] = "20270401000000";
+	struct timespec ts_now;
+
+	/* AU-49: leaf certificate (CA:FALSE, digitalSignature, EKU serverAuth, <= 820 days for Safari/Firefox). */
+	if (clock_gettime(CLOCK_REALTIME, &ts_now) == 0 && ts_now.tv_sec >= 1735689600) {
+		struct tm tmb, tma;
+		time_t tb = ts_now.tv_sec - 86400;
+		time_t ta = ts_now.tv_sec + 820LL * 86400LL;
+		if (gmtime_r(&tb, &tmb) && gmtime_r(&ta, &tma)) {
+			strftime(nb, sizeof nb, "%Y%m%d%H%M%S", &tmb);
+			strftime(na, sizeof na, "%Y%m%d%H%M%S", &tma);
+		}
+	}
+
 	mbedtls_x509write_crt_init(&w);
 	mbedtls_x509write_crt_set_md_alg(&w, MBEDTLS_MD_SHA256);
 	mbedtls_x509write_crt_set_subject_key(&w, &k);
@@ -260,8 +283,12 @@ static int cert_init(void)
 	r = mbedtls_x509write_crt_set_subject_name(&w, subj) ||
 	    mbedtls_x509write_crt_set_issuer_name(&w, subj) ||
 	    mbedtls_x509write_crt_set_serial_raw(&w, serial, sizeof serial) ||
-	    mbedtls_x509write_crt_set_validity(&w, "20200101000000", "20500101000000") ||
-	    mbedtls_x509write_crt_set_basic_constraints(&w, 1, 0);
+	    mbedtls_x509write_crt_set_validity(&w, nb, na) ||
+	    mbedtls_x509write_crt_set_basic_constraints(&w, 0, -1) ||
+	    mbedtls_x509write_crt_set_key_usage(&w, MBEDTLS_X509_KU_DIGITAL_SIGNATURE) ||
+	    mbedtls_x509write_crt_set_extension(&w, MBEDTLS_OID_EXTENDED_KEY_USAGE,
+						MBEDTLS_OID_SIZE(MBEDTLS_OID_EXTENDED_KEY_USAGE),
+						0, eku_server_auth, sizeof eku_server_auth);
 	if (!r && slen > 0) {
 		r = mbedtls_x509write_crt_set_extension(&w, MBEDTLS_OID_SUBJECT_ALT_NAME,
 							MBEDTLS_OID_SIZE(MBEDTLS_OID_SUBJECT_ALT_NAME),
@@ -327,22 +354,7 @@ static int tls_init(void)
 	return 0;
 }
 
-static int priv_drop(const char *spec)
-{
-	unsigned long v[2] = { 0, 0 };
-	int k, n;
-
-	if (!spec) return 0;
-	for (k = 0; k < 2; k++) {
-		for (n = 0; *spec >= '0' && *spec <= '9' && n < 6; n++) v[k] = v[k] * 10 + (unsigned long)(*spec++ - '0');
-		if (!n || (k == 0 && *spec++ != ':')) return -1;
-	}
-	if (*spec || !v[0] || !v[1] || v[0] > 65534 || v[1] > 65534) return -1;
-	if (setgroups(0, NULL) || setgid((gid_t)v[1]) || setuid((uid_t)v[0])) return -1;
-	if (getuid() != (uid_t)v[0] || geteuid() != (uid_t)v[0] || getgid() != (gid_t)v[1] || getegid() != (gid_t)v[1]) return -1;
-	if (setuid(0) == 0) return -1;
-	return 0;
-}
+#include "priv_drop.h"
 
 static int listen_tcp(unsigned port)
 {
@@ -610,6 +622,15 @@ static void handle_conn(struct conn *c, uint64_t now)
 					/* chunked request body: never forwarded (AU-15) */
 					send_http_err(c, 411, "Length Required");
 					break;
+				}
+				if (pr > 0) {
+					const char *hc = getenv("HTTPSD_HOST_CHECK");
+					if ((!hc || hc[0] != '0') &&
+					    !httpsd_host_allowed(c->req.host, G.hostname, getenv("HTTPSD_ALLOWED_HOSTS"))) {
+						/* AU-17: DNS rebinding guard */
+						send_http_err(c, 421, "Misdirected Request");
+						break;
+					}
 				}
 				if (pr > 0) {
 					c->req_hdr_len = (size_t)pr;

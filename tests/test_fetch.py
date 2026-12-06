@@ -430,7 +430,7 @@ class Http(Same):
     def test_timeout_prints_the_write_out_and_the_handler_is_signal_safe(self):
         a = fetch('-s', '-m', '1', '-w', 'code=%{http_code}' + chr(92) + 'n', SRV.url('/slow'))
         self.assertEqual((a.returncode, a.stdout), (28, b'code=000\n'))
-        src = SRC.read_text()
+        src = SRC.read_text(encoding="utf-8")
         body = src[src.index('static void on_alarm'):src.index('/* the timer:')]
         for bad in ('printf', 'print_w', 'die(', 'malloc', 'exit(28)'):
             if bad == 'exit(28)':
@@ -651,7 +651,8 @@ class Wiring(unittest.TestCase):
         ref = read('v3/buildroot/package/tc100-httpsd/tc100-httpsd.mk')
         norm = lambda s: s.replace('fetch', 'X').replace('FETCH', 'X').replace('httpsd', 'X').replace('HTTPSD', 'X')
         build = lambda s: re.search(r'define \w+_BUILD_CMDS.*?endef', norm(s), re.S).group(0)
-        self.assertEqual(build(mk).replace('tc100_X.c', 'F'), build(ref).replace('tc100_X.c', 'F'))
+        strip_inc = lambda s: s.replace(' -I$(BR2_EXTERNAL_TC100_PATH)/../../src/common', '')
+        self.assertEqual(strip_inc(build(mk)).replace('tc100_X.c', 'F'), strip_inc(build(ref)).replace('tc100_X.c', 'F'))
         self.assertIn('TC100_FETCH_DEPENDENCIES = mbedtls', mk)
         self.assertIn('-lmbedtls -lmbedx509 -lmbedcrypto', mk)
         self.assertIn('package/tc100-fetch/Config.in', read('v3/buildroot/Config.in'))
@@ -688,7 +689,7 @@ class Wiring(unittest.TestCase):
             self.assertIn('/mnt/bin/curl', read(rel), rel)
 
     def test_source_has_no_heap_allocation(self):
-        src = re.sub(r'/\*.*?\*/', '', SRC.read_text(), flags=re.S)
+        src = re.sub(r'/\*.*?\*/', '', SRC.read_text(encoding="utf-8"), flags=re.S)
         for fn in ('malloc(', 'calloc(', 'realloc(', 'strdup(', 'alloca('):
             self.assertNotIn(fn, src)
 

@@ -12,7 +12,7 @@ SH = ['busybox', 'ash'] if shutil.which('busybox') else ['sh']
 
 
 def stop_block():
-    s = (ROOT / 'v3/S39tc100-linux66').read_text()
+    s = (ROOT / 'v3/S39tc100-linux66').read_text(encoding="utf-8")
     m = re.search(r'^if \[ "\$1" = stop \]; then\n.*?^fi\n', s, re.M | re.S)
     assert m, 'no stop branch'
     return m.group(0)
@@ -34,9 +34,9 @@ class ShutdownClean(unittest.TestCase):
                      'fuser() { echo " 123 456"; }\n'
                      'sleep() { :; }\n')
             r = subprocess.run(SH + ['-c', stubs + 'set -- stop\n' + code + 'echo after'], capture_output=True, text=True)
-            calls = log.read_text().splitlines() if log.exists() else []
+            calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
             shut = t / 'sd/tc100-3/shutdown.log'
-            return r, calls, shut.read_text() if shut.exists() else ''
+            return r, calls, shut.read_text(encoding="utf-8") if shut.exists() else ''
 
     def test_recorder_stopped_then_card_read_only(self):
         r, calls, shut = self.run_stop()
@@ -55,20 +55,20 @@ class ShutdownClean(unittest.TestCase):
         self.assertFalse(any(c.startswith('mount') for c in calls))
 
     def test_fsck_in_the_user_space_and_auto_repair_wiring(self):
-        d = (ROOT / 'v3/buildroot/configs/tc100_defconfig').read_text()
+        d = (ROOT / 'v3/buildroot/configs/tc100_defconfig').read_text(encoding="utf-8")
         self.assertIn('BR2_PACKAGE_DOSFSTOOLS_FSCK_FAT=y', d)
-        prune = (ROOT / 'v3/initramfs-prune.txt').read_text().split('\n')
+        prune = (ROOT / 'v3/initramfs-prune.txt').read_text(encoding="utf-8").split('\n')
         self.assertIn('sbin/fsck.fat', prune)                           # not in the fixed-size initrd
-        self.assertIn('for b in sbin/fsck.fat usr/sbin/fsck.fat; do', (ROOT / 'v3/build-stack.sh').read_text())
-        self.assertIn('PATH="/mnt/ext/bin:$PATH"', (ROOT / 'scripts/sd-diag.sh').read_text())
-        self.assertNotIn('dosfsck -a', (ROOT / 'scripts/rec-storage.sh').read_text())
-        a = (ROOT / 'v3/autorun-linux66.sh').read_text()
+        self.assertIn('for b in sbin/fsck.fat usr/sbin/fsck.fat; do', (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8"))
+        self.assertIn('PATH="/mnt/ext/bin:$PATH"', (ROOT / 'scripts/sd-diag.sh').read_text(encoding="utf-8"))
+        self.assertNotIn('dosfsck -a', (ROOT / 'scripts/rec-storage.sh').read_text(encoding="utf-8"))
+        a = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8")
         self.assertIn('on "$BC_SD_AUTO_REPAIR"', a)
         self.assertIn('( sleep 60; exec sh /mnt/scripts/sd-diag.sh repair )', a)
-        self.assertIn('SD_AUTO_REPAIR=1', (ROOT / 'config/boot.conf.dist').read_text())   # on by default since the rc28
+        self.assertIn('SD_AUTO_REPAIR=1', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))   # on by default since the rc28
 
     def test_start_still_needs_start(self):
-        s = (ROOT / 'v3/S39tc100-linux66').read_text()
+        s = (ROOT / 'v3/S39tc100-linux66').read_text(encoding="utf-8")
         self.assertLess(s.index('if [ "$1" = stop ]; then'), s.index('[ "$1" = start ] || exit 0'))
 
 

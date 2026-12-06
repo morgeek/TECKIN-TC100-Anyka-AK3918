@@ -1,5 +1,5 @@
 From fa2bdb8bf93f03d412903c03f1e812a12d6861bc Mon Sep 17 00:00:00 2001
-From: test <test@localhost>
+From: morgeek <morgeek@users.noreply.github.com>
 Date: Mon, 16 Nov 2026 14:23:52 +0100
 Subject: [PATCH] usb: host: anyka: give an unlinked active URB back at once,
  lock endpoint_disable

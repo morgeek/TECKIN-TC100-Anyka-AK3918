@@ -95,9 +95,12 @@ class DropInTheSources(unittest.TestCase):
         self.assertIn("argv[i][1] == 'D'", run)
 
     def test_the_same_function_in_the_three_libc_programs(self):
-        a = func(text('src/onvifd/onvifd.c'))
-        self.assertEqual(a, func(text('src/whep/tc100_whep.c')))
-        self.assertEqual(a, func(text('src/logfwd/tc100-logfwd.c')))
+        # AU-43: shared header src/common/priv_drop.h included by all four libc daemons
+        a = func(text('src/common/priv_drop.h'))
+        self.assertIn('#include "../common/priv_drop.h"', text('src/onvifd/onvifd.c'))
+        self.assertIn('#include "../common/priv_drop.h"', text('src/logfwd/tc100-logfwd.c'))
+        self.assertIn('#include "priv_drop.h"', text('src/whep/tc100_whep.c'))
+        self.assertIn('#include "priv_drop.h"', text('src/httpsd/tc100_httpsd.c'))
         # order and checks: groups first, then gid, then uid (after setuid the others would be refused), root must not return
         self.assertLess(a.index('setgroups(0, NULL)'), a.index('setgid('))
         self.assertLess(a.index('setgid('), a.index('setuid((uid_t)'))
@@ -314,7 +317,7 @@ class AttributesBeforeTheRename(unittest.TestCase):
                                  str(ROOT / 'scripts' / 'common_functions.sh'), str(p)],
                            capture_output=True, text=True, env=dict(os.environ, TC100_CONFIG_DIR=str(self.tmp)))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn('USERPASSWORD=b', p.read_text())
+        self.assertIn('USERPASSWORD=b', p.read_text(encoding="utf-8"))
         self.assertEqual(os.stat(p).st_mode & 0o777, 0o640)
         if os.geteuid() == 0:
             self.assertEqual(os.stat(p).st_gid, GID)
@@ -377,7 +380,7 @@ class AttributesBeforeTheRename(unittest.TestCase):
         r = subprocess.run([str(exe), str(p), 'w', '0', 'fps', '20'], capture_output=True, text=True, preexec_fn=to_user)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('warning: cannot keep the owner', r.stderr)
-        self.assertIn('fps=20', p.read_text())
+        self.assertIn('fps=20', p.read_text(encoding="utf-8"))
         self.assertEqual(os.stat(p).st_mode & 0o777, 0o660)
 
 
@@ -404,7 +407,7 @@ class StartScripts(unittest.TestCase):
     def tearDown(self):
         for n in ('mdns.pid', 'whep.pid'):
             try:
-                os.kill(int((self.tmp / n).read_text()), 9)
+                os.kill(int((self.tmp / n).read_text(encoding="utf-8")), 9)
             except (OSError, ValueError):
                 pass
         for pid in pids_matching(str(self.tmp)):
@@ -437,11 +440,11 @@ class StartScripts(unittest.TestCase):
         env = dict(os.environ, TC100_CONFIG_DIR=str(self.tmp / 'config'))
         r = subprocess.run(SH + [str(ctl), 'start'], env=env, capture_output=True, text=True, timeout=60)
         for _ in range(30):
-            if self.argv.exists() and self.argv.read_text().strip():
+            if self.argv.exists() and self.argv.read_text(encoding="utf-8").strip():
                 break
             time.sleep(0.1)
         self.assertTrue(self.argv.exists(), r.stdout + r.stderr)
-        return self.argv.read_text().split()
+        return self.argv.read_text(encoding="utf-8").split()
 
     def test_mdns_on_and_off(self):
         for boot, want in (('', True), ('PRIVDROP=1\n', True), ('PRIVDROP=0\n', False)):
@@ -501,7 +504,7 @@ class TmpLinkProtection(unittest.TestCase):
             '/mnt/scripts/secret-modes.sh', str(ROOT / 'scripts' / 'secret-modes.sh'))
         r = subprocess.run(SH + ['-c', code], capture_output=True, text=True, timeout=20, env=self.env)
         self.assertEqual(r.returncode, 0, r.stderr)
-        return {p.name: p.read_text().strip() for p in self.fs.iterdir()}
+        return {p.name: p.read_text(encoding="utf-8").strip() for p in self.fs.iterdir()}
 
     def modes(self):
         return [p.stat().st_mode & 0o7777 for p in self.shared]
@@ -607,7 +610,7 @@ def wsse(user, password, digest):
 
 
 def uid_of(pid):
-    for line in Path('/proc/%d/status' % pid).read_text().splitlines():
+    for line in Path('/proc/%d/status' % pid).read_text(encoding="utf-8").splitlines():
         if line.startswith('Uid:'):
             return [int(x) for x in line.split()[1:]]
     raise AssertionError('no Uid line')
@@ -615,7 +618,7 @@ def uid_of(pid):
 
 def gid_groups_of(pid):
     out = {}
-    for line in Path('/proc/%d/status' % pid).read_text().splitlines():
+    for line in Path('/proc/%d/status' % pid).read_text(encoding="utf-8").splitlines():
         if line.startswith('Gid:'):
             out['gid'] = [int(x) for x in line.split()[1:]]
         if line.startswith('Groups:'):
@@ -773,13 +776,13 @@ class RealProcesses(unittest.TestCase):
         # it still serves: the call that needs no credentials answers 200
         self.assertEqual(self.soap_status('device_service', '<tds:GetSystemDateAndTime/>'), 200)
         # the UDP socket (WS-Discovery) bound before the drop is still open
-        self.assertTrue(any(':%04X ' % self.dport in l for l in Path('/proc/net/udp').read_text().splitlines()[1:]))
+        self.assertTrue(any(':%04X ' % self.dport in l for l in Path('/proc/net/udp').read_text(encoding="utf-8").splitlines()[1:]))
 
     def child_pid(self, p, name):
         # sudo forks the daemon: find the process by its command line (env or the shell exec it: the same pid)
         for _ in range(50):
             pids = pids_matching('%s -p %d' % (getattr(self, name), self.port))
-            pids = [x for x in pids if Path('/proc/%d/comm' % x).read_text().strip() == Path(getattr(self, name)).name[:15]]
+            pids = [x for x in pids if Path('/proc/%d/comm' % x).read_text(encoding="utf-8").strip() == Path(getattr(self, name)).name[:15]]
             if pids:
                 return pids[-1]
             time.sleep(0.1)
@@ -978,7 +981,7 @@ class RealProcesses(unittest.TestCase):
         pid = None
         for _ in range(50):
             out = [x for x in pids_matching('%s -r 127.0.0.1:%d' % (self.logfwd, port))
-                   if Path('/proc/%d/comm' % x).read_text().strip() == 'logfwd']
+                   if Path('/proc/%d/comm' % x).read_text(encoding="utf-8").strip() == 'logfwd']
             if out:
                 pid = out[-1]
                 break

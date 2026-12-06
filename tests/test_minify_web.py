@@ -16,20 +16,20 @@ HAVE_ESBUILD = bool(shutil.which('node')) and (WEBUI / 'node_modules/esbuild').i
 
 class Wiring(unittest.TestCase):
     def test_build_minifies_before_the_gz_and_never_the_shell(self):
-        s = (ROOT / 'v3/build-stack.sh').read_text()
+        s = (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8")
         self.assertLess(s.index('node src/webui/minify.mjs "$T/www"'), s.index('GZ_WWW='))
         self.assertIn('[ "$mrc" = 3 ] && [ "${MINIFY_WWW:-auto}" != 1 ]', s)
         self.assertNotRegex(s, r'shfmt|minify[^\n]*\$T/(scripts|controlscripts)')
-        m = (WEBUI / 'minify.mjs').read_text()
+        m = (WEBUI / 'minify.mjs').read_text(encoding="utf-8")
         self.assertNotIn('.cgi', m)                       # CGI shell scripts (wizard.cgi included) untouched
 
     def test_ci_installs_a_pinned_esbuild_and_requires_it(self):
-        wf = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text()
+        wf = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding="utf-8")
         # since item CI-PIN: npm ci from the lock file (esbuild 0.25.12 and the integrity of every package)
         self.assertIn('npm ci --prefix src/webui --no-audit --no-fund', wf)
-        self.assertIn('"version": "0.25.12"', (WEBUI / 'package-lock.json').read_text())
+        self.assertIn('"version": "0.25.12"', (WEBUI / 'package-lock.json').read_text(encoding="utf-8"))
         self.assertIn('MINIFY_WWW=1 READELF=arm-linux-gnueabi-readelf sh v3/build-stack.sh', wf)
-        self.assertEqual(json.loads((WEBUI / 'package.json').read_text())['devDependencies']['esbuild'], '0.25.12')
+        self.assertEqual(json.loads((WEBUI / 'package.json').read_text(encoding="utf-8"))['devDependencies']['esbuild'], '0.25.12')
 
 
 @unittest.skipUnless(HAVE_ESBUILD, 'esbuild not installed (npm install --prefix src/webui)')

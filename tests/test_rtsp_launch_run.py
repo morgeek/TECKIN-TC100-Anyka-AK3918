@@ -44,7 +44,7 @@ FAKE_SERVER = '''#!/bin/sh
 
 def sandbox_script(root):
     """the launcher with its absolute paths moved under root (one pass: root itself is never rewritten)"""
-    src = LAUNCH.read_text()
+    src = LAUNCH.read_text(encoding="utf-8")
     pat = re.compile(r'(?<![\w./-])/(mnt|tmp|lib/firmware|vendor|var/run|sys/class/mtd|dev/console)(?=[/\s"\';)}]|$)')
 
     def sub(m):
@@ -109,7 +109,7 @@ class Launcher:
             time.sleep(0.05)
         else:
             raise AssertionError('the fake server was not started: %s' % r.stderr)
-        lines = self.out.read_text().splitlines()
+        lines = self.out.read_text(encoding="utf-8").splitlines()
         args = lines[0][len('ARGS='):]
         env = dict(line.split('=', 1) for line in lines[1:] if '=' in line)
         return args, env
@@ -172,7 +172,7 @@ class LauncherRun(unittest.TestCase):
     def test_shipped_dist_files_same_result(self):
         """config/boot.conf.dist as installed (there is no daynight.conf or rtsp.env until someone saves one): the
         same nine on"""
-        self.l.conf('boot.conf', (ROOT / 'config/boot.conf.dist').read_text())
+        self.l.conf('boot.conf', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))
         self.l.rtspserver(s0={'codec': '2'})
         _, env = self.l.run()
         self.assertEqual(set(k for k, on in self.effective(env).items() if not on), set())

@@ -68,13 +68,13 @@ def build(base, scenario, files):
     cgi = base / 'mnt/www/cgi-bin'
     cgi.mkdir(parents=True)
     for name in files:
-        text = PATHS.sub(lambda m: str(base) + '/' + m.group(1) + '/', (CGI / name).read_text())
+        text = PATHS.sub(lambda m: str(base) + '/' + m.group(1) + '/', (CGI / name).read_text(encoding="utf-8"))
         text = text.replace('df -k ', str(base) + '/bin/df -k ')   # by path: busybox ash would run its own df applet
         (cgi / name).write_text(text)
     scripts = base / 'mnt/scripts'      # statelib.cgi sources the Wi-Fi signal reader from /mnt/scripts
     scripts.mkdir(parents=True)
     (scripts / 'wifi-signal.sh').write_text(
-        PATHS.sub(lambda m: str(base) + '/' + m.group(1) + '/', (ROOT / 'scripts/wifi-signal.sh').read_text()))
+        PATHS.sub(lambda m: str(base) + '/' + m.group(1) + '/', (ROOT / 'scripts/wifi-signal.sh').read_text(encoding="utf-8")))
     for rel, body in SCENARIOS[scenario].items():
         p = base / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -175,24 +175,24 @@ class StatuslineCgi(unittest.TestCase):
             r = run_cgi(base, 'statusline.cgi')
             tok = json.loads(split(r.stdout)[1])['csrf_token']
             self.assertRegex(tok, r'^[0-9a-f]{32}$')
-            self.assertEqual((base / 'tmp/csrf_token').read_text(), tok)
+            self.assertEqual((base / 'tmp/csrf_token').read_text(encoding="utf-8"), tok)
             self.assertEqual(json.loads(split(run_cgi(base, 'statusline.cgi').stdout)[1])['csrf_token'], tok)
 
     def test_sources_only_the_small_helper_file(self):
-        s = (CGI / 'statusline.cgi').read_text()
+        s = (CGI / 'statusline.cgi').read_text(encoding="utf-8")
         self.assertEqual(re.findall(r'^\. (\S+)', s, re.M), ['/mnt/www/cgi-bin/statelib.cgi'])
-        lib = (CGI / 'statelib.cgi').read_text()
+        lib = (CGI / 'statelib.cgi').read_text(encoding="utf-8")
         self.assertNotRegex(lib, r'(?m)^\. ')
         self.assertLess(len(lib.splitlines()) + len(s.splitlines()), 650)
         # same policy as state.cgi: authentication by the web server, no rate limit, no CSRF check on this GET
-        for text in (s, (CGI / 'state.cgi').read_text()):
+        for text in (s, (CGI / 'state.cgi').read_text(encoding="utf-8")):
             self.assertNotRegex(text, r'(?m)^\s*(rate_limit_check|csrf_guard|mutation_guard)\b')
 
     def test_state_cgi_keeps_the_statusline_command_and_the_helpers(self):
-        st = (CGI / 'state.cgi').read_text()
+        st = (CGI / 'state.cgi').read_text(encoding="utf-8")
         self.assertIn('. /mnt/www/cgi-bin/statelib.cgi', st)
         self.assertRegex(st, r'(?m)^  statusline\)\n(    #.*\n)*    statusline_json\n    ;;\n')
-        lib = (CGI / 'statelib.cgi').read_text()
+        lib = (CGI / 'statelib.cgi').read_text(encoding="utf-8")
         for fn in ('statusline_json', 'json_esc_to', 'json_escape', 'get_wifi_quality', 'get_sd_usage',
                    'compute_default_password_flag', 'get_perf_profile', 'load_or_compute_usage_metrics'):
             self.assertRegex(lib, r'(?m)^' + fn + r'\(\) \{', fn)
@@ -200,12 +200,12 @@ class StatuslineCgi(unittest.TestCase):
 
     def test_conf_get_copy_matches_func_cgi(self):
         def body(path):
-            return re.search(r'(?m)^conf_get\(\) \{.*?^\}', (CGI / path).read_text(), re.S).group(0)
+            return re.search(r'(?m)^conf_get\(\) \{.*?^\}', (CGI / path).read_text(encoding="utf-8"), re.S).group(0)
         self.assertEqual(body('statelib.cgi'), body('func.cgi'))
 
     def test_every_poller_uses_the_small_cgi(self):
         for f in ('src/webui/index/40-polling.js', 'www/scripts/index.bundle.min.js', 'www/scripts/view_records.bundle.min.js'):
-            t = (ROOT / f).read_text()
+            t = (ROOT / f).read_text(encoding="utf-8")
             self.assertNotIn('cmd=statusline', t, f)
             self.assertIn('cgi-bin/statusline.cgi', t, f)
 
@@ -219,7 +219,7 @@ class StatuslineCgi(unittest.TestCase):
 
 def bench(n=50):
     def size(names):
-        t = ''.join((CGI / x).read_text() for x in names)
+        t = ''.join((CGI / x).read_text(encoding="utf-8") for x in names)
         return len(t.splitlines()), len(t.encode())
     for label, files, script, query in (
             ('state.cgi?cmd=statusline', ['func.cgi', 'statelib.cgi', 'state.cgi'], 'state.cgi', 'cmd=statusline&uid=1'),

@@ -135,8 +135,8 @@ class LogCapDaynight(unittest.TestCase):
             r = subprocess.run(SH + [str(ROOT / 'scripts/log-cap.sh'), str(d)], env=dict(os.environ, LC_CONF=str(t / 'boot.conf')),
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(len((d / 'daynight.log').read_text().splitlines()), 3000)
-            self.assertEqual(len((d / 'other.log').read_text().splitlines()), 200)
+            self.assertEqual(len((d / 'daynight.log').read_text(encoding="utf-8").splitlines()), 3000)
+            self.assertEqual(len((d / 'other.log').read_text(encoding="utf-8").splitlines()), 200)
 
 
 class HealthProbe(unittest.TestCase):
@@ -159,7 +159,7 @@ class HealthProbe(unittest.TestCase):
             code = body + '\nHP_DEEP_FILE=%s/deep; HP_CONF_DIR=%s/conf\nprobe_service_fast %s var; echo "$_pf_status"\n' % (t, t, svc)
             r = subprocess.run(SH + ['-c', code], capture_output=True, text=True, timeout=20)
             self.assertEqual(r.returncode, 0, r.stderr)
-            calls = log.read_text().split() if log.exists() else []
+            calls = log.read_text(encoding="utf-8").split() if log.exists() else []
             return r.stdout.split()[-1], calls
 
     def test_healthy_exit_zero_runs_no_status(self):
@@ -177,7 +177,7 @@ class HealthProbe(unittest.TestCase):
 
 class MemwatchOneFlush(unittest.TestCase):
     def test_health_snapshot_flushes_memwatch_only_on_stop_and_flush_command(self):
-        s = (ROOT / 'scripts/health-snapshot.sh').read_text()
+        s = (ROOT / 'scripts/health-snapshot.sh').read_text(encoding="utf-8")
         self.assertNotIn('MEMWATCH_SCRIPT" flush', shfunc('scripts/health-snapshot.sh', 'stability_flush'))
         self.assertIn('MEMWATCH_SCRIPT" flush', shfunc('scripts/health-snapshot.sh', 'memwatch_flush'))
         self.assertIn("trap 'memwatch_flush; stability_flush;", s)

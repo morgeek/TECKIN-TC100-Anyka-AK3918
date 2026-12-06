@@ -169,7 +169,7 @@ class UpdateScript(unittest.TestCase):
                 env = dict(os.environ, STUBLOG=str(lg), RCS=rcs, FLASHW=str(d / 'flashw'), SIMFAIL=str(d / 'none'),
                            FWLOG=str(d / 'fw.log'), RETRY_SLEEP='0')
                 r = subprocess.run(SHELL + ['-c', code], capture_output=True, text=True, env=env)
-                return r.stdout.strip(), lg.read_text().splitlines()
+                return r.stdout.strip(), lg.read_text(encoding="utf-8").splitlines()
             out, log = run('6 6 0')            # read-back failed twice: the later attempts must not back up again
             self.assertEqual(out, 'rc=0')
             self.assertIn('-b /bk', log[0])

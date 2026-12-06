@@ -83,9 +83,9 @@ class AutorunAmpduTx(unittest.TestCase):
                     break
                 time.sleep(0.05)
             time.sleep(0.1)
-            val = (par / 'ampdu_tx').read_text().strip() if kernel is not None else None
-            reassoc = (t / 'reassoc').read_text() if (t / 'reassoc').exists() else ''
-            console = (t / 'console').read_text() if (t / 'console').exists() else ''
+            val = (par / 'ampdu_tx').read_text(encoding="utf-8").strip() if kernel is not None else None
+            reassoc = (t / 'reassoc').read_text(encoding="utf-8") if (t / 'reassoc').exists() else ''
+            console = (t / 'console').read_text(encoding="utf-8") if (t / 'console').exists() else ''
             return val, reassoc, console
 
     def test_new_kernel_default_writes_nothing(self):

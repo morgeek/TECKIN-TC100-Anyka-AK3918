@@ -14,7 +14,7 @@ cd "mbedtls-$MB"
 sed -i 's|^//#define MBEDTLS_SSL_DTLS_SRTP|#define MBEDTLS_SSL_DTLS_SRTP|' include/mbedtls/mbedtls_config.h
 make -j"$(nproc)" lib >/dev/null
 cd /tmp
-gcc -Os -Wall -Wextra -Werror -I "mbedtls-$MB/include" -o tc100-whep /src/src/whep/tc100_whep.c \
+gcc -Os -Wall -Wextra -Werror -I "mbedtls-$MB/include" -I /src/src/common -o tc100-whep /src/src/whep/tc100_whep.c \
 	-L "mbedtls-$MB/library" -lmbedtls -lmbedx509 -lmbedcrypto
 ls -l tc100-whep
 echo "whep-musl: ok"

@@ -364,8 +364,12 @@ fi
 if [ -z "$interfaces_text" ] && [ -r /proc/net/dev ]; then
   interfaces_text="$(cat /proc/net/dev 2>/dev/null)"
 fi
-# append wireless info if available (errors suppressed)
-_wifi_text="$(with_timeout 3 iwconfig 2>/dev/null)"
+# append wireless info if available (prefer nl80211 iw over legacy WEXT iwconfig)
+_wifi_text=""
+if command -v iw >/dev/null 2>&1; then
+  _wifi_text="$(with_timeout 3 iw dev wlan0 link 2>/dev/null)"
+fi
+[ -n "$_wifi_text" ] || _wifi_text="$(with_timeout 3 iwconfig 2>/dev/null)"
 [ -n "$_wifi_text" ] && interfaces_text="${interfaces_text}
 --- wireless ---
 ${_wifi_text}"
