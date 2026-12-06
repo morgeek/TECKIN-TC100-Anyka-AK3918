@@ -43,7 +43,16 @@ Upstream end-of-life dates for the `3.4.x` stack:
 
 ### Preparation milestones for `v3.5.0` (on `DEV`)
 
-1. **Q4 2026 / Q1 2027 — Mbed TLS 4.x & Buildroot LTS upgrade (before March 2027):**
+1. **Web UI internationalization (6 languages — Option B):**
+   - Expand `www/scripts/i18n.js` from binary `EN/FR` toggle to a compact language selector with automatic
+     `navigator.languages` detection and `localStorage` persistence:
+     **English (`en`, native), French (`fr`), Spanish (`es`), Simplified Chinese (`zh`), German (`de`), and
+     Portuguese (`pt`)**.
+   - Extend `src/webui/i18n-strings.py`, `src/webui/stamp-assets.sh`, and `tests/test_ui_r20.py` to enforce 100%
+     coverage, zero dead keys, and valid regex substitutions across all `www/i18n/*.js` dictionaries (~25–30 KB
+     compressed per language in `stack.sqfs`).
+
+2. **Q4 2026 / Q1 2027 — Mbed TLS 4.x & Buildroot LTS upgrade (before March 2027):**
    - Audit and port the 3 Mbed TLS consumers (`src/httpsd/tc100_httpsd.c`, `src/whep/tc100_whep.c`,
      `src/fetch/tc100_fetch.c`) from legacy `mbedtls_*` crypto APIs to PSA Crypto (Mbed TLS 4.x removes legacy
      non-PSA interfaces).
@@ -51,7 +60,7 @@ Upstream end-of-life dates for the `3.4.x` stack:
      F6 `stack` partition (`3.57 MiB`).
    - Run full host tests (`test_httpsd.py`, `test_fetch.py`, `whep_test.c`, libFuzzer) and camera HTTPS/WebRTC/OTA soak.
 
-2. **Q2 / Q3 2027 — Kernel LTS port (`6.12` or `6.18`, well before December 2027):**
+3. **Q2 / Q3 2027 — Kernel LTS port (`6.12` or `6.18`, well before December 2027):**
    - Forward-port `patches/kernel-6.6/series/0001–0032` to the chosen LTS branch (`patches/kernel-6.12/` or
      `patches/kernel-6.18/`), keeping the AK3918EV300 SoC, JX-F23 ISP/VI, VENC, audio, I2C (117 kHz), and RTL8188FU
      fixes intact.
