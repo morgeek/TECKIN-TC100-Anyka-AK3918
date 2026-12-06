@@ -1,0 +1,61 @@
+# LTS Maintenance Policy & 2027 Roadmap (`v3.5.0`)
+
+This document defines the long-term maintenance cadence for the TC100 Linux 6.6 firmware (`3.4.x` line) and the
+planned `v3.5.0` migration ahead of the 2027 upstream EOL dates.
+
+All upstream component versions and checksums live in one file: [`.github/ci-pins.sh`](../../.github/ci-pins.sh).
+
+## 1. Automated Monthly Watch (Read-Only)
+
+Workflow: [`.github/workflows/lts-watch.yml`](../../.github/workflows/lts-watch.yml) (runs on the 1st of every month
+at 06:15 UTC, or manually via `workflow_dispatch`).
+
+- Never modifies repository files or opens automated PRs.
+- Generates a CycloneDX SBOM (`scripts/sbom.py`), runs `scripts/cve-report.sh`, and queries upstream LTS tags
+  (`Linux 6.6.y`, `Buildroot 2025.02.x`, `Mbed TLS 3.6.x`).
+- Creates or updates a single GitHub issue (`Monthly LTS & CVE watch`) **only** when:
+  - a new `Mbed TLS 3.6.x` or `Buildroot 2025.02.x` point release is available,
+  - `Linux 6.6.y` is at least 5 stable releases behind, or
+  - `cve-report.sh` flags at least 1 Buildroot CVE.
+
+## 2. Quarterly Update Cadence (`3.4.x`)
+
+- **Routine bump (every 3 months):**
+  1. Update `LINUX_TAG`/`LINUX_COMMIT`, `BUILDROOT_TAG`/`BUILDROOT_COMMIT`, and `MBEDTLS_VERSION`/`MBEDTLS_SHA256` in
+     `.github/ci-pins.sh` on `DEV`.
+  2. Verify all kernel patches in `patches/kernel-6.6/series/` apply cleanly (`git apply --stat`) and run
+     `sh tests/docker/local-ci.sh all`.
+  3. Boot the new kernel + stack from SD card on one reference camera (`.11`), run an overnight check, then merge
+     `DEV` -> `main` and cut a `v3.4.x` maintenance release.
+- **Urgent security bump (within 48 h):**
+  - Any critical/high CVE affecting `Mbed TLS` (`tc100-httpsd`, `tc100-whep`, `tc100-fetch`), `Dropbear`,
+    `wpa_supplicant`, or the Linux network stack bypasses the quarterly window.
+
+## 3. Horizon 2027 — `v3.5.0` Stable Roadmap
+
+Upstream end-of-life dates for the `3.4.x` stack:
+
+| Component | Current pin (`3.4.x`) | Upstream EOL | Target for `v3.5.0` |
+|---|---|---|---|
+| **Mbed TLS** | `3.6.7` LTS | **March 2027** | **Mbed TLS 4.x** (PSA Crypto API) |
+| **Buildroot** | `2025.02.20` LTS | **March 2026+** | **Buildroot 2026.02 LTS** (or `2027.02 LTS`) |
+| **Linux kernel** | `6.6.163` LTS | **December 2027** | **Linux 6.12 LTS** or **Linux 6.18 LTS** |
+
+### Preparation milestones for `v3.5.0` (on `DEV`)
+
+1. **Q4 2026 / Q1 2027 — Mbed TLS 4.x & Buildroot LTS upgrade (before March 2027):**
+   - Audit and port the 3 Mbed TLS consumers (`src/httpsd/tc100_httpsd.c`, `src/whep/tc100_whep.c`,
+     `src/fetch/tc100_fetch.c`) from legacy `mbedtls_*` crypto APIs to PSA Crypto (Mbed TLS 4.x removes legacy
+     non-PSA interfaces).
+   - Refresh `MBEDTLS_SLIM_CONFIG` in `v3/buildroot/external.mk` and verify `stack.sqfs` stays comfortably under the
+     F6 `stack` partition (`3.57 MiB`).
+   - Run full host tests (`test_httpsd.py`, `test_fetch.py`, `whep_test.c`, libFuzzer) and camera HTTPS/WebRTC/OTA soak.
+
+2. **Q2 / Q3 2027 — Kernel LTS port (`6.12` or `6.18`, well before December 2027):**
+   - Forward-port `patches/kernel-6.6/series/0001–0032` to the chosen LTS branch (`patches/kernel-6.12/` or
+     `patches/kernel-6.18/`), keeping the AK3918EV300 SoC, JX-F23 ISP/VI, VENC, audio, I2C (117 kHz), and RTL8188FU
+     fixes intact.
+   - Verify boot memory map (`0x81800000` encoder pool, `cma=18M`, `NR3D=1`), core PLL 480 MHz, and `uImage` size
+     within `mtd1` (`1,892,352` bytes).
+   - Validate from SD card first (no flash write until 24 h+ zero-drop soak passes on both reference cameras), then
+     cut **`v3.5.0`** stable for 2027+.
