@@ -159,3 +159,28 @@
 </div>
 
 <script src="scripts/view_records.bundle.min.js?v=9280eb4e" type="text/javascript"></script>
+<script>
+(function () {
+  if (window.__tcRecKeys) document.removeEventListener('keydown', window.__tcRecKeys);
+  window.__tcRecKeys = function (ev) {
+    var vid = document.getElementById('rpl');
+    if (!vid || !vid.isConnected) return;
+    var el = document.activeElement;
+    if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    if (ev.key === ' ') {
+      ev.preventDefault();
+      if (vid.paused) vid.play().catch(function () {}); else vid.pause();
+    } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+      var sel = document.getElementById('recordselect');
+      if (!sel || sel.options.length < 2) return;
+      var nxt = sel.selectedIndex + (ev.key === 'ArrowRight' ? 1 : -1);
+      if (nxt >= 0 && nxt < sel.options.length) {
+        ev.preventDefault();
+        sel.selectedIndex = nxt;
+        if (typeof window.onRecordChanged === 'function') window.onRecordChanged();
+      }
+    }
+  };
+  document.addEventListener('keydown', window.__tcRecKeys);
+})();
+</script>
