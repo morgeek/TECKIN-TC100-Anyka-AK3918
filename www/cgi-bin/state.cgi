@@ -535,8 +535,16 @@ read_rtsp_stream_summary() {
     cfg_int vbr0 0_vbr 0; cfg_int smart0 0_smart 0
     qp_skip0=1
     if [ -r /mnt/config/rtsp.env ]; then
-      _qps=$(sed -n "s/^[[:space:]]*RTSP_QP_SKIP=[\"']\{0,1\}\([0-9]*\).*\$/\1/p" /mnt/config/rtsp.env 2>/dev/null | tail -n 1)
-      case "$_qps" in 0|1|2) qp_skip0="$_qps" ;; esac
+      while IFS= read -r _qpl || [ -n "$_qpl" ]; do
+        case "$_qpl" in
+          RTSP_QP_SKIP=*)
+            _qpv="${_qpl#RTSP_QP_SKIP=}"
+            _qpv="${_qpv#\"}" ; _qpv="${_qpv%\"}"
+            _qpv="${_qpv#\'}" ; _qpv="${_qpv%\'}"
+            case "$_qpv" in 0|1|2) qp_skip0="$_qpv" ;; esac
+            ;;
+        esac
+      done < /mnt/config/rtsp.env
     fi
     cfg_int smartgoplen0 0_smartgoplen 0
     cfg_int smartquality0 0_smartquality 100
