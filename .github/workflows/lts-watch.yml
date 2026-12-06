@@ -1,0 +1,114 @@
+name: Monthly LTS & CVE Watch
+
+on:
+  schedule:
+    # 1st of every month at 06:15 UTC (read-only check; never modifies code)
+    - cron: '15 6 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  lts-watch:
+    name: Check LTS pins & CVEs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.11'
+
+      - name: Generate SBOM and run CVE / LTS version check
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          . ./.github/ci-pins.sh
+
+          mkdir -p /tmp/lts-watch
+          python3 scripts/sbom.py --out /tmp/lts-watch >/tmp/lts-watch/sbom.log 2>&1 || true
+
+          # Run existing CVE & kernel staleness reporter (best-effort)
+          cve_out=""
+          if [ -s /tmp/lts-watch/sbom.cdx.json ]; then
+            cve_out=$(sh scripts/cve-report.sh /tmp/lts-watch/sbom.cdx.json /tmp/lts-watch/cve-report.md 2>&1 || true)
+          fi
+
+          # Query upstream LTS tags via git ls-remote (no downloads, read-only)
+          latest_linux=$(git ls-remote --tags --refs https://github.com/gregkh/linux.git 'refs/tags/v6.6.*' 2>/dev/null \
+            | awk -F/ '{print $NF}' | grep -E '^v6\.6\.[0-9]+$' | sort -V | tail -n 1 || true)
+          latest_br=$(git ls-remote --tags --refs https://gitlab.com/buildroot.org/buildroot.git 'refs/tags/2025.02.*' 2>/dev/null \
+            | awk -F/ '{print $NF}' | grep -E '^2025\.02\.[0-9]+$' | sort -V | tail -n 1 || true)
+          latest_mbed=$(git ls-remote --tags --refs https://github.com/Mbed-TLS/mbedtls.git 'refs/tags/mbedtls-3.6.*' 2>/dev/null \
+            | awk -F/ '{print $NF}' | grep -E '^mbedtls-3\.6\.[0-9]+$' | sed 's/^mbedtls-//' | sort -V | tail -n 1 || true)
+
+          # Compute kernel patchlevel lag
+          cur_k=${LINUX_TAG#v6.6.}
+          lat_k=${latest_linux#v6.6.}
+          k_lag=0
+          case "$cur_k:$lat_k" in
+            *[!0-9:]*) ;;
+            *:*) [ -n "$cur_k" ] && [ -n "$lat_k" ] && k_lag=$((lat_k - cur_k)) ;;
+          esac
+
+          alert=0
+          reasons=""
+          if [ -n "$latest_mbed" ] && [ "$latest_mbed" != "$MBEDTLS_VERSION" ]; then
+            alert=1
+            reasons="${reasons}- **Mbed TLS 3.6 LTS update available:** \`$MBEDTLS_VERSION\` -> \`$latest_mbed\` (TLS/crypto: prioritize review)\n"
+          fi
+          if [ -n "$latest_br" ] && [ "$latest_br" != "$BUILDROOT_TAG" ]; then
+            alert=1
+            reasons="${reasons}- **Buildroot 2025.02 LTS update available:** \`$BUILDROOT_TAG\` -> \`$latest_br\`\n"
+          fi
+          if [ "$k_lag" -ge 5 ]; then
+            alert=1
+            reasons="${reasons}- **Linux 6.6 LTS behind by $k_lag releases:** \`$LINUX_TAG\` -> \`$latest_linux\`\n"
+          fi
+          if printf '%s\n' "$cve_out" | grep -qE '[1-9][0-9]* Buildroot CVE'; then
+            alert=1
+            reasons="${reasons}- **Buildroot CVE(s) reported:** see summary below\n"
+          fi
+
+          cat > /tmp/lts-watch/body.md <<EOF
+          Automated monthly LTS & CVE check (see \`docs/linux-port/lts-maintenance.md\` and \`.github/ci-pins.sh\`).
+
+          | Component | Pinned (\`.github/ci-pins.sh\`) | Latest upstream | EOL |
+          |---|---|---|---|
+          | Linux 6.6 LTS | \`$LINUX_TAG\` | \`${latest_linux:-unknown}\` | Dec 2027 |
+          | Buildroot 2025.02 LTS | \`$BUILDROOT_TAG\` | \`${latest_br:-unknown}\` | Mar 2026+ |
+          | Mbed TLS 3.6 LTS | \`$MBEDTLS_VERSION\` | \`${latest_mbed:-unknown}\` | Mar 2027 |
+
+          ### Action items
+          $(printf '%b' "${reasons:-None — all pins are within policy thresholds.}")
+
+          ### \`cve-report.sh\` summary
+          \`\`\`
+          ${cve_out:-no output}
+          \`\`\`
+
+          _Maintenance cadence: quarterly pin bump on \`DEV\` (or within 48 h for critical TLS/network CVEs). Next major milestone: \`v3.5.0\` (2027) for Mbed TLS 4.x and Linux 6.12/6.18 LTS._
+          EOF
+
+          cat /tmp/lts-watch/body.md
+          echo "alert=$alert" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update tracking issue when action is needed
+        if: steps.check.outputs.alert == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          TITLE="Monthly LTS & CVE watch"
+          existing=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1 || true)
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --body-file /tmp/lts-watch/body.md
+            echo "Updated issue #$existing"
+          else
+            gh issue create --title "$TITLE" --body-file /tmp/lts-watch/body.md
+          fi
