@@ -65,6 +65,10 @@ Upstream end-of-life dates for the `3.4.x` stack:
      *Diagnostics* alongside the existing Frigate YAML generator.
    - **Read-only Bearer API token:** revocable read-only token for `state.cgi`, `metrics.cgi`, and `snapshot.cgi`
      so dashboards/scripts never need the admin password.
+   - **Zero-UI Wi-Fi provisioning via QR code (`quirc`):** decodes standard iOS/Android `WIFI:T:WPA;S:...;P:...;;`
+     QR codes directly from 640×360 luma frames (~20–25 KB in `stack.sqfs`, 0 RAM when idle), strictly gated to
+     unconfigured/offline boot or a deliberate 3 s physical button press (60 s scan window), with speaker beep / LED
+     feedback and automatic rollback if the new network fails.
 
 3. **Q4 2026 / Q1 2027 — Mbed TLS 4.x & Buildroot LTS upgrade (before March 2027):**
    - Audit and port the 3 Mbed TLS consumers (`src/httpsd/tc100_httpsd.c`, `src/whep/tc100_whep.c`,
