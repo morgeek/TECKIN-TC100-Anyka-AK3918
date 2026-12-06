@@ -7,6 +7,36 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added / Changed (3.4.0-dev on `DEV`)
+- **Kernel patches `0031`–`0032` (validated on `.11` and `.24`):**
+  - `0031` (`AU-01`): fixes the AK39 I2C SDA delay bitmask (`|=` -> `&=`), restoring the hardware bus clock from ~7.3 kHz
+    to **117 kHz (16× faster)** (`0x20150000 = 0x000083F0`, `0644` switch `i2c_ak39.legacy_sda_mask=1`).
+  - `0032` (`AU-20`): replaces the unconditional `msleep(500)` in `isp2_module_fini()` with a bounded `ISP_UNDER_WORKING`
+    poll (`0644` switch `ak_isp.fini_fast=0`).
+- **Flash savings (`F3`, `AU-23`, `F5` — `stack.sqfs` ≈ 1.46 MiB, ~60% free on F6):**
+  - `action.cgi` / `state.cgi` RTSP DESCRIBE now use BusyBox `nc`; `ext/bin/curl`, `libcurl.so.4`, `libz.so.1`, and
+    `libatomic.so.1` are dropped from `stack.sqfs` (kept on SD for `FETCH_CURL=1`).
+  - Slimmed Buildroot Mbed TLS 3.6 configuration (`MBEDTLS_SLIM_CONFIG`, ~122 KB saved across `libmbedcrypto`/`libmbedtls`).
+  - `v3/trim-ca-bundle.sh` (`F5`) trims the Mozilla CA bundle in `stack.sqfs` to major global root CAs (~72% smaller,
+    `CA_BUNDLE_FULL=1` opt-out) and `src/webui/minify.mjs` now also minifies standalone `.css` files.
+- **Security & defaults (`AU-49`, `AU-17`):**
+  - `tc100-httpsd` generates proper leaf certificates (`CA:FALSE`, `digitalSignature`, `EKU serverAuth`, 820-day validity)
+    and auto-upgrades legacy `> 3`-year self-signed certs on restart.
+  - DNS rebinding `Host` header guard (`421 Misdirected Request`) added to both `tc100-httpsd` and `httpfront`,
+    configurable via `HTTPSD_HOST_CHECK` and `HTTPSD_ALLOWED_HOSTS` in `boot.conf` and in *Settings → Security & update policy*.
+  - `UPDATE_REQUIRE_SIG=1` is now the default in `boot.conf.dist`.
+  - `RTSP_QP_SKIP=1` (night-only HEVC static-CTB skip, ~34 kbit/s quiet night validated overnight on both cameras) is now
+    the default in `tc100_rtsp` and configurable in *Settings → Streams → Main stream → Advanced encoding*.
+- **UI / UX & stability polish:**
+  - `www/settings.html`: `role="tablist"`/`"tab"` + `aria-selected` + arrow-key navigation, URL hash tab persistence
+    (`#tab-*`), `/` search shortcut, unsaved-changes guard, and MSE `SourceBuffer` trimming + live-edge catch-up.
+  - `www/multiview.html`: *Stop all* button, *Export JSON* / *Import JSON* grid backup, and MSE `SourceBuffer` trimming.
+  - `www/logs.html` & `www/diagnostics.html`: one-click *Copy* buttons; `www/view_records.html`: `Space` / `←` / `→` shortcuts.
+  - `scripts/wifi-rescue.sh`, `scripts/action.d/network.sh`, `www/cgi-bin/network.cgi`: prefer `nl80211` `iw` over legacy `iwconfig`.
+- **Codebase & repository slimming:**
+  - Shared `src/common/priv_drop.h`, `/dev/uio0` fd leak fix in `fe_setup()`, dropped stale binaries and dead 2.x uClibc
+    Makefile targets (`libakuio`, `netacl`), recompressed `docs/screenshots/*.png` (-70.6%), and pruned obsolete raw dumps/archives.
+
 ## [3.3.0] - 2026-12-05
 
 Unified release merging the `3.2.3` stabilization/security fixes and the `DEV` (`3.3.0-dev1`) flash, kernel, and
