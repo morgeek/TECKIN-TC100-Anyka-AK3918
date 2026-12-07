@@ -38,7 +38,7 @@ Upstream end-of-life dates for the `3.4.x` stack:
 | Component | Current pin (`3.4.x`) | Upstream EOL | Target for `v3.5.0` |
 |---|---|---|---|
 | **Mbed TLS** | `3.6.7` LTS | **March 2027** | **Mbed TLS 4.x** (PSA Crypto API) |
-| **Buildroot** | `2025.02.20` LTS | **March 2026+** | **Buildroot 2026.02 LTS** (or `2027.02 LTS`) |
+| **Buildroot** | `2025.02.20` LTS | **when 2028.02 is released** (3-year LTS) | follow `2025.02.x`; **Buildroot 2027.02 LTS** once `2027.02.1` is out |
 | **Linux kernel** | `6.6.163` LTS | **December 2027** | **Linux 6.12 LTS** or **Linux 6.18 LTS** |
 
 ### Preparation milestones for `v3.5.0` (on `DEV`)
@@ -84,7 +84,11 @@ Upstream end-of-life dates for the `3.4.x` stack:
    - **Timelapse mode with in-browser accelerated player:** scheduled captures on time windows with daily WebDAV
      export and fast playback directly in the web UI.
 
-3. **Q4 2026 / Q1 2027 — Mbed TLS 4.x & Buildroot LTS upgrade (before March 2027):**
+3. **Q4 2026 / Q1 2027 — Mbed TLS 4.x (before March 2027); Buildroot stays on the 2025.02 LTS:**
+   - Buildroot's policy (`docs/manual/release-engineering.adoc`): since 2025.02 only the first release of an odd year is
+     LTS, for three years (2025.02, 2027.02, 2029.02); 2026.02 is not LTS and its branch ended at `2026.02.3`
+     (June 2026), with older dropbear, hostapd/wpa_supplicant, curl and Mbed TLS than `2025.02.20` (checked 2026-12-07;
+     owner's decision the same day: stay on `2025.02.x`, routine point-release bumps, `2027.02` LTS in spring 2027).
    - Audit and port the 3 Mbed TLS consumers (`src/httpsd/tc100_httpsd.c`, `src/whep/tc100_whep.c`,
      `src/fetch/tc100_fetch.c`) from legacy `mbedtls_*` crypto APIs to PSA Crypto (Mbed TLS 4.x removes legacy
      non-PSA interfaces).

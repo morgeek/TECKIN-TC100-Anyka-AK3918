@@ -10,8 +10,12 @@ changement.
 
 **Ordre :**
 
-- [ ] **R1. Buildroot 2026.02 LTS (commencé le 07/12, en premier : la branche 2025.02 s'est arrêtée à 2025.02.20).**
-  Dernière version de la branche : `2026.02.3`. Mettre à jour `BUILDROOT_TAG` / `BUILDROOT_COMMIT` dans
+- [x] **R1. Buildroot : on reste en 2025.02 LTS (décision du propriétaire du 07/12).** Erreur du plan corrigée :
+  selon la politique de Buildroot, 2025.02 est une LTS de 3 ans (jusqu'à la sortie de 2028.02 ; sa branche a reçu des
+  correctifs jusqu'au 03/12) et 2026.02 n'en est pas une (branche finie à `2026.02.3` en juin, avec des paquets plus
+  anciens que les nôtres : dropbear, hostapd / wpa_supplicant, curl, Mbed TLS). À faire : suivre les versions
+  `2025.02.x` (la veille mensuelle `lts-watch.yml` les signale), puis passer à **2027.02 LTS** au printemps 2027 en
+  suivant le texte d'origine ci-dessous. Texte d'origine (pour 2027.02) : mettre à jour `BUILDROOT_TAG` / `BUILDROOT_COMMIT` dans
   `.github/ci-pins.sh`, porter l'arbre externe `v3/buildroot` (defconfig, paquets `tc100-*`, correctifs, hashes),
   recompiler la base, comparer avec 2025.02.20 : versions des paquets (BusyBox, dropbear, wpa_supplicant, curl, alsa,
   hostapd), taille de `stack.sqfs` sous le plafond actuel (2,7 Mio, `STACK_MAX` de la version de migration F6),

@@ -80,7 +80,7 @@ jobs:
           | Component | Pinned (\`.github/ci-pins.sh\`) | Latest upstream | EOL |
           |---|---|---|---|
           | Linux 6.6 LTS | \`$LINUX_TAG\` | \`${latest_linux:-unknown}\` | Dec 2027 |
-          | Buildroot 2025.02 LTS | \`$BUILDROOT_TAG\` | \`${latest_br:-unknown}\` | Mar 2026+ |
+          | Buildroot 2025.02 LTS | \`$BUILDROOT_TAG\` | \`${latest_br:-unknown}\` | 2028.02 release |
           | Mbed TLS 3.6 LTS | \`$MBEDTLS_VERSION\` | \`${latest_mbed:-unknown}\` | Mar 2027 |
 
           ### Action items
