@@ -313,6 +313,18 @@ static void wfile(const char *name, const void *d, size_t n)
 	else { close(f); unlink(tmp); }
 }
 
+/* [qrwifi-3.5] Wi-Fi by QR code (docs/linux-port/upgrade-3.5/qr-wifi.md): the luma of the sub picture for tc100-qrscan,
+ * once a second and only while /tmp/qr_scan exists (scripts/qr-wifi.sh). Mode 0600 (the picture of a code is the password
+ * in pixels), written then renamed so that the reader never sees half a frame. */
+static void qr_dump(const unsigned char *y, size_t n)
+{
+	int f = open("/tmp/qr-luma.y.new", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+
+	if (f < 0) return;
+	if (!fchmod(f, 0600) && write(f, y, n) == (ssize_t)n) { close(f); rename("/tmp/qr-luma.y.new", "/tmp/qr-luma.y"); }
+	else { close(f); unlink("/tmp/qr-luma.y.new"); }
+}
+
 /* FAILCOUNT: failure counters that outlive a restart of this process (not a reboot). The video log is capped (2-4 h), so
  * "0 pictures failed over 24 h" cannot be read from it. The totals of this boot are one line in /tmp (RAM: no flash write),
  * read at start and written again (temp + rename) when a STAT tick finds a change, and at exit. A restart adds 1 to
@@ -5201,7 +5213,8 @@ int main(int argc, char **argv)
 			double tn = now_s();
 			/* the web pictures are only made often while somebody reads them (a read after a write moves atime) */
 			static double str_iv = 2.0, snap_iv = 10.0, t_fchk;
-			static int bw = 0, snap_req = 0;
+			static int bw = 0, snap_req = 0, qr = 0;
+			static double t_qr;
 			{ static int nc_first = 1; if (nc_first) { nc_first = 0; nc_mark(0); } }	/* NIGHT-CEIL: the start row */
 			if (tn - t_fchk >= 0.25) {	/* the file checks (2 stat, 2 access) four times a second, not on every frame */
 				struct stat sb; time_t nw = time(NULL);
@@ -5214,6 +5227,7 @@ int main(int argc, char **argv)
 				snap_req = !access("/tmp/snapshot_request", F_OK);
 				bw = !access("/tmp/tc100_bw", F_OK); if (bw != bw_want) { bw_want = bw; tune_dirty = 1; style_switch(bw); nc_mark(1); }	/* black and white switch */
 				idle_night = bw;
+				{ int qr_was = qr; qr = !access("/tmp/qr_scan", F_OK); if (qr_was && !qr) unlink("/tmp/qr-luma.y"); }	/* [qrwifi-3.5] */
 			}
 			int d_luma = tn - t_luma >= 0.5, d_str = jpeg_ok && tn - t_str >= str_iv;
 			int d_snap = jpeg_ok && (tn - t_snap >= snap_iv || snap_req);
@@ -5223,7 +5237,8 @@ int main(int argc, char **argv)
 			int thumb_due = jpeg_ok && rec_on && rs->active && rs->pa.gop &&
 				(free_enc && rs->enc ? fe_next_idr(rs->enc) : rs->nsent % rs->pa.gop == 0);
 			/* Only make sub picture on frames where it is actually needed: active sub-stream, thumbnail due, or due stream.jpg snapshot */
-			int sub_made = S[1].active || d_str || thumb_due;
+			int d_qr = qr && tn - t_qr >= 1.0;	/* [qrwifi-3.5] a QR window is open: one luma dump a second */
+			int sub_made = S[1].active || d_str || thumb_due || d_qr;
 
 			if (d_luma && !priv_stats_frozen()) {	/* mean of the sub-stream luma samples, like tc100_streamer */
 				const unsigned char *sy = vb[b.index];	/* main luma at sub-stream coordinates x (W / SW) */
@@ -5250,6 +5265,7 @@ int main(int argc, char **argv)
 				if (dm && hwsub) post_sub(sp);
 				else if (hwsub) post_sub_copy(sp, (unsigned char *)vb[b.index] + flen);
 				else { sub_scale(vb[b.index], sp); post_sub(sp); }
+				if (d_qr) { t_qr = tn; qr_dump(sp, (size_t)SW * SH); }	/* before the clock and the privacy mask */
 				post_overlay(sp, SW, SH, 0); if (bw && !bw_isp) memset(sp + SW * SH, 128, SW * SH / 2);
 				if (priv_paint) priv_black(sp, SW, SH);
 				if (dm && hwsub) dm_clean(sp, SW, SH, bw && !bw_isp);	/* the encoder reads memory, not the cache */
