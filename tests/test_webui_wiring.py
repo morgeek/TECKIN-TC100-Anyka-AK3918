@@ -15,9 +15,9 @@ CLIENT_SIDE = {('action', 'logout')}
 
 
 def handler_text(cgi):
-    t = (CGI / (cgi + '.cgi')).read_text(errors='ignore')
+    t = (CGI / (cgi + '.cgi')).read_text(encoding='utf-8', errors='ignore')
     if cgi == 'action':
-        t += ''.join(p.read_text(errors='ignore') for p in (ROOT / 'scripts/action.d').glob('*.sh'))
+        t += ''.join(p.read_text(encoding='utf-8', errors='ignore') for p in (ROOT / 'scripts/action.d').glob('*.sh'))
     return t
 
 
@@ -30,7 +30,7 @@ class WebUiWiring(unittest.TestCase):
         files = list(WWW.glob('*.html')) + list((WWW / 'scripts').glob('*.js')) + [CGI / 'wizard.cgi']
         refs = set()
         for f in files:
-            for m in REF.finditer(f.read_text(errors='ignore')):
+            for m in REF.finditer(f.read_text(encoding='utf-8', errors='ignore')):
                 cm = re.search(r'cmd=([A-Za-z0-9_]+)', m.group(2) or '')
                 self.assertTrue((CGI / (m.group(1) + '.cgi')).exists(), (f.name, m.group(1)))
                 if cm:
@@ -42,7 +42,7 @@ class WebUiWiring(unittest.TestCase):
     def test_every_called_action_command_is_routed(self):
         # action.cgi runs a command only when its dispatch table names it (or it is handled before the table):
         # a handler in scripts/action.d that the table forgets answers "Unsupported command".
-        a = (CGI / 'action.cgi').read_text(errors='ignore')
+        a = (CGI / 'action.cgi').read_text(encoding='utf-8', errors='ignore')
         i = a.index('# Each command lives in scripts/action.d')
         j = a.index('*) _action_group= ;;', i)
         routed = set()
@@ -50,7 +50,7 @@ class WebUiWiring(unittest.TestCase):
             routed |= set(m.group(1).split('|'))
         called = set()
         for f in list(WWW.glob('*.html')) + list((WWW / 'scripts').glob('*.js')) + [CGI / 'wizard.cgi']:
-            called |= set(re.findall(r'cgi-bin/action\.cgi\?cmd=([A-Za-z0-9_]+)', f.read_text(errors='ignore')))
+            called |= set(re.findall(r'cgi-bin/action\.cgi\?cmd=([A-Za-z0-9_]+)', f.read_text(encoding='utf-8', errors='ignore')))
         missing = sorted(c for c in called - routed - {c for _, c in CLIENT_SIDE} if not handles(a[:i], c))
         self.assertEqual(missing, [], 'action.cgi commands called by the UI but not routed')
 
@@ -59,7 +59,7 @@ class WebUiWiring(unittest.TestCase):
         # otherwise it appends "<hr/>" and a page that parses the answer as JSON shows an error after a success.
         bad = []
         for f in list(WWW.glob('*.html')) + list((WWW / 'scripts').glob('*.js')):
-            s = f.read_text(errors='ignore')
+            s = f.read_text(encoding='utf-8', errors='ignore')
             for m in re.finditer(r"cgi-bin/action\.cgi\?cmd=([A-Za-z0-9_]+)[^'\"]*", s):
                 if 'format=json' in m.group(0):
                     continue
@@ -68,7 +68,7 @@ class WebUiWiring(unittest.TestCase):
         self.assertEqual(sorted(bad), [], 'action.cgi answers parsed as JSON without format=json')
 
     def test_every_form_field_is_read_by_its_handler(self):
-        html = (WWW / 'settings.html').read_text(errors='ignore')
+        html = (WWW / 'settings.html').read_text(encoding='utf-8', errors='ignore')
         unread = []
         for fm in re.finditer(r'<form([^>]*)>(.*?)</form>', html, re.S):
             a = re.search(r'action="cgi-bin/([a-z_]+)\.cgi\?cmd=([a-z_0-9]+)"', fm.group(1))

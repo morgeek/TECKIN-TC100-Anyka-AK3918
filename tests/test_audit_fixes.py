@@ -67,7 +67,7 @@ class ImportInOnePass(unittest.TestCase):
         rng = random.Random(7)
         values = ['1', '0', 'abc', 'a b', "'q'", '"d"', 'x=y', '#h', '*/?']
         for dist in sorted((ROOT / 'config').glob('*.dist')):
-            text = dist.read_text(errors='ignore')
+            text = dist.read_text(encoding='utf-8', errors='ignore')
             keys = re.findall(r'^\s*([A-Za-z0-9_]+)=', text, re.M) or ['X']
             sections = sorted(set(re.findall(r'^\[([0-9]+)\]\s*$', text, re.M)))
             for trial in range(4):
@@ -566,7 +566,7 @@ class StandInLibcNoGlibcOnlyCalls(unittest.TestCase):
             for p in sorted((ROOT / 'src' / d).glob('*.c')):
                 if p.name == 'stubs.c' or p.name.startswith('test_') or p.name.endswith('_test.c'):
                     continue
-                code = re.sub(r'/\*.*?\*/', '', p.read_text(errors='replace'), flags=re.S)
+                code = re.sub(r'/\*.*?\*/', '', p.read_text(encoding='utf-8', errors='replace'), flags=re.S)
                 code = re.sub(r'//[^\n]*', '', code)
                 bad += [f'{p.relative_to(ROOT)}: {m.group(1)}' for m in self.CALL.finditer(code)]
         self.assertEqual(bad, [])

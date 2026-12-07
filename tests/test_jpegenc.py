@@ -27,8 +27,8 @@ class Tables(unittest.TestCase):
             shutil.copy(os.path.join(SRC, 'gen_tables_h.py'), d)
             shutil.copy(os.path.join(SRC, 'jpeg_hw_tables.py'), d)
             subprocess.run([sys.executable, os.path.join(d, 'gen_tables_h.py')], check=True)
-            self.assertEqual(open(os.path.join(d, 'jpeg_std_tables.h')).read(),
-                             open(os.path.join(SRC, 'jpeg_std_tables.h')).read())
+            self.assertEqual(open(os.path.join(d, 'jpeg_std_tables.h'), encoding='utf-8').read(),
+                             open(os.path.join(SRC, 'jpeg_std_tables.h'), encoding='utf-8').read())
 
 
 @unittest.skipUnless(shutil.which('gcc'), 'gcc needed')
