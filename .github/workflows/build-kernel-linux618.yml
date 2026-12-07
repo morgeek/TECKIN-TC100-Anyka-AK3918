@@ -1,0 +1,156 @@
+name: Build Linux 6.18 LTS Kernel for TECKIN TC100 (roadmap R4, artifacts only)
+
+# [kernel-6.18] Roadmap 3.5.0 R4 (owner's decisions of 2026-12-07): the second kernel job. It builds the 6.18 series
+# (patches/kernel-6.18/) next to the shipped 6.6 one and uploads the uImage for an SD trial. It never publishes a
+# release and does not touch the outputs of build-kernel-linux66.yml: 6.6 stays the shipped kernel until the 6.18 camera
+# tests have passed (docs/linux-port/test-queue.md KERNEL-6.18-A, KERNEL-6.18-DCE).
+
+on:
+  push:
+    branches: [ DEV ]
+    paths:
+      - 'patches/kernel-6.18/**'
+      - '.github/ci-pins.sh'
+      - 'scripts/flash_budget.py'
+      - '.github/workflows/build-kernel-linux618.yml'
+  workflow_dispatch:
+    inputs:
+      no_dce:
+        description: 'SD trial only (test-queue KERNEL-6.18-A): build without CONFIG_LD_DEAD_CODE_DATA_ELIMINATION. That kernel is ~60 KB over 0x1ce000: it is gated at 2 MiB only, its artifact is named -nodce and it must never be flashed.'
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  build-kernel-618:
+    timeout-minutes: 90
+    name: Compile Linux 6.18 + Anyka AK3918 (SD trial kernel)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      TZ: UTC
+      KBUILD_BUILD_USER: tc100
+      KBUILD_BUILD_HOST: ci
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Build time of the kernel inputs (SOURCE_DATE_EPOCH)
+        run: |
+          # as the 6.6 job: the build stamp and the uImage header time come from the last commit that touched the inputs
+          KT=$(git log -1 --format=%ct -- patches/kernel-6.18 .github/ci-pins.sh)
+          [ -n "$KT" ] || KT=$(git log -1 --format=%ct)
+          echo "SOURCE_DATE_EPOCH=$KT" >> "$GITHUB_ENV"
+          echo "KBUILD_BUILD_TIMESTAMP=$(date -u -d "@$KT" '+%a %b %e %H:%M:%S UTC %Y')" >> "$GITHUB_ENV"
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y -o Acquire::Retries=3 build-essential bc libssl-dev libelf-dev u-boot-tools gcc-arm-linux-gnueabi flex bison device-tree-compiler
+
+      - name: Kernel cache key (toolchain versions)
+        id: kkey
+        run: |
+          echo "tools=$(dpkg-query -W -f='${Version}-' gcc-arm-linux-gnueabi binutils-arm-linux-gnueabi u-boot-tools device-tree-compiler | tr -c 'A-Za-z0-9.' '_')" >> "$GITHUB_OUTPUT"
+
+      # the same cache style as the 6.6 job: kernel-out/ keyed on the series, the defconfig, the pins and this workflow
+      - name: Kernel cache
+        id: kcache
+        if: ${{ github.event.inputs.no_dce != 'true' }}
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: kernel-out
+          key: kernel618-${{ steps.kkey.outputs.tools }}-${{ hashFiles('patches/kernel-6.18/series/**', 'patches/kernel-6.18/defconfig', '.github/ci-pins.sh', '.github/workflows/build-kernel-linux618.yml') }}
+
+      - name: Clone Linux 6.18 Stable Tree (tag pinned in .github/ci-pins.sh)
+        if: steps.kcache.outputs.cache-hit != 'true'
+        run: |
+          . .github/ci-pins.sh
+          git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT" linux-src $LINUX_URLS
+
+      - name: Apply the 6.18 series
+        if: steps.kcache.outputs.cache-hit != 'true'
+        run: |
+          cd linux-src
+          git config user.email ci@example.invalid && git config user.name ci
+          git am --whitespace=nowarn ../patches/kernel-6.18/series/*.patch
+
+      - name: Configure
+        if: steps.kcache.outputs.cache-hit != 'true'
+        run: |
+          cd linux-src
+          mkdir -p firmware/rtlwifi
+          . ../.github/ci-pins.sh
+          fetch_sha256 "$RTL8188FU_FW_SHA256" firmware/rtlwifi/rtl8188fufw.bin $RTL8188FU_FW_URLS
+          cp ../patches/kernel-6.18/defconfig .config
+          if [ "${{ github.event.inputs.no_dce }}" = "true" ]; then
+            sed -i 's/^CONFIG_LD_DEAD_CODE_DATA_ELIMINATION=y$/# CONFIG_LD_DEAD_CODE_DATA_ELIMINATION is not set/' .config
+            echo "### SD trial kernel without dead-code elimination (KERNEL-6.18-A): never to be flashed" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          make ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- olddefconfig
+          # the saved defconfig is already the olddefconfig result: a difference means a new option or a lost one
+          diff -u ../patches/kernel-6.18/defconfig .config | grep '^[-+]CONFIG\|^[-+]# CONFIG' | grep -v 'VERSION' || echo "defconfig unchanged by olddefconfig"
+          grep -E "CONFIG_CMA|CONFIG_LD_DEAD_CODE_DATA_ELIMINATION|CONFIG_SND_AK_PCM|CONFIG_CODEC_AK39" .config
+
+      - name: Compile zImage and Device Tree
+        if: steps.kcache.outputs.cache-hit != 'true'
+        run: |
+          set -eo pipefail
+          cd linux-src
+          make ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- -j$(nproc) zImage dtbs 2>&1 | tee ../build.log
+
+      - name: Show Build Errors on Failure
+        if: failure()
+        run: tail -n 120 build.log || true
+
+      - name: Append DTB & Generate uImage
+        if: steps.kcache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          cd linux-src
+          DTB_PATH=$(find arch/arm/boot/ -name "*tc100*.dtb" | head -n 1)
+          test -n "$DTB_PATH"
+          cat arch/arm/boot/zImage "$DTB_PATH" > arch/arm/boot/zImage-dtb
+          mkimage -A arm -O linux -T kernel -C none -a 0x80008000 -e 0x80008000 -n "Linux 6.18 TC100 R4 trial" -d arch/arm/boot/zImage-dtb oipc.img
+          mkdir -p ../kernel-out
+          cp oipc.img System.map ../kernel-out/
+          cp .config ../kernel-out/config
+          gzip -n -c vmlinux > ../kernel-out/vmlinux.gz
+          (cd ../kernel-out && md5sum oipc.img > oipc.img.md5)
+
+      - name: Flash budget gate (2 MiB KERNEL region and the 0x1ce000 of the hand-made flashload)
+        run: |
+          python3 scripts/flash_budget.py --kernel kernel-out/oipc.img
+          # the owner's rule of 2026-12-07: 0x1ce000 stays a hard limit for every kernel (imgcheck.sh guards the cameras)
+          n=$(wc -c < kernel-out/oipc.img); echo "### Linux 6.18 uImage: $n bytes (limit 1892352 = 0x1ce000, margin $((1892352 - n)))" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ github.event.inputs.no_dce }}" = "true" ]; then echo "no_dce: SD trial only, the 0x1ce000 gate is skipped (2 MiB gate above)"; exit 0; fi
+          [ "$n" -le 1892352 ] || { echo "::error::kernel is $n bytes: more than the 0x1ce000 that the first hand-made flashload reads"; exit 1; }
+
+      - name: SD trial files
+        run: |
+          set -e
+          mkdir -p output/tc100test symbols
+          # the SD trial name of the kernel; the initramfs and programs come from the 6.6 run of the same commit
+          cp kernel-out/oipc.img output/tc100test/c66.img
+          cp kernel-out/oipc.img kernel-out/oipc.img.md5 output/
+          cp kernel-out/System.map kernel-out/vmlinux.gz symbols/
+          cp kernel-out/config symbols/.config
+
+      - name: Upload the 6.18 kernel
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: tc100-linux618-kernel${{ github.event.inputs.no_dce == 'true' && '-nodce' || '' }}
+          path: |
+            output/oipc.img
+            output/oipc.img.md5
+            output/tc100test/
+
+      - name: Upload the 6.18 kernel symbols
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: tc100-linux618-symbols${{ github.event.inputs.no_dce == 'true' && '-nodce' || '' }}
+          path: symbols/

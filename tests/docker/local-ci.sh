@@ -3,6 +3,7 @@
 #   sh tests/docker/local-ci.sh tests    # Python regressions + frontend tests (as the CI job)
 #   sh tests/docker/local-ci.sh cross    # ARM build of tc100_rtsp, libakuio, httpfront, tc100-mqttd, tc100-onvifd, tc100-logfwd, libnetacl.so (as the kernel job)
 #   sh tests/docker/local-ci.sh kernel   # Linux 6.6.y (LINUX_TAG) + patches/kernel-6.6/series + zImage + dtbs (slow the first time)
+#   sh tests/docker/local-ci.sh kernel618  # [kernel-6.18] roadmap R4: Linux 6.18.y (LINUX618_TAG) + patches/kernel-6.18 (volume tc100-linux618; NO_DCE=1 = the SD trial build without dead-code elimination; not part of all)
 #   sh tests/docker/local-ci.sh whep     # item 35 / R2: whep, httpsd, fetch against real clients on Mbed TLS 3.6 and 4.1 (builds both, needs network; not part of all)
 #   sh tests/docker/local-ci.sh fuzz      # [up-fuzz] libFuzzer on the network parsers (clang, 60 s per target; FUZZ_SECONDS=300 for longer, FUZZ_TARGETS="httpsd fetch_resp" for some; not part of all)
 #   sh tests/docker/local-ci.sh all      # tests, cross, kernel
@@ -176,14 +177,51 @@ run_kernel() {
 		echo "kernel: ok"' || rc=1
 }
 
+# [kernel-6.18] roadmap 3.5.0 R4: the 6.18 series, as the second CI kernel job (build-kernel-linux618.yml), in a volume of
+# its own (never tc100-linux66). The 0x1ce000 gate applies unless NO_DCE=1 (SD trial kernel of KERNEL-6.18-A, never flashed).
+run_kernel618() {
+	echo "== kernel618 (LINUX618_TAG + patches/kernel-6.18/series, zImage + dtbs${NO_DCE:+, without dead-code elimination})"
+	docker volume create tc100-linux618 >/dev/null
+	docker run --rm -e NO_DCE="${NO_DCE:-}" -v "$SRC:/src:ro" -v tc100-linux618:/k debian:bookworm sh -c '
+		apt-get update -qq >/dev/null && apt-get install -y -qq build-essential bc libssl-dev libelf-dev flex bison 			gcc-arm-linux-gnueabi git curl ca-certificates device-tree-compiler u-boot-tools python3 >/dev/null 2>&1
+		set -e
+		. /src/.github/ci-pins.sh
+		KD=/k/linux-$LINUX618_TAG
+		[ -d "$KD" ] || git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT" "$KD" $LINUX_URLS
+		cd "$KD" && git config user.email ci@example.invalid && git config user.name ci
+		git am --abort >/dev/null 2>&1 || true
+		git reset -q --hard "$LINUX618_COMMIT"
+		git am -q --whitespace=nowarn /src/patches/kernel-6.18/series/*.patch
+		mkdir -p firmware/rtlwifi
+		echo "$RTL8188FU_FW_SHA256  firmware/rtlwifi/rtl8188fufw.bin" | sha256sum -c - >/dev/null 2>&1 || fetch_sha256 "$RTL8188FU_FW_SHA256" firmware/rtlwifi/rtl8188fufw.bin $RTL8188FU_FW_URLS
+		cp /src/patches/kernel-6.18/defconfig .config
+		[ -z "$NO_DCE" ] || sed -i "s/^CONFIG_LD_DEAD_CODE_DATA_ELIMINATION=y$/# CONFIG_LD_DEAD_CODE_DATA_ELIMINATION is not set/" .config
+		make -s ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- olddefconfig
+		rm -f arch/arm/boot/zImage vmlinux
+		make -s ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- -j"$(nproc)" zImage dtbs >/k/build618.log 2>&1 || echo "make failed" >>/k/build618.log
+		grep -E "error:|Error|undefined reference|ld: |make failed" /k/build618.log | grep -v "^scripts/" | head -60
+		! grep -q "make failed" /k/build618.log
+		test -s arch/arm/boot/zImage && ls -l arch/arm/boot/zImage arch/arm/boot/dts/anyka/*.dtb
+		echo "warnings: $(grep -c "warning:" /k/build618.log) (README of the series: 59 -Wmissing-prototypes and 1 -Wempty-body are the 6.18 flags)"
+		DTB=$(find arch/arm/boot/ -name "*tc100*.dtb" | head -n 1); test -n "$DTB"
+		cat arch/arm/boot/zImage "$DTB" > /tmp/zImage-dtb
+		mkimage -A arm -O linux -T kernel -C none -a 0x80008000 -e 0x80008000 -n "Linux 6.18 TC100 R4 trial" -d /tmp/zImage-dtb /tmp/oipc.img >/dev/null
+		python3 /src/scripts/flash_budget.py --kernel /tmp/oipc.img
+		n=$(wc -c < /tmp/oipc.img); echo "oipc.img (6.18): $n bytes (limit 1892352 = 0x1ce000, margin $((1892352 - n)))"
+		if [ -n "$NO_DCE" ]; then echo "NO_DCE: SD trial only, 0x1ce000 gate skipped"; else
+		[ "$n" -le 1892352 ] || { echo "kernel is $n bytes: more than the 0x1ce000 that the first hand-made flashload reads"; exit 1; }; fi
+		echo "kernel618: ok"' || rc=1
+}
+
 case "$what" in
 	tests) run_tests ;;
 	cross) run_cross ;;
 	kernel) run_kernel ;;
+	kernel618) run_kernel618 ;;
 	whep) run_whep ;;
 	fuzz) run_fuzz ;;
 	all) run_tests; run_cross; run_kernel ;;
-	*) echo "usage: $0 tests|cross|kernel|whep|fuzz|all"; exit 2 ;;
+	*) echo "usage: $0 tests|cross|kernel|kernel618|whep|fuzz|all"; exit 2 ;;
 esac
 [ "$rc" = 0 ] && echo "== local CI: ok" || echo "== local CI: FAILED"
 exit $rc

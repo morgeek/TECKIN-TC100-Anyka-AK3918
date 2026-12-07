@@ -41,7 +41,7 @@ CLONE = re.compile(r'\bgit\s+clone\b')
 
 class ActionsPinned(unittest.TestCase):
     def test_workflows_found(self):
-        self.assertEqual(len(WORKFLOWS), 4, WORKFLOWS)
+        self.assertEqual(len(WORKFLOWS), 5, WORKFLOWS)   # [kernel-6.18] + build-kernel-linux618.yml
 
     def test_every_uses_is_a_full_sha(self):
         n = 0
@@ -108,6 +108,10 @@ class DownloadsChecked(unittest.TestCase):
                   'tests/docker/build-mbedtls.sh', 'tests/docker/local-ci.sh'):
             self.assertIn('ci-pins.sh', text(f), f)
         self.assertIn('git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT"', text('.github/workflows/build-kernel-linux66.yml'))
+        # [kernel-6.18] the second kernel job and its local-ci stage clone the pinned 6.18 tag the same way
+        self.assertIn('git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT"', text('.github/workflows/build-kernel-linux618.yml'))
+        self.assertIn('git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT"', text('tests/docker/local-ci.sh'))
+        self.assertIn('fetch_sha256 "$RTL8188FU_FW_SHA256"', text('.github/workflows/build-kernel-linux618.yml'))
         self.assertIn('git_clone_pinned "$BUILDROOT_TAG" "$BUILDROOT_COMMIT"', text('.github/workflows/build-base-rootfs.yml'))
         self.assertIn('fetch_sha256 "$RTL8188FU_FW_SHA256"', text('.github/workflows/build-kernel-linux66.yml'))
         # [mbedtls4] both Mbed TLS lines (3.6 and 4.1) come through one script, which checks the pinned SHA-256 of each
