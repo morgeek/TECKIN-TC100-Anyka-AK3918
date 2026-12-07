@@ -24,6 +24,7 @@ changement.
 - [ ] **R2. Mbed TLS 4.1 LTS (avant mars 2027, fin de 3.6 LTS) — étude faite le 07/12 ([upgrade-3.5/mbedtls4.md](upgrade-3.5/mbedtls4.md)), décisions du propriétaire du 07/12 : 4.1.x LTS, `curl` retiré en 3.5.0, pas de 3.6.8 sur `main` en attendant, tout sur `DEV`.** Porter `tc100-httpsd`, `tc100-whep`,
   `tc100-fetch` vers l'API PSA, refaire `MBEDTLS_SLIM_CONFIG` (`v3/buildroot/external.mk`), fuzz, `whep_interop`,
   `httpsd_interop`, essai long HTTPS + WebRTC + mise à jour sur caméra.
+  - [x] Fuzz de `tc100-fetch` (07/12, `[fuzz-fetch]`) : `tests/fuzz/fuzz_fetch.c`, cibles `fetch_resp` (réponse du serveur, chunked, redirections), `fetch_url` (`parse_url` + `resolve`), `fetch_args` (ligne de commande + requête) ; 8 cibles réseau au total, dans le job CI `fuzz`.
   - [x] Phase A (07/12, `[mbedtls4]`) : les trois programmes sur l'API PSA, une seule source pour 3.6 et 4.1
     (`src/common/tc100_tls.h`), tests d'hôte et d'interopérabilité sur les deux versions (`MBEDTLS4-A`).
   - [x] Phases B-C (07/12, `[mbedtls4]`, à tester sur caméra) : paquet Buildroot `v3/buildroot/package/mbedtls4`

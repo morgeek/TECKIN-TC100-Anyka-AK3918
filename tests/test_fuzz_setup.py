@@ -39,7 +39,7 @@ class Targets(unittest.TestCase):
         t = targets()
         self.assertGreaterEqual(len(t), 13)
         for want in ('rtsp_req', 'rtsp_auth', 'rtsp_talk', 'httpfront', 'onvif_soap', 'onvif_http', 'onvif_wsd', 'mqttd',
-                     'whep_stun', 'whep_sdp', 'whep_hello', 'mdns'):
+                     'whep_stun', 'whep_sdp', 'whep_hello', 'mdns', 'fetch_resp', 'fetch_url', 'fetch_args'):
             self.assertIn(want, t)
 
     def test_each_target_has_a_harness_seeds_and_its_dictionary(self):
@@ -51,6 +51,13 @@ class Targets(unittest.TestCase):
             self.assertTrue(os.path.isdir(seeds) and os.listdir(seeds), '%s has no seeds' % name)
             if d:
                 self.assertTrue(os.path.exists(os.path.join(FUZZ, d + '.dict')), d)
+
+    def test_fetch_harness_includes_the_shipped_client_without_tls(self):
+        h = text('tests/fuzz/fuzz_fetch.c')
+        self.assertRegex(h, r'#define FETCH_NO_TLS 1\n#define main fetch_main\n')
+        self.assertIn('#include "../../src/fetch/tc100_fetch.c"', h)
+        self.assertIn('read_response(', h)
+        self.assertIn('static int read_response(', text('src/fetch/tc100_fetch.c'))
 
     def test_whep_harness_never_includes_the_tls_code(self):
         # the WebRTC gateway is ported to Mbed TLS 3.6 by another stream: the harness depends on whep_proto.h only
@@ -70,7 +77,7 @@ class Seeds(unittest.TestCase):
         spec.loader.exec_module(gen)
         with tempfile.TemporaryDirectory() as d:
             gen.CORPUS = d
-            for fn in (gen.rtsp_seeds, gen.http_seeds, gen.onvif_seeds, gen.mqtt_seeds, gen.mdns_seeds, gen.whep_seeds, gen.httpsd_seeds):
+            for fn in (gen.rtsp_seeds, gen.http_seeds, gen.onvif_seeds, gen.mqtt_seeds, gen.mdns_seeds, gen.whep_seeds, gen.httpsd_seeds, gen.fetch_seeds):
                 fn()
             made = {}
             for dp, _, files in os.walk(d):

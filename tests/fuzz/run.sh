@@ -36,7 +36,10 @@ onvif_soap|tests/fuzz/fuzz_onvif.c|-DMODE_SOAP|onvif
 onvif_http|tests/fuzz/fuzz_onvif.c|-DMODE_HTTP|onvif
 onvif_wsd|tests/fuzz/fuzz_onvif.c|-DMODE_WSD|onvif
 httpfront|tests/fuzz/fuzz_httpfront.c||http
-httpsd|tests/fuzz/fuzz_httpsd.c|-Isrc/httpsd|http"
+httpsd|tests/fuzz/fuzz_httpsd.c|-Isrc/httpsd|http
+fetch_resp|tests/fuzz/fuzz_fetch.c|-DMODE_RESP|fetch
+fetch_url|tests/fuzz/fuzz_fetch.c|-DMODE_URL|fetch
+fetch_args|tests/fuzz/fuzz_fetch.c|-DMODE_ARGS|fetch"
 
 want() { [ $# -eq 0 ] && return 0; for w in $WANT; do [ "$w" = "$1" ] && return 0; done; return 1; }
 WANT="$*"
