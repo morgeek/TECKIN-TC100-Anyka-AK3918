@@ -39,7 +39,7 @@ index 876559630f0b..39b169e7ddd8 100644
  	};
  
 diff --git a/drivers/misc/ak39_venc.c b/drivers/misc/ak39_venc.c
-index 4daaeeed1949..16457c263db5 100644
+index faeb51dfe1c4..fc5a0cbd061b 100644
 --- a/drivers/misc/ak39_venc.c
 +++ b/drivers/misc/ak39_venc.c
 @@ -18,12 +18,14 @@
@@ -57,7 +57,7 @@ index 4daaeeed1949..16457c263db5 100644
  #include <linux/platform_device.h>
  #include <linux/spinlock.h>
  #include <linux/string.h>
-@@ -51,6 +53,7 @@ struct ak39_venc {
+@@ -50,6 +52,7 @@ struct ak39_venc {
  	dma_addr_t pool_dma;
  	size_t pool_size;
  	bool pool_reserved;	/* memremap()ed no-map region, not dma_alloc */
@@ -65,7 +65,7 @@ index 4daaeeed1949..16457c263db5 100644
  	int open_count;
  
  	/* guard zones around the pool (0 = below, 1 = above), filled with GUARD_PAT */
-@@ -66,6 +69,10 @@ static bool guard = true;
+@@ -65,6 +68,10 @@ static bool guard = true;
  module_param(guard, bool, 0444);
  MODULE_PARM_DESC(guard, "watch the reserved guard zones around the encoder pool for stray DMA writes");
  
@@ -76,7 +76,7 @@ index 4daaeeed1949..16457c263db5 100644
  #define GUARD_PAT	0xA5
  #define GUARD_NEAR	SZ_64K
  
-@@ -354,7 +361,32 @@ static int ak39_venc_probe(struct platform_device *pdev)
+@@ -353,7 +360,32 @@ static int ak39_venc_probe(struct platform_device *pdev)
  	 * Without a memory-region the default DMA pool is used.
  	 */
  	np = of_parse_phandle(dev->of_node, "memory-region", 0);
@@ -110,7 +110,7 @@ index 4daaeeed1949..16457c263db5 100644
  		struct resource rr;
  
  		ret = of_address_to_resource(np, 0, &rr);
-@@ -409,12 +441,14 @@ static int ak39_venc_probe(struct platform_device *pdev)
+@@ -408,12 +440,14 @@ static int ak39_venc_probe(struct platform_device *pdev)
  	ret = misc_register(&v->misc);
  	if (ret) {
  		ak39_venc_pool_free(v);
@@ -127,7 +127,7 @@ index 4daaeeed1949..16457c263db5 100644
  	return 0;
  }
  
-@@ -425,6 +459,8 @@ static void ak39_venc_remove(struct platform_device *pdev)
+@@ -424,6 +458,8 @@ static void ak39_venc_remove(struct platform_device *pdev)
  	cancel_delayed_work_sync(&v->guard_work);
  	misc_deregister(&v->misc);
  	ak39_venc_pool_free(v);

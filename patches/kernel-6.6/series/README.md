@@ -12,3 +12,7 @@ The RTL8188FU firmware is embedded: put `rtlwifi/rtl8188fufw.bin` from linux-fir
 kernel tree first (CI and `scripts/build-kernel-docker.sh` download it and check its SHA-256, kept in `.github/ci-pins.sh`).
 
 Whitespace warnings from `git apply` come from the vendor-derived drivers and are harmless.
+
+`0005` drives the I2C controller in poll mode only: the vendor interrupt mode (`AK39_I2C_INTERRUPT_MODE`, which never
+built) and the `free_irq` calls on the never-requested IRQ were removed on 2026-12-07 (AU-42, `[kernel-clean]`), with the
+unused `regs` member of `struct ak39_venc` (`0008`); the later patches of both files only had their line numbers moved.

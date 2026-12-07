@@ -15,10 +15,10 @@ i2c_ak39.legacy_sda_mask=1 (0644) restores the old |= ~AK39_I2C_CLR_DELAY
 behaviour if needed for comparison or rollback.
 ---
 diff --git a/drivers/i2c/busses/i2c-ak39.c b/drivers/i2c/busses/i2c-ak39.c
-index 9985aae..aacb158 100644
+index ed97e58..955f16e 100644
 --- a/drivers/i2c/busses/i2c-ak39.c
 +++ b/drivers/i2c/busses/i2c-ak39.c
-@@ -514,6 +514,12 @@ static bool reset_on_timeout = true;
+@@ -296,6 +296,12 @@ static bool reset_on_timeout = true;
  module_param(reset_on_timeout, bool, 0644);
  MODULE_PARM_DESC(reset_on_timeout, "re-initialise the controller after a transfer timeout (default 1)");
  
@@ -31,7 +31,7 @@ index 9985aae..aacb158 100644
  static int ak39_i2c_init(struct ak39_i2c *i2c);
  
  /* ak39_i2c_xfer
-@@ -622,7 +628,7 @@ static int ak39_i2c_clockrate(struct ak39_i2c *i2c, unsigned int *got)
+@@ -404,7 +410,7 @@ static int ak39_i2c_clockrate(struct ak39_i2c *i2c, unsigned int *got)
  
  	freq = ak39_i2c_calcdivisor(clkin, target_frequency, &div1, &divs);
  	if (freq > target_frequency) {
@@ -40,7 +40,7 @@ index 9985aae..aacb158 100644
  			"Unable to achieve desired frequency %luKHz."	\
  			" Lowest achievable %dKHz\n", target_frequency, freq);
  		// return -EINVAL;
-@@ -647,10 +653,13 @@ static int ak39_i2c_clockrate(struct ak39_i2c *i2c, unsigned int *got)
+@@ -429,10 +435,13 @@ static int ak39_i2c_clockrate(struct ak39_i2c *i2c, unsigned int *got)
  			sda_delay = AK39_I2C_CLR_DELAY;
  
  		sda_delay |= AK39_I2C_SDA_DELAY;

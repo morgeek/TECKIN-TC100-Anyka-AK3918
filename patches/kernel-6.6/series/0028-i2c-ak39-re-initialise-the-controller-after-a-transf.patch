@@ -19,12 +19,12 @@ i2c_ak39.reset_on_timeout=0 (0644) turns it off.
  1 file changed, 17 insertions(+)
 
 diff --git a/drivers/i2c/busses/i2c-ak39.c b/drivers/i2c/busses/i2c-ak39.c
-index a5ec798a1..9985aae23 100644
+index 6ab579cbb..ed97e583f 100644
 --- a/drivers/i2c/busses/i2c-ak39.c
 +++ b/drivers/i2c/busses/i2c-ak39.c
-@@ -507,6 +507,15 @@ static int ak39_i2c_doxfer(struct ak39_i2c *i2c, struct i2c_msg *msgs, int num)
- #endif
- 
+@@ -289,6 +289,15 @@ static int ak39_i2c_doxfer(struct ak39_i2c *i2c, struct i2c_msg *msgs, int num)
+ 	return i;
+ }
  
 +/* Audit 2026-11-16 (patch 0005): a transfer that timed out leaves START and the byte count of the stopped message in
 + * the control register, and the next message started from that state. The controller is now put back as probe and
@@ -38,7 +38,7 @@ index a5ec798a1..9985aae23 100644
  /* ak39_i2c_xfer
   *
   * first port of call from the i2c bus code when an message needs
-@@ -523,6 +532,14 @@ static int ak39_i2c_xfer(struct i2c_adapter *adap,
+@@ -305,6 +314,14 @@ static int ak39_i2c_xfer(struct i2c_adapter *adap,
  	for (retry = 0; retry < adap->retries; retry++) {
  
  		ret = ak39_i2c_doxfer(i2c, msgs, num);

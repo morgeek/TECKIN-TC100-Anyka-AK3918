@@ -74,7 +74,7 @@ index 1e8c87571c1a..8218272b2583 100644
  }
  
 diff --git a/drivers/misc/ak39_venc.c b/drivers/misc/ak39_venc.c
-index 16457c263db5..82d66c5f57d7 100644
+index fc5a0cbd061b..f346e744cd3c 100644
 --- a/drivers/misc/ak39_venc.c
 +++ b/drivers/misc/ak39_venc.c
 @@ -30,6 +30,7 @@
@@ -85,7 +85,7 @@ index 16457c263db5..82d66c5f57d7 100644
  #include <linux/soc/anyka/ak_l2.h>
  #include <uapi/linux/ak39_venc.h>
  
-@@ -307,6 +308,39 @@ static const struct file_operations ak39_venc_fops = {
+@@ -306,6 +307,39 @@ static const struct file_operations ak39_venc_fops = {
  	.llseek		= noop_llseek,
  };
  
@@ -125,7 +125,7 @@ index 16457c263db5..82d66c5f57d7 100644
  static void ak39_venc_pool_free(struct ak39_venc *v)
  {
  	if (v->pool_reserved)
-@@ -446,6 +480,11 @@ static int ak39_venc_probe(struct platform_device *pdev)
+@@ -445,6 +479,11 @@ static int ak39_venc_probe(struct platform_device *pdev)
  		return ret;
  	}
  	platform_set_drvdata(pdev, v);
@@ -137,7 +137,7 @@ index 16457c263db5..82d66c5f57d7 100644
  	dev_info(dev, "video encoder: regs %pa+%zx irq %d, pool %zu KiB at %pad%s\n",
  		 &v->regs_phys, v->regs_size, v->irq, v->pool_size >> 10,
  		 &v->pool_dma, v->pool_cma ? " (CMA)" : "");
-@@ -456,6 +495,10 @@ static void ak39_venc_remove(struct platform_device *pdev)
+@@ -455,6 +494,10 @@ static void ak39_venc_remove(struct platform_device *pdev)
  {
  	struct ak39_venc *v = platform_get_drvdata(pdev);
  
