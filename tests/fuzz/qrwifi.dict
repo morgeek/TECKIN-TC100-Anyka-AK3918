@@ -1,4 +1,4 @@
-# [qrwifi-3.5] tokens of the WIFI: QR payload (src/qrscan/wifi_qr.c)
+# [qrwifi-3.5] tokens of the WIFI: QR payload (src/qrscan/wifi_qr.c); \x5c is a backslash (the escape of the grammar)
 "WIFI:"
 "T:"
 "S:"
@@ -13,9 +13,9 @@
 "WPA2-EAP"
 "true"
 ";;"
-"\;"
-"\,"
-"\:"
-"\\\\"
-"\\\""
-"\""
+"\x5c;"
+"\x5c,"
+"\x5c:"
+"\x5c\x5c"
+"\x5c\x22"
+"\x22"
