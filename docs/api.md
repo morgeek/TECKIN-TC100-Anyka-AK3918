@@ -1178,6 +1178,26 @@ curl -X POST "http://root:pass@192.168.1.50/cgi-bin/action.cgi" \
 
 ---
 
+### cmd=timelapse_info / cmd=set_timelapse_config
+
+Timelapse to the SD card (`scripts/timelapse.sh`; the service itself is switched on the Services page). `timelapse_info`
+(GET, read only) returns `{"ok":true,"timelapse":{"interval","start","end","days","keep","max_mb","running","state","day","frames"}}`
+(`state`: `idle`, `ok`, `no_time`, `no_card`, `no_picture`, `disk_full`, `write_error`). `set_timelapse_config` saves `config/timelapse.conf`
+and restarts the service when it runs (the interval is the period of its job).
+
+| Parameter | Default | Range | Description |
+|---|---|---|---|
+| `tl_interval` | `10` | 2-3600 | Seconds between pictures |
+| `tl_start` / `tl_end` | `0` / `24` | 0-23 / 0-24 | Hour window; start after end wraps over midnight, equal = all day |
+| `tl_day_1` ... `tl_day_7` | | `on` | Days kept in the window (1 = Monday); at least one |
+| `tl_keep` | `7` | 1-365 | Day folders kept |
+| `tl_max_mb` | `2048` | 16-65535 | Size limit of all the pictures (MB) |
+
+Pictures: `cgi-bin/timelapse.cgi?cmd=list_days`, `cmd=list&date=YYYY-MM-DD`, `cmd=img&date=YYYY-MM-DD&t=HHMMSS` (JPEG),
+`cmd=delete_day&date=YYYY-MM-DD` (POST with the CSRF token).
+
+---
+
 ### cmd=set_sound_options
 
 Vox (baby monitor) and alarm-sound tracking options, saved to `config/sound_detection.conf`; they act while sound

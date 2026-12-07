@@ -1,0 +1,55 @@
+#!/bin/sh
+SERVICE_NAME="Timelapse"
+PIDFILE="/var/run/timelapse.pid"
+
+. /mnt/scripts/common_functions.sh
+
+# With scripts/housekeeper.sh running this is a job of it (the pid file holds the housekeeper's pid while the job is
+# registered: no process of its own between two pictures), else a small loop of its own (HOUSEKEEPER=0 in boot.conf).
+status() {
+  pid="$(cat "$PIDFILE" 2>/dev/null)"
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && echo "PID: $pid"
+}
+
+start() {
+  if [ -n "$(status)" ]; then return 0; fi
+  install_config /mnt/config/timelapse.conf 2>/dev/null
+  iv="$(read_kv_config_value /mnt/config/timelapse.conf TIMELAPSE_INTERVAL 10)"
+  case "$iv" in ''|*[!0-9]*) iv=10 ;; esac
+  [ "$iv" -ge 2 ] 2>/dev/null || iv=2
+  [ "$iv" -le 3600 ] 2>/dev/null || iv=3600
+  if sh /mnt/scripts/housekeeper.sh active </dev/null >/dev/null 2>&1; then
+    sh /mnt/scripts/housekeeper.sh job add timelapse bg "$iv" 5 "$PIDFILE" \
+      sh /mnt/scripts/timelapse.sh once </dev/null >/dev/null 2>&1 && return 0
+  fi
+  sh /mnt/scripts/timelapse.sh run </dev/null >/dev/null 2>&1 &
+  echo "$!" > "$PIDFILE"
+}
+
+stop() {
+  if sh /mnt/scripts/housekeeper.sh job del timelapse </dev/null >/dev/null 2>&1; then
+    return 0
+  fi
+  killpid_graceful "$PIDFILE" 3
+}
+
+health() {
+  if [ -n "$(status)" ]; then
+    st="$(sh /mnt/scripts/timelapse.sh status 2>/dev/null)"
+    case "$st" in
+      no_time*|no_card*|disk_full*|write_error*) echo "warn: ${st%% *}" ;;
+      *) echo "ok: running" ;;
+    esac
+  else
+    echo "warn: stopped"
+  fi
+}
+
+case "${1:-start}" in
+  start)   start   ;;
+  stop)    stop    ;;
+  restart) stop; sleep 1; start ;;
+  status)  status  ;;
+  health)  health  ;;
+  *) echo "Usage: $0 {start|stop|restart|status|health}" >&2; exit 1 ;;
+esac

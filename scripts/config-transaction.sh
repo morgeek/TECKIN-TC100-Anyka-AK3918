@@ -61,6 +61,8 @@ tc_normalize_and_validate()
     hour) tc_uint_range "$_tc_value" 0 23 ;;
     print_level) [ -z "$_tc_value" ] || tc_uint_range "$_tc_value" 0 9 ;;
     minute) tc_uint_range "$_tc_value" 0 59 ;;
+    hour24) tc_uint_range "$_tc_value" 0 24 ;;
+    iso_days) case "$_tc_value" in ''|*[!1-7]*) return 1 ;; esac ;;
     weekday) case "$_tc_value" in '*'|[0-6]|1-5|0,6) ;; *) return 1 ;; esac ;;
     supervisor_impl) case "$_tc_value" in c|sh) ;; *) return 1 ;; esac ;;
     topology) case "$_tc_value" in dual|main-only|sub-only) ;; *) return 1 ;; esac ;;
@@ -652,6 +654,13 @@ _tc_validate_candidate_body()
         tc_check_flat "$_tc_file" "PRESENCE_${_tc_profile}_RECORDING" bool "$_tc_rel" || return 1
         tc_check_flat "$_tc_file" "PRESENCE_${_tc_profile}_NOTIFICATIONS" bool "$_tc_rel" || return 1
       done ;;
+    timelapse.conf)
+      tc_check_flat "$_tc_file" TIMELAPSE_INTERVAL u:2:3600 "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" TIMELAPSE_START_HOUR hour "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" TIMELAPSE_END_HOUR hour24 "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" TIMELAPSE_DAYS iso_days "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" TIMELAPSE_KEEP_DAYS u:1:365 "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" TIMELAPSE_MAX_MB u:16:65535 "$_tc_rel" || return 1 ;;
     tamper.conf)
       tc_check_flat "$_tc_file" ENABLE bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" TAMPER_HOLD_SEC u:1:600 "$_tc_rel" || return 1
