@@ -794,26 +794,12 @@ static int is_redirect(int st)
 	return st == 301 || st == 302 || st == 303 || st == 307 || st == 308;
 }
 
-/* One request on a new connection. Returns the final status; a redirect to follow leaves its target in loc. */
-static int transact(const struct url *u, const char *method, int body, const char *user, int may_follow, char *loc, size_t locmax)
+/* The response on the open connection (ib is empty): status line, header fields, body. Returns the final status; a
+ * redirect to follow leaves its target in loc. Split from transact() so that tests/fuzz/fuzz_fetch.c can feed it bytes. */
+static int read_response(int may_follow, char *loc, size_t locmax)
 {
 	size_t hl = 0;	/* set by read_head(); GCC 13 -Os (musl) cannot see it */
 	int st = 0, sink;
-	build_request(u, method, body, g_body_fd >= 0 ? g_body_len : O.datalen, user);
-	arm(1);
-	g_fd = sconnect(u);
-	if (u->tls) {
-#ifndef FETCH_NO_TLS
-		tls_open(u->host);
-#else
-		die(1, "Protocol \"https\" not supported");
-#endif
-	}
-	arm(0);
-	net_write(req, reqn);
-	if (body)
-		send_body();
-	ib_len = ib_pos = 0;
 	for (;;) {
 		int r = read_head(&hl), clen_set = 0, chunked = 0;
 		unsigned long long clen = 0;
@@ -898,6 +884,29 @@ static int transact(const struct url *u, const char *method, int body, const cha
 			body_close(sink);
 		break;
 	}
+	return st;
+}
+
+/* One request on a new connection. Returns the final status; a redirect to follow leaves its target in loc. */
+static int transact(const struct url *u, const char *method, int body, const char *user, int may_follow, char *loc, size_t locmax)
+{
+	int st;
+	build_request(u, method, body, g_body_fd >= 0 ? g_body_len : O.datalen, user);
+	arm(1);
+	g_fd = sconnect(u);
+	if (u->tls) {
+#ifndef FETCH_NO_TLS
+		tls_open(u->host);
+#else
+		die(1, "Protocol \"https\" not supported");
+#endif
+	}
+	arm(0);
+	net_write(req, reqn);
+	if (body)
+		send_body();
+	ib_len = ib_pos = 0;
+	st = read_response(may_follow, loc, locmax);
 	conn_close();
 	return st;
 }

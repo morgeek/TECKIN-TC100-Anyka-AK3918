@@ -413,6 +413,47 @@ def httpsd_seeds():
     put('httpsd', 'san-host', b'cam-bedroom-01')
 
 
+def fetch_seeds():
+    R = b'\r\n'
+    def resp(name, data, sw=0):
+        put('fetch_resp', name, bytes([sw]) + data)
+    resp('ok-cl', b'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nhello')
+    resp('ok-close', b'HTTP/1.0 200 OK\r\nServer: x\r\n\r\nbody until close')
+    resp('chunked', b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6;ext=1\r\n world\r\n0\r\n\r\n')
+    resp('chunked-trailers', b'HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\nA\r\n0123456789\r\n0\r\nX-Sum: 1\r\nX-Two: 2\r\n\r\n')
+    resp('chunk-huge', b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nFFFFFFFFFFFFFFFF\r\nabc')
+    resp('chunk-bad-hex', b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nxyz\r\n')
+    resp('redir-abs', b'HTTP/1.1 301 Moved Permanently\r\nLocation: https://example.com/new?a=b\r\nContent-Length: 0\r\n\r\n', 4)
+    resp('redir-rel', b'HTTP/1.1 302 Found\r\nLocation: ../other/page\r\nContent-Length: 3\r\n\r\nabc', 4)
+    resp('redir-bodyless', b'HTTP/1.1 307 Temporary Redirect\r\nlocation: /x\r\n\r\n', 4)
+    resp('continue', b'HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 204 No Content\r\n\r\n')
+    resp('head', b'HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n', 8 | 32)
+    resp('fail-404', b'HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n\r\nnot found', 16)
+    resp('weird-status', b'HTTP/2.0 200 OK\r\n\r\n')
+    resp('short-status', b'HTTP/1.1 20\n\n')
+    resp('cl-twice', b'HTTP/1.1 200 OK\r\nContent-Length: 3\r\nContent-Length: 4\r\n\r\nabcd')
+    resp('cl-huge', b'HTTP/1.1 200 OK\r\nContent-Length: 99999999999999999\r\n\r\nx')
+    resp('cl-bad', b'HTTP/1.1 200 OK\r\nContent-Length: 12abc\r\n\r\n')
+    resp('nul-in-head', b'HTTP/1.1 200 OK\r\nX: a\x00b\r\n\r\n')
+    resp('folded', b'HTTP/1.1 200 OK\r\nX-A: 1\r\n  continued\r\n\t: x\r\nNoColon\r\n\r\n')
+    resp('lf-only', b'HTTP/1.1 200 OK\nContent-Length: 2\n\nhi')
+    put('fetch_url', 'abs', bytes([1]) + b'http://cam.local:8080/a/b?x=1\nhttps://other.example/p')
+    put('fetch_url', 'rel', bytes([1]) + b'http://cam.local/a/b/c.html?q\n../d.html')
+    put('fetch_url', 'query', bytes([1]) + b'http://cam.local/a/b?old=1\n?new=2')
+    put('fetch_url', 'netpath', bytes([1]) + b'https://cam.local/a\n//evil.example:81/z')
+    put('fetch_url', 'abs-path', bytes([1]) + b'http://cam.local/a\n/root/x y')
+    put('fetch_url', 'userinfo', bytes([1]) + b'http://cam.local/a\nhttp://user:pw@host.example/x')
+    put('fetch_url', 'scheme', bytes([1]) + b'http://cam.local/a\nftp://host/x')
+    put('fetch_url', 'bad-port', bytes([1]) + b'http://cam.local:99999/a\n/b')
+    put('fetch_url', 'ctl', bytes([1]) + b'http://cam.local/a\xff\x01\n/b\r\nX: y')
+    def args(name, *a):
+        put('fetch_args', name, bytes([2]) + b'\x00'.join(x.encode() for x in a))
+    args('get', '-sS', '-L', '-m', '10', 'http://192.168.1.2:8080/state.cgi?a=b')
+    args('post', '-s', '-X', 'POST', '-H', 'Content-Type: application/json', '-d', '{"a":1}', '-u', 'admin:secret', 'https://example.com/api')
+    args('long', '--max-redirs', '5', '--connect-timeout', '3', '-o', '/dev/null', '-w', '%{http_code}', '-I', 'http://h/')
+    args('refused', '-H', 'Content-Length: 3', 'http://h/')
+
+
 # ---------------------------------------------------------------------------------------------------------- main
 if __name__ == '__main__':
     rtsp_seeds()
@@ -422,5 +463,6 @@ if __name__ == '__main__':
     mdns_seeds()
     whep_seeds()
     httpsd_seeds()
+    fetch_seeds()
     n = sum(len(f) for _, _, f in os.walk(CORPUS))
     print('seeds written:', n)
