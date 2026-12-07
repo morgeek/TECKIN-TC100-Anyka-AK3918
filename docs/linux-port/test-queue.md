@@ -98,6 +98,36 @@ Test (SD card with the CI build of this commit):
    wrong certificate fails (exit 60).
 Pass: all five, no `psa_crypto_init failed` / `no random bytes` in the logs, RSS of httpsd and whep within 5 % of the 3.4.0-dev1 figures.
 
+### MBEDTLS4-HTTPS / -WHEP / -FETCH / -RAM The image on Mbed TLS 4.1 LTS, curl removed (`[mbedtls4]`, roadmap 3.5.0 R2 phases B-C, branch `DEV`) — `to test` (SD card first, one camera; no flash write)
+
+What: the base image builds Mbed TLS 4.1.2 with TF-PSA-Crypto from our package `v3/buildroot/package/mbedtls4`
+(slim configuration, DTLS-SRTP, shared `libmbedtls.so.23`, `libmbedx509.so.9`, `libtfpsacrypto.so.2`); Buildroot's
+Mbed TLS 3.6 package, curl, libcurl and `FETCH_CURL` are gone (`/mnt/bin/curl` = `tc100-fetch` only; what it does not
+implement fails with exit 2, logged once in `/tmp/logs/tc100-fetch.log`). docs/linux-port/upgrade-3.5/mbedtls4.md
+section 9. Way back: the previous `DEV` SD package (3.4.x line, Mbed TLS 3.6.7); no switch inside this build.
+Run the SD card package of the CI build of `[mbedtls4] Step 6` on one camera first; `MBEDTLS4-A` (key generation, PRF)
+is covered by the same trial.
+- **MBEDTLS4-HTTPS:** `https://<ip>/` in Chrome, Firefox and Safari (live view, settings save, 10 min);
+  `openssl s_client -connect <ip>:443 -tls1_2` from a PC negotiates `ECDHE-ECDSA-CHACHA20-POLY1305` with X25519, a second
+  connection with `-sess_in` resumes (`Reused`); `curl -k https://<ip>/` from a PC; Home Assistant over HTTPS if used;
+  the existing `https-cert.pem` is kept (same fingerprint) and, renamed away, a new one is made once and accepted.
+  Pass: all of it, `tc100-httpsd` running as `tc100net`, nothing new in its log but the start lines.
+- **MBEDTLS4-WHEP:** live view WebRTC in Chrome, Firefox and Safari: video and audio within 3 s, 10 min each; stop and
+  start a viewer (`whep.cgi` through `tc100-fetch`). Pass: no `no SRTP profile`, `keys not exported`, `DTLS` error in
+  the log.
+- **MBEDTLS4-FETCH:** with `CURL_CA_BUNDLE` as set by autorun: update check (`UPDATE_CHECK=1 sh /mnt/scripts/update-check.sh`),
+  ntfy with a picture, a webhook, Telegram `/shot`, the clock fallback (`sh /mnt/scripts/time-fallback.sh once`),
+  the configuration copy to the other camera, one wrong-certificate host (exit 60). Pass: same results as in FETCH-01,
+  `tc100-fetch.log` empty, `ls /mnt/ext/bin/curl` absent, `/mnt/bin/curl --version` refused with exit 2.
+- **MBEDTLS4-RAM:** PSS (KB, `/proc/<pid>/smaps_rollup`) of `tc100-httpsd` and `tc100-whep` idle, then with 4 HTTPS
+  connections and 2 WebRTC viewers, and the time of one full HTTPS handshake (`time openssl s_client ... </dev/null`),
+  against the same figures on the 3.4.0-dev1 package. Pass: within 10 % (PSA keeps the private key in its key store and
+  runs the TLS 1.2 handshake: a small change is expected) and `MemAvailable` not lower by more than 300 KB.
+- **Overnight soak (after the four pass):** `nq` or by hand, 8 h with RTSP H.265, one WebRTC viewer reconnecting every
+  15 min (script), HTTPS polling of `statusline.cgi` every 10 s and `update-check.sh` every hour: no daemon restart in
+  `tc100-supervisord` logs, PSS of httpsd/whep flat (less than 5 % growth), no kernel error. Then the flash write of the
+  `stack` partition, with the owner's agreement, as for any release.
+
 ### DEV-3.4.0 — 3.4.0-dev1 bundle on branch `DEV` (`AU-01`, `AU-25`, `F3`, `AU-23`, `AU-49`, `AU-17`, `AU-45`) — `passed (2026-12-05, IPCAM1/.24 SD trial, run 47549342460)`
 - **`AU01-I2C-CLK` (kernel patch `0031`, branch `DEV`):** fixes `i2c_val |= ~AK39_I2C_CLR_DELAY` -> `&= ~AK39_I2C_CLR_DELAY` in `drivers/i2c/busses/i2c-ak39.c`. **Switch:** `i2c_ak39.legacy_sda_mask=1` (0644) restores the old `|=` behaviour. **Result (2026-12-05, `.24` SD):** **PASS** — `devmem 0x20150000 32` dropped from `0x000383FF` (~7.3 kHz) to **`0x000083F0`** (`NOSTOP=0`, `NACKEN=0`, `TX_CLK_DIV=0` -> 117 kHz, 16x faster); `legacy_sda_mask=N`; `sensor id 0xf23` probed cleanly, 0 I2C timeouts.
 - **`AU25-SIMD-LUMA` (`tc100_rtsp.c`, branch `DEV`):** 128-byte AWB grid step and aligned 32-bit luma reads in `qp_skip_update`. **Result (2026-12-05, `.24` SD):** **PASS** — `STAT cap 51 enc 51 clients 2 dropped 0 pic_fail 0`, AWB converged (`rex=256 bex=256 u=-6 v=6`).

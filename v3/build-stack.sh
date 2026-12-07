@@ -200,7 +200,8 @@ chmod -R a+rX "$T"; chmod 755 "$T"/bin/* "$T"/ext/bin/* "$T"/tc100test/tc100_rts
 #    - ext/bin/alsa, ext/lib/libasound.so.2, ext/share/alsa (item F4, ~230 KB): tc100-pcm passed FLASH-F4 on hardware
 #      and no binary in stack.sqfs links libasound; the real alsa-utils stay in the SD card tree (/mnt/sd/ext/bin/alsa)
 #      for PCM_ALSA_UTILS=1 fallback.
-#    (curl, libcurl, libz and libatomic, item F3, are no longer built at all since 3.5.0: roadmap R2)
+#    - ext/lib/libz.so.1: only the squashfs tools (mksquashfs, left out above) need it since curl and libcurl are no
+#      longer built (3.5.0, roadmap R2)
 # 128 KiB blocks: a page read from the flash decompresses half as much as with 256 KiB, and the kernel's squashfs
 # caches (data, fragment, xz dictionary: one block each) take about 384 KB less RAM; about 45 KB more flash
 # (2026-10-30: 2,240,512 B against 2,195,456; lzo 2.96 MB and lz4 3.2-3.9 MB do not fit the 2.83 MB partition)
@@ -216,7 +217,7 @@ sdt=; [ -z "${SOURCE_DATE_EPOCH:-}" ] || sdt="-mkfs-time $SOURCE_DATE_EPOCH -all
 # shellcheck disable=SC2086
 env -u SOURCE_DATE_EPOCH mksquashfs "$T" "$OUT/stack.sqfs" -comp xz $bcj $sdt -b 128K -noappend -all-root -quiet \
 	-p "bin/busybox s 777 0 0 /bin/busybox" \
-	-e ext/bin/mksquashfs ext/lib/liblzma.so.5 ext/bin/hostapd ext/bin/alsa ext/lib/libasound.so.2 ext/share/alsa bin/busybox scripts/build-kernel-docker.sh scripts/flash_budget.py scripts/generate_sounds.py scripts/pcm2alaw.py \
+	-e ext/bin/mksquashfs ext/lib/liblzma.so.5 ext/bin/hostapd ext/bin/alsa ext/lib/libasound.so.2 ext/share/alsa ext/lib/libz.so.1 bin/busybox scripts/build-kernel-docker.sh scripts/flash_budget.py scripts/generate_sounds.py scripts/pcm2alaw.py \
 	scripts/sbom.py scripts/cve-report.py scripts/cve-report.sh scripts/sign_update.py scripts/wifi-stall-watch.sh \
 	v3/install/envtool.c v3/install/RELEASE-NOTES.md v3/install/README-SD.txt \
 	v3/install/LISEZ-MOI.txt v3/install/LISEZ-MOI-INVENTAIRE.txt v3/install/stock-hook.sh \

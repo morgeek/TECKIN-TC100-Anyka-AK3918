@@ -84,7 +84,7 @@ class FlashImage(unittest.TestCase):
         for name in excluded():
             if name in (
                 'bin/busybox', 'ext/bin/mksquashfs', 'ext/lib/liblzma.so.5',
-                'ext/bin/hostapd', 'ext/bin/alsa', 'ext/lib/libasound.so.2', 'ext/share/alsa',
+                'ext/bin/hostapd', 'ext/bin/alsa', 'ext/lib/libasound.so.2', 'ext/share/alsa', 'ext/lib/libz.so.1',
                 'v3/install/update-keys/README.txt',
             ):
                 continue

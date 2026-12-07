@@ -220,7 +220,7 @@ def build_components(root, pins, info, commit, version):
             'name': 'mbedtls-standalone', 'version': pins['MBEDTLS_VERSION'], 'kind': 'library', 'origin': 'pin',
             'licenses': ['Apache-2.0 OR GPL-2.0-or-later'], 'sources': [pins.get('MBEDTLS_URL', '')] if pins.get('MBEDTLS_URL') else [],
             'cpe': 'cpe:2.3:a:arm:mbed_tls:%s:*:*:*:*:*:*:*' % pins['MBEDTLS_VERSION'], 'purl': None,
-            'where': 'host and ARM test builds of tc100-whep only (tests/docker); the image uses the Buildroot mbedtls package',
+            'where': 'second Mbed TLS line of the host tests only (tests/docker); the image uses Mbed TLS 4.1 (package mbedtls4)',
             'hash': pins.get('MBEDTLS_SHA256'), 'scope': 'excluded',
         })
     if pins.get('BUILDROOT_TAG'):

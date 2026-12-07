@@ -45,6 +45,10 @@ jobs:
             | awk -F/ '{print $NF}' | grep -E '^2025\.02\.[0-9]+$' | sort -V | tail -n 1 || true)
           latest_mbed=$(git ls-remote --tags --refs https://github.com/Mbed-TLS/mbedtls.git 'refs/tags/mbedtls-3.6.*' 2>/dev/null \
             | awk -F/ '{print $NF}' | grep -E '^mbedtls-3\.6\.[0-9]+$' | sed 's/^mbedtls-//' | sort -V | tail -n 1 || true)
+          # [mbedtls4] the image uses Mbed TLS 4.1 LTS (v3/buildroot/package/mbedtls4, MBEDTLS4_VERSION); 3.6 is the
+          # second line of the host tests only
+          latest_mbed4=$(git ls-remote --tags --refs https://github.com/Mbed-TLS/mbedtls.git 'refs/tags/mbedtls-4.1.*' 2>/dev/null \
+            | awk -F/ '{print $NF}' | grep -E '^mbedtls-4\.1\.[0-9]+$' | sed 's/^mbedtls-//' | sort -V | tail -n 1 || true)
 
           # Compute kernel patchlevel lag
           cur_k=${LINUX_TAG#v6.6.}
@@ -57,9 +61,13 @@ jobs:
 
           alert=0
           reasons=""
+          if [ -n "$latest_mbed4" ] && [ "$latest_mbed4" != "$MBEDTLS4_VERSION" ]; then
+            alert=1
+            reasons="${reasons}- **Mbed TLS 4.1 LTS update available (the image):** \`$MBEDTLS4_VERSION\` -> \`$latest_mbed4\` (bump ci-pins.sh and package/mbedtls4 together; TLS/crypto: prioritize review)\n"
+          fi
           if [ -n "$latest_mbed" ] && [ "$latest_mbed" != "$MBEDTLS_VERSION" ]; then
             alert=1
-            reasons="${reasons}- **Mbed TLS 3.6 LTS update available:** \`$MBEDTLS_VERSION\` -> \`$latest_mbed\` (TLS/crypto: prioritize review)\n"
+            reasons="${reasons}- **Mbed TLS 3.6 LTS update available (host tests only):** \`$MBEDTLS_VERSION\` -> \`$latest_mbed\`\n"
           fi
           if [ -n "$latest_br" ] && [ "$latest_br" != "$BUILDROOT_TAG" ]; then
             alert=1

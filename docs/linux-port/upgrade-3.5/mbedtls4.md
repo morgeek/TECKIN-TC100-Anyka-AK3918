@@ -207,3 +207,29 @@ unchanged 3.4.x daemon passed 10 runs out of 10 at about the same time. The fail
 nor in 700 certificate generations checked one by one with `openssl x509` and Python's `ssl`. The cause is not known.
 Step 2 of `MBEDTLS4-A` checks newly generated certificates on the camera; phase B must not start before the cause is
 found.
+
+The open point above was the certificate serial number: a random serial whose first byte came out as zero was written
+as a non-minimal DER INTEGER, which OpenSSL refuses (fixed on `main` and merged into `DEV`: `httpsd_serial_fix` /
+`httpsd_serial_minimal` in `src/httpsd/httpsd_http.h`).
+
+## 9. Phases B and C (plan steps 4-6): done on branch `mbedtls4-bc`, 2026-12-07
+
+| Step | Commit subject | What |
+|---|---|---|
+| 4 | `[mbedtls4] Step 4: Buildroot package mbedtls4 ...` | `v3/buildroot/package/mbedtls4` (cmake-package, the release tarball with TF-PSA-Crypto, SHA-256 = `MBEDTLS4_SHA256` of `ci-pins.sh`, both LICENSE files hashed, shared libraries only, the `libmbedcrypto` byte copy removed from the target). The AU-23 slim list translated (`MBEDTLS4_UNSET`), `MBEDTLS_SSL_DTLS_SRTP` set, and a pre-configure hook that stops the build if a listed name does not exist (`config.py unset` exits 0 on unknown names), if an unset name stays on, or if one of `MBEDTLS4_REQUIRED` (what the three programs need) is off. The three packages depend on `mbedtls4` and link `-ltfpsacrypto`; `BR2_PACKAGE_MBEDTLS` is no longer selected (the `Config.in` of `mbedtls4` refuses both) |
+| 5 | `[mbedtls4] Step 5: curl, libcurl and FETCH_CURL removed ...` | `BR2_PACKAGE_LIBCURL*` dropped; `v3/curl-wrapper.sh` runs `tc100-fetch` only; `tc100-fetch` refuses what it does not implement (exit 2, one log line per reason) instead of running curl; `FETCH_CURL` removed from `boot.conf.dist` and autorun (a stale `/tmp/fetch_curl` is deleted). Every shipped `curl` call was checked: all use options `tc100-fetch` implements, except `bin/telegram` (`-F`, `--data-urlencode`: fixed on `main` by `[telegram-fetch]`) and the legacy `mqtt://` stream of `mqtt-bridge.sh` (`MQTT_PERSISTENT_SUBSCRIBE=0` + `MQTT_STREAM_ENABLE=1`), which now falls back to the forged one-shot polling |
+| 6 | `[mbedtls4] Step 6: the image on Mbed TLS 4.1 ...` | measured below; `ext/lib/libz.so.1` stays out of `stack.sqfs` (only the squashfs tools, left out, need it now); `lts-watch.yml` watches `mbedtls-4.1.*` (the image) and keeps `3.6.*` (host tests); SBOM text; the 3.6 branch of `tc100_tls.h` is kept for the second line of the host tests (cheap; it goes with `MBEDTLS_VERSION` in March 2027); CHANGELOG, test-queue `MBEDTLS4-HTTPS/-WHEP/-FETCH/-RAM` and the overnight soak |
+
+**Measured** (local Buildroot `2025.02.20` build of the base in Docker, volume `tc100-br-up`, output `br-out-tls4`; then
+`v3/build-stack.sh` as the release job, with `tc100_rtsp` and the other CI programs built in the container and the web
+files minified):
+
+| | Bytes |
+|---|---|
+| Base `rootfs.cpio.gz` | 3,310,458 |
+| `stack.sqfs` | **1,482,752** (cap `STACK_MAX` 2,830,336: 52 %, 1,347,584 free; F6 partition 3,747,840). The `3.4.0-dev1` image was 1,536,000 B (Mbed TLS 3.6.7 slim, other `DEV` changes since then included) |
+| `libtfpsacrypto.so.2` / `libmbedx509.so.9` / `libmbedtls.so.23` (stripped) | 345,268 / 83,016 / 267,516 = 695,800 (`xz -9` each: 141,292 + 29,448 + 101,444 = 272,184) |
+| `tc100-whep` / `tc100-httpsd` / `tc100-fetch` | 42,104 / 33,912 / 29,836 (`NEEDED`: `libmbedtls.so.23`, `libmbedx509.so.9`, `libtfpsacrypto.so.2`, `libc.so`) |
+
+`check-needed.sh`: 33 ELF files, 51 `NEEDED` entries, none unresolved. No `curl`, `libcurl`, `libmbedcrypto` or 3.6
+library in the target. The configure hook ran (its three loops are in the build log) and passed.
