@@ -89,6 +89,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Tests on Windows (AU-48): `tests/_platform.py` turns every launch of a POSIX tool (sh, busybox, gcc, QEMU...) into one skip "POSIX tools needed: run sh tests/docker/local-ci.sh tests" (no more WinError 2 errors, no `C:Users...` junk files); text reads in tests use `encoding='utf-8'`; `src/webui/i18n-strings.py` prints UTF-8 safely. Linux runs are unchanged.
 
 ### Removed
+- **`RTSP_FE_FPS` and `RTSP_OSD_NIBBLE` switches of `tc100_rtsp` (AU-41, `[au41]`):** only their non-default paths are gone (capture rate always given to the free encoders; OSD first pixel always in the low nibble); default behaviour unchanged, no test-queue entry.
 - **Kernel memory guards (AU-42, owner's decision of 25/11, `[kernel-guards]`, branch `DEV`):** the stray-DMA hunt is
   closed (the corruption was the 640 MHz clock). Patch 0006 loses `ak39_vi.guard` (off by default: buffer tails filled
   with 0xA5 and checked each frame); patch 0008 loses the encoder pool guard zones (`ak39_venc.guard`, its work item and

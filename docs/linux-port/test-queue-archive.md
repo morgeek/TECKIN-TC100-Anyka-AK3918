@@ -740,7 +740,7 @@ Order proposed: 2, 7, 9, then 5, then 8 behind switches, then 6. On hold: 3. Dec
   of into each frame (and no cache clean of those rows). Off by default; any refusal falls back to the CPU clock.
 - **Test:** OSD on in Settings → Video, `RTSP_ISPOSD=1`, restart. Log: `clock: in the ISP OSD (WxH at x,y)`. The clock
   shows on the main stream and in snapshots, ticks every second, black box, white digits, same place as before.
-- **Unknowns to settle:** nibble order (garbled digits: `RTSP_OSD_NIBBLE=1`), alpha (box transparent or invisible:
+- **Unknowns to settle:** nibble order (garbled digits: `RTSP_OSD_NIBBLE=1`, obsolete: removed 2026-12-07, AU-41), alpha (box transparent or invisible:
   try `RTSP_OSD_ALPHA=15`), whether colour 0 is transparent. Write down what worked; then make the values the defaults.
 - **Fail:** no clock or a corrupted picture: remove `RTSP_ISPOSD`; dmesg of the ISP.
 

@@ -304,9 +304,9 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
     livré. Correction : envoyer `tc100_rtsp-musl` et reprendre `/proc/$OLD/environ`.
 
   Effort M, accord du propriétaire pour retirer les cibles.
-- [ ] **AU-41. Interrupteurs de `tc100_rtsp` à retirer une fois validés, un par un, chacun avec son entrée
+- [ ] **AU-41. (`RTSP_OSD_NIBBLE` et `RTSP_FE_FPS` faits le 07/12, le reste ouvert) Interrupteurs de `tc100_rtsp` à retirer une fois validés, un par un, chacun avec son entrée
   test-queue :** `RTSP_DIRECT=0` (et tout le mode copie), `RTSP_CACHED`, `RTSP_HWSUB=0`, `RTSP_ISPTUNE` /
-  `ISPMASK` / `ISPOSD` / `ISPAWB=0`, `RTSP_OSD_NIBBLE` et `RTSP_FE_FPS=0` (R1 passé le 15/11). Garder seulement les
+  `ISPMASK` / `ISPOSD` / `ISPAWB=0`, `RTSP_OSD_NIBBLE` et `RTSP_FE_FPS=0` (R1 passé le 15/11 ; ces deux derniers retirés le 07/12, `[au41]`). Garder seulement les
   replis automatiques pour un ioctl qu'un autre capteur pourrait refuser (A3). Effort M, risque moyen.
 - [x] **AU-42. (en-têtes `From:` des 23 patches alignés sur `morgeek` le 05/12 sur `DEV` ; `0013` et les gardes mémoire retirés le 07/12 ; regroupement optionnel plus tard) Hygiène de la série de patches noyau.**
   - Une fois leurs tests passés, intégrer au code les interrupteurs de retour : `unlink_wait_irq`, `irq_unlazy`,
