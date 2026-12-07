@@ -899,6 +899,21 @@
                         </div>
                         <p id="secPolicyMsg" class="help" role="status" aria-live="polite"></p>
                     </form>
+                    <hr class="my-3">
+                    <div id="apiTokenBox" role="group" aria-labelledby="api_token_title">
+                        <p class="label is-small" id="api_token_title">Read-only API token</p>
+                        <p class="help mb-2">Lets dashboards and scripts (Home Assistant, Prometheus, curl) read metrics.cgi, currentpic.cgi and the read commands of state.cgi with an Authorization: Bearer header, without the admin password. Off until a token is created; the camera keeps only its SHA-256.</p>
+                        <p class="is-size-7 mb-2" id="apiTokenState">Loading security status…</p>
+                        <div class="field" id="apiTokenShow" style="display:none">
+                            <input class="input is-small is-family-monospace" type="text" id="api_token_value" readonly autocomplete="off" spellcheck="false" aria-label="New API token" aria-describedby="api_token_once">
+                            <p id="api_token_once" class="help is-warning">Copy this token now: it is shown only once.</p>
+                        </div>
+                        <div class="buttons">
+                            <button type="button" class="button is-small is-info" id="btnApiTokenCreate">Create token</button>
+                            <button type="button" class="button is-small is-danger is-light" id="btnApiTokenRevoke" disabled>Revoke token</button>
+                        </div>
+                        <p id="apiTokenMsg" class="help" role="status" aria-live="polite"></p>
+                    </div>
                 </div>
             </div>
             <div class='card status_card mb-4' id="factoryResetCard">
@@ -1775,6 +1790,7 @@
                         T('HTTPS proxy:') + ' ' + (d.https_enabled ? (':' + (d.https_port || 443)) : T('Off')) + ' · ' +
                         T('Host guard:') + ' ' + (d.host_check !== 0 ? T('On') : T('Off'));
                 }
+                if (window.tcApiTokenRender) window.tcApiTokenRender(d);
             }
             function load() {
                 fetch('cgi-bin/action.cgi?cmd=security_status&format=json', { cache: 'no-store' })
@@ -1810,6 +1826,59 @@
                     .then(function () { btn.disabled = false; btn.classList.remove('is-loading'); });
             });
             load();
+        })();
+
+        // R3: the read-only API token (action.cgi set_api_token, POST + CSRF); the token is shown once, never stored here
+        (function initApiToken() {
+            var st = document.getElementById('apiTokenState');
+            var show = document.getElementById('apiTokenShow');
+            var val = document.getElementById('api_token_value');
+            var bc = document.getElementById('btnApiTokenCreate');
+            var br = document.getElementById('btnApiTokenRevoke');
+            var msg = document.getElementById('apiTokenMsg');
+            if (!st || !bc || !br) return;
+            var T = window.tc100T || function (s) { return s; };
+            var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+            var on = false;
+            function render(d) {
+                on = !!(d && d.api_token === 1);
+                st.textContent = T('API token:') + ' ' + (on ? T('On') : T('Off'));
+                bc.textContent = on ? T('Regenerate token') : T('Create token');
+                br.disabled = !on;
+            }
+            window.tcApiTokenRender = render;
+            function send(op) {
+                bc.disabled = true; br.disabled = true;
+                if (msg) msg.textContent = T('Saving…');
+                if (show) show.style.display = 'none';
+                if (val) val.value = '';
+                return cf('cgi-bin/action.cgi?cmd=set_api_token&format=json', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'op=' + op
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d || !d.ok) throw new Error((d && (d.message || d.error)) || 'refused');
+                        render(d);
+                        if (op === 'create' && d.token && val && show) {
+                            val.value = d.token;
+                            show.style.display = '';
+                            val.focus(); val.select();
+                            if (msg) msg.textContent = '';
+                        } else if (msg) msg.textContent = T('Token revoked.');
+                    })
+                    .catch(function (err) { if (msg) msg.textContent = T('Error:') + ' ' + err.message; br.disabled = !on; })
+                    .then(function () { bc.disabled = false; });
+            }
+            bc.addEventListener('click', function () {
+                if (on && !window.confirm(T('Replace the API token? Scripts that use the current one stop working.'))) return;
+                send('create');
+            });
+            br.addEventListener('click', function () {
+                if (!window.confirm(T('Revoke the API token? Scripts that use it stop working.'))) return;
+                send('revoke');
+            });
         })();
 
         (function initFactoryReset() {

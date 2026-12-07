@@ -64,7 +64,8 @@ Upstream end-of-life dates for the `3.4.x` stack:
    - **`go2rtc` & `Scrypted` (HomeKit Secure Video) config generator:** ready-to-paste YAML/JSON snippets in
      *Diagnostics* alongside the existing Frigate YAML generator.
    - **Read-only Bearer API token:** revocable read-only token for `state.cgi`, `metrics.cgi`, and `snapshot.cgi`
-     so dashboards/scripts never need the admin password.
+     so dashboards/scripts never need the admin password. Done on `DEV` (`[apitoken-3.5]`, test-queue
+     `APITOKEN-01`; the snapshot is `currentpic.cgi`; docs/api.md "Read-only API token").
    - **Zero-UI Wi-Fi provisioning via QR code (`quirc`):** decodes standard iOS/Android `WIFI:T:WPA;S:...;P:...;;`
      QR codes directly from 640×360 luma frames (~20–25 KB in `stack.sqfs`, 0 RAM when idle), strictly gated to
      unconfigured/offline boot or a deliberate 3 s physical button press (60 s scan window), with speaker beep / LED
