@@ -140,7 +140,7 @@ class SnapshotOnEvent(unittest.TestCase):
         self.assertIn('take_snapshot "$_se_path" || exit 0', fn)
         self.assertIn('mqtt_publish_file "${MQTT_TOPIC_ROOT}/snapshot/image" "$_se_path" 1', fn)
         self.assertIn('[ $((_se_now - _se_last)) -ge "$_se_cd" ] || exit 0', fn)
-        self.assertIn('  snapshot-event)\n    snapshot_event_mode "$2"', bridge)
+        self.assertIn('  snapshot-event)\n    snapshot_event_mode "$2" "$3"', bridge)
         self.assertIn('if is_truthy_local "$MQTT_HA_CAMERA_ENTITY_ENABLE" || is_truthy_local "$MQTT_SNAPSHOT_ON_EVENT"; then', bridge)
         dist = text('config/mqtt.conf.dist')
         self.assertIn('\nMQTT_SNAPSHOT_ON_EVENT=0\n', dist)
@@ -148,7 +148,8 @@ class SnapshotOnEvent(unittest.TestCase):
         for f, kind in (('scripts/motion-event.sh', 'motion'), ('controlscripts/sound-detection', 'sound'),
                         ('scripts/tamper-detect.sh', 'tamper')):
             self.assertIn("grep -q '^MQTT_SNAPSHOT_ON_EVENT=1' /mnt/config/mqtt.conf 2>/dev/null && "
-                          "{ /mnt/scripts/mqtt-bridge.sh snapshot-event %s </dev/null >/dev/null 2>&1 & }" % kind, text(f))
+                          "{ /mnt/scripts/mqtt-bridge.sh snapshot-event %s%s </dev/null >/dev/null 2>&1 & }"
+                          % (kind, ' "$snapshot_path"' if kind == 'motion' else ''), text(f))
         self.assertIn('"MQTT_SNAPSHOT_ON_EVENT";"bool"', text('www/cgi-bin/config_exchange.cgi'))
         self.assertIn('MQTT_SNAPSHOT_ON_EVENT bool', text('scripts/config-transaction.sh'))
 

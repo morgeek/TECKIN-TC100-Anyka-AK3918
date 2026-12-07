@@ -629,6 +629,7 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" WEBHOOK_ENABLE bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" WEBHOOK_URL url_optional "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" WEBHOOK_METHOD http_method "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" WEBHOOK_ATTACH_IMAGE bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" NTFY_ENABLE bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" NTFY_URL url_optional "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" NTFY_TOPIC ntfy_topic "$_tc_rel" || return 1

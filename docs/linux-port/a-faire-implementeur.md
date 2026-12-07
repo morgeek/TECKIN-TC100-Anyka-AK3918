@@ -34,8 +34,8 @@ changement.
   - bascule sur la carte SD quand le Wi-Fi ou le NVR tombe (à partir de `REC_WHEN=offline`) ;
   - WebDAV : les clips en plus des photos (`NOTIFY_UPLOAD_URL`) ; timelapse : lecteur accéléré et export quotidien ;
   - [x] générateur Scrypted / HomeKit et go2rtc autonome à côté de Frigate (Diagnostics), fait sur DEV, à tester (`SCRYPTED-01`) ;
-  - webhook et blueprint HA pour l'IA locale (la
-    sélection de la meilleure image existe) ;
+  - [x] webhook et blueprint HA pour l'IA locale : fait sur DEV, à tester (`AIVISION-01`) ; image de l'événement MQTT = meilleure
+    image, `WEBHOOK_ATTACH_IMAGE=1`, `docs/ha/tc100-ai-vision.yaml` ;
   - configuration Wi-Fi par QR code (`quirc`, ~25 Ko, seulement hors réseau ou sur appui volontaire du bouton).
   Déjà faits : `metrics.cgi`, pré-enregistrement en RAM (`REC_RING_KB`), capture timelapse, photos en WebDAV.
 - [ ] **R4. Noyau 6.12 ou 6.18 LTS (avant décembre 2027) — décisions du propriétaire d'abord :** (a) la limite de

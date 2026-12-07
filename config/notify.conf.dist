@@ -6,6 +6,9 @@
 WEBHOOK_ENABLE=0
 WEBHOOK_URL=""
 WEBHOOK_METHOD="POST"
+# 1 = send multipart/form-data with the picture of the alert (part "image"; the best shot when motion_best_shot=1 in
+# motion.conf) plus the fields hostname, event, message, timestamp, instead of the JSON body (local AI vision: docs/ha/).
+WEBHOOK_ATTACH_IMAGE=0
 
 # Ntfy notification (https://ntfy.sh or self-hosted)
 NTFY_ENABLE=0

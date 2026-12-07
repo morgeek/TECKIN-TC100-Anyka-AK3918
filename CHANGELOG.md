@@ -15,6 +15,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Scrypted / HomeKit and standalone go2rtc snippets (roadmap 3.5.0 R3):** Diagnostics shows a ready-to-paste `go2rtc.yaml` and a Scrypted
   sheet (RTSP Camera / ONVIF Camera values, Rebroadcast + HomeKit steps, H.265 main vs H.264 sub advice) next to the Frigate YAML, with copy
   buttons (`state.cgi?cmd=go2rtcyaml` / `cmd=scryptedcfg`; no password in either). Test `SCRYPTED-01`.
+- **Local AI vision for Home Assistant (roadmap 3.5.0 R3):** `docs/ha/tc100-ai-vision.yaml` blueprint (motion sensor + camera
+  entity -> LLM Vision `image_analyzer`, provider/model chosen by the user, Ollama recommended -> notification with the
+  description and the picture), guide `docs/ha/README.md`. The MQTT event picture (`MQTT_SNAPSHOT_ON_EVENT=1`) is now the
+  best shot when `motion_best_shot=1`; new `WEBHOOK_ATTACH_IMAGE=1` (`notify.conf`, default 0) sends the webhook as
+  multipart with the picture. Test `AIVISION-01`.
 
 ### Fixed
 - **Home Assistant MQTT switches showing "Unknown" (`src/mqttd/mqttd.c`, `scripts/mqtt-bridge.sh`):** added

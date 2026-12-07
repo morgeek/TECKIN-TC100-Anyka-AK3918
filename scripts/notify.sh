@@ -10,6 +10,9 @@
 #   - NOTIFY_UPLOAD_URL (http(s)://, a WebDAV folder or a pre-signed upload address; empty = off): every picture of
 #     the alert is also sent there with an HTTP PUT, as <host>_<date>_<n>.jpg (NOTIFY_UPLOAD_AUTH = "user:password"
 #     for curl -u, optional).
+#   - WEBHOOK_ATTACH_IMAGE=1 (default 0): the webhook is sent as multipart/form-data (fields hostname, event, message,
+#     timestamp + the part "image", the picture of the alert = the best shot when motion_best_shot=1) instead of JSON,
+#     for Node-RED, n8n or a small receiver feeding a local vision model. Without a picture it stays the JSON POST.
 
 NOTIFY_CONF="${NOTIFY_CONF:-/mnt/config/notify.conf}"
 [ -f "$NOTIFY_CONF" ] || exit 0
@@ -18,6 +21,7 @@ NOTIFY_CONF="${NOTIFY_CONF:-/mnt/config/notify.conf}"
 WEBHOOK_ENABLE=0
 WEBHOOK_URL=""
 WEBHOOK_METHOD="POST"
+WEBHOOK_ATTACH_IMAGE=0
 NTFY_ENABLE=0
 NTFY_URL="https://ntfy.sh"
 NTFY_TOPIC=""
@@ -160,10 +164,31 @@ fi
 
 # 3. Webhook Dispatch (Generic HTTP POST JSON)
 if [ "${WEBHOOK_ENABLE:-0}" = "1" ] && [ -n "$WEBHOOK_URL" ] && [ -n "$CURL_BIN" ]; then
-  _json_msg="$(printf '%s' "$message" | sed 's/\\/\\\\/g; s/"/\\"/g')"
-  _json_payload="{\"hostname\":\"$cam_name\",\"event\":\"$event_type\",\"message\":\"$_json_msg\",\"timestamp\":$now_s}"
-  "$CURL_BIN" -s -m 10 -X "${WEBHOOK_METHOD:-POST}" -H "Content-Type: application/json" \
-    -d "$_json_payload" "$WEBHOOK_URL" >/dev/null 2>&1 &
+  if [ "${WEBHOOK_ATTACH_IMAGE:-0}" = "1" ] && [ "$has_snap" -eq 1 ] && [ -s "$snapshot_path" ]; then
+    # multipart body built by hand (tc100-fetch has no -F): single-line values, CRLF, the JPEG bytes as they are
+    (
+      _wb="tc100$(tr -d '-' < /proc/sys/kernel/random/uuid 2>/dev/null)$now_s$$"
+      _wf="$TMPD/.notify-webhook-$$.body"
+      _wm="$(printf '%s' "$message" | tr '\r\n' '  ')"
+      {
+        for _kv in "hostname=$cam_name" "event=$event_type" "message=$_wm" "timestamp=$now_s"; do
+          printf -- '--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' "$_wb" "${_kv%%=*}" "${_kv#*=}"
+        done
+        printf -- '--%s\r\nContent-Disposition: form-data; name="image"; filename="%s_%s.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' \
+          "$_wb" "$cam_name" "$event_type"
+        cat "$snapshot_path"
+        printf '\r\n--%s--\r\n' "$_wb"
+      } > "$_wf" 2>/dev/null
+      [ -s "$_wf" ] && "$CURL_BIN" -s -m 20 -X POST -H "Content-Type: multipart/form-data; boundary=$_wb" \
+        --data-binary "@$_wf" "$WEBHOOK_URL" >/dev/null 2>&1
+      rm -f "$_wf"
+    ) &
+  else
+    _json_msg="$(printf '%s' "$message" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+    _json_payload="{\"hostname\":\"$cam_name\",\"event\":\"$event_type\",\"message\":\"$_json_msg\",\"timestamp\":$now_s}"
+    "$CURL_BIN" -s -m 10 -X "${WEBHOOK_METHOD:-POST}" -H "Content-Type: application/json" \
+      -d "$_json_payload" "$WEBHOOK_URL" >/dev/null 2>&1 &
+  fi
 fi
 
 # 4. Burst (item 34): more fresh pictures, one a second, for the serious events
