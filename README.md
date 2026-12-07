@@ -15,10 +15,12 @@ the camera.
 **Guides:** [Installation guide](docs/install.md) · [Guide d'installation (français)](docs/install.fr.md) ·
 [Known issues](docs/known-issues.md) · [Changelog](CHANGELOG.md) · [Contributing & UART](CONTRIBUTING.md)
 
-**Current release:** [3.2.2](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases) (2026-11-29). The 3.2 series is a
-major upgrade over 3.0.1: Linux 6.6.163, an up-to-date base system, signed updates, fewer services running as
-root, and HTTPS on by default (since 3.2.2). A camera on 3.0.x or 3.2.x updates from its web page and keeps all its
-settings. What changed:
+**Current release:** [3.4.0](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.4.0) (2026-12-06), validated on both test cameras. Since 3.2.2:
+a larger user-space partition with a much smaller flash image (~1.46 MiB, about 60 % free; 3.3.0), a 16x faster
+sensor bus and quicker video restarts (kernel patches 0027-0032), privacy mode at full frame rate, a lower night
+bit rate by default, signed updates required by default, stricter HTTPS (leaf certificate, protection against DNS
+rebinding) and many web UI improvements. A camera on 3.0.x, 3.2.x or 3.3.0 updates from its web page and keeps all
+its settings. What changed:
 [release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
 
 ---
@@ -42,11 +44,12 @@ settings. What changed:
 - **Recording on the microSD card** (off until you switch it on): MP4 files with sound, by default only while Frigate is
   not receiving the video (a backup for network cuts), or all the time, or on motion.
 - **Day and night** with IR LEDs, privacy masks, motion zones, live image tuning.
-- **Kept up to date and hardened**: Linux 6.6.163 LTS, current BusyBox, Dropbear (ssh) and Mbed TLS; updates that can be
-  signed and are checked before anything is written; ONVIF, WebRTC, mDNS and log forwarding run without root; each
+- **Kept up to date and hardened**: Linux 6.6.163 LTS, current BusyBox, Dropbear (ssh) and Mbed TLS; signed updates
+  (required by default since 3.4.0), checked before anything is written; ONVIF, WebRTC, mDNS and log forwarding run without root; each
   release lists its components and their known CVEs.
 - **HTTPS on by default** (since 3.2.2; `https://CAMERA-IP/`, port 443; `tc100-httpsd`, TLS 1.2+, ChaCha20-Poly1305, ~0.2 % CPU /
-  ~1 MB RAM) with a self-signed certificate downloadable from *Diagnostics*. Plain HTTP on port 80 stays available, and
+  ~1 MB RAM) with a self-signed leaf certificate downloadable from *Diagnostics*, and a `Host` check against DNS
+  rebinding (since 3.4.0; extra names in *Settings → Security & update policy*). Plain HTTP on port 80 stays available, and
   HTTPS can be switched on or off in *Services* (or `HTTPS=1` / `HTTPS=0`).
 - **Easy to run**: setup wizard, English and French, light and dark theme, phone layout, **updates from the web page**
   (no SD card needed), backups, diagnostics, Wi-Fi rescue access point, safe mode after repeated crashes.
@@ -82,8 +85,8 @@ each step, in the **[installation guide](docs/install.md)** ([en français](docs
 6. **Install into the camera** (without `ESSAI.txt` the card does it by itself; in trial mode use Settings → Update &
    backup → *Install to flash*). From then on the camera runs without the card and updates from the web page.
 
-**Already on 3.0.x or 3.2.x?** Settings → Update & backup → Firmware update with `tc100-3.2.2-update.tar`: about 2 minutes, all
-settings kept. On a trial card (`ESSAI.txt`) the web login is `root` / `pass`.
+**Already on 3.0.x, 3.2.x or 3.3.0?** Settings → Update & backup → Firmware update with `tc100-3.4.0-update.tar`: about 2
+minutes, all settings kept. On a trial card (`ESSAI.txt`) the web login is `root` / `pass`.
 
 ---
 
@@ -99,7 +102,7 @@ settings kept. On a trial card (`ESSAI.txt`) the web login is `root` / `pass`.
   [installation guide](docs/install.md#7-the-way-back-to-the-original-firmware).
 - **Safe mode:** after 3 short runs in a row (crash, watchdog), the camera starts only the Wi-Fi, the web page, ssh and
   the reset button so you can update or fix it without a serial console.
-- Tested on **two cameras of the same hardware variant** (3.2.1 validated on both cameras). Not covered yet: other hardware variants, and a power cut
+- Tested on **two cameras of the same hardware variant** (3.4.0 validated on both cameras). Not covered yet: other hardware variants, and a power cut
   during the one small write to the boot settings at the very start (do not unplug the camera during the first two
   minutes). Details and limits: [full text](docs/linux-port/internals.md#is-it-safe-full-text).
 
@@ -147,8 +150,8 @@ flash size or GPIOs. The installer checks the board profile (`v3/board/*.conf`) 
 it does not know**: try such a camera in trial mode from the card, or send its hardware inventory
 (`v3/install/inventory.sh`) to help add a profile. See [docs/hardware-variants.md](docs/hardware-variants.md).
 
-**TECKIN TS100:** it has the same board as the TC100. With the 3.2.3-rc2 test build it gives its picture in trial mode
-from the card with no manual step ([issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18)). No
+**TECKIN TS100:** it has the same board as the TC100. Since 3.2.3-rc2 (and in every release from 3.3.0) it gives its
+picture in trial mode from the card with no manual step ([issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18)). No
 TS100 has been installed to the flash yet: its U-Boot is not one the automatic install knows, so stay in trial mode.
 
 **Test your camera:** the trial from the card writes a compatibility report (one verdict per function), and the web
