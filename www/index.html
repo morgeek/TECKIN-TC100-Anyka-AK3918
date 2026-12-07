@@ -5,6 +5,10 @@
     <meta charset=utf-8 />
     <title>TC100</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Installable web app (PWA): manifest + icons, no service worker (a cache would keep an old UI after an update). -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <meta name="theme-color" content="#1f222a">
 
     <!-- Theme stamp, before any stylesheet: ui-modern.css keys the dark palette
          off [data-theme] only (no prefers-color-scheme fallback), so without

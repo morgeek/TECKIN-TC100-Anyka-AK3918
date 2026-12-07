@@ -7,6 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Installable web app (PWA, roadmap 3.5.0 R3):** `www/manifest.webmanifest`, two generated icons `www/icons/icon-192.png`
+  / `icon-512.png` (`src/webui/make-icons.py`, ~5.6 KB in all), `<link rel="manifest">`, `apple-touch-icon` and
+  `theme-color` in `index.html`, `.webmanifest` media type in `web-auth`. No service worker (no stale UI after an update).
+
 ### Fixed
 - **Home Assistant MQTT switches showing "Unknown" (`src/mqttd/mqttd.c`, `scripts/mqtt-bridge.sh`):** added
   `"stat_on":"ON","stat_off":"OFF"` to all 11 MQTT switch discovery payloads (`ir_led`, `front_led`, `red_led`,
