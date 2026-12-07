@@ -66,19 +66,12 @@ changement.
   suite sur `DEV` : `patches/kernel-6.18/` (numéros gardés), second job de CI, essai SD sans puis avec l'élimination du code
   mort, 24 h sans perte d'image sur les deux caméras, puis flash par la mise à jour web avec l'accord du propriétaire
   pour chaque caméra. Piège : depuis 6.8, videobuf2 impose `min_queued_buffers + 1` tampons (4 au lieu de 3, ~3 Mio). En
-  attendant, la 6.6 passe en 6.6.164. WireGuard (~70 Ko) seulement après, si la place le permet.
+  attendant, la 6.6 est passée en 6.6.164 sur `DEV` (`[kernel-6.6.164]`, entrée `KERNEL-6.6.164`). WireGuard (~70 Ko) seulement après, si la place le permet.
 - [ ] **R5. Sortie :** trier `test-queue.md` (79 entrées « to test » le 07/12, dont une partie déjà validée en 3.3.0 /
   3.4.0 : à confirmer) ; vérifier le premier passage de la CI GitHub (cache du noyau, étape CVE, artefact réduit) ;
   dernières versions correctives au moment de la sortie (Buildroot 2025.02.x, Mbed TLS 4.1.x, noyau) ; relecture des
   traductions si possible ; réécriture des deux commits du 30/11 (décision du 07/12, une fois les branches fusionnées) ;
   relever `STACK_MAX` à la taille F6 (3,57 Mio) une fois toutes les caméras passées par 3.4.x ;
-
-- [ ] **R4. Noyau 6.12 ou 6.18 LTS (avant décembre 2027) — décisions du propriétaire d'abord :** (a) la limite de
-  taille 0x1ce000 (≈ 70 Ko de marge en 6.6 ; un noyau plus récent est plus gros) s'applique-t-elle encore à toutes les
-  caméras ? (b) 6.12 ou 6.18 ? Puis report des 31 patches dans `patches/kernel-6.<n>/`, carte SD d'abord, 24 h sans
-  perte d'image sur les deux caméras. WireGuard (~70 Ko de noyau) seulement ici, si la place le permet.
-  Note (2026-12-07) : en attendant, `DEV` est passé de 6.6.163 à 6.6.164 (`[kernel-6.6.164]`, entrée `KERNEL-6.6.164`).
-- [ ] **R5. Sortie :** relever `STACK_MAX` à la taille F6 (3,57 Mio) une fois toutes les caméras passées par 3.4.x ;
   passer les entrées `to test` de `DEV` ; essai long de 24 h sur les deux caméras ; fusion `DEV` -> `main` (décision
   du propriétaire) ; tag `v3.5.0`.
 
