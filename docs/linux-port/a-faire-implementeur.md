@@ -41,7 +41,7 @@ changement.
     refusé si `UPDATE_REQUIRE_SIG=0` ou sans clé ; l'installation reste le bouton confirmé habituel ;
   - clips MP4 de 3 à 5 s dans les notifications (Telegram et Home Assistant / webhook, pas ntfy : décision du 07/12), sans réencodage ;
   - [x] bascule sur la carte SD quand le Wi-Fi ou le NVR tombe : l'essentiel est fait par `REC_WHEN=offline` (par défaut) ; la visibilité (entité HA « Recording Failover », capteur de l'heure, bandeau de la page Enregistrements) est faite sur DEV, à tester (`FAILOVER-01`) ; l'envoi optionnel vers un NAS / WebDAV attend la décision du propriétaire ;
-  - WebDAV : les clips en plus des photos (`NOTIFY_UPLOAD_URL`) ; [x] timelapse : capture sur la carte SD, lecteur accéléré dans la page Enregistrements, fait sur DEV, à tester (`TIMELAPSE-01`) ; reste l'export quotidien (WebDAV) ;
+  - WebDAV : les clips en plus des photos (`NOTIFY_UPLOAD_URL`) ; [x] timelapse : capture sur la carte SD, lecteur accéléré dans la page Enregistrements, fait sur DEV, à tester (`TIMELAPSE-01`) ; [x] export quotidien (WebDAV / HTTP PUT, `TIMELAPSE_EXPORT_URL`, MKCOL puis un PUT par image, reprise après échec, fait sur DEV, à tester : `TIMELAPSE-01` étape 7) ;
   - [x] générateur Scrypted / HomeKit et go2rtc autonome à côté de Frigate (Diagnostics), fait sur DEV, à tester (`SCRYPTED-01`) ;
   - [x] webhook et blueprint HA pour l'IA locale : fait sur DEV, à tester (`AIVISION-01`) ; image de l'événement MQTT = meilleure
     image, `WEBHOOK_ATTACH_IMAGE=1`, `docs/ha/tc100-ai-vision.yaml` ;
