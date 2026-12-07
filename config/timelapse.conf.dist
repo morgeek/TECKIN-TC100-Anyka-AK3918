@@ -15,5 +15,5 @@ TIMELAPSE_DAYS=1234567
 # Day folders kept (1-365); the oldest are deleted first.
 TIMELAPSE_KEEP_DAYS=7
 # Size limit of all the pictures, in MB (16-65535); the oldest day folders go first (never the day in progress).
-# The capture also stops when the card has less than 64 MB free.
+# The capture stops (disk_full) when the card has less than 64 MB free, without deleting more: only the limits above delete.
 TIMELAPSE_MAX_MB=2048

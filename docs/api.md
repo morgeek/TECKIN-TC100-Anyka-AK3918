@@ -1182,7 +1182,7 @@ curl -X POST "http://root:pass@192.168.1.50/cgi-bin/action.cgi" \
 
 Timelapse to the SD card (`scripts/timelapse.sh`; the service itself is switched on the Services page). `timelapse_info`
 (GET, read only) returns `{"ok":true,"timelapse":{"interval","start","end","days","keep","max_mb","running","state","day","frames"}}`
-(`state`: `idle`, `ok`, `no_card`, `no_picture`, `disk_full`, `write_error`). `set_timelapse_config` saves `config/timelapse.conf`
+(`state`: `idle`, `ok`, `no_time`, `no_card`, `no_picture`, `disk_full`, `write_error`). `set_timelapse_config` saves `config/timelapse.conf`
 and restarts the service when it runs (the interval is the period of its job).
 
 | Parameter | Default | Range | Description |

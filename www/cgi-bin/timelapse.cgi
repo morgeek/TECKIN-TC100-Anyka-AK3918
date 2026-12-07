@@ -34,7 +34,7 @@ printf 'Content-type: application/json\r\nCache-Control: no-store\r\n\r\n'
 case "$F_cmd" in
   list_days)
     _st=; [ -r /tmp/timelapse.status ] && read -r _st _ < /tmp/timelapse.status
-    case "$_st" in idle|ok|no_card|no_picture|disk_full|write_error) ;; *) _st=off ;; esac
+    case "$_st" in idle|ok|no_time|no_card|no_picture|disk_full|write_error) ;; *) _st=off ;; esac
     printf '{"state":"%s","days":[' "$_st"
     _sep=
     for _dd in $(ls -1r "$TL_ROOT" 2>/dev/null); do

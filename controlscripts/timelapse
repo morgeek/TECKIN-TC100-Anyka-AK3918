@@ -37,7 +37,7 @@ health() {
   if [ -n "$(status)" ]; then
     st="$(sh /mnt/scripts/timelapse.sh status 2>/dev/null)"
     case "$st" in
-      no_card*|disk_full*|write_error*) echo "warn: ${st%% *}" ;;
+      no_time*|no_card*|disk_full*|write_error*) echo "warn: ${st%% *}" ;;
       *) echo "ok: running" ;;
     esac
   else

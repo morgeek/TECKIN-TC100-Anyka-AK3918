@@ -115,6 +115,33 @@ class Capture(unittest.TestCase):
         self.assertEqual(self.state()[0], 'no_picture')
         self.assertEqual(self.pics(), [])
 
+    def test_no_capture_before_the_clock_is_set(self):
+        self.date(14, 4, day='1970-01-01', epoch=40000)
+        self.assertNotEqual(self.tl().returncode, 0)
+        self.assertEqual(self.state()[0], 'no_time')
+        self.assertFalse((self.mnt / 'timelapse').exists())
+
+    def test_prune_keeps_today_and_ignores_future_folders(self):
+        self.conf.write_text('TIMELAPSE_KEEP_DAYS=1\n')
+        self.make_days(['2026-12-05', '2026-12-06', '2026-12-07', '2027-03-01'])
+        self.tl('prune')
+        self.assertEqual(self.days(), ['2026-12-07', '2027-03-01'])
+        # the day being written is never deleted, even when it sorts first among many
+        self.make_days(['2026-12-20'])
+        self.tl('prune')
+        self.assertIn('2026-12-07', self.days())
+        self.assertIn('2027-03-01', self.days())
+
+    def test_prune_ignores_the_free_space(self):
+        self.conf.write_text('TIMELAPSE_KEEP_DAYS=30\n')
+        self.make_days(['2026-12-04', '2026-12-05', '2026-12-06'])
+        r = self.tl('prune', TL_MINFREE_KB='999999999999')
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(len(self.days()), 3)
+        self.tl(TL_MINFREE_KB='999999999999')           # a capture below the floor deletes nothing either
+        self.assertEqual(self.state()[0], 'disk_full')
+        self.assertEqual(len(self.days()), 3)
+
     def test_disk_full_stops_the_capture(self):
         r = self.tl(TL_MINFREE_KB='999999999999')
         self.assertNotEqual(r.returncode, 0)

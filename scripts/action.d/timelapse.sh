@@ -27,7 +27,7 @@
       case "$_tl_pid" in ''|*[!0-9]*) ;; *) kill -0 "$_tl_pid" 2>/dev/null && _tl_run=1 ;; esac
       _tl_st=idle; _tl_day=; _tl_fr=0
       [ -r /tmp/timelapse.status ] && read -r _tl_st _tl_day _tl_fr _ < /tmp/timelapse.status
-      case "$_tl_st" in idle|ok|no_card|no_picture|disk_full|write_error) ;; *) _tl_st=idle ;; esac
+      case "$_tl_st" in idle|ok|no_time|no_card|no_picture|disk_full|write_error) ;; *) _tl_st=idle ;; esac
       case "$_tl_day" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) _tl_day= ;; esac
       case "$_tl_fr" in ''|*[!0-9]*) _tl_fr=0 ;; esac
       printf '{"ok":true,"timelapse":{"interval":%s,"start":%s,"end":%s,"days":"%s","keep":%s,"max_mb":%s,"running":%s,"state":"%s","day":"%s","frames":%s}}\n' \

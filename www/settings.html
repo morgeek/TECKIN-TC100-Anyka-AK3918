@@ -1237,7 +1237,7 @@
                     put('tl_interval', t.interval); put('tl_start', t.start); put('tl_end', t.end);
                     put('tl_keep', t.keep); put('tl_max_mb', t.max_mb);
                     for (var i = 1; i <= 7; i++) { var c = document.getElementById('tl_day_' + i); if (c) c.checked = String(t.days).indexOf(i) >= 0; }
-                    var msg = { no_card: 'no SD card (mounted read-write)', no_picture: 'no live picture yet', disk_full: 'SD card full',
+                    var msg = { no_time: 'clock not set yet', no_card: 'no SD card (mounted read-write)', no_picture: 'no live picture yet', disk_full: 'SD card full',
                                 write_error: 'cannot write to the card' };
                     var s = document.getElementById('tl_state');
                     if (s) s.textContent = !t.running ? '' : t.state === 'ok' ? '(' + t.frames + ' ' + T('pictures today') + ')' :

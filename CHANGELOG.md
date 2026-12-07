@@ -11,8 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Timelapse with an in-browser accelerated player (roadmap 3.5.0 R3, `TIMELAPSE-01`):** service `timelapse` (Services page, off by
   default; `controlscripts/timelapse`, `scripts/timelapse.sh`) copies the live picture the video server already keeps in
   `/tmp/stream.jpg` to the SD card (`/mnt/sd/timelapse/YYYY-MM-DD/HHMMSS.jpg`) every N seconds inside a time window and days of the week;
-  never to the flash or RAM (no card: it only reports `no_card`), oldest days deleted above a day count or a size limit or below 64 MB
-  free. One setting file, `config/timelapse.conf` (Settings -> Detection, `timelapse_info` / `set_timelapse_config`, validated by
+  never to the flash or RAM (no card: it only reports `no_card`), oldest days deleted above a day count or a size limit (never the folder in progress; nothing is written before the clock is set: state `no_time`; the capture stops at 64 MB free, `disk_full`, without deleting more)
+  One setting file, `config/timelapse.conf` (Settings -> Detection, `timelapse_info` / `set_timelapse_config`, validated by
   `config-transaction.sh`). The Recordings page plays a day sped up (5/10/25 fps, preloaded, no video made; `cgi-bin/timelapse.cgi`
   with strict name checks). A housekeeper job, no process of its own between two pictures. The daily export is not included.
   The leftover `timelapse` fields of `state.cgi` (from the 2.x timelapse, removed in 15d25d4b) now read this file. Tests: `tests/test_timelapse.py`.

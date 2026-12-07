@@ -1304,6 +1304,7 @@ window.tc100I18nFr = {
     "Sound (and the alarm sound)": "Son (et son d'alarme)",
     "Tamper": "Sabotage",
     "Tamper detection": "Détection de sabotage",
+    "clock not set yet": "horloge pas encore à l'heure",
     "10 fps": "10 i/s",
     "25 fps": "25 i/s",
     "5 fps": "5 i/s",
