@@ -2,7 +2,7 @@
 
 Thank you for helping improve and extend this firmware!
 
-- **`main`** is the single active branch (released `v3.2.2` for TECKIN TC100 `tc100-f23-rtl8188fu`, test build `v3.2.3-rc2` for the TECKIN TS100 in trial mode, plus read-only/guarded onboarding improvements for upcoming Anyka `AK3918EV300` camera variants listed in [docs/hardware-variants.md](docs/hardware-variants.md)).
+- **`main`** is the released line (`v3.4.0` for the TECKIN TC100 `tc100-f23-rtl8188fu`; the TECKIN TS100 runs in trial mode from the card) and takes fixes for installed cameras. **`DEV`** prepares the next release (`3.5.0`, roadmap in [docs/linux-port/lts-maintenance.md](docs/linux-port/lts-maintenance.md)); `main` is merged into `DEV`, never the other way except for a release. Read-only/guarded onboarding for other Anyka `AK3918EV300` variants: [docs/hardware-variants.md](docs/hardware-variants.md).
 
 ---
 
