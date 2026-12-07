@@ -1104,6 +1104,7 @@ window.tc100I18nEs = {
     "No video records found.": "No se encontraron grabaciones de vídeo.",
     "The autorun change failed. Retry or inspect the logs.": "Falló el cambio de autorun. Reintente o revise los registros.",
     "Local recording to SD card is currently disabled.": "La grabación local en la tarjeta SD está desactivada actualmente.",
+    "Failover: the recorder is not receiving the stream, the camera is recording to the SD card.": "Conmutación: el grabador no recibe el flujo, la cámara graba en la tarjeta SD.",
     "Remote shell: ssh-server (SSH, encrypted) is on by default; telnet-server sends the password in clear, is off by default and stops by itself after a while.": "Shell remota: ssh-server (SSH, cifrado) está activado por defecto; telnet-server envía la contraseña en claro, está desactivado por defecto y se detiene solo pasado un tiempo.",
     "Always on": "Siempre activado",
     "Automatic (on at night)": "Automático (activado de noche)",

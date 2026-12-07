@@ -1104,6 +1104,7 @@ window.tc100I18nZh = {
     "No video records found.": "未找到视频录像。",
     "The autorun change failed. Retry or inspect the logs.": "autorun 更改失败。请重试或查看日志。",
     "Local recording to SD card is currently disabled.": "SD 卡本地录像当前已禁用。",
+    "Failover: the recorder is not receiving the stream, the camera is recording to the SD card.": "故障切换：录像机未收到视频流，摄像头正在录制到 SD 卡。",
     "Remote shell: ssh-server (SSH, encrypted) is on by default; telnet-server sends the password in clear, is off by default and stops by itself after a while.": "远程 Shell：ssh-server（SSH，加密）默认开启；telnet-server 以明文发送密码，默认关闭，并会在一段时间后自动停止。",
     "Always on": "始终开启",
     "Automatic (on at night)": "自动（夜间开启）",

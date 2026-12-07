@@ -125,7 +125,12 @@ int main(int argc, char **argv)
 	c.audio = audio;
 	c.aac = getenv("REC_TEST_AAC") != NULL; c.aac_bps = 24000;
 	c.segment_s = atoi(argv[6]); c.reserve_mb = 16; c.offline_s = 5; c.postroll_s = 30; c.ring_kb = 8192;
+	if (getenv("REC_TEST_FAILOVER")) {	/* REC_OFFLINE: the recorder is away from the start; REC_TEST_FAILOVER = the hook program */
+		c.mode = REC_OFFLINE; c.offline_s = 1; c.postroll_s = 1;
+		snprintf(c.fo_hook, sizeof c.fo_hook, "%s", getenv("REC_TEST_FAILOVER"));
+	}
 	if (rec_config(&c)) return 1;
+	if (getenv("REC_TEST_FAILOVER")) { rec_inputs(0, 0); usleep(1500000); }	/* 1 s without a recorder: recording is wanted */
 	if (getenv("REC_TEST_MOTION")) rec_inputs(0, 1);	/* motion all along: every file gets its .evt marker */
 	for (n = 0; n < 200 && !rec_active(); n++) usleep(10000);
 	if (!rec_active()) { fprintf(stderr, "recorder not active\n"); return 1; }
@@ -229,6 +234,11 @@ int main(int argc, char **argv)
 		usleep(200000);
 		printf("ring resident before %d after release %d after restart %d (%d frames after it)\n", before, after,
 		       rec_test_ring_resident(), f - f0);
+	}
+	if (getenv("REC_TEST_FAILOVER")) {	/* the recorder is back: standby after the post-roll, hook run with "off" */
+		sleep(1);
+		rec_inputs(1, 0);
+		sleep(3);
 	}
 	rec_shutdown();
 	printf("pushed %d frames\n", f);

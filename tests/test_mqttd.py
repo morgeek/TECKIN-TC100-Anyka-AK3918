@@ -9,6 +9,7 @@
 Run: python3 -m unittest tests.test_mqttd -v
 """
 from pathlib import Path
+import json
 import os
 import re
 import shutil
@@ -305,7 +306,10 @@ class Daemon(unittest.TestCase):
         self.assertIn(b'"sw":"9.9"', cpu[0][1])
         self.assertEqual(b.pub('ha/switch/n1/privacy_shield/config')[0][1:], (b'', True))   # removal of an old entity
         self.assertFalse(b.pub('ha/camera/n1/live/config') or b.pub('ha/number/n1/isp_hue/config'))
-        self.assertEqual(len([p for p in b.pubs if p[0].startswith('ha/')]), 47)
+        self.assertEqual(len([p for p in b.pubs if p[0].startswith('ha/')]), 49)
+        fo = json.loads(b.pub('ha/binary_sensor/n1/rec_failover/config')[0][1])    # failover entity (rec-failover-event.sh feeds it)
+        self.assertEqual((fo['stat_t'], fo['dev_cla'], fo['pl_on']), ('cam1/rec_failover/state', 'problem', 'ON'))
+        self.assertEqual(json.loads(b.pub('ha/sensor/n1/rec_failover_last/config')[0][1])['dev_cla'], 'timestamp')
         self.assertEqual((self.d / 'startarg').read_text(encoding="utf-8"), 'nodisc\n')            # the script skips its own discovery
         order = [p[0] for p in b.pubs]
         self.assertLess(order.index('ha/sensor/n1/cpu/config'), order.index('t/health'))

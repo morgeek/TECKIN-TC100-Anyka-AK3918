@@ -346,6 +346,23 @@ class Recorder(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return sorted(d.glob('*.mp4'))
 
+    def test_failover_status_and_hook(self):
+        # REC_WHEN=offline: the recorder is away -> the card records (failover=1, hook "on"), it is back -> standby after the post-roll
+        # (failover=0, hook "off"); one start counted, written with the state, not per frame
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t) / 'card'
+            d.mkdir()
+            hook = Path(t) / 'hook.sh'
+            log = Path(t) / 'hook.log'
+            hook.write_text('#!/bin/sh\necho "$1" >> "%s"\n' % log, encoding='utf-8', newline='\n')
+            hook.chmod(0o755)
+            self.run_rec(d, 'h264', REC_TEST_FAILOVER=str(hook))
+            self.assertEqual(log.read_text(encoding='utf-8').split(), ['on', 'off'])
+            st = dict(l.split('=', 1) for l in (d / 'status').read_text(encoding='utf-8').splitlines())
+            self.assertEqual((st['mode'], st['failover'], st['failover_count']), ('offline', '0', '1'))
+            self.assertGreater(int(st['failover_since']), 1_000_000_000)
+            self.assertTrue(list(d.glob('*.mp4')))
+
     def check_files(self, files, codec, total):
         self.assertEqual(len(files), 3, files)
         n = 0

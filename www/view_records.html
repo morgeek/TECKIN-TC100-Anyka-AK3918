@@ -91,6 +91,12 @@
         n.style.display = 'block';
         n.className = 'notification is-warning is-light py-2 px-3 mb-3 is-size-7';
         t.textContent = 'Local recording to SD card is currently disabled.';
+      } else if (d.failover === '1') {
+        // REC_WHEN=offline: the recorder (Frigate / NVR) does not receive the stream, the card records instead
+        n.style.display = 'block';
+        n.className = 'notification is-warning is-light py-2 px-3 mb-3 is-size-7';
+        t.textContent = 'Failover: the recorder is not receiving the stream, the camera is recording to the SD card.';
+        if (+d.failover_since > 1e9) t.appendChild(document.createTextNode(' (' + new Date(d.failover_since * 1000).toLocaleString() + ')'));
       } else {
         n.style.display = 'block';
         n.className = 'notification is-success is-light py-2 px-3 mb-3 is-size-7';

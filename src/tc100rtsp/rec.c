@@ -33,6 +33,8 @@
  * Status file (<status>, every 10 s and on each change), keys as on 2.x:
  *   mode= rtsp_client= state=off|standby|waiting|recording|paused|no-card|full|error|bad-sps file= files= bytes=
  *   frames= dropped= codec= size= free_mb= uptime_s= thumbs=
+ *   failover=0|1 failover_since=<epoch of the last change> failover_count=   (REC_OFFLINE: recording because the recorder is away;
+ *   written with the other keys, nothing per frame. cfg.fo_hook, when set, is run as `HOOK on|off` at each change: it publishes to MQTT)
  *
  * REC_HOST_TEST: REC_TEST_ANY_FS=1 accepts any file system (tests on the host).
  */
@@ -54,6 +56,7 @@
 #include <sys/statfs.h>
 #endif
 #include <sys/types.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -274,6 +277,9 @@ static struct {
 	int a_skip;					/* AAC: samples still to drop at the start of a run */
 	unsigned long long bytes, files, thumbs;
 	char state[16];
+	int fo;
+	long fo_since;
+	unsigned fo_count;
 	int state_dirty, want, watched, evt_on, evt_lines;
 	uint64_t last_watched, watch_since, last_motion;
 	uint64_t last_status, last_space, retry_at, next_card, next_pause;
@@ -805,6 +811,17 @@ static int paused(void)
 	return access(p, F_OK) == 0;
 }
 
+/* failover recording started/ended: `HOOK on|off` (vfork + exec, no shell; the hook returns at once, it backgrounds its work) */
+static void failover_hook(int on)
+{
+	pid_t pid;
+
+	if (!C.fo_hook[0]) return;
+	pid = vfork();
+	if (pid == 0) { execl(C.fo_hook, C.fo_hook, on ? "on" : "off", (char *)NULL); _exit(127); }
+	if (pid > 0) waitpid(pid, NULL, 0);
+}
+
 static void write_status(uint64_t now)
 {
 	char tmp[128], b[640];
@@ -812,13 +829,18 @@ static void write_status(uint64_t now)
 	static const char *mn[] = { "off", "always", "offline", "motion" };
 
 	if (!C.status[0]) return;
+	{	/* recording because the recorder is away (REC_WHEN=offline): changes only with the state, which is written at once */
+		int fo = C.mode == REC_OFFLINE && !strcmp(W.state, "recording");
+
+		if (fo != W.fo) { W.fo = fo; W.fo_since = (long)time(NULL); if (fo) W.fo_count++; failover_hook(fo); }
+	}
 	n = snprintf(b, sizeof b,
 		     "mode=%s\nrtsp_client=%d\nstate=%s\nfile=%s\nfiles=%llu\nbytes=%llu\nframes=%lu\ndropped=%lu\ncodec=%s\n"
-		     "size=%dx%d\nfree_mb=%lu\nuptime_s=%llu\nthumbs=%llu\naudio=%s\nasamples=%llu\n",
+		     "size=%dx%d\nfree_mb=%lu\nuptime_s=%llu\nthumbs=%llu\naudio=%s\nasamples=%llu\nfailover=%d\nfailover_since=%ld\nfailover_count=%u\n",
 		     mn[C.mode & 3], W.watched, W.state, W.path, W.files, W.bytes, (unsigned long)q_pushed,
 		     (unsigned long)q_dropped, W.codec == C_H265 ? "h265" : W.codec == C_H264 ? "h264" : "none", W.vi.w, W.vi.h,
 		     w_card_ok && !w_paused ? free_mb() : 0UL, (unsigned long long)(now / 1000000ULL), W.thumbs,
-		     C.audio ? (C.aac ? "aac" : "alaw") : "off", W.asamples);
+		     C.audio ? (C.aac ? "aac" : "alaw") : "off", W.asamples, W.fo, W.fo_since, W.fo_count);
 	if (n <= 0 || n >= (int)sizeof b) return;
 	snprintf(tmp, sizeof tmp, "%s.tmp", C.status);
 	fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
