@@ -489,8 +489,8 @@ def sandbox(tmp):
             where = {'mnt': str(mnt), 'tmp': str(t), 'var/run': str(run)}
             s = re.sub(r'/(mnt|tmp|var/run)/', lambda m: where[m.group(1)] + '/', s)
             # busybox runs its own nc and sleep applets before looking at PATH: name the shims
-            s = re.sub(r'\bnc -w', str(shim) + '/nc -w', s)
-            s = re.sub(r'(?<![\w/.-])sleep (?=[\d"$])', str(shim) + '/sleep ', s)
+            s = re.sub(r'\bnc -w', lambda m: str(shim) + '/nc -w', s)
+            s = re.sub(r'(?<![\w/.-])sleep (?=[\d"$])', lambda m: str(shim) + '/sleep ', s)
             f.write_text(s)
     # nc: keeps what it is sent (one file per connection) and answers CONNACK "accepted"
     (shim / 'nc').write_text('#!/bin/sh\nn=$(ls "%s" | grep -c "^nc\\.")\ncat > "%s/nc.$(printf %%05d $n).bin"\n'

@@ -42,7 +42,7 @@ def free_port(kind=socket.SOCK_STREAM):
 def lan_iface():
     """The interface of the default route (aiortc does not offer loopback candidates), else the first one that is not lo."""
     try:
-        for line in Path('/proc/net/route').read_text().splitlines()[1:]:
+        for line in Path('/proc/net/route').read_text(encoding='utf-8').splitlines()[1:]:
             f = line.split()
             if f[1] == '00000000':
                 return f[0]

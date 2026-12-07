@@ -13,6 +13,8 @@ SH = ['busybox', 'ash'] if shutil.which('busybox') else ['sh']
 
 class LogCap(unittest.TestCase):
     def test_caps_in_place(self):
+        if os.name == 'nt':
+            self.skipTest('POSIX tools needed: run sh tests/docker/local-ci.sh tests')
         with tempfile.TemporaryDirectory() as t:
             t = Path(t)
             d = t / 'log'

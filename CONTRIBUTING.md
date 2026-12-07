@@ -49,4 +49,5 @@ For developers bringing up a new U-Boot revision or camera variant, **serial UAR
   sh tests/docker/local-ci.sh tests
   python3 -m unittest tests.test_hwinventory tests.test_flash_budget -v
   ```
+  The suite needs a POSIX userland (sh, busybox, gcc): run it through Docker. On Windows, `python -m unittest discover -s tests` runs only the pure-Python subset and skips the rest with "POSIX tools needed" (`tests/_platform.py`).
 - **Documentation & tests:** keep [docs/hardware-variants.md](docs/hardware-variants.md) and unit tests (`tests/test_*.py`) in sync with any board profile or installer change.

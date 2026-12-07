@@ -21,6 +21,8 @@ class HttpsdCTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='httpsd-unit-') as td:
             bin_path = Path(td) / 'httpsd_test'
             cc = shutil.which('cc') or shutil.which('gcc') or shutil.which('clang')
+            if cc is None and os.name == 'nt':
+                self.skipTest('POSIX tools needed: run sh tests/docker/local-ci.sh tests')
             self.assertIsNotNone(cc, 'C compiler required to run src/httpsd/httpsd_test.c')
             res = subprocess.run(
                 [cc, '-O2', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-o', str(bin_path), str(ROOT / 'src/httpsd/httpsd_test.c')],

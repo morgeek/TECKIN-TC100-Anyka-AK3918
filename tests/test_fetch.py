@@ -496,7 +496,7 @@ class Http(Same):
 class Fallback(unittest.TestCase):
     def stub(self):
         p = os.path.join(TMP, 'stubcurl')
-        with open(p, 'w') as f:
+        with open(p, 'w', encoding='utf-8') as f:
             f.write('#!/bin/sh\necho "stub-curl[$FETCH_MARK] $*"\nexit 9\n')
         os.chmod(p, 0o755)
         return p
@@ -517,7 +517,7 @@ class Fallback(unittest.TestCase):
             self.assertEqual(a.returncode, 9, args)
             self.assertEqual(a.stdout.decode().split('\n')[0], 'stub-curl[x] ' + ' '.join(args), args)
         self.assertEqual(fetch('-s', '--compressed', SRV.url('/get'), env=env).returncode, 9)
-        with open(log) as fh:
+        with open(log, encoding='utf-8') as fh:
             lines = fh.read().splitlines()
         self.assertEqual(len(lines), len(set(lines)), 'each reason is logged once')
         self.assertEqual(len(lines), 5)   # rtsp:// and the IPv6 literal share one reason
@@ -529,7 +529,7 @@ class Fallback(unittest.TestCase):
                      ['--compressed', '--silent', SRV.url('/get')]):
             self.assertEqual(fetch(*args, env=env).stderr, b'', args)
         self.assertIn(b'running curl', fetch('--compressed', SRV.url('/get'), env=env).stderr)
-        with open(os.path.join(TMP, 'fb2.log')) as fh:
+        with open(os.path.join(TMP, 'fb2.log'), encoding='utf-8') as fh:
             self.assertIn('--compressed', fh.read())      # the log line stays
 
     def test_no_curl_to_fall_back_to_is_an_error_not_silence(self):

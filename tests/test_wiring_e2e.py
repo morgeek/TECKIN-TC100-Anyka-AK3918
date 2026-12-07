@@ -94,7 +94,7 @@ for _k in NOT_EXPORTED_MQTT:
 
 
 def read(p):
-    return p.read_text(errors='ignore')
+    return p.read_text(encoding='utf-8', errors='ignore')
 
 
 def sources():

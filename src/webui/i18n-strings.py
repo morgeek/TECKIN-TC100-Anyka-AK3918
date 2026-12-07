@@ -166,6 +166,8 @@ def unused(items, fr):
 
 
 def main():
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')   # a cp1252 console would crash
     items = strings()
     if '--unused' in sys.argv:
         items = unused(items, load_fr())
