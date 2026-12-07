@@ -56,8 +56,10 @@ no size check of its own, so the check runs before any image goes on a card or i
 The gates that run it or repeat its limits:
 
 - **Kernel, in CI:** `.github/workflows/build-kernel-linux66.yml` (about lines 151-155) runs
-  `python3 scripts/flash_budget.py --kernel output/oipc.img`, which fails the build above 2 MiB. It also warns above
-  1,892,352 bytes (0x1ce000), the length that the first hand-made flashload of 2026-10-24 read.
+  `python3 scripts/flash_budget.py --kernel output/oipc.img`, which fails the build above 2 MiB; the next step of the
+  workflow also fails it above 1,892,352 bytes (0x1ce000), the length that the first hand-made flashload of 2026-10-24
+  reads (a hard limit since 3.2, kept for every kernel by the owner's decision of 2026-12-07; `local-ci.sh kernel` checks
+  it too).
 - **Release package:** `v3/build-release.sh` (lines 12-15) sets `KERNEL_MAX=2097152` and `INITRD_SIZE=2012654` and
   refuses a kernel that does not fit the kernel partition.
 - **Stack:** `v3/build-stack.sh` (`STACK_MAX=2830336`, lines 24 and 222) refuses a `stack.sqfs` larger than the

@@ -1409,7 +1409,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   (unchanged md5 `926b0a2ab209074a9c8f1c6f44c74946`), `ampdu_tx=N`, `pause_wait=N`, `i2c_reset=Y`, `isp_pause=0`,
   `gpio-check.sh read` OK, `tc100_rtsp` `HEALTHY` (2 clients, `0` drops), HTTPS `302`.
 
-### ISP-PAUSE — stream stop without the 1-2 s pause wait and the `request irq set isp pause fail` warning (`[isp-pause]`, kernel patch 0027, branch `DEV`) — to test (SD kernel)
+### ISP-PAUSE — stream stop without the 1-2 s pause wait and the `request irq set isp pause fail` warning (`[isp-pause]`, kernel patch 0027, branch `DEV`) — passed (validated on hardware for 3.3.0: CHANGELOG [3.3.0] "Kernel patches 0027-0030 (validated on hardware)")
 
 - **What:** `stop_streaming` of `ak39_vi` disables the ISP interrupt, then called the vendor pause, which asks that same
   interrupt to clear the ISP enable bit at a frame end and waits 100 ms for it. With the interrupt disabled it never
@@ -1442,7 +1442,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
     (`stream-cycles` **`20/20 PASS`**, `dmesg-errors PASS`, `kill-loop` `49/50` with cycle 42 `pid=` and `picture_failed=0`):
     **`0` new `isp pause fail` warnings across all 70 cycles**, `nr3d_overflow=0`, `0` oops, `rtsp-h26x` `HEALTHY`.
 
-### I2C-RESET — the I2C controller is re-initialised after a transfer timeout (`[i2c-reset]`, kernel patch 0028, branch `DEV`) — to test (SD kernel)
+### I2C-RESET — the I2C controller is re-initialised after a transfer timeout (`[i2c-reset]`, kernel patch 0028, branch `DEV`) — passed (validated on hardware for 3.3.0: CHANGELOG [3.3.0] "Kernel patches 0027-0030 (validated on hardware)")
 
 - **What:** audit 2026-11-16 of patch 0005. A transfer that timed out (10 ms poll) left START and the byte count of
   the stopped message in the control register, and the next message started from there. `ak39_i2c_xfer` now calls
@@ -1462,7 +1462,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   cleanly with `sensor reset pulsed` -> `sensor id 0xf23` -> `MIPI 2 lane(s), 768 Mbps`, zero `transfer timeout` lines
   in `dmesg` across safe `recette.sh` + 70 stop/kill cycles. (`i2cget` not in image; step 2 provoked timeout remains open.)
 
-### AMPDU-DEFAULT — Wi-Fi TX aggregation off from the kernel's start (`[ampdu-default]`, kernel patch 0029, branch `DEV`) — to test (SD kernel)
+### AMPDU-DEFAULT — Wi-Fi TX aggregation off from the kernel's start (`[ampdu-default]`, kernel patch 0029, branch `DEV`) — passed (validated on hardware for 3.3.0: CHANGELOG [3.3.0] "Kernel patches 0027-0030 (validated on hardware)")
 
 - **What:** audit 2026-12-03 AU-08. `ampdu_tx=0` is the validated value since 2026-11-14 (WIFI-STALL-01: TX
   BlockAck sessions stalled the link for up to 5 s) and `WIFI_AMPDU_TX=0` the `boot.conf` default, but patch 0023 kept
@@ -1492,7 +1492,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   = **`N`** right from boot, `ba_tx_start=0 ba_tx_oper=0`; Wi-Fi connected (`-49 dBm`), `tc100_rtsp` `HEALTHY` (`0`
   drops) across safe `recette.sh` (`715 s`) and 70 stop/kill cycles. (Steps 2–3 30-min watch & `WIFI_AMPDU_TX=1` toggle remain open.)
 
-### VI-GPHYS — `AK39_VI_G_PHYS` refuses a buffer that is not MMAP instead of an oops (`[vi-gphys]`, kernel patch 0030, branch `DEV`) — to test (SD kernel)
+### VI-GPHYS — `AK39_VI_G_PHYS` refuses a buffer that is not MMAP instead of an oops (`[vi-gphys]`, kernel patch 0030, branch `DEV`) — passed (validated on hardware for 3.3.0: CHANGELOG [3.3.0] "Kernel patches 0027-0030 (validated on hardware)"); step 3 (refused USERPTR case, probe added 2026-12-07) still to run
 
 - **What:** audit 2026-12-03 AU-07. The private ioctl `AK39_VI_G_PHYS` (`vi_default`, patch 0006) read the plane's
   DMA address through `vb2_dma_contig_plane_dma_addr()`, which dereferences the plane cookie without a check. After a

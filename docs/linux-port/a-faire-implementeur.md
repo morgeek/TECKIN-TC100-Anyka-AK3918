@@ -37,7 +37,7 @@ changement.
   - [x] jeton d'API en lecture seule, révocable (`state.cgi` en lecture, `metrics.cgi`, `currentpic.cgi` = l'instantané) : fait sur DEV, à tester (`APITOKEN-01`) ; vérifié dans `httpfront` (`bearer.h`), httpd lancé sans identifiant (`-c /dev/null`) pour la liste autorisée seulement ;
   - mise à jour en un clic depuis GitHub (aujourd'hui `update-check.sh` ne fait que vérifier) : téléchargement
     sortant, Ed25519 avant tout, puis le chemin de `update66.sh` ;
-  - clips MP4 de 3 à 5 s dans les notifications (Telegram, ntfy, HA), sans réencodage ;
+  - clips MP4 de 3 à 5 s dans les notifications (Telegram et Home Assistant / webhook, pas ntfy : décision du 07/12), sans réencodage ;
   - [x] bascule sur la carte SD quand le Wi-Fi ou le NVR tombe : l'essentiel est fait par `REC_WHEN=offline` (par défaut) ; la visibilité (entité HA « Recording Failover », capteur de l'heure, bandeau de la page Enregistrements) est faite sur DEV, à tester (`FAILOVER-01`) ; l'envoi optionnel vers un NAS / WebDAV attend la décision du propriétaire ;
   - WebDAV : les clips en plus des photos (`NOTIFY_UPLOAD_URL`) ; [x] timelapse : capture sur la carte SD, lecteur accéléré dans la page Enregistrements, fait sur DEV, à tester (`TIMELAPSE-01`) ; reste l'export quotidien (WebDAV) ;
   - [x] générateur Scrypted / HomeKit et go2rtc autonome à côté de Frigate (Diagnostics), fait sur DEV, à tester (`SCRYPTED-01`) ;
@@ -58,11 +58,20 @@ changement.
 - **Git :** les deux commits du 30/11 avec l'adresse personnelle seront réécrits (main et DEV, push forcé), une fois toutes
   les branches de travail fusionnées. Les en-têtes `From:` des patches noyau sont déjà tous `morgeek`.
 
-- [ ] **R4. Noyau 6.12 ou 6.18 LTS (avant décembre 2027) — décisions du propriétaire d'abord :** (a) la limite de
-  taille 0x1ce000 (≈ 70 Ko de marge en 6.6 ; un noyau plus récent est plus gros) s'applique-t-elle encore à toutes les
-  caméras ? (b) 6.12 ou 6.18 ? Puis report des 31 patches dans `patches/kernel-6.<n>/`, carte SD d'abord, 24 h sans
-  perte d'image sur les deux caméras. WireGuard (~70 Ko de noyau) seulement ici, si la place le permet.
-- [ ] **R5. Sortie :** relever `STACK_MAX` à la taille F6 (3,57 Mio) une fois toutes les caméras passées par 3.4.x ;
+- [ ] **R4. Noyau 6.18 LTS (décisions du propriétaire du 07/12, étude [upgrade-3.5/kernel-lts.md](upgrade-3.5/kernel-lts.md)) :**
+  6.18 plutôt que 6.12 (même fin de support, décembre 2028, un an de correctifs de plus) ; la limite 0x1ce000 reste la
+  règle (elle ne concerne que les deux caméras installées à la main le 24/10 ; aucun changement U-Boot) ; 6.18 la dépasse
+  de 59 Ko sans l'élimination du code mort (`CONFIG_LD_DEAD_CODE_DATA_ELIMINATION`), qui l'amène 139 Ko sous la limite :
+  adoptée comme changement séparé, testé sur carte SD (repli : 6.12 sans elle, 32 Ko sous la limite). Démarrage tout de
+  suite sur `DEV` : `patches/kernel-6.18/` (numéros gardés), second job de CI, essai SD sans puis avec l'élimination du code
+  mort, 24 h sans perte d'image sur les deux caméras, puis flash par la mise à jour web avec l'accord du propriétaire
+  pour chaque caméra. Piège : depuis 6.8, videobuf2 impose `min_queued_buffers + 1` tampons (4 au lieu de 3, ~3 Mio). En
+  attendant, la 6.6 passe en 6.6.164. WireGuard (~70 Ko) seulement après, si la place le permet.
+- [ ] **R5. Sortie :** trier `test-queue.md` (79 entrées « to test » le 07/12, dont une partie déjà validée en 3.3.0 /
+  3.4.0 : à confirmer) ; vérifier le premier passage de la CI GitHub (cache du noyau, étape CVE, artefact réduit) ;
+  dernières versions correctives au moment de la sortie (Buildroot 2025.02.x, Mbed TLS 4.1.x, noyau) ; relecture des
+  traductions si possible ; réécriture des deux commits du 30/11 (décision du 07/12, une fois les branches fusionnées) ;
+  relever `STACK_MAX` à la taille F6 (3,57 Mio) une fois toutes les caméras passées par 3.4.x ;
   passer les entrées `to test` de `DEV` ; essai long de 24 h sur les deux caméras ; fusion `DEV` -> `main` (décision
   du propriétaire) ; tag `v3.5.0`.
 
