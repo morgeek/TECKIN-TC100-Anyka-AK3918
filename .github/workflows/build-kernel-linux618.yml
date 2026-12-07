@@ -136,7 +136,14 @@ jobs:
           mkdir -p output/tc100test symbols
           # the SD trial name of the kernel; the initramfs and programs come from the 6.6 run of the same commit
           cp kernel-out/oipc.img output/tc100test/c66.img
-          cp kernel-out/oipc.img kernel-out/oipc.img.md5 output/
+          if [ "${{ github.event.inputs.no_dce }}" = "true" ]; then
+            # SD trial only: no file named oipc.img in this artifact, so that it can never be taken for a flashable kernel
+            # (it is ~60 KB over 0x1ce000; review 2026-12-07)
+            cp kernel-out/oipc.img output/oipc-nodce-SD-TRIAL-ONLY-DO-NOT-FLASH.img
+            (cd output && md5sum oipc-nodce-SD-TRIAL-ONLY-DO-NOT-FLASH.img > oipc-nodce-SD-TRIAL-ONLY-DO-NOT-FLASH.img.md5)
+          else
+            cp kernel-out/oipc.img kernel-out/oipc.img.md5 output/
+          fi
           cp kernel-out/System.map kernel-out/vmlinux.gz symbols/
           cp kernel-out/config symbols/.config
 
@@ -145,8 +152,8 @@ jobs:
         with:
           name: tc100-linux618-kernel${{ github.event.inputs.no_dce == 'true' && '-nodce' || '' }}
           path: |
-            output/oipc.img
-            output/oipc.img.md5
+            output/*.img
+            output/*.img.md5
             output/tc100test/
 
       - name: Upload the 6.18 kernel symbols
