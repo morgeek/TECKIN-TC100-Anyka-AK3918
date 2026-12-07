@@ -339,6 +339,31 @@ class TokenScript(unittest.TestCase):
         self.assertEqual(self.sh('api_token_enabled').returncode, 1)
         self.assertEqual(os.listdir(self.tmp), [])        # no temporary file left
 
+    def test_create_and_revoke_flush_the_settings_to_flash(self):
+        """review 2026-12-07: a revoke saved only by the next cfg-persist pass came back after a power cut in that
+        window: create and revoke run `cfg-persist flush` at once (flash mode only)"""
+        calls = os.path.join(self.tmp, 'calls')
+        stub = os.path.join(self.tmp, 'cfg-persist')
+        Path(stub).write_text('echo "$1 CFG=$CFG" >> "%s"\n' % calls)
+        sig = os.path.join(self.tmp, 'sig')
+        self.env.update(CFG_PERSIST_SH=stub, CFG_PERSIST_SIG=sig, TC100_CONFIG_DIR='/cfgdir')
+
+        def wait_calls(n):
+            for _ in range(50):
+                if os.path.exists(calls) and len(Path(calls).read_text().splitlines()) >= n:
+                    break
+                time.sleep(0.1)
+            return Path(calls).read_text().splitlines() if os.path.exists(calls) else []
+
+        self.assertEqual(self.sh('api_token_create').returncode, 0)            # no signature: not flash mode
+        time.sleep(0.5)
+        self.assertFalse(os.path.exists(calls))
+        Path(sig).write_text('x\n')
+        self.assertEqual(self.sh('api_token_create').returncode, 0)
+        self.assertEqual(wait_calls(1), ['flush CFG=/cfgdir'])
+        self.assertEqual(self.sh('api_token_revoke').returncode, 0)
+        self.assertEqual(wait_calls(2), ['flush CFG=/cfgdir'] * 2)
+
     def action(self, cmd, op=''):
         script = ('wants_json_response() { return 0; }\n'
                   'json_body_err() { printf \'{"ok":false,"code":"%s"}\\n\' "$1"; }\n'

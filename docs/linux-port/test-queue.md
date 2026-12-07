@@ -81,8 +81,11 @@ Rules that apply to every entry:
   each `403`; `?access_token=$T` without the header: `401` from httpd (no Basic login). (4) *Regenerate*: the old token
   gets `401`, the new one works; *Revoke*: `401`, the card says Off. (5) Lockout (`WEB_LOCKOUT=1`): 10 requests with a
   wrong token from one PC within 5 min, then that PC cannot connect for 5 min (HTTP and HTTPS), another PC still can.
-  (6) The web UI with the admin login still works everywhere (Live, Settings saves).
-- **Pass:** (1)-(6) as described; no token in any log, file or export; `httpfront` RSS unchanged (~ the same few KB);
+  (6) The web UI with the admin login still works everywhere (Live, Settings saves). (7) Flash mode (no SD card):
+  create a token, check it works, *Revoke*, cut the power within 10 s; after the boot the old token still gets `401`
+  and the card says Off (create and revoke run `cfg-persist flush` at once; the seq of
+  `sh /mnt/v3/linux66-sd/cfg-persist saved` goes up within a few seconds of the click).
+- **Pass:** (1)-(7) as described; no token in any log, file or export; `httpfront` RSS unchanged (~ the same few KB);
   then the entry can be closed (the token stays opt-in, nothing to make default).
 
 ### I18N-6 Web UI in six languages (`[i18n-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (browsers, a phone; no flash write)
