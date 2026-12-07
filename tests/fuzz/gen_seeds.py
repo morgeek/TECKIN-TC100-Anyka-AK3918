@@ -454,6 +454,20 @@ def fetch_seeds():
     args('refused', '-H', 'Content-Length: 3', 'http://h/')
 
 
+def qrwifi_seeds():
+    """[qrwifi-3.5] the WIFI: payloads of a QR code (src/qrscan/wifi_qr.c): made-up networks only"""
+    for name, s in (('wpa', b'WIFI:T:WPA;S:qr-test-net;P:not-a-real-secret-123;;'),
+                    ('order-hidden', b'WIFI:S:qr-test-net;T:WPA2;P:not-a-real-secret-123;H:true;;'),
+                    ('escapes', b'WIFI:T:WPA;S:qr\\;test\\,net\\:x;P:semi\\;colon-123;;'),
+                    ('quoted', b'WIFI:T:WPA;S:"1234";P:"not-a-real-secret-123";;'),
+                    ('open', b'WIFI:T:nopass;S:qr-open-net;;'),
+                    ('sae', b'WIFI:T:SAE;S:qr-test-net;P:not-a-real-secret-123;;'),
+                    ('eap', b'WIFI:T:WPA2-EAP;S:qr-test-net;E:PEAP;I:me;P:not-a-real-secret-123;;'),
+                    ('utf8', b'WIFI:T:WPA;S:caf\xc3\xa9;P:not-a-real-secret-123;;'),
+                    ('url', b'https://example.com/')):
+        put('qrwifi', name, s)
+
+
 # ---------------------------------------------------------------------------------------------------------- main
 if __name__ == '__main__':
     rtsp_seeds()
@@ -464,5 +478,6 @@ if __name__ == '__main__':
     whep_seeds()
     httpsd_seeds()
     fetch_seeds()
+    qrwifi_seeds()
     n = sum(len(f) for _, _, f in os.walk(CORPUS))
     print('seeds written:', n)

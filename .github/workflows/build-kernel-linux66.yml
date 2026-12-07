@@ -26,6 +26,7 @@ on:
       - 'src/pcm/**'
       - 'src/sigcheck/**'
       - 'src/logfwd/**'
+      - 'src/qrscan/**'
       - 'src/netacl/**'
       - 'src/musl.mk'
       - 'src/ssp-freestanding.h'
@@ -309,6 +310,9 @@ jobs:
           cp src/sigcheck/tc100-sigcheck bin/tc100-sigcheck
           make -C src/logfwd CROSS=arm-linux-gnueabi- >/dev/null
           cp src/logfwd/tc100-logfwd bin/tc100-logfwd
+          # [qrwifi-3.5] tc100-qrscan: the QR decoder of the Wi-Fi provisioning by QR code (quirc vendored, src/qrscan)
+          make -C src/qrscan CROSS=arm-linux-gnueabi- >/dev/null
+          cp src/qrscan/tc100-qrscan bin/tc100-qrscan
           # libnetacl-musl: the accept/bind filter for the base system's musl busybox telnetd/ftpd
           make -C src/netacl CROSS=arm-linux-gnueabi- musl >/dev/null
           mkdir -p lib

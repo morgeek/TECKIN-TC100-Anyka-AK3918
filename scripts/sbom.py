@@ -37,6 +37,7 @@ FREE_PROGRAMS = {
     'onvifd':     ('tc100-onvifd', 'application', 'stack: tc100test/tc100-onvifd', 'ONVIF daemon'),
     'supervisord': ('tc100-supervisord', 'application', 'stack: tc100test/tc100-supervisord', 'service supervisor'),
     'logfwd':     ('tc100-logfwd', 'application', 'stack: bin/tc100-logfwd', 'log forwarder'),
+    'qrscan':     ('tc100-qrscan', 'application', 'stack: bin/tc100-qrscan', 'QR-code Wi-Fi provisioning decoder (quirc ISC vendored, src/qrscan/quirc)'),
     'rwconf':     ('rwconf', 'application', 'stack: bin/rwconf', 'settings reader/writer'),
     'pcm':        ('tc100-pcm', 'application', 'stack: ext/bin/aplay, arecord, amixer', 'aplay / arecord / amixer replacement (kernel ALSA ioctls, no libasound)'),
     'netacl':     ('libnetacl', 'library', 'stack: lib/libnetacl-musl.so', 'accept/bind filter preloaded into busybox telnetd/ftpd'),

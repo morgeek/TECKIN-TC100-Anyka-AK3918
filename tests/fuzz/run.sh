@@ -39,7 +39,8 @@ httpfront|tests/fuzz/fuzz_httpfront.c||http
 httpsd|tests/fuzz/fuzz_httpsd.c|-Isrc/httpsd|http
 fetch_resp|tests/fuzz/fuzz_fetch.c|-DMODE_RESP|fetch
 fetch_url|tests/fuzz/fuzz_fetch.c|-DMODE_URL|fetch
-fetch_args|tests/fuzz/fuzz_fetch.c|-DMODE_ARGS|fetch"
+fetch_args|tests/fuzz/fuzz_fetch.c|-DMODE_ARGS|fetch
+qrwifi|tests/fuzz/fuzz_qrwifi.c||qrwifi"
 
 want() { [ $# -eq 0 ] && return 0; for w in $WANT; do [ "$w" = "$1" ] && return 0; done; return 1; }
 WANT="$*"

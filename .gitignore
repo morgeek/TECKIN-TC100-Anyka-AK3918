@@ -111,6 +111,12 @@ dist/
 /src/sigcheck/tc100-sigcheck
 /src/sigcheck/tc100-sigcheck-host
 /bin/tc100-sigcheck
+# [qrwifi-3.5] tc100-qrscan build products (the release build copies it to bin/, not versioned)
+/src/qrscan/tc100-qrscan
+/src/qrscan/tc100-qrscan.dbg
+/src/qrscan/tc100-qrscan-host
+/src/qrscan/test_wifi_qr
+/bin/tc100-qrscan
 /bin/isp_flip
 /bin/tc100-logfwd
 /lib/libnetacl-musl.so

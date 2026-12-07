@@ -18,7 +18,7 @@ case "${1:-}" in
     ;;
   musl)
     sh v3/musl/build-musl.sh
-    for d in mqttd supervisord onvifd rwconf pcm sigcheck logfwd; do
+    for d in mqttd supervisord onvifd rwconf pcm sigcheck logfwd qrscan; do
       make -C "src/$d" CROSS="$CROSS" >/dev/null
     done
     make -C src/netacl CROSS="$CROSS" musl >/dev/null

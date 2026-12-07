@@ -8,8 +8,10 @@ QR-code recognition library by Daniel Beer, ISC licence (`LICENSE`, kept as is).
   94xhn/fix/resize-int-overflow", after the decoder hardening of #159)
 - Only the library is vendored: `lib/*.c`, `lib/*.h` and `LICENSE` of that commit, byte for byte (`git show
   <commit>:lib/<file>`). The upstream `demo/`, `tests/` and Makefile are not taken.
-- Built with `-DQUIRC_FLOAT_TYPE=float` (the ARM926 has no FPU: single-precision soft-float calls are cheaper) and the
-  default `QUIRC_MAX_REGIONS` (254: one byte per pixel). Assertions are kept.
+- Built with `-DQUIRC_FLOAT_TYPE=float` (the ARM926 has no FPU: single-precision soft-float calls are cheaper) and
+  `-DQUIRC_MAX_REGIONS=65534` (16-bit region labels, about 0.45 MB more while a window is open: with the default 254
+  a textured scene with sensor noise exhausts the region table on false finder candidates and no code is found).
+  Assertions are kept.
 
 SHA-256 of the files (checked by `tests/test_qrscan.py`; an update changes the commit above and this table together):
 
