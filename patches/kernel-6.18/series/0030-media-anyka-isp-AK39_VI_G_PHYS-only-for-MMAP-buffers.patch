@@ -1,0 +1,41 @@
+From 3667ed34ab99c7f1ba976c702d022b1028537f52 Mon Sep 17 00:00:00 2001
+From: morgeek <morgeek@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 21:32:33 +0000
+Subject: [PATCH] media: anyka-isp: AK39_VI_G_PHYS only for MMAP buffers
+
+AK39_VI_G_PHYS (vi_default) read the DMA address of the plane with
+vb2_dma_contig_plane_dma_addr(), which dereferences the plane cookie
+without a check. After REQBUFS with USERPTR or DMABUF memory a buffer has
+no plane memory until it is queued, so the cookie is NULL and the ioctl
+oopsed with vdev->lock held: the video device stayed locked until a
+reboot (audit 2026-12-03, AU-07; root only).
+
+The ioctl now returns -EINVAL unless the queue uses MMAP memory and the
+plane has its memory (vb2_plane_cookie() not NULL), on top of the index
+check. All the users (tc100_rtsp, the h265enc tools) use MMAP buffers:
+unchanged for them. USERPTR and DMABUF capture stay accepted.
+
+Linux 6.18 port: context only: the lookup above the new check is vb2_get_buffer() in the 6.18 0006.
+---
+ drivers/media/platform/anyka-isp/ak39_vi.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/drivers/media/platform/anyka-isp/ak39_vi.c b/drivers/media/platform/anyka-isp/ak39_vi.c
+index ffc998dae..f909190e9 100644
+--- a/drivers/media/platform/anyka-isp/ak39_vi.c
++++ b/drivers/media/platform/anyka-isp/ak39_vi.c
+@@ -830,6 +830,11 @@ static long vi_default(struct file *f, void *p, bool valid_prio,
+ 	if (ph->index >= vb2_get_num_buffers(&vi->q))
+ 		return -EINVAL;
+ 	vb = vb2_get_buffer(&vi->q, ph->index);
++	/* audit 2026-12-03 (AU-07): a USERPTR or DMABUF buffer has no plane memory before QBUF, and the address read
++	 * below went through a NULL cookie with vdev->lock held (video dead until a reboot); only MMAP buffers, whose
++	 * memory REQBUFS allocated, have an address to give */
++	if (vi->q.memory != VB2_MEMORY_MMAP || !vb || !vb2_plane_cookie(vb, 0))
++		return -EINVAL;
+ 	y = vb2_dma_contig_plane_dma_addr(vb, 0);
+ 	if (!y || y > U32_MAX)
+ 		return -EFAULT;
+-- 
+2.39.5
+

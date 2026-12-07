@@ -1,0 +1,72 @@
+From d65ee05eb6ca73ea4aa8724ffcd3d4c66659f792 Mon Sep 17 00:00:00 2001
+From: morgeek <morgeek@users.noreply.github.com>
+Date: Thu, 22 Oct 2026 10:09:15 +0200
+Subject: [PATCH] wifi: rtl8xxxu: AK3918 fixes for RTL8188FU (64-byte writes)
+
+Linux 6.18 port: upstream renamed rtl8xxxu_core.c and rtl8xxxu_8188f.c to core.c and 8188f.c in 6.10 (028fa281712d); the hunks are unchanged.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_014gtE1qwzw7JFQVcpbdix3V
+---
+ drivers/net/wireless/realtek/rtl8xxxu/8188f.c |  2 +-
+ drivers/net/wireless/realtek/rtl8xxxu/core.c  | 24 ++++++++++++-------
+ 2 files changed, 17 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/net/wireless/realtek/rtl8xxxu/8188f.c b/drivers/net/wireless/realtek/rtl8xxxu/8188f.c
+index 3abf14d70..728dd6d64 100644
+--- a/drivers/net/wireless/realtek/rtl8xxxu/8188f.c
++++ b/drivers/net/wireless/realtek/rtl8xxxu/8188f.c
+@@ -1735,7 +1735,7 @@ struct rtl8xxxu_fileops rtl8188fu_fops = {
+ 	.fill_txdesc = rtl8xxxu_fill_txdesc_v2,
+ 	.set_crystal_cap = rtl8188f_set_crystal_cap,
+ 	.cck_rssi = rtl8188f_cck_rssi,
+-	.writeN_block_size = 128,
++	.writeN_block_size = 64,	/* Anyka AK39 host: one EP0 packet per transfer */
+ 	.rx_desc_size = sizeof(struct rtl8xxxu_rxdesc24),
+ 	.tx_desc_size = sizeof(struct rtl8xxxu_txdesc40),
+ 	.has_s0s1 = 1,
+diff --git a/drivers/net/wireless/realtek/rtl8xxxu/core.c b/drivers/net/wireless/realtek/rtl8xxxu/core.c
+index 5ba4a72f8..86b7b92e2 100644
+--- a/drivers/net/wireless/realtek/rtl8xxxu/core.c
++++ b/drivers/net/wireless/realtek/rtl8xxxu/core.c
+@@ -839,10 +839,19 @@ rtl8xxxu_writeN(struct rtl8xxxu_priv *priv, u16 addr, u8 *buf, u16 len)
+ 	remainder = len % blocksize;
+ 
+ 	for (i = 0; i < count; i++) {
+-		ret = usb_control_msg(udev, usb_sndctrlpipe(udev, 0),
+-				      REALTEK_USB_CMD_REQ, REALTEK_USB_WRITE,
+-				      addr, 0, buf, blocksize,
+-				      RTW_USB_CONTROL_MSG_TIMEOUT);
++		int try;
++
++		/* Anyka AK39 host: an EP0 OUT transfer occasionally fails once;
++		 * the vendor driver retries, so do the same. */
++		for (try = 0; try < 4; try++) {
++			ret = usb_control_msg(udev, usb_sndctrlpipe(udev, 0),
++					      REALTEK_USB_CMD_REQ, REALTEK_USB_WRITE,
++					      addr, 0, buf, blocksize,
++					      RTW_USB_CONTROL_MSG_TIMEOUT);
++			if (ret == blocksize)
++				break;
++			dev_info(&udev->dev, "writeN retry addr %04x ret %d\n", addr, ret);
++		}
+ 		if (ret != blocksize)
+ 			goto write_error;
+ 
+@@ -862,10 +871,9 @@ rtl8xxxu_writeN(struct rtl8xxxu_priv *priv, u16 addr, u8 *buf, u16 len)
+ 	return len;
+ 
+ write_error:
+-	if (rtl8xxxu_debug & RTL8XXXU_DEBUG_REG_WRITE)
+-		dev_info(&udev->dev,
+-			 "%s: Failed to write block at addr: %04x size: %04x\n",
+-			 __func__, addr, blocksize);
++	dev_info(&udev->dev,
++		 "%s: Failed to write block at addr: %04x size: %04x (ret %d)\n",
++		 __func__, addr, blocksize, ret);
+ 	return -EAGAIN;
+ }
+ 
+-- 
+2.39.5
+

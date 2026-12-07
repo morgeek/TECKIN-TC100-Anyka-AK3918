@@ -1,0 +1,51 @@
+From 1e78e039f82687ad71470ddb954ac95fb7608c12 Mon Sep 17 00:00:00 2001
+From: morgeek <morgeek@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 21:32:32 +0000
+Subject: [PATCH] wifi: rtl8xxxu: ampdu_tx off by default
+
+ampdu_tx=0 is the validated value since 2026-11-14 (with TX BlockAck
+sessions the link stalled 1-2 times a minute for up to 5 s; none in 8 min
+without), and WIFI_AMPDU_TX=0 the default of boot.conf, but patch 0023
+kept Y as the C default (audit 2026-12-03, AU-08). The user space wrote 0
+only once it ran, after Wi-Fi had often associated and opened a session,
+then forced a reassociation (a few seconds without network); the
+initramfs rescue mode never wrote it.
+
+The parameter now starts at N: no TX BlockAck session is asked for from
+the first association on. Only the default changes; the parameter stays
+0644, and ampdu_tx=1 (boot.conf WIFI_AMPDU_TX=1) opens sessions again from
+the next QoS data frame, since the call in rtl8xxxu_tx() is only gated by
+it and no session bit was set while it was off.
+
+Linux 6.18 port: upstream renamed rtl8xxxu_core.c and rtl8xxxu_8188f.c to core.c and 8188f.c in 6.10 (028fa281712d); the hunk is unchanged.
+---
+ drivers/net/wireless/realtek/rtl8xxxu/core.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/net/wireless/realtek/rtl8xxxu/core.c b/drivers/net/wireless/realtek/rtl8xxxu/core.c
+index c7d99ff0b..07ca8541f 100644
+--- a/drivers/net/wireless/realtek/rtl8xxxu/core.c
++++ b/drivers/net/wireless/realtek/rtl8xxxu/core.c
+@@ -25,7 +25,9 @@ static bool rtl8xxxu_dma_aggregation;
+ static int rtl8xxxu_dma_agg_timeout = -1;
+ static int rtl8xxxu_dma_agg_pages = -1;
+ static bool rtl8xxxu_ampdu_rx = true;
+-static bool rtl8xxxu_ampdu_tx = true;
++/* off by default (audit 2026-12-03 AU-08): the validated value since 2026-11-14 (TX BlockAck sessions stalled the
++ * link for up to 5 s), from the first association on, initramfs rescue mode included */
++static bool rtl8xxxu_ampdu_tx;
+ 
+ MODULE_AUTHOR("Jes Sorensen <Jes.Sorensen@gmail.com>");
+ MODULE_DESCRIPTION("RTL8XXXu USB mac80211 Wireless LAN Driver");
+@@ -58,7 +60,7 @@ MODULE_PARM_DESC(dma_agg_pages, "Set DMA aggregation pages (range 1-127, 0 to di
+ module_param_named(ampdu_rx, rtl8xxxu_ampdu_rx, bool, 0644);
+ MODULE_PARM_DESC(ampdu_rx, "Allow RX A-MPDU (BlockAck) aggregation (default Y)");
+ module_param_named(ampdu_tx, rtl8xxxu_ampdu_tx, bool, 0644);
+-MODULE_PARM_DESC(ampdu_tx, "Open TX A-MPDU (BlockAck) sessions (default Y); new sessions only, reassociate after a change");
++MODULE_PARM_DESC(ampdu_tx, "Open TX A-MPDU (BlockAck) sessions (default N); new sessions only, reassociate after a change");
+ 
+ #define USB_VENDOR_ID_REALTEK		0x0bda
+ #define RTL8XXXU_RX_URBS		32
+-- 
+2.39.5
+

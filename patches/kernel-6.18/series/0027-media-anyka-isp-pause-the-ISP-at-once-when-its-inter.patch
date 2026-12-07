@@ -1,0 +1,130 @@
+From e2c662c2a6cc0eca43997b8556c60255ce505997 Mon Sep 17 00:00:00 2001
+From: morgeek <morgeek@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 13:42:38 +0000
+Subject: [PATCH] media: anyka-isp: pause the ISP at once when its interrupt is
+ disabled
+
+stop_streaming disables the ISP interrupt, then calls the vendor pause,
+which sets pause_flag and waits up to 100 ms for the interrupt handler to
+clear the enable bit at a frame end. With the interrupt disabled that never
+happens: every stream stop (video server stop, day/night switch) waited
+100 ms and logged "ak_isp_set_isp_capturing:4603 warning: request irq set
+isp pause fail" (23 and 26 times on the two cameras since boot, 30/11), then
+cleared the enable bit itself.
+
+ak_isp_set_isp_capturing(-1) now does that last part at once (same
+registers, same order) and stop_streaming uses it through
+ispdrv_set_isp_pause_now(). ak39_vi.pause_wait=1 (0644) brings back the
+old wait.
+---
+ drivers/media/platform/anyka-isp/ak39_isp2.c        |  9 +++++++--
+ drivers/media/platform/anyka-isp/ak39_vi.c          | 13 ++++++++++++-
+ drivers/media/platform/anyka-isp/ispdrv_interface.c |  7 +++++++
+ include/mach-anyka/ispdrv_interface.h               |  1 +
+ 4 files changed, 27 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/media/platform/anyka-isp/ak39_isp2.c b/drivers/media/platform/anyka-isp/ak39_isp2.c
+index 88a67b35c..76ab69ae3 100644
+--- a/drivers/media/platform/anyka-isp/ak39_isp2.c
++++ b/drivers/media/platform/anyka-isp/ak39_isp2.c
+@@ -4555,6 +4555,9 @@ int ak_isp_vp_get_effect_attr(AK_ISP_EFFECT_ATTR *p_effect_attr)
+     return 0;
+ }
+ 
++/* resume 1: start again; 0: ask the next ISP interrupt to pause at a frame end (wait up to 100 ms); -1: the caller
++ * holds the ISP interrupt disabled (ak39_vi stop_streaming), so no interrupt can take the pause: pause now without the
++ * 100 ms wait that always ended in "request irq set isp pause fail". Steps 3 to 5 are the same for 0 and -1. */
+ int ak_isp_set_isp_capturing(int resume)
+ {
+ 	int cnt;
+@@ -4563,7 +4566,7 @@ int ak_isp_set_isp_capturing(int resume)
+ 	if (!isp)
+ 		return -1;
+ 
+-	if (resume) {
++	if (resume > 0) {
+ 		/*1.wait isp finish prev task*/
+ 		cnt = 50;
+ 		while (REG32(isp->base + STATUS_REG_ADDR) & (1 << ISP_UNDER_WORKING)) {
+@@ -4588,7 +4591,7 @@ int ak_isp_set_isp_capturing(int resume)
+ 		peri_status = REG32(isp->base + GEN_CTRL_ADDR);
+ 		SET_BITS(peri_status, ISP_ENABLE, 1);
+ 		REG32(isp->base + GEN_CTRL_ADDR) = peri_status;
+-	} else {
++	} else if (resume == 0) {
+ 		isp->pause_flag = 1;
+ 
+ 		cnt = 100;
+@@ -4601,7 +4604,9 @@ int ak_isp_set_isp_capturing(int resume)
+ 		if (cnt <= 0)
+ 			isp->cb.cb_printk("[%s:%d] warning: request irq set isp pause fail\n",
+ 					__func__, __LINE__);
++	}
+ 
++	if (resume <= 0) {
+ 		/*3.if none irq coming, pause now*/
+ 		if (REG32(isp->base + GEN_CTRL_ADDR) & (1 << ISP_ENABLE)) {
+ 			/*isp enable bit is not cleared in irq, then clear it now*/
+diff --git a/drivers/media/platform/anyka-isp/ak39_vi.c b/drivers/media/platform/anyka-isp/ak39_vi.c
+index 266d0ba12..ffc998dae 100644
+--- a/drivers/media/platform/anyka-isp/ak39_vi.c
++++ b/drivers/media/platform/anyka-isp/ak39_vi.c
+@@ -694,13 +694,24 @@ static int start_streaming(struct vb2_queue *q, unsigned int count)
+ 	return ret;
+ }
+ 
++/* The interrupt is disabled first, so the vendor pause (ispdrv_set_isp_pause) waited 100 ms for an interrupt that could
++ * not come, logged "request irq set isp pause fail" at every stop, then cleared the enable bit itself. The default now
++ * clears it at once (same registers, same order, 100 ms less per stop). ak39_vi.pause_wait=1 (0644) brings back the
++ * old wait. */
++static bool pause_wait;
++module_param(pause_wait, bool, 0644);
++MODULE_PARM_DESC(pause_wait, "stream stop: wait 100 ms for an interrupt to pause the ISP, as before (default 0)");
++
+ static void stop_streaming(struct vb2_queue *q)
+ {
+ 	struct ak39_vi *vi = vb2_get_drv_priv(q);
+ 	int i;
+ 
+ 	disable_irq(vi->irq);
+-	ispdrv_set_isp_pause();
++	if (pause_wait)
++		ispdrv_set_isp_pause();
++	else
++		ispdrv_set_isp_pause_now();
+ 	ispdrv_vi_stop_capturing();
+ 	/* no slot may keep a buffer address once vb2 can free the buffers */
+ 	for (i = 0; i < NUM_SLOTS; i++)
+diff --git a/drivers/media/platform/anyka-isp/ispdrv_interface.c b/drivers/media/platform/anyka-isp/ispdrv_interface.c
+index 1a6bc6631..56a3394d2 100644
+--- a/drivers/media/platform/anyka-isp/ispdrv_interface.c
++++ b/drivers/media/platform/anyka-isp/ispdrv_interface.c
+@@ -147,6 +147,13 @@ int ispdrv_set_isp_pause(void)
+ }
+ EXPORT_SYMBOL(ispdrv_set_isp_pause);
+ 
++/* pause without asking the interrupt: for a caller that has the ISP interrupt disabled */
++int ispdrv_set_isp_pause_now(void)
++{
++	return ak_isp_set_isp_capturing(-1);
++}
++EXPORT_SYMBOL(ispdrv_set_isp_pause_now);
++
+ int ispdrv_set_isp_resume(void)
+ {
+ 	return ak_isp_set_isp_capturing(1);
+diff --git a/include/mach-anyka/ispdrv_interface.h b/include/mach-anyka/ispdrv_interface.h
+index b2e0fc58f..81857ed92 100644
+--- a/include/mach-anyka/ispdrv_interface.h
++++ b/include/mach-anyka/ispdrv_interface.h
+@@ -71,6 +71,7 @@ void ispdrv_remove_all_sensors(void);
+ AK_ISP_PCLK_POLAR ispdrv_get_pclk_polar(void);
+ 
+ int ispdrv_set_isp_pause(void);
++int ispdrv_set_isp_pause_now(void);
+ int ispdrv_set_isp_resume(void);
+ 
+ int ispdrv_set_td(void);
+-- 
+2.39.5
+
