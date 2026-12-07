@@ -17,3 +17,13 @@ TIMELAPSE_KEEP_DAYS=7
 # Size limit of all the pictures, in MB (16-65535); the oldest day folders go first (never the day in progress).
 # The capture stops (disk_full) when the card has less than 64 MB free, without deleting more: only the limits above delete.
 TIMELAPSE_MAX_MB=2048
+# Daily export (optional, off while the URL is empty): after midnight the finished days are sent to a WebDAV folder or any
+# server that takes HTTP PUT, one PUT per picture to <URL>/<camera name>/<YYYY-MM-DD>/<HHMMSS>.jpg (the two folders are made
+# first with MKCOL, as Nextcloud needs). It runs in the background at low priority, about one picture per second, resumes after
+# a failure and writes a ".exported" file in the day folder; it never deletes a picture (only the limits above do). The first
+# time it is switched on it also sends the days still on the card. http:// or https:// folder, 200 characters at most.
+# Example Nextcloud: https://cloud.example.org/remote.php/dav/files/USER/timelapse
+TIMELAPSE_EXPORT_URL=""
+# user:password of that server (optional, 250 bytes at most; for Nextcloud an app password). A secret: this file is
+# readable by root only (mode 600). Set it from Settings (write-only there), never in a shared copy.
+TIMELAPSE_EXPORT_AUTH=""

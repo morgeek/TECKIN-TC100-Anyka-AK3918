@@ -8,6 +8,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Timelapse: optional daily export to WebDAV / HTTP PUT (roadmap 3.5.0 R3, `[timelapse-3.5]`, test-queue `TIMELAPSE-01`
+  step 7):** with `TIMELAPSE_EXPORT_URL` set (Settings -> Detection -> Timelapse, `config/timelapse.conf`, off by default),
+  the first picture of a new day starts a low-priority background job that sends each finished day to
+  `<URL>/<camera>/<YYYY-MM-DD>/<HHMMSS>.jpg` (MKCOL of the folders as Nextcloud needs, then one PUT per picture, about one
+  per second), resumes after a failure where it stopped, marks the day `.exported` and never deletes a picture.
+  `TIMELAPSE_EXPORT_AUTH` (user:password) is write-only in Settings and `timelapse.conf` joins the secret files (mode 600);
+  an over-long credential is refused once. Six languages.
 - **One-click signed update from the web UI (roadmap 3.5.0 R3, `[ota-3.5]`, test-queue `OTA-01`):** Settings -> Update &
   backup -> *Check for update* shows the latest GitHub release, and *Download and verify* lets the camera download its
   `tc100-<version>-update.tar` (`update.cgi` `check`, `fetch`, `fetchstatus`) into the same path as a manual upload:

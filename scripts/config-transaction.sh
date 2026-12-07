@@ -660,7 +660,9 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" TIMELAPSE_END_HOUR hour24 "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" TIMELAPSE_DAYS iso_days "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" TIMELAPSE_KEEP_DAYS u:1:365 "$_tc_rel" || return 1
-      tc_check_flat "$_tc_file" TIMELAPSE_MAX_MB u:16:65535 "$_tc_rel" || return 1 ;;
+      tc_check_flat "$_tc_file" TIMELAPSE_MAX_MB u:16:65535 "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" TIMELAPSE_EXPORT_URL url_optional "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" TIMELAPSE_EXPORT_AUTH ntfy_auth "$_tc_rel" || return 1 ;;
     tamper.conf)
       tc_check_flat "$_tc_file" ENABLE bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" TAMPER_HOLD_SEC u:1:600 "$_tc_rel" || return 1

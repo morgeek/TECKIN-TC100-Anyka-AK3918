@@ -394,6 +394,11 @@
                             <div class="column"><label class="label is-small" for="tl_keep">Days kept</label><input class="input is-small" name="tl_keep" id="tl_keep" type="number" min="1" max="365" step="1"></div>
                             <div class="column"><label class="label is-small" for="tl_max_mb">Size limit (MB)</label><input class="input is-small" name="tl_max_mb" id="tl_max_mb" type="number" min="16" max="65535" step="1"></div>
                         </div>
+                        <div class="columns is-multiline">
+                            <div class="column is-half"><label class="label is-small" for="tl_export_url">Daily export address (optional)</label><input class="input is-small" name="tl_export_url" id="tl_export_url" type="url" maxlength="200" autocomplete="off" placeholder="https://cloud.example.org/remote.php/dav/files/USER/timelapse"></div>
+                            <div class="column is-half"><label class="label is-small" for="tl_export_auth">Export login (user:password, optional)</label><input class="input is-small" name="tl_export_auth" id="tl_export_auth" type="password" maxlength="200" autocomplete="off" placeholder="user:password"><p class="help" id="tl_export_auth_help">Empty keeps the saved login; a single - removes it.</p></div>
+                        </div>
+                        <p class="help">With an export address, each finished day is sent there after midnight (WebDAV or HTTP PUT, one file per picture, in a folder named after the camera and the day), slowly and at low priority, and the pictures stay on the card.</p>
                         <p class="help">A start hour after the end hour runs over midnight; the same hour twice means the whole day. The oldest days are deleted first when a limit is reached. A new interval applies when the timelapse is next started: the save restarts it if it runs.</p>
                         <div class="buttons is-right mt-2"><button class="button is-primary is-small" type="submit">Save timelapse</button></div>
                     </div>
@@ -1254,7 +1259,9 @@
                     if (!form || form.getAttribute('data-dirty') === 'true') return;
                     function put(id, v) { var el = document.getElementById(id); if (el) el.value = v; }
                     put('tl_interval', t.interval); put('tl_start', t.start); put('tl_end', t.end);
-                    put('tl_keep', t.keep); put('tl_max_mb', t.max_mb);
+                    put('tl_keep', t.keep); put('tl_max_mb', t.max_mb); put('tl_export_url', t.export_url || '');
+                    var xh = document.getElementById('tl_export_auth_help');
+                    if (xh) xh.textContent = (t.export_auth_set ? T('A login is saved. ') : '') + T('Empty keeps the saved login; a single - removes it.');
                     for (var i = 1; i <= 7; i++) { var c = document.getElementById('tl_day_' + i); if (c) c.checked = String(t.days).indexOf(i) >= 0; }
                     var msg = { no_time: 'clock not set yet', no_card: 'no SD card (mounted read-write)', no_picture: 'no live picture yet', disk_full: 'SD card full',
                                 write_error: 'cannot write to the card' };

@@ -193,6 +193,200 @@ class Capture(unittest.TestCase):
         self.assertIn('TL_STATUS=${TL_STATUS:-/tmp/timelapse.status}', s)
 
 
+STUB = """#!/bin/sh
+# stub of tc100-fetch: logs "METHOD URL [FILE]" and the whole argv, answers from $STUB_DIR/rules ("code pattern")
+m=GET; f=; u=
+echo "$*" >> "$STUB_DIR/argv"
+while [ $# -gt 0 ]; do
+  case "$1" in -X) m=$2; shift ;; -T) m=PUT; f=$2; shift ;; -u|-m|-o|-w) shift ;; esac
+  u=$1; shift
+done
+echo "$m $u" >> "$STUB_DIR/calls"
+code=201
+[ -r "$STUB_DIR/rules" ] && while read -r c pat; do
+  case "$m $u" in *$pat*) code=$c; break ;; esac
+done < "$STUB_DIR/rules"
+echo "$code"
+case "$code" in 2*|3*|4*|5*) exit 0 ;; *) exit 7 ;; esac
+"""
+
+
+class Export(unittest.TestCase):
+    URL = 'https://dav.example.org/remote.php/dav/files/me/tl'
+
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory()
+        self.d = Path(self.t.name)
+        self.root = self.d / 'sd/timelapse'
+        for day, names in (('2026-12-05', ['100000', '100010']), ('2026-12-06', ['090000', '090010', '090020']),
+                           ('2026-12-07', ['080000'])):
+            (self.root / day).mkdir(parents=True)
+            for n in names:
+                (self.root / day / (n + '.jpg')).write_bytes(b'\xff\xd8' + n.encode() + b'\xff\xd9')
+        self.stub = self.d / 'fetch'
+        self.stub.write_text(STUB, encoding='utf-8')
+        self.stub.chmod(0o755)
+        (self.d / 'stubd').mkdir()
+        self.conf = self.d / 'timelapse.conf'
+        self.set_conf(self.URL, 'alice:s3cret')
+        self.src = self.d / 'stream.jpg'
+        self.src.write_bytes(b'\xff\xd8x\xff\xd9')
+
+    def tearDown(self):
+        self.t.cleanup()
+
+    def set_conf(self, url, auth):
+        self.conf.write_text('TIMELAPSE_EXPORT_URL="%s"\nTIMELAPSE_EXPORT_AUTH="%s"\n' % (url, auth))
+
+    def env(self, now='2026-12-07 10 1 %d 100000' % EPOCH):
+        (self.d / 'mounts').write_text('/dev/mmcblk0p1 %s vfat rw 0 0\n' % (self.d / 'sd'))
+        return dict(TL_CONF=str(self.conf), TL_SRC=str(self.src), TL_MNT=str(self.d / 'sd'), TL_MOUNTS=str(self.d / 'mounts'),
+                    TL_STATUS=str(self.d / 'status'), TL_MINFREE_KB='0', TL_NOW=now, TL_FETCH=str(self.stub),
+                    TL_EXPORT_PAUSE='0', TL_LOCK=str(self.d / 'lock'), TL_CAM='cam1', STUB_DIR=str(self.d / 'stubd'))
+
+    def export(self, **over):
+        e = self.env()
+        e.update(over)
+        return run(SH + [str(ROOT / 'scripts/timelapse.sh'), 'export'], e)
+
+    def calls(self):
+        p = self.d / 'stubd/calls'
+        return p.read_text().splitlines() if p.exists() else []
+
+    def test_mkcol_then_puts_marker_and_nothing_deleted(self):
+        r = self.export()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        base = self.URL + '/cam1'
+        self.assertEqual(self.calls(), [
+            'MKCOL ' + base, 'MKCOL ' + base + '/2026-12-05', 'PUT ' + base + '/2026-12-05/100000.jpg',
+            'PUT ' + base + '/2026-12-05/100010.jpg', 'MKCOL ' + base, 'MKCOL ' + base + '/2026-12-06',
+            'PUT ' + base + '/2026-12-06/090000.jpg', 'PUT ' + base + '/2026-12-06/090010.jpg',
+            'PUT ' + base + '/2026-12-06/090020.jpg'])
+        for day in ('2026-12-05', '2026-12-06'):
+            self.assertTrue((self.root / day / '.exported').exists())
+            self.assertFalse((self.root / day / '.export-part').exists())
+        self.assertFalse((self.root / '2026-12-07/.exported').exists())     # today is not finished
+        self.assertEqual(len(list(self.root.glob('*/*.jpg'))), 6)            # nothing deleted
+        self.assertFalse((self.d / 'lock').exists())
+        # a second run has nothing left to send
+        (self.d / 'stubd/calls').unlink()
+        self.export()
+        self.assertEqual(self.calls(), [])
+
+    def test_resume_after_a_failure(self):
+        (self.d / 'stubd/rules').write_text('500 PUT https://dav.example.org/remote.php/dav/files/me/tl/cam1/2026-12-05/100010.jpg\n')
+        r = self.export()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('stopped at 100010.jpg (HTTP 500)', r.stderr)
+        d5 = self.root / '2026-12-05'
+        self.assertEqual((d5 / '.export-part').read_text().strip(), '100000.jpg')
+        self.assertFalse((d5 / '.exported').exists())
+        self.assertFalse((self.root / '2026-12-06/.exported').exists())     # the order is kept: stops at the first failure
+        self.assertEqual(len([c for c in self.calls() if c.startswith('PUT')]), 2)
+        (self.d / 'stubd/rules').unlink()
+        (self.d / 'stubd/calls').unlink()
+        self.assertEqual(self.export().returncode, 0)
+        puts = [c.rsplit('/', 1)[1] for c in self.calls() if c.startswith('PUT')]
+        self.assertEqual(puts, ['100010.jpg', '090000.jpg', '090010.jpg', '090020.jpg'])   # 100000 is not sent twice
+        self.assertTrue((d5 / '.exported').exists())
+
+    def test_folder_already_there_is_fine_and_a_refused_folder_stops(self):
+        (self.d / 'stubd/rules').write_text('405 MKCOL\n')
+        self.assertEqual(self.export().returncode, 0)
+        for day in ('2026-12-05', '2026-12-06'):
+            (self.root / day / '.exported').unlink()
+        (self.d / 'stubd/calls').unlink()
+        (self.d / 'stubd/rules').write_text('403 MKCOL\n')
+        r = self.export()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual([c for c in self.calls() if c.startswith('PUT')], [])
+        self.assertIn('cannot create the folder', r.stderr)
+
+    def test_off_without_a_url_or_with_a_bad_one(self):
+        for url in ('', 'ftp://x/y', 'dav.example.org'):
+            self.set_conf(url, '')
+            self.assertEqual(self.export().returncode, 0)
+            self.assertEqual(self.calls(), [])
+            self.assertFalse((self.root / '2026-12-05/.exported').exists())
+
+    def test_credentials_only_where_fetch_needs_them(self):
+        r = self.export()
+        self.assertNotIn('s3cret', r.stdout + r.stderr)
+        argv = (self.d / 'stubd/argv').read_text()
+        self.assertIn('-u alice:s3cret', argv)             # the one place: the fetch program's -u
+        self.assertNotIn('s3cret', ' '.join(self.calls()))   # never in a URL
+        self.assertNotIn('s3cret', json.dumps([p.read_text(errors='ignore') for p in self.root.rglob('.*') if p.is_file()]))
+        self.set_conf(self.URL, '')                         # no login: no -u
+        (self.d / 'stubd/argv').unlink()
+        for day in ('2026-12-05', '2026-12-06'):
+            (self.root / day / '.exported').unlink()
+        self.export()
+        self.assertNotIn('-u', (self.d / 'stubd/argv').read_text())
+
+    def test_over_long_credential_is_refused_once(self):
+        self.set_conf(self.URL, 'u:' + 'p' * 260)
+        r = self.export()
+        self.assertEqual(self.calls(), [])
+        self.assertIn('longer than 250 bytes', r.stderr)
+        self.assertNotIn('ppppp', r.stderr)
+        r2 = self.export()
+        self.assertNotIn('longer than 250', r2.stderr)      # once
+        self.set_conf(self.URL, 'alice:s3cret')              # fixed: sends again (and may refuse once more later)
+        self.assertEqual(self.export().returncode, 0)
+        self.assertTrue(self.calls())
+
+    def test_new_day_tick_starts_the_export_in_the_background(self):
+        (self.root / '2026-12-07').rmdir() if not any((self.root / '2026-12-07').iterdir()) else None
+        for f in (self.root / '2026-12-07').glob('*'):
+            f.unlink()
+        (self.root / '2026-12-07').rmdir()
+        e = self.env('2026-12-07 00 1 %d 000005' % EPOCH)
+        os.utime(self.src, (EPOCH - 5, EPOCH - 5))
+        r = run(SH + [str(ROOT / 'scripts/timelapse.sh'), 'once'], e)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        import time
+        for _ in range(100):
+            if (self.root / '2026-12-06/.exported').exists():
+                break
+            time.sleep(0.1)
+        self.assertTrue((self.root / '2026-12-05/.exported').exists())
+        self.assertTrue((self.root / '2026-12-06/.exported').exists())
+        self.assertTrue((self.root / '2026-12-07/000005.jpg').exists())
+        self.assertFalse((self.root / '2026-12-07/.exported').exists())
+        # a second tick of the same day (not a multiple of 100 pictures) starts nothing
+        n = len(self.calls())
+        run(SH + [str(ROOT / 'scripts/timelapse.sh'), 'once'], self.env('2026-12-07 00 1 %d 000015' % EPOCH))
+        time.sleep(0.3)
+        self.assertEqual(len(self.calls()), n)
+
+    def test_a_running_export_is_not_doubled(self):
+        (self.d / 'lock').mkdir()
+        (self.d / 'lock/pid').write_text('%d\n' % os.getpid())
+        self.assertEqual(self.export().returncode, 0)
+        self.assertEqual(self.calls(), [])
+        (self.d / 'lock/pid').write_text('999999\n')         # stale: taken over
+        self.assertEqual(self.export().returncode, 0)
+        self.assertTrue(self.calls())
+
+    def test_config_validation(self):
+        v = Config.validate
+        class C: pass
+        c = C()
+        for text, ok in (('TIMELAPSE_EXPORT_URL="https://h/p"\nTIMELAPSE_EXPORT_AUTH="a:b"\n', True),
+                         ('TIMELAPSE_EXPORT_URL=""\nTIMELAPSE_EXPORT_AUTH=""\n', True),
+                         ('TIMELAPSE_EXPORT_URL="ftp://h"\n', False),
+                         ('TIMELAPSE_EXPORT_URL="https://h/a b"\n', False),
+                         ('TIMELAPSE_EXPORT_AUTH="a:$(x)"\n', False),
+                         ('TIMELAPSE_EXPORT_AUTH="%s"\n' % ('a' * 201), False)):
+            self.assertEqual(v(c, text) == 0, ok, text)
+
+    def test_credential_file_is_a_secret_file_and_dist_is_off(self):
+        self.assertIn(' timelapse.conf ', (ROOT / 'scripts/secret-modes.sh').read_text(encoding='utf-8'))
+        dist = (ROOT / 'config/timelapse.conf.dist').read_text(encoding='utf-8')
+        self.assertIn('TIMELAPSE_EXPORT_URL=""', dist)
+        self.assertIn('TIMELAPSE_EXPORT_AUTH=""', dist)
+
+
 class Cgi(unittest.TestCase):
     def setUp(self):
         self.t = tempfile.TemporaryDirectory()
@@ -339,6 +533,34 @@ class Action(unittest.TestCase):
         self.assertEqual(r.stdout.strip(), '2|23|24|365|16')
         before = (self.d / 'timelapse.conf').read_text()
         self.assertIn('ERR', self.cmd('set_timelapse_config', tl_interval='5'))
+        self.assertEqual((self.d / 'timelapse.conf').read_text(), before)
+
+    def test_export_fields_and_the_write_only_login(self):
+        base = dict(tl_day_1='on')
+        url = 'https://dav.example.org/remote.php/dav/files/me/tl/'
+        out = self.cmd('set_timelapse_config', tl_export_url=url, tl_export_auth='alice:pw', **base)
+        self.assertIn('OK', out)
+        conf = self.d / 'timelapse.conf'
+        self.assertIn('TIMELAPSE_EXPORT_URL="https://dav.example.org/remote.php/dav/files/me/tl"', conf.read_text())
+        self.assertIn('TIMELAPSE_EXPORT_AUTH="alice:pw"', conf.read_text())
+        info = self.cmd('timelapse_info')
+        self.assertNotIn('alice', info)
+        self.assertNotIn('pw"', info)
+        j = json.loads(info)['timelapse']
+        self.assertEqual((j['export_url'], j['export_auth_set']), (url.rstrip('/'), 1))
+        self.cmd('set_timelapse_config', tl_export_url=url, tl_export_auth='', **base)       # empty keeps
+        self.assertIn('TIMELAPSE_EXPORT_AUTH="alice:pw"', conf.read_text())
+        self.cmd('set_timelapse_config', tl_export_url=url, tl_export_auth='-', **base)      # - removes
+        self.assertIn('TIMELAPSE_EXPORT_AUTH=""', conf.read_text())
+        self.assertEqual(json.loads(self.cmd('timelapse_info'))['timelapse']['export_auth_set'], 0)
+        self.cmd('set_timelapse_config', tl_export_url='', **base)
+        self.assertIn('TIMELAPSE_EXPORT_URL=""', conf.read_text())
+
+    def test_export_fields_are_checked(self):
+        before = (self.d / 'timelapse.conf').read_text()
+        for f in (dict(tl_export_url='ftp://x/y'), dict(tl_export_url='https://x/a b'), dict(tl_export_url='https://x/' + 'a' * 210),
+                  dict(tl_export_auth='a:$(id)'), dict(tl_export_auth='a:"b')):
+            self.assertIn('ERR', self.cmd('set_timelapse_config', tl_day_1='on', **f), f)
         self.assertEqual((self.d / 'timelapse.conf').read_text(), before)
 
     def test_wiring(self):
