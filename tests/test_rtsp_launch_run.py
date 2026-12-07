@@ -97,6 +97,8 @@ class Launcher:
             bw.unlink()
 
     def run(self):
+        if ASH is None:
+            raise unittest.SkipTest('needs a POSIX shell')
         if self.out.exists():
             self.out.unlink()
         env = {k: v for k, v in os.environ.items() if not k.startswith('RTSP_') and not k.startswith('TC100_')}

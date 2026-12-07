@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Tests on Windows (AU-48): `tests/_platform.py` turns every launch of a POSIX tool (sh, busybox, gcc, QEMU...) into one skip "POSIX tools needed: run sh tests/docker/local-ci.sh tests" (no more WinError 2 errors, no `C:Users...` junk files); text reads in tests use `encoding='utf-8'`; `src/webui/i18n-strings.py` prints UTF-8 safely. Linux runs are unchanged.
+
 ## [3.4.0] - 2026-12-06
 
 ### Added / Changed

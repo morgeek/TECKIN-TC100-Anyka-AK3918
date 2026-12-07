@@ -162,7 +162,7 @@ class HttpFront(unittest.TestCase):
         os.makedirs(lock, exist_ok=True)
         conf = os.path.join(self.tmp, 'httpd.conf')
         # "pass" with salt "abcdefgh" (openssl passwd -1 -salt abcdefgh pass)
-        with open(conf, 'w') as f:
+        with open(conf, 'w', encoding='utf-8') as f:
             f.write('/:root:$1$abcdefgh$1s0bv7.OjNizlrMAOIQD7.\n.mp4:video/mp4\n')
         self.start(TC100_WEB_LOCKOUT='1', TC100_HTTPD_CONF=conf, TC100_LOCK_DIR=lock)
         root = b'GET / HTTP/1.0\r\n\r\n'
@@ -182,7 +182,7 @@ class HttpFront(unittest.TestCase):
         self.ask(root, me)                                                     # the parent reads the failures here
         self.assertEqual(self.ask(root, me), b'')                              # locked out
         self.assertIn(b'302 Found', self.ask(root))                            # loopback still served
-        self.assertEqual(len(open(os.path.join(lock, 'ok')).read()), 32)        # the right login is remembered
+        self.assertEqual(len(open(os.path.join(lock, 'ok'), encoding='utf-8').read()), 32)        # the right login is remembered
 
     def test_lockout_filler_headers_and_second_authorization_refused(self):
         """audit 2026-11-16: headers that do not end inside the peeked bytes would let httpd check a guess uncounted"""
@@ -190,7 +190,7 @@ class HttpFront(unittest.TestCase):
         conf = os.path.join(self.tmp, 'httpd.conf')
         lock = os.path.join(self.tmp, 'lock2')
         os.makedirs(lock, exist_ok=True)
-        with open(conf, 'w') as f:
+        with open(conf, 'w', encoding='utf-8') as f:
             f.write('/:root:$1$abcdefgh$1s0bv7.OjNizlrMAOIQD7.\n')
         self.start(TC100_WEB_LOCKOUT='1', TC100_HTTPD_CONF=conf, TC100_LOCK_DIR=lock)
         cred = base64.b64encode(b'root:wrong')

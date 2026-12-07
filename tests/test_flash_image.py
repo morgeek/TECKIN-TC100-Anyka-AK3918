@@ -32,7 +32,7 @@ def runtime_files():
             if f.relative_to(ROOT).as_posix() in skip:
                 continue
             try:
-                yield f, f.read_text(errors='replace')
+                yield f, f.read_text(encoding='utf-8', errors='replace')
             except OSError:
                 pass
 

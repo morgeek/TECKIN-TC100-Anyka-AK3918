@@ -577,7 +577,7 @@ class Regressions(unittest.TestCase):
         port443 = re.compile(r'(?<![0-9A-Za-z.])443(?![0-9])')
         bad = []
         for p in files:
-            for n, line in enumerate(p.read_text(errors='replace').splitlines(), 1):
+            for n, line in enumerate(p.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
                 rel = p.relative_to(ROOT).as_posix()
                 p443 = port443.search(line) and rel not in ('controlscripts/https-server', 'scripts/action.d/system.sh')
                 if own.search(line) or p443 or (p.name != 'migrate-rc32-unused-keys.sh' and re.search(r'WEB_MODE|ULTRALITE_HTTP_PORT|lighttpd\.pem', line)):   # (the R20-U4 migration has to name the 2.x keys it comments out)

@@ -52,7 +52,7 @@ class Hwseq(unittest.TestCase):
 @unittest.skipUnless(os.environ.get('TC100_H265_LISTS'), 'recorded lists not available')
 class Recorded(unittest.TestCase):
     def test_replay_lists(self):
-        with open(os.environ['TC100_H265_LISTS']) as fh:
+        with open(os.environ['TC100_H265_LISTS'], encoding='utf-8') as fh:
             frames = json.load(fh)
         self.assertEqual(c.replay(frames), [])
 
@@ -310,7 +310,7 @@ class ListGen(unittest.TestCase):
     def test_up_to_date(self):
         out = subprocess.run([sys.executable, os.path.join(ROOT, 'src/h265enc/gen_listgen.py')], capture_output=True,
                              text=True, check=True).stdout
-        self.assertEqual(out, open(os.path.join(ROOT, 'src/h265enc/listgen.h')).read(),
+        self.assertEqual(out, open(os.path.join(ROOT, 'src/h265enc/listgen.h'), encoding='utf-8').read(),
                          'run: python3 src/h265enc/gen_listgen.py > src/h265enc/listgen.h')
 
     @unittest.skipUnless(shutil.which('gcc'), 'gcc')
@@ -935,7 +935,7 @@ class QpBench(unittest.TestCase):
         r = subprocess.run([self.bin, '--sim', '-n', '6', '-g', '3', '-q', '30'] + list(extra) + ['-x', spec, d],
                            capture_output=True, text=True, env=env)
         core = [ln.split() for ln in r.stderr.split('\n') if ln.startswith('sim ')]
-        with open(os.path.join(d, 'run.csv')) as f:
+        with open(os.path.join(d, 'run.csv'), encoding='utf-8') as f:
             rows = [ln.split(',') for ln in f.read().split('\n')[1:-1]]
         return r, core, rows, d
 
@@ -963,7 +963,7 @@ class QpBench(unittest.TestCase):
             self.assertEqual(data[:5], bytes([0, 0, 0, 1, 0x40]))   # the VPS: each file plays alone
         self.assertIn('IDR pictures:', r.stdout)
         self.assertIn('CHANGED', [ln for ln in r.stdout.split('\n') if ln.startswith('P pictures')][0])
-        with open(os.path.join(d, 'summary.txt')) as f:
+        with open(os.path.join(d, 'summary.txt'), encoding='utf-8') as f:
             self.assertEqual(f.read(), r.stdout)
 
     def test_control_run_and_map(self):
