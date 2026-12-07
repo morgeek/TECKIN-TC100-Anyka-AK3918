@@ -202,7 +202,10 @@ class UpdateRestoresServices(unittest.TestCase):
 
     def test_page_follows_the_restart(self):
         html = (ROOT / "www/settings.html").read_text(encoding="utf-8")
-        up = html[html.index("xhr.onload = function()"):html.index("xhr.onerror")]
+        # the upload answer and the result of a one-click download ([ota-3.5]) share showResult
+        self.assertIn("showResult(d, xhr.status)", html[html.index("xhr.onload = function()"):html.index("xhr.onerror")])
+        self.assertIn("showResult(d.result, 200)", html)
+        up = html[html.index("function showResult(d, http)"):html.index("file.addEventListener('change'")]
         self.assertLess(up.index("d.restarting"), up.index("d.ok && d.kind === 'linux66'"))
         self.assertIn("waitForReboot(", up[up.index("d.restarting"):up.index("d.ok && d.kind === 'linux66'")])
         self.assertIn("d.idle_restart", up)

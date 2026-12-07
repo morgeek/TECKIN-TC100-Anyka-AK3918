@@ -2583,13 +2583,16 @@ Firmware update (Settings, Update & backup). POSTs need CSRF; answers are JSON.
 
 | Request | Description |
 |---|---|
-| `GET ?cmd=status` | `{"ok":true,"current":"3.0.1-rcNN","state":"idle\|staged\|installing","staged":"...","kind":"linux66","message":"..."}` |
+| `GET ?cmd=status` | `{"ok":true,"current":"3.0.1-rcNN","state":"idle\|staged\|installing","staged":"...","kind":"linux66","message":"..."}`; outside an install also `"latest"` (tag of the last check), `"ota"` (`ok` or the refusal code of `fetch`), `"ota_message"`, `"asset_size"`, `"release_url"`, `"fetching":true` while a download runs |
+| `POST ?cmd=check` | runs `scripts/update-check.sh --force` (GitHub `releases/latest`), then answers as `status`; `"check_error"` when GitHub could not be reached |
+| `POST ?cmd=fetch` | one-click update: downloads in the background the `tc100-<version>-update.tar` of the latest release of `morgeek/TECKIN-TC100-Anyka-AK3918` (fixed in the firmware; the URL is never taken from the request) into the same path as `upload` (unpacked as it arrives, RAM / services, 12 MiB cap, `update66.sh check`). Answers `{"ok":true,"started":"fetch","version":TAG,"size":BYTES}` or an error: `nosig` (`UPDATE_REQUIRE_SIG` is not 1), `nokey` (no public key), `nocheck`, `noupdate` (not newer), `noasset`, `url` (not the exact release download address), `size`, `clock` (clock before the build), `sd_mode`, `busy`, `failed`, `fetching`. It never installs: `install` stays the user's confirmation |
+| `GET ?cmd=fetchstatus` | `{"ok":true,"state":"idle"}`, `{"ok":true,"state":"running","phase":"start\|room\|download\|check","kb":N,"total_kb":N,"version":TAG}`, or `{"ok":true,"state":"done","result":{...}}` where `result` is the answer `upload` would give (staged: `"ok":true,"version","sig":"signed","sig_info"`; refused: `error` = `network`, `tls`, `http`, `timeout`, `download`, `invalid`, `unsigned`, `mismatch`, `memory`, `space`, `interrupted`, with `"detail"` (the client's error text) and `"restarting":true` as for `upload`) |
 | `POST ?cmd=upload` | raw body = `tc100-<version>-update.tar` (12 MiB at most), unpacked as it arrives (card if present, else RAM) and checked; only in flash mode |
 | `POST ?cmd=install` | applies the staged package in the background (`v3/install/update66.sh apply`); the camera restarts |
 | `POST ?cmd=discard` | drops the uploaded package |
 | `POST ?cmd=rollback` | not supported on 3.0 (`unsupported`): install the previous package |
 
-Errors: `csrf_invalid`, `sd_mode`, `size`, `space`, `memory`, `upload`, `invalid`, `state`, `busy`.
+Errors: `csrf_invalid`, `sd_mode`, `size`, `space`, `memory`, `upload`, `invalid`, `state`, `busy`, `fetching` (a download runs: no upload, discard or install meanwhile).
 
 Without an SD card the upload may stop the video, recording, MQTT and ONVIF services to make room in RAM. They come back with a restart of the camera (nothing is written to the flash): when the upload is refused (`"restarting":true` in the error), after `discard` (`{"ok":true,"restarting":true}`), and when a staged package is not installed within 15 minutes (the upload answer then carries `"idle_restart":900`, in seconds). Never while an install runs or after one failed half way.
 

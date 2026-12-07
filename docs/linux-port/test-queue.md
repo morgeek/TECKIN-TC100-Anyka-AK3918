@@ -58,6 +58,37 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### OTA-01 One-click signed update from the web UI (`[ota-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (SD card first, then a flash camera with and without a card; the install step is the usual web update and writes the flash only with the owner's agreement)
+
+- **What:** Settings -> Update & backup -> *Check for update* (`update.cgi` `POST cmd=check` = `scripts/update-check.sh
+  --force`) shows the latest release, its size and notes link; when it is newer, *Download and verify* (`POST cmd=fetch`)
+  downloads `tc100-<version>-update.tar` with `tc100-fetch -L` in the background into the same tail as the manual upload
+  (unpacked as it arrives; without a card the services are stopped when RAM is short, the camera restarts if the package
+  is refused or not installed within 15 min; `update66.sh check`: signature -> SHA256SUMS -> md5 -> sizes). Progress
+  through `GET cmd=fetchstatus`. The page then shows the usual "Firmware X is valid" and the *Install & reboot* button:
+  the download never installs. Refused (button disabled with the reason) when `UPDATE_REQUIRE_SIG` is not 1, no public
+  key is installed, the release is not newer, it has no update package, the clock is before the build, or the camera
+  runs from the SD card. Only `https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/download/<tag>/tc100-<ver>-update.tar`
+  is accepted (fixed in the firmware); the package must be signed by a key of the camera and carry the tag's version.
+- **Switch to turn it off:** nothing runs unless the button is pressed; `UPDATE_REQUIRE_SIG=0` refuses it. The way back from
+  the code is the previous stack (manual upload unchanged).
+- **Test:** (0) on the camera, `openssl s_client`-checked chains of `api.github.com` and `release-assets.githubusercontent.com`
+  verify against `/mnt/ext/etc/ssl/certs/ca-certificates.crt` of this build (`openssl verify -CAfile`, from a PC with the
+  file) — study (c) 3.2. (1) SD-card boot: the button is refused with "Running from the SD card". (2) Flash camera with a
+  card, policy 1 and the key installed, a real signed GitHub release newer than the camera (a pre-release cannot be used:
+  `releases/latest` skips them, so publish a test release or test when the next one is out): *Check for update* shows it;
+  *Download and verify* goes through download -> check; the page shows "Firmware X is valid" with "Signed (key b0b2065e)";
+  `/mnt/sd/tc100-3/update` holds the files; *Install & reboot* only with the owner's agreement (usual web update rules).
+  (3) The same without a card: the video stops if RAM is short ("Making room in memory"); after a *Discard* or 15 min without
+  install the camera restarts and the video is back. (4) Refused cases: `UPDATE_REQUIRE_SIG=0` (button disabled, reason
+  shown, manual upload still works); key removed from `/mnt/config/update-keys` on a build without the shipped key, if
+  available; clock set to 2020 (`date -s`): "set the time first". (5) Wi-Fi cut at about 50 % of the download: a clean
+  error ("could not reach GitHub" / "stopped before the end"), nothing staged, services back (restart if they had been
+  stopped). (6) `cat /tmp/update_status.json`: `asset_url` is the exact release address. (7) `grep update.cgi` in the
+  httpd log: no `cmd=fetch` without a click; MQTT `update_install` does not download anything.
+- **Pass:** (0)-(7) as described; no flash write before *Install & reboot*; RAM peak without a card no worse than a manual
+  upload (`free` during the download); then the entry can be closed (the button stays as it is: opt-in per click).
+
 ### APITOKEN-01 Read-only API token (`[apitoken-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (one camera, SD card first; no flash write)
 
 - **What:** Settings -> Update & backup -> Security & update policy -> *Read-only API token*: Create / Regenerate /

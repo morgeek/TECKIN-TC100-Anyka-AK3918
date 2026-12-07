@@ -854,6 +854,8 @@
                     <p class="is-size-7 mb-2">Firmware 3.0 (Linux 6.6) running from the flash memory: upload <code>tc100-&lt;version&gt;-update.tar</code> from the release page; the system, kernel and boot image are written to the flash, read back, and the camera restarts. Settings, Wi-Fi and the camera's own libraries are kept.</p>
                     <p class="is-size-7 mb-3" id="fwuStatus">Installed version: <span id="fwuCurrent">…</span></p>
                     <p class="is-size-7 mb-3" id="fwuSig" style="display:none"></p>
+                    <p class="is-size-7 mb-2">Or let the camera download the latest signed release from GitHub: it is checked the same way, and installed only when you confirm.</p>
+                    <p class="is-size-7 mb-2" id="fwuLatest" style="display:none"></p>
                     <div class="file is-small is-fullwidth mb-2">
                         <label class="file-label" style="width:100%">
                             <input class="file-input" type="file" id="fwuFile" accept=".tar,.bin">
@@ -864,6 +866,8 @@
                     <progress class="progress is-small is-info mb-2" id="fwuProgress" value="0" max="100" style="display:none"></progress>
                     <div class="buttons">
                         <button class="button is-info is-small" type="button" id="btnFwuUpload" disabled>Upload &amp; check</button>
+                        <button class="button is-small is-light" type="button" id="btnFwuCheck">Check for update</button>
+                        <button class="button is-info is-small" type="button" id="btnFwuFetch" style="display:none" disabled>Download and verify</button>
                         <button class="button is-warning is-small" type="button" id="btnFwuInstall" style="display:none">Install &amp; reboot</button>
                         <a class="button is-small is-light" href="cgi-bin/supportbundle.cgi" download>Support Bundle</a>
                         <a class="button is-small is-light" href="cgi-bin/httpscert.cgi" download>HTTPS Cert (.pem)</a>
@@ -1658,6 +1662,7 @@
                         showSig(d.state === 'staged' ? d : null);
                         if (d.state === 'staged') inst.textContent = 'Install ' + d.staged + ' & reboot';
                         stagedSame = 0;
+                        if (typeof showOta === 'function') showOta(d);
                         return d;
                     }).catch(function() {});
             }
@@ -1697,6 +1702,36 @@
                     .catch(function(e) { inst.disabled = up.disabled = false; say('Error: ' + e.message); });
             }
 
+            // the answer of upload, and the result of a download (fetchstatus): the same states, the same install button after
+            function showResult(d, http) {
+                showSig(d);
+                if (d && d.restarting) {
+                    // refused after the services were stopped to make room (no SD card): the camera restarts to bring them back
+                    up.disabled = true;
+                    waitForReboot('Package rejected: ' + (T(d.message) || d.error));
+                } else if (d && d.ok && d.kind === 'linux66') {
+                    say('Firmware ' + d.version + ' is valid: the flash memory will be rewritten (installed: ' + d.current + '). Settings, Wi-Fi and the camera\'s own libraries are kept.' +
+                        (d.idle_restart ? ' The video is paused until the install: install within ' + Math.round(d.idle_restart / 60) + ' minutes, otherwise the camera restarts and drops the package.' : ''));
+                    refresh();
+                } else if (d && d.ok && d.kind === 'system') {
+                    say('System package ' + d.version + ' is valid: the programs in the flash memory (/usr) and the code will be replaced (installed: ' + d.current + '). The video is paused until the install.');
+                    refresh();
+                } else if (d && d.ok && d.kind === 'code') {
+                    var msg = 'Code package ' + d.version + buildInfo(d.built, d.commit) + ' (md5 ' + (d.md5 || '?').slice(0, 8) +
+                        ') is valid; it will be written to the flash memory (installed: ' + d.current + buildInfo(d.current_built, d.current_commit) + ').';
+                    if (d.same_version === 2) msg += ' This is exactly the code already installed.';
+                    else if (d.same_version === 1) msg += ' Warning: same version as the installed code but a different build — check that this is the file you meant.';
+                    say(msg);
+                    refresh().then(function() { stagedSame = d.same_version || 0; });
+                } else if (d && d.ok) {
+                    say('Package ' + d.version + ' is valid: ' + d.changed + ' of ' + d.files + ' files differ from the installed ' + d.current + '.');
+                    refresh();
+                } else {
+                    say('Package rejected: ' + ((d && (T(d.message) || d.error)) || ('HTTP ' + http)) +
+                        (d && d.bad_md5 ? ' (' + d.bad_md5 + ' damaged file(s))' : '') +
+                        (d && d.syntax_errors ? ' (syntax: ' + d.syntax_errors + ')' : ''));
+                }
+            }
             file.addEventListener('change', function() {
                 var f = file.files[0];
                 name.textContent = f ? f.name : 'No file selected';
@@ -1720,33 +1755,7 @@
                     xhr.onload = function() {
                         up.classList.remove('is-loading'); up.disabled = false; show(bar, false);
                         var d; try { d = JSON.parse(xhr.responseText); } catch (e) { d = null; }
-                        showSig(d);
-                        if (d && d.restarting) {
-                            // refused after the services were stopped to make room (no SD card): the camera restarts to bring them back
-                            up.disabled = true;
-                            waitForReboot('Package rejected: ' + (d.message || d.error));
-                        } else if (d && d.ok && d.kind === 'linux66') {
-                            say('Firmware ' + d.version + ' is valid: the flash memory will be rewritten (installed: ' + d.current + '). Settings, Wi-Fi and the camera\'s own libraries are kept.' +
-                                (d.idle_restart ? ' The video is paused until the install: install within ' + Math.round(d.idle_restart / 60) + ' minutes, otherwise the camera restarts and drops the package.' : ''));
-                            refresh();
-                        } else if (d && d.ok && d.kind === 'system') {
-                            say('System package ' + d.version + ' is valid: the programs in the flash memory (/usr) and the code will be replaced (installed: ' + d.current + '). The video is paused until the install.');
-                            refresh();
-                        } else if (d && d.ok && d.kind === 'code') {
-                            var msg = 'Code package ' + d.version + buildInfo(d.built, d.commit) + ' (md5 ' + (d.md5 || '?').slice(0, 8) +
-                                ') is valid; it will be written to the flash memory (installed: ' + d.current + buildInfo(d.current_built, d.current_commit) + ').';
-                            if (d.same_version === 2) msg += ' This is exactly the code already installed.';
-                            else if (d.same_version === 1) msg += ' Warning: same version as the installed code but a different build — check that this is the file you meant.';
-                            say(msg);
-                            refresh().then(function() { stagedSame = d.same_version || 0; });
-                        } else if (d && d.ok) {
-                            say('Package ' + d.version + ' is valid: ' + d.changed + ' of ' + d.files + ' files differ from the installed ' + d.current + '.');
-                            refresh();
-                        } else {
-                            say('Package rejected: ' + ((d && (d.message || d.error)) || ('HTTP ' + xhr.status)) +
-                                (d && d.bad_md5 ? ' (' + d.bad_md5 + ' damaged file(s))' : '') +
-                                (d && d.syntax_errors ? ' (syntax: ' + d.syntax_errors + ')' : ''));
-                        }
+                        showResult(d, xhr.status);
                     };
                     xhr.onerror = function() { up.classList.remove('is-loading'); up.disabled = false; show(bar, false); say('Network error during upload.'); };
                     xhr.send(f);
@@ -1764,7 +1773,96 @@
                 run('install', (stagedSame === 1 ? 'This package has the same version as the installed code but is a different build.\n\n' : '') +
                     'Install the uploaded firmware and reboot the camera?', 'Installing.');
             });
-            refresh();
+            // one-click update (roadmap 3.5.0 R3): "Check for update" asks GitHub (update-check.sh), "Download and verify"
+            // stages the signed package of the latest release exactly as an upload would; the install stays the button above
+            var chk = document.getElementById('btnFwuCheck');
+            var fet = document.getElementById('btnFwuFetch');
+            var latest = document.getElementById('fwuLatest');
+            var polling = false;
+            function T(s) { return (window.tc100T || String)(s); }
+            function busy(on) { fet.disabled = up.disabled = chk.disabled = on; }
+            function postCmd(cmd) {
+                return cf('cgi-bin/update.cgi?cmd=' + cmd, { method: 'POST' }).then(function(r) { return r.json(); });
+            }
+            function showOta(d) {
+                if (!latest || !d || d.state === 'installing') return;
+                latest.textContent = '';
+                if (!d.latest) {
+                    latest.textContent = d.check_error ? T(d.check_error) : '';
+                    show(latest, !!d.check_error); show(fet, false); return;
+                }
+                latest.appendChild(document.createTextNode(T('Latest release on GitHub:') + ' ' + d.latest +
+                    (d.asset_size ? ' (' + (d.asset_size / 1048576).toFixed(1) + ' MB)' : '')));
+                if (d.release_url) {
+                    var a = document.createElement('a');
+                    a.href = d.release_url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = T('Release notes');
+                    latest.appendChild(document.createTextNode(' · ')); latest.appendChild(a);
+                }
+                var newer = d.ota !== 'noupdate';
+                if (!newer) latest.appendChild(document.createTextNode(' · ' + T('This camera has the latest release.')));
+                // refused (no signature policy, no key, no package, clock...): the button stays visible, disabled, with the reason
+                if (newer && d.ota !== 'ok' && d.ota_message) {
+                    var why = document.createElement('span');
+                    why.className = 'is-block has-text-grey'; why.textContent = T(d.ota_message);
+                    latest.appendChild(why);
+                }
+                if (d.check_error) latest.appendChild(document.createTextNode(' · ' + T(d.check_error)));
+                show(latest, true);
+                show(fet, newer && d.state !== 'staged');
+                fet.disabled = d.ota !== 'ok' || polling;
+                fet.title = d.ota !== 'ok' && d.ota_message ? T(d.ota_message) : '';
+            }
+            function fetchPoll() {
+                polling = true;
+                fetch('cgi-bin/update.cgi?cmd=fetchstatus', { cache: 'no-store' })
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) {
+                        if (d.state === 'running') {
+                            busy(true); show(bar, true); show(inst, false);
+                            if (d.phase === 'download' && d.total_kb) {
+                                bar.value = Math.min(100, Math.round(d.kb * 100 / d.total_kb));
+                                say(T('Downloading from GitHub…') + ' ' + bar.value + ' %');
+                            } else if (d.phase === 'room') {
+                                bar.removeAttribute('value'); say(T('Making room in memory: the video stops until the install…'));
+                            } else if (d.phase === 'check') {
+                                bar.removeAttribute('value'); say(T('Checking the package on the camera…'));
+                            }
+                            setTimeout(fetchPoll, 1000);
+                            return;
+                        }
+                        polling = false; busy(false); show(bar, false);
+                        if (d.state === 'done' && d.result) {
+                            if (d.result.ok) show(fet, false);
+                            showResult(d.result, 200);
+                        }
+                    })
+                    .catch(function() { setTimeout(fetchPoll, 3000); });
+            }
+            if (chk && fet) {
+                chk.addEventListener('click', function() {
+                    chk.classList.add('is-loading'); chk.disabled = true;
+                    say(T('Checking GitHub…'));
+                    postCmd('check').then(function(d) {
+                        chk.classList.remove('is-loading'); chk.disabled = false;
+                        if (!d || !d.ok) throw new Error((d && (T(d.message) || d.error)) || 'refused');
+                        say(d.check_error ? T(d.check_error) : '');
+                        refresh();
+                        showOta(d);
+                    }).catch(function(e) { chk.classList.remove('is-loading'); chk.disabled = false; say('Error: ' + e.message); });
+                });
+                fet.addEventListener('click', function() {
+                    if (!confirm(T('Download the latest firmware from GitHub and check its signature? Nothing is installed until you confirm the install. Without an SD card the video may stop while the package is held in memory.'))) return;
+                    busy(true); show(inst, false); showSig(null);
+                    postCmd('fetch').then(function(d) {
+                        if (!d || !d.ok) throw new Error((d && (T(d.message) || d.error)) || 'refused');
+                        show(bar, true); bar.value = 0;
+                        fetchPoll();
+                    }).catch(function(e) { busy(false); fet.disabled = true; say('Error: ' + e.message); });
+                });
+            }
+            refresh().then(function(d) {
+                if (d && d.fetching && !polling) fetchPoll();
+            });
         })();
 
         (function initSecurityPolicy() {
