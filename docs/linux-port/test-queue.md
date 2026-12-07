@@ -8,7 +8,7 @@ set the status, and, when it passes, make the change the default in a follow-up 
 Status values: `to test`, `testing`, `passed`, `failed`, `blocked`.
 
 Finished entries (passed and made the default, superseded or abandoned) are moved to [test-queue-archive.md](test-queue-archive.md)
-(on 2026-11-06, 2026-11-14 and 2026-11-30); this file keeps what is still open. Results written under an entry are dated
+(on 2026-11-06, 2026-11-14, 2026-11-30 and 2026-12-07); this file keeps what is still open. Results written under an entry are dated
 snapshots: the summary just below is the current state.
 
 **Current state (2026-11-30, triage):** both cameras run 3.2.x from the flash (3.2.1 installed by signed web
@@ -24,7 +24,7 @@ without a recorded result or an owner's decision.
    the TS100 of #18: HW-TS100-SENSOR (3.2.3-rc2), then HW-TS100-GPIO (after a control run on one TC100).
 2. **One bench run per camera on 3.2.x** with the web password and the MQTT host, `--disruptive --wifi`
    (RECETTE-BENCH). It reads the scriptable parts of AUDIT-1116-KERNEL, -VENCIRQ, -USB (bench part), -RTSP, -NET,
-   CLEANUP-1124, SMALL-A-1124, SMALL-B-1124, WIFIQ-FORKS, W1-PRIVFILL, W3-ZERO, B1-ONVIF, B4-HUE, T1B5-PARITY, W5-AUDIT
+   CLEANUP-1124, SMALL-A-1124, SMALL-B-1124, WIFIQ-FORKS, W3-ZERO, B1-ONVIF, B4-HUE, T1B5-PARITY, W5-AUDIT
    and R3-MQTT. The safe runs of 29/11 (26 PASS / 0 FAIL on both) did not keep their `RESULT` lines: paste them under
    the entries this time, then close what passed.
 3. **Time only (read, nothing to set):** FAILCOUNT and HARDEN (24 h on 3.2.x; the overnight readings of 29/11 are
@@ -36,7 +36,7 @@ without a recorded result or an owner's decision.
    AEC-01, AWB-05-SAVED, R2-BUTTON (the reset button), UP32-FUZZ (ONVIF events).
 6. **The other `to test` entries** (each says what it needs): AUDIT-1116-UPDATE, -INSTALL, -WIFI, B2B3-CONF, R1-MDENC,
    POLISH-01, ENC-01, ENC-02, IDLE-MIC-01, RTSP-UDP-NB, and the owner's list of 2026-11-10 near the end.
-7. **Branch `DEV`, SD card first (owner, 01/12: everything is tried from the SD card):** W1-PRIVFILL, ISP-PAUSE,
+7. **Branch `DEV`, SD card first (owner, 01/12: everything is tried from the SD card):** ISP-PAUSE,
    WIFI-RESCUE-F2, I2C-RESET, AMPDU-DEFAULT, VI-GPHYS, FLASH-F6 (its partition writes only with the owner's agreement).
 8. **The owner, on GitHub or as a decision:** UP32-SBOM (read `cve-report.md` of a `main` run), CI-PIN (two runs of one
    commit give the same SHA-256), and the signature policy: both cameras run with `UPDATE_REQUIRE_SIG=1` and the key
@@ -62,14 +62,6 @@ Rules that apply to every entry:
 - What: `manifest.webmanifest` + `icons/icon-192.png`/`icon-512.png`, linked from `index.html`; `web-auth` adds the `.webmanifest` media type. No service worker. Off switch: none (inert unless the browser installs it).
 - Test: (1) Chrome/Edge desktop on the HTTPS front with a trusted certificate: address-bar Install, the app opens standalone on the dashboard. (2) Android Chrome: menu "Install app". (3) Safari iOS over HTTP: Share, Add to Home Screen, icon shown, opens full screen. (4) `curl -sI http://CAM/manifest.webmanifest` gives `application/manifest+json`, icons `image/png`.
 - Pass: installs and starts on (1)-(3) with the camera icon and name "TC100"; with the self-signed certificate Chrome may refuse (documented limit, not a failure); login still asked when a password is set.
-
-### DEV-3.4.0 — 3.4.0-dev1 bundle on branch `DEV` (`AU-01`, `AU-25`, `F3`, `AU-23`, `AU-49`, `AU-17`, `AU-45`) — `passed (2026-12-05, IPCAM1/.24 SD trial, run 47549342460)`
-- **`AU01-I2C-CLK` (kernel patch `0031`, branch `DEV`):** fixes `i2c_val |= ~AK39_I2C_CLR_DELAY` -> `&= ~AK39_I2C_CLR_DELAY` in `drivers/i2c/busses/i2c-ak39.c`. **Switch:** `i2c_ak39.legacy_sda_mask=1` (0644) restores the old `|=` behaviour. **Result (2026-12-05, `.24` SD):** **PASS** — `devmem 0x20150000 32` dropped from `0x000383FF` (~7.3 kHz) to **`0x000083F0`** (`NOSTOP=0`, `NACKEN=0`, `TX_CLK_DIV=0` -> 117 kHz, 16x faster); `legacy_sda_mask=N`; `sensor id 0xf23` probed cleanly, 0 I2C timeouts.
-- **`AU25-SIMD-LUMA` (`tc100_rtsp.c`, branch `DEV`):** 128-byte AWB grid step and aligned 32-bit luma reads in `qp_skip_update`. **Result (2026-12-05, `.24` SD):** **PASS** — `STAT cap 51 enc 51 clients 2 dropped 0 pic_fail 0`, AWB converged (`rex=256 bex=256 u=-6 v=6`).
-- **`FLASH-F3-FINAL` (`v3/build-stack.sh`, `action.cgi`, `state.cgi`, branch `DEV`):** `ext/bin/curl`, `libcurl.so.4`, `libz.so.1`, `libatomic.so.1` dropped from `stack.sqfs` (total `stack.sqfs` = **`1,536,000 B`**, ~1.46 MiB, ~2.21 MiB free on F6); RTSP DESCRIBE uses BusyBox `nc`. **Result (2026-12-05, `.24` SD):** **PASS** — `nc` DESCRIBE returned `RTSP/1.0 401 Unauthorized` (`Server: tc100-rtsp`), `tc100-fetch` HTTPS GET to GitHub returned `200`.
-- **`AU23-MBEDTLS` (`v3/buildroot/external.mk`, branch `DEV`):** drops unused Mbed TLS ciphers/curves (`libmbedcrypto.so.16` `488,788 -> 386,356 B`, `libmbedtls.so.21` `287,816 -> 267,336 B`). **Result (2026-12-05, `.24` SD):** **PASS** — `tc100-httpsd` TLS handshake and `tc100-fetch` HTTPS GET (`200`) both clean.
-- **`AU49-HTTPS-CERT` & `AU17-HOST-GUARD` (`src/httpsd/`, branch `DEV`):** leaf cert (`CA:FALSE`, `digitalSignature`, `EKU serverAuth`, 820-day validity) and DNS-rebinding `Host` guard (`421 Misdirected Request`; switch `HTTPSD_HOST_CHECK=0` or `HTTPSD_ALLOWED_HOSTS=...`). **Result (2026-12-05, `.24` SD):** **PASS** — fresh cert verified `CA:FALSE`, `Key Usage: critical Digital Signature`, `EKU: TLS Web Server Authentication`, validity `Dec 4 2026 .. Mar 4 2029` (820 days), full SANs; `Host: 192.168.77.24` -> `302`, `Host: evil.example` -> **`421`**.
-- **`UPDATE_REQUIRE_SIG=1` default (`config/boot.conf.dist`, branch `DEV`):** signed updates required by default when a public key is installed.
 
 ### FETCH-01 `tc100-fetch` replaces `curl` in the scripts (`[flash-f3]`, item F3) — `to test` (SD card, both cameras)
 - **What changed:** new small client `src/fetch` (`tc100-fetch`, Mbed TLS, IPv4, no heap allocation) shipped next to `curl`.
@@ -358,18 +350,6 @@ The items are AU-xx of `docs/linux-port/a-faire-implementeur.md` on `DEV` ("Audi
   pid, Home Assistant sees the camera online, a motion event arrives as before. (3) Settings -> MQTT, Enabled off
   then on: the bridge stops, then starts.
 - **Pass:** the three parts.
-
-### AU26B-FRAMECH0 `/tmp/frame_ch0.jpg` no longer written (`[fix-1203]`, AU-26 b) — `passed (2026-12-05, IPCAM2/.11)`
-- **What:** `tc100_rtsp` wrote each live-view picture twice, to `/tmp/stream.jpg` and to `/tmp/frame_ch0.jpg` (up to
-  4 times a second, replacing the link to `stream.jpg` that `v3/autorun-linux66.sh` made); nothing in the firmware reads
-  `frame_ch0.jpg` (`git grep` over `src`, `www`, `scripts`, `controlscripts`, `v3`, `config`, `docs/api.md`). Both are
-  removed. Host test: `tests/test_fix_1203.py` (`NoFrameCh0Picture`).
-- **Switch:** none (the previous `tc100_rtsp` and `autorun` bring it back).
-- **Test:** the live view of the web UI, the dashboard picture, a snapshot (`snapshot.cgi`), the MQTT snapshot and
-  ONVIF `GetSnapshotUri` work as before; `ls /tmp/frame_ch0.jpg` finds nothing.
-- **Pass:** all pictures as before.
-- **2026-12-05 (IPCAM2 / `.11`, `main` `b1513fcb` flash):** `/tmp/frame_ch0.jpg` absent; `currentpic.cgi` returned `200 OK`
-  (`107,168` B valid JPEG); `tc100_rtsp` `HEALTHY` (`0` drops).
 
 ### RTSP-1204 Small gains of `tc100_rtsp` (`[rtsp-1204]`, AU-25 safe part, AU-26 a/c/d/e/f, AU-40 tool, branch `main`) — `to test` (one camera, VLC + ssh; no flash write)
 - **What:** (1) AU-25: the AWB hold after a gain change (2 s) returns before the sampling loop: no 8100 reads of
@@ -873,48 +853,6 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      second walk.
 - **Pass:** 1 to 4.
 
-### W1-PRIVFILL Privacy mode paints the chroma with memset (`[video-fix]`, audit 2026-11-24 W1) — `passed (2026-12-05, IPCAM2/.11, 3.3.0-dev1)`
-- **What:** `fill()` (privacy mode, CPU masks, the CPU clock box) wrote the chroma rows two bytes per loop turn into
-  the uncached capture memory, ~1 M byte stores per 1080p frame with `/tmp/tc100_privacy`. The chroma rows are now one
-  `memset(…, 128, x2 - x1)` each. Same bytes (U = V = 128 everywhere, x1 and x2 even; a host test compares it with
-  the old loop on random rectangles).
-- **Revert:** the previous build (no behaviour change, no switch).
-- **Test:**
-  1. Note `pp_ms` and `sub_ms` of three STAT lines (`/tmp/logs/tc100_rtsp.log`, every 5 s) without privacy, then
-     `touch /tmp/tc100_privacy` and note three more, on the old build and on this one (`v3/dev/try-rtsp.sh`).
-  2. With privacy on: the picture is black on both streams, the snapshot too; masks and the clock look as before
-     with privacy off.
-- **Pass:** `pp_ms` with `/tmp/tc100_privacy` present is clearly lower than on the old build (estimate 10-40 ms per
-  frame saved), the same without privacy, and 2 unchanged.
-- **Bench note (2026-11-26, `tests/camera/recette.sh` W1-PRIVFILL pp-privacy):** the bench does not judge the gain.
-  `pp_ms` is about 2150 ms per 5 s STAT window with privacy on (the whole-frame memset and cache clean cost about what
-  the old copy cost: the copy era read about 2150 too), so the bench records `pp_ms`, `sub_ms`, `cap` and `enc` per
-  window, with and without privacy, and fails only when frames are lost under privacy (`cap` or `enc` per window more
-  than 10% below the no-privacy windows). The first window after the file appears and after its removal is skipped.
-  The gain of this change (step 1 above) needs an old-build run with `v3/dev/try-rtsp.sh`, not the bench.
-- **Fix of 01/12 (branch `DEV`, `[video-fix]`): the black is made by the ISP.** While `/tmp/tc100_privacy` exists,
-  `tc100_rtsp` sets one full-frame mask per channel (main 1920x1080, sub 640x360, colour Y 16 / U V 128: the mask
-  hardware of the privacy masks, 11-bit coordinates) and the CPU paints only the first 3 pictures after the switch;
-  the user's masks and their colour come back when privacy goes. While the ISP blacks the picture, the luma mean for
-  the day / night service (`/tmp/cam_luma`) and the white balance samples are not taken from it (they would read black):
-  the last values stay. **Switch:** `RTSP_PRIVISP=0` in `rtsp.env` = the CPU fill as before (also automatic when the
-  ISP refuses the masks, logged, or with `RTSP_ISPMASK=0`). Host tests: `tests/test_tc100rtsp.py` `PrivacyInTheIsp`.
-  **Test:** the bench `--only W1-PRIVFILL` (or step 1 above): `cap` with privacy within 10 % of `cap` without, `pp_ms`
-  near 0 with privacy; picture black on both streams, the snapshot and a recording; the log says "privacy mode: black
-  made by the ISP"; the masks and the clock as before once privacy is off; day / night and the white balance not
-  disturbed during a privacy period of 10 minutes (`daynight.log`, colours right when it ends).
-- **DEV audit of 01/12, fixed before any camera test:** the full-frame masks cover at least the whole sensor window
-  (1920x1080) on both channels, whether the ISP counts mask coordinates on the output picture or on the window (720p
-  and the sub picture are scaled from the whole window, patch 0016); the CPU paints 6 pictures after the switch, not 3
-  (up to 3 pictures already captured, plus the frame that takes the new registers); a mask set the ISP took only in
-  part is undone; `RTSP_ISPMASK=0` keeps the CPU fill; a start with privacy off puts the user's masks back once
-  (masks left by an instance stopped with privacy on). **Add to the test:** privacy on at 720p (`RTSP_WIDTH=1280`):
-  the whole main picture, the sub picture and `stream.jpg` black; four clients while privacy is switched on: no
-  frame of the scene after the switch (record the streams and step through them); `kill -9` of `tc100_rtsp` with
-  privacy on, `rm /tmp/tc100_privacy`, restart: the picture comes back.
-- **2026-11-30 (`3.2.1` flash, bench, both cameras): `pp-privacy` FAIL, frames lost under privacy.** Steady baseline, six windows each way: IPCAM1 `cap` 118 -> 58 per window, `pp_ms` 2 -> 2409; IPCAM2 115 -> 56, `pp_ms` 1 -> 2156; back to 120 when the file goes. About 40 ms of fill per 1080p picture in the uncached capture memory, longer than one picture at 25 fps: every other picture is lost while privacy is on (picture black, clients kept). Details and two ideas for a fix (a cached black picture handed to the encoder, or one full-frame ISP mask): [recette-2026-11-30.md](recette-2026-11-30.md).
-- **2026-12-05 (`3.3.0-dev1` flash, IPCAM2/.11): PASS with ISP full-frame mask.** Log confirmed `privacy mode: black made by the ISP (full-frame masks)`. Steady 5 s windows: before `cap 125 enc 125 bytes 417067 pp_ms 2 sub_ms 1`; transition window (6 CPU-painted frames) `cap 111 pp_ms 339`; steady privacy `cap 125 enc 125 bytes 7986 pp_ms 1 sub_ms 1` (0 frame drop, full 25 fps, bitrate -98 %); after privacy off `cap 125 enc 125 bytes 119668 pp_ms 1 sub_ms 1`.
-
 ### W3-ZERO One zeroing of the encoder's pool block per open (`[video-fix]`, audit 2026-11-24 W3) — `to test`
 - **What:** each free encoder open zeroed its pool block twice: `akuio_alloc_pmem` (unless `AKUIO_NOZERO`) and
   `fe_open_wh` (`freeenc.h`), 7.4 MB for the 1080p main encoder, at every viewer after an idle period. The free
@@ -1150,12 +1088,6 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 
 ### HW-TS100-SENSOR — sensor reset pulse and tuning from the stock flash (3.2.3-rc2) — to test
 
-- **Manual proof (TS100 of #18, 3.2.2 SD trial, `DimaOv1972`, 30/11 14:20 UTC):** `gpio561` (GPIO 49) read 0 as an
-  input; driven low 1 s then high, plus the stock `isp_f23_mipi2lane.conf` copied by hand to `config/` (extracted from
-  `mtdblock4` + `mtdblock5` + `mtdblock6`: without `mtdblock6` the stock `/usr` image stops after 694 of 829 blocks):
-  `sensor id 0xf23`, MIPI 2 lanes, `power up: 0`, H.265 1080p + H.264 640x360, recording, `pic_fail 0`,
-  `cap_stall 0` (`STAT cap 51`: the 10 fps low-light mode, as on the TC100). Without the manual pulse after a boot:
-  `no sensor answered on I2C`, `power up: -19`. rc2 must give the same without any manual step.
 - **What:** kernel patch `0026` pulses the video input's `reset-gpios` (GPIO 49, active low: low 10 ms, high, 20 ms)
   before the sensor probe, at every power-up; `CONFIG_BLK_DEV_LOOP=y`; `v3/install/isp-from-stock.sh` copies the
   stock `isp_f23*mipi*.conf` out of the stock `/usr` squashfs in the flash when no tuning file is found
@@ -1173,7 +1105,9 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   appears in `config/` on the card (md5 `926b0a2ab209074a9c8f1c6f44c74946`).
 - **Pass:** both TC100 unchanged (bench PASS as on 30/11, same picture), and the TS100 streams from the trial without
   any manual step.
-- **2026-11-30, TS100 of #18 (`DimaOv1972`, SD trial, 3.2.3-rc2): sensor part passed, no manual step.** `dmesg` shows `sensor reset pulsed`, `sensor id 0xf23`, `MIPI 2 lane(s), 768 Mbps, THS-SETTLE 0x89` at each of five video starts, and the picture works ("Thank you, it works"). His card already held the tuning file, so the stock-flash copy (`isp-from-stock.sh`, rc2) is not exercised by this run. Still to do: both TC100 on 3.2.3-rc2 (the pulse must change nothing there), the flash install of a TS100 (asked by the user, never tested on the 8-byte environment).
+- **What is left (2026-12-07):** the TS100 sensor part passed on 2026-11-30 (no manual step; the stock-flash copy `isp-from-stock.sh` was not exercised by that run). Still to do: both TC100 on 3.2.3-rc2 (the pulse must change nothing there), the flash install of a TS100 (asked by the user, never tested on the 8-byte environment), and the 2026-12-01 SD-package check below.
+- History: [test-queue-archive.md](test-queue-archive.md), "HW-TS100-SENSOR — readings moved from test-queue.md (2026-12-07)".
+
 - **2026-12-01 (`DEV`), the first-install hook (`stock-hook.sh` step 3):** an empty `config/isp_f23_mipi_2lane.conf`
   on the card no longer counts as present, empty matches are skipped, the board's known file (`ISP_MD5`) wins, the
   copy is checked, and `tc100-3/STATUS.txt` lists every candidate (`sensor tuning candidate ...: N bytes, md5 ...`).
@@ -1714,22 +1648,8 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **Pass:** night bit rate about 650-950 kbit/s instead of about 1600 on the .24 after an evening switch without a
   restart; no blue gain near the cap (1536) at night; correct day colours next morning; `awb.state` has no night
   content.
-- **2026-11-30 (morning):** `awb.state` mode field 0, `rex` / `bex` 275 / 426 (IPCAM1) and 214 / 341 (IPCAM2): no night content. The `AWB-05 paused` / `resumed` lines had rotated out of the video log; the evening reading (two lines, night bit rate) is still to do.
-- **2026-11-30 -> 12-01 night, 3.2.1 from the flash, no restart: (1) and (2) passed on both cameras.** Read on 12-02
-  from a RAM watcher (one STAT line and the day/night flag a minute, 1500 minutes from 11-30 10:14 to 12-01 11:20,
-  times in UTC (the camera clock, Paris = UTC+1); bit rate = STAT bytes per 5 s window x 8 / 5). Watcher stopped and removed on both.
-  - IPCAM1: night 23:01 -> 06:54; `AWB-05 paused (night), ISP auto (day gains kept: rex 183 bex 601)` at 23:01,
-    `AWB-05 resumed from saved day gains r 343 g 257 b 310 (rex 183 bex 601)` at 06:54. Night bit rate over 471 min:
-    median 911 kbit/s, mean 908, min 398, max 1158 (10 fps), instead of about 1600 before the fix.
-  - IPCAM2: night 00:42 -> 06:46, with one short return to day 00:45 -> 00:49 (see DN-FLAP); `AWB-05 paused` at
-    00:43 and again at 00:50 (each time after the day / night switch re-ran the white balance setup), `resumed` at
-    06:46. Night bit rate over 357 min: median 826 kbit/s, mean 814, min 373, max 1118.
-  - `awb.state` on 12-02: mode field 0, day timestamp, `rex` / `bex` 182 / 597 (IPCAM1) and 135 / 440 (IPCAM2), both
-    under 900: no night content.
-  - Still to test: (3) a video restart at night and a day start after a night, (4) a polluted 3.0.1 state.
-- **2026-12-02:** both cameras set to Paris time (`timezone.conf` = `CET-1CEST,M3.5.0,M10.5.0/3`, saved to the flash by
-  `cfg-persist`, owner's OK). It applies from the next restart: log and STAT times read after that are local, before
-  that UTC.
+- **What is left (2026-12-07):** (1) and (2) passed on both cameras (night of 2026-11-30 -> 12-01, 3.2.1 from the flash). Still to test: (3) a video restart at night and a day start after a night, (4) a polluted 3.0.1 state.
+- History: [test-queue-archive.md](test-queue-archive.md), "AWB-NIGHT — readings moved from test-queue.md (2026-12-07)".
 
 ### DN-FLAP Day held back after a quick day -> night round trip, vendor source (`[dn-flap]`) — `to test` (the .11 over 2+ evenings, the .24 at dawn and dusk)
 
@@ -1782,13 +1702,8 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   with the backoff off, 3 with it; holds 15 / 30 / 60 / 120 / 120; sunrise; sunset; switch off equals 3.0.1 on a scene
   that bounces inside `MIN_SWITCH`; leading zeros; cap; shell and C compared step by step),
   `tests/test_daynight_catalog.py` (the five keys everywhere).
-- **2026-11-29 (`.11` and `.24` overnight on `3.2.1` flash):** `daynight.log` showed zero evening/morning flapping on either camera (`.11` switched cleanly `09:58 night -> 10:03 day` UTC; `.24` switched cleanly `night -> day` at dawn with `145` total lines).
-- **2026-11-30:** one switch each way per night, no round trip, no `held back` line: IPCAM1 night 23:06 -> day 07:32 and 23:29 -> 06:54 (UTC); IPCAM2 night 02:22 -> day 10:03 and 00:44 -> 07:05. With 29/11, two clean evenings on IPCAM2.
-- **2026-12-01 00:42-00:50 UTC, IPCAM2 (3.2.1 flash), seen in the AWB-NIGHT watcher: the hold worked.** Night at
-  00:42; at about 00:45 a lamp came on in the room (`daynight.log`: `lum` 596 -> 4311, white balance counts up by two
-  orders), day again (STAT 50 -> 112 frames per 5 s); night again 255 s later, and `daynight.log` 00:49:
-  `[auto-night] day held back 15 min after a round trip (night again 255 s after day)`. Night then steady until
-  06:46: one round trip, then no flapping. AWB-05 paused again at the second switch to night (see AWB-NIGHT).
+- **What is left (2026-12-07):** the entry stays `to test` (the .11 over 2+ evenings, the .24 at dawn and dusk); the readings of 29/11 to 01/12 (no flapping on either camera on 29-30/11; one round trip held back on IPCAM2 on 01/12) are in the archive. Test and pass criteria are unchanged.
+- History: [test-queue-archive.md](test-queue-archive.md), "DN-FLAP — readings moved from test-queue.md (2026-12-07)".
 
 ### POLISH-01 Post-3.0.1 safe polish: cfg-persist single md5sum, AWB restart ignore, fe_hw_init guard, native fullconfig/isp_tune (`[polish]`) — `to test`
 
@@ -1869,200 +1784,8 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   at 1600 kbit/s after the first, smart still picture not worse. 4: 0 failed pictures in 24 h on both cameras, no
   `status 3` exit. 5: recordings and live view as before. Host tests: `tests/test_h265cmdlist.py` (RateControl
   `test_enc02_*`, FreeEnc `test_enc02_*`, FreeEncEnc02Wiring).
-- **2026-11-15, .24 (main fc7b754, RAM binary with the stock environment, night set 10 fps, still indoor scene, 2
-  clients):** start OK, `free encoder main: capture rate 10 fps (configured 25): 20000 bytes per picture` and
-  `sub: ... 3125` (R1 line as planned); sub-stream opened at the vendor's 57 KB (default since fc7b754), pool free
-  975616 bytes; IDR every 25 pictures (2.5 s) at 10 fps; IDR 71-74 KB (<= 85 KB); 0 failed pictures. Bit rate, same
-  scene, back to back: `RTSP_FE_FPS=0` 280 KB / 5 s (P 2.47 KB, IDR 81 KB), R1 on 280 KB / 5 s (P 2.75 KB, IDR 73 KB):
-  on a still scene in VBR the QP sits on `RTSP_VBR_QP` 33 and R1 changes nothing, as expected (an earlier run at 165
-  KB / 5 s was the dawn light, not the code). rc44 stock on the same scene before: about 400 KB / 5 s (its quality
-  QP was 27, no `RTSP_VBR_QP`). Still to see: 2 (a busy / noisy night scene rising above 650 kbit/s), 1 with
-  `RTSP_FE_SUBBUF=1`, 3 smart=1, 4 over 24 h, 5. Left running on the .24 from 08:17 UTC.
-- **2026-11-24 08:10, .24 updated to 3.0.2-rc2 too (web update by the owner, same build; no 3.0.1 reference left):**
-  first boot clean this time (no `Failed power on`, `autorun_start` 13.8 s, `rtsp_launched` 26.6 s, `boot_complete`
-  71.8 s), counters at 0, A-MPDU TX off, -56 dBm, ping 4.7 ms. Night set at start (dark room at dawn):
-  `AWB-05 paused (night), ISP auto (day gains kept: rex 288 bex 154)` = the AWB-NIGHT fix as designed. **But the bit
-  rate is at the ceiling anyway:** 5-s samples 157-1967 kbit/s, mostly 1500-1870 over the first 3 min, total gain 26x,
-  exposure 2812 lines (10 fps). So the ceiling is not (only) AWB-05 steering under IR: dawn light rising under the
-  IR and the auto-exposure moving all the time may be enough. To settle: a steady deep night (22 h - 5 h) on both
-  cameras with the server running across the evening switch; if the ceiling remains with AWB-05 paused, look at the
-  night noise reduction (NR levels 64-512 / 512-1024 at 26x), the 3D NR (`NR3D=1`) and R1 (the budget at 10 fps
-  lets a noisy picture use the whole ceiling; `RTSP_FE_FPS=0` caps it at 640 kbit/s as before).
-- **2026-11-25 09:10, .24 updated to 3.0.2-rc4 by the tester at the owner's request (same package, md5
-  `17a3d92363c3572bef5ca0de8cc5c358`), through the web update path itself:** the browser extension cannot send a
-  5.97 MB file (3.8 MB limit), so `www/cgi-bin/update.cgi` was run over ssh as the web page runs it (`POST cmd=upload`
-  with the tar as the body and the camera's CSRF token, answer `{"ok":true,"kind":"linux66","version":"3.0.2-rc4"}`
-  after `update66.sh check`; then `POST cmd=install&nobackup=1`, no SD card, as the owner confirms on the page).
-  `update66.sh apply` stopped the services, wrote the flash and restarted in about 1 min 40 s. Boot clean: no
-  `Failed power on`, `autorun_start` 11.9 s, `rtsp_launched` 24.8 s, `web_ready` 26.1 s, `boot_complete` 54.5 s;
-  counters 0; Dropbear 2024.85 from the rebuilt base; Wi-Fi joined (ping 3.1 ms); settings kept (`rtsp.env` md5
-  unchanged `94fb3ad3be4c`). Both cameras on rc4 from here.
-- **2026-11-25 09:05, .11 updated to 3.0.2-rc4 (web update by the owner, build 5ccad77; the .24 stays on rc2) — CI-PIN
-  camera smoke test of the rebuilt base:**
-  - Boot clean: no `Failed power on`, `autorun_start` 13.5 s, `rtsp_launched` 26.7 s, `web_ready` 28.0 s,
-    `boot_complete` 69.9 s; counters all 0; video 24 fps by day.
-  - **Rebuilt base runs:** BusyBox 1.36.1, Dropbear v2024.85 (`/mnt/ext/bin`, listening on 22, our ssh session goes
-    through it), wpa_supplicant / wpa_cli 2.10 (joined, -24 dBm, ping 3.0 ms, 0 % loss), iw 5.19, curl 8.11.0 with
-    mbedTLS 2.28.9 (mqtt among its protocols), `tc100-whep` (built 24/11 21:31) started by `controlscripts/whep start`
-    (status 0, listening 127.0.0.1:8889 and UDP), stopped cleanly. MQTT: `tc100-mqttd` up, last publish `ok` a minute
-    before the check (C bridge). Web: `/` 302 to the login, `/whep` 401 without the password: as before.
-  - Still to do for CI-PIN: the web live view in a browser (WebRTC, owner) and the next web update with this build's
-    updater (its `mksquashfs` is not on the camera: it runs in the update / install path only). Reproducibility (two
-    runs, same SHA-256) is the owner's GitHub part.
-  - **WIFIQ-FORKS (1):** `/tmp/wifi-quality` has its seven keys (`rssi=-23`, `rssi_min_1h=-31`, `rssi_avg_1h=-26`,
-    `loss_pct_1h=0`, `retries_1h=0`, `failed_1h=0`, `samples_1h=23` after 23 min, i.e. one a minute), log lines in the
-    same format. (2) and (3) (fork count over 10 min, CPU) after a day.
-- **2026-11-25 08:30, night of 24-25/11 on both cameras, 3.0.2-rc2 (tester; video restarted 24/11 18:22 with
-  `RTSP_LOGMAX=1048576`, no restart until the morning; logs saved off the cameras before anything else):**
-  - **Stable:** counters `starts=2` (the 18:22 restart) and every failure counter at 0 on both; no reboot; Wi-Fi 0 URB
-    error, TCP retransmits 0.08 % / 0.15 %.
-  - **Memory:** `MemAvailable` fell ~2 MB overnight on both (.11 17.7 -> 15.4 MB, .24 17.5 -> 14.9-15.6 MB) with
-    `SUnreclaim` flat (3.44-3.77 MB): the 1.5 MB of video log kept in `/tmp` by `RTSP_LOGMAX`, not a leak.
-  - **Night times (local):** .11 23:19 -> 08:23, one entry, one exit. .24: night at 18:22 (right at the video restart,
-    dim room at 10 fps) -> day 20:12 (lights on), night 22:28 -> day 23:11 -> night 23:14 -> day 08:22. **DN-FLAP:** one
-    round trip on the .24 (3 min), then held all night; none on the .11. Passed (2nd night with no series).
-  - **AWB-NIGHT:** gains neutral (`rex=256`) in every night sample on both: AWB-05 paused at night, as designed. Passed.
-  - **NIGHT-CEIL confirmed, and it is not AWB-05:** the .24 sat at the ceiling, **1600-1620 kbit/s from 22:38 to 06:50**
-    (5-min means, 10 fps), with AWB-05 paused; it came down at dawn (580-1220). The .11, same build, 980-1150 kbit/s
-    all night (650-890 the night before). **What decides it on the .24: how the night was entered.** Night entered at
-    the 18:22 video start: 870-960 kbit/s for 1 h 50; night entered by the evening switch of a running server:
-    ceiling all night. Same as 17-18/11 (ceiling after the evening switch, 650 kbit/s after a restart at night). So
-    something set at a day -> night switch of a running `tc100_rtsp` differs from a start in night mode (night ISP set
-    applied on the fly vs at start: NR / 3D-NR / sharpness levels, or an encoder state kept across the switch). The
-    switch lines were lost to the 1 MB log rotation (8 h kept); next night: capture the non-STAT lines at the switch.
-
-  - **2026-11-25, read-only code analysis of NIGHT-CEIL (main session):** no switch-only state found. A start in night
-    also runs `style_switch(1)` on its first frame, `isp_bases_reset()` resets every base, the driver reloads all 24
-    modules of the night set in both cases, and the rate control cannot hold a ceiling from a kept state (a debt only
-    lowers the rate; VBR never codes under QP 33). The two periods compared had different light (dim evening room vs
-    lights off from 22:28), and the rate came down at dawn without a restart. Most likely: night noise at ~26x gain
-    fills the R1 night budget. Checks before any fix (a-faire NIGHT-CEIL): **A** total gain and `lumi` from the saved
-    `daynight.log` at the three periods; **B** at the next deep night at the ceiling, the ISP / AE / 3D-NR state and 5 min
-    of STAT before and after a video restart at the same light (same ~1600 = noise; ~900 = a switch state).
-  - **New: the H.264 sub-stream encoder is reopened every ~3 min all night on both** (`free encoder: H.264 closed after
-    ~1800 pictures`, i.e. a sub-stream client leaves and comes back every 3 min; on the .24 also
-    `rtsp: 3 connections from one address, client 2 closed for a new one`). A client (Frigate / go2rtc detect stream?)
-    reconnecting in a loop: owner side to look at (its logs), and the camera could log why the client left.
-  - `RTSP_LOGMAX` line removed from `/mnt/config/rtsp.env` on both (md5 back to `bf72029f2d2f` / `94fb3ad3be4c`); the
-    running server keeps the 1 MB log until its next start (the RC4 update). Logs: owner's `tc100-fix/night-2411/`.
-- **2026-11-24 18:20, day watch of both cameras on 3.0.2-rc2 (tester; one line every 5 min from 08:07 in
-  `/tmp/watch.log`: bit rate, fps, mode, AWB gains, pid, `MemAvailable`, signal, counters):**
-  - **Stable all day:** `tc100_rtsp` never restarted (.11 19.5 h, .24 10.2 h since boot), every counter at 0
-    (`pic_fail enc_reopen cap_stall dq_err sub_off exit3`), no `Failed power on` since the .11 reboot of 23/11.
-  - **Memory flat:** .11 `MemAvailable` 17.5-18.0 MB over 19 h, `SUnreclaim` 3.44-3.56 MB; .24 17.3-18.2 MB,
-    `SUnreclaim` 3.62-3.73 MB. No trend: the slow drop seen on 3.0.1 is not there on rc2 so far (to confirm over 3 days).
-  - **Wi-Fi:** 0 TX URB error, 0 RX URB lost, TCP retransmits 0.07 % (.11) / 0.17 % (.24), `txq_stops` 122 / 137.
-  - **Bit rate by day:** .11 220-380 kbit/s at 24 fps, 108-156 kbit/s at 10 fps in the dim late afternoon (15:50-17:10),
-    450-750 kbit/s when the room lights came on (18:13); .24 88-340 kbit/s, one 714 kbit/s sample (15:12, motion).
-    The 10-fps low-light step goes both ways without a night switch (luma 83-118): correct.
-  - **NIGHT-CEIL, the dawn case of this morning explained:** the .24's `nightmode.log` shows night 08:08 -> **08:11**
-    (local): the ceiling samples were a 3-min night spell right after the start at dawn, then day. Not the steady
-    night case: lower priority; the night of 24-25/11 decides.
-  - **No evening switch yet at 18:20** (both still in day, rooms lit): AWB-NIGHT hand-over and DN-FLAP still to read.
-  - **Plan of the main session applied (18:22):** `RTSP_LOGMAX=1048576` added to `/mnt/config/rtsp.env` on both
-    (backup `/tmp/rtsp.env.before-logmax`, md5 before: .11 `bf72029f2d2f`, .24 `94fb3ad3be4c`), video restarted with
-    `controlscripts/rtsp-h26x restart` (new pids, `RTSP_LOGMAX` seen in the process environment). No restart until
-    the morning; `watch.sh` keeps running. In the morning: copy the logs before any reboot, then remove the line
-    (check the md5 is back to the one above).
-- **2026-11-24, reading of the first rc2 night and plan for the night of 24-25/11 (main session):**
-  - **Passed so far, nothing to fix:** FAILCOUNT (all 0, hourly copy works), AWB-NIGHT on the .11 (650-890 kbit/s,
-    day gains resumed and saved, no night state saved), MEMWATCH (flat over 9 h). DN-FLAP: no round trip, but the
-    room may not have reproduced the fault: two more evenings before a conclusion.
-  - **No fix yet for the two anomalies, on purpose:**
-    1. `rtl8xxxu: Failed power on` x2 on the first boot after the web update of the .11 only (healed by the driver's
-       retries, +7 s; not on the .24 with the same update). A fix would touch the update chain (power the chip down
-       before the update's reboot) for one self-healed case: more risk than the fault. Watch item WIFI-POWERON in
-       `a-faire-implementeur.md`; act only if it repeats.
-    2. Night bit rate at the ceiling on the .24: 3 min of samples right after a start at dawn, light rising under the
-       IR. AWB-05 was paused as designed, so it is not the cause there, but the data cannot yet tell between dawn
-       light, night noise at 26x gain, the 3D NR and the R1 budget (by design R1 lets a noisy picture use the whole
-       ceiling at 10 fps). Item NIGHT-CEIL in `a-faire-implementeur.md`.
-  - **The real gap was the measurement:** the capped video log (128 KB + `.1`, 2-4 h) lost the evening AWB hand-over
-    line and the bit rate from 00:11 to 05:00. Test of the night of 24-25/11, no new build:
-    1. On both cameras, `RTSP_LOGMAX=1048576` in `/mnt/config/rtsp.env`, then `controlscripts/rtsp-h26x restart`
-       before the evening: 1 MB + `.1` keeps about 9 h of `STAT` lines (up to 2 MB of RAM; `Shmem` in `memory.csv`
-       rises by that much that night: expected). Remove the line after the test.
-    2. No video restart until the morning, so that the evening switch happens with the server running.
-    3. In the morning, before any reboot (the logs are in RAM): copy `/tmp/logs/tc100_rtsp.log*` and
-       `/tmp/logs/daynight.log` of both cameras.
-  - **Reading (the .24):** ceiling through the whole deep night on a steady scene -> night noise at high gain (next:
-    night NR levels, 3D NR, or a night budget cap); ceiling only at dusk / dawn -> changing light under the IR, likely
-    acceptable as is; normal night bit rate as on the .11 -> this morning was a start-at-dawn case. Then one targeted
-    fix with its off switch.
-- **2026-11-24 08:05, first night of 3.0.2-rc2 on the .11 (up 9.2 h since the 22:51 reboot; the .24 on 3.0.1 as the
-  reference):**
-  - **FAILCOUNT:** `starts=1 pic_fail=0 enc_reopen=0 cap_stall=0 dq_err=0 sub_off=0 exit3=0`, the same in every
-    `memory-hourly.csv` row (9 rows), no `picture failed` / AKUIO_WAIT_IRQ, `tc100_rtsp` up since boot.
-  - **AWB-NIGHT:** night 00:11 -> 07:51 (local); night bit rate 650-890 kbit/s at 10 fps over the hours the log
-    still holds (05:00-07:00), never the ceiling (the .24 on 3.0.1 reached 1618 kbit/s on 17-18/11); at the morning
-    switch `AWB-05 resumed from saved day gains r 426 g 256 b 376 (rex 173 bex 326)`; `awb.state` written at 08:03
-    with day gains (193 318 ... day flag 0): no night state saved. The evening hand-over line itself had rotated
-    out of the log (log cap): to read at the next evening switch. Passed so far; one more night with the server
-    running across the evening switch to close it.
-  - **DN-FLAP:** one night entry (00:11) and one exit (07:51), no round trip (the .11 had 4-9 a night on 3.0.1); the
-    room was not necessarily dim-lit long enough to trigger the old fault: two more evenings. The .24 (3.0.1, no
-    fix) kept single round trips (22/11 23:45 -> 23:57, 23/11 23:03 -> 23:11).
-  - **MEMWATCH:** `/mnt/log/memory.csv` (no card: RAM) and `memory-hourly.csv` written every hour. 9 h:
-    `MemAvailable` 17.5-18.2 MB with no trend, `SUnreclaim` 3.45-3.64 MB flat, `Shmem` 1.28-1.46 MB, `CmaFree` 2.3 MB,
-    46 threads, 7 TCP sockets, no open deleted file, buddyinfo steady. The .24 (3.0.1): 17.1 MB after 4 d 15 h.
-  - **Wi-Fi:** .11 -36 dBm, 0 TX URB error, 0 RX URB lost, `txq_stops` 122, TCP retransmits 0.08 %, no
-    `Failed power on` since the reboot. The .24: SSH timed out once at 08:04 (ping 75 % lost for a few seconds, then
-    fine; -52 dBm instead of -43 on 18/11), 0 URB error, video up 111 h: a radio dip, not the firmware.
-- **2026-11-23 22:48, .11 updated to 3.0.2-rc2 (web update by the owner, build dbcfc1e; the .24 stays on 3.0.1 as
-  the reference):** version 3.0.2-rc2, video up, new `STAT` tail and `/tmp/tc100_rtsp.counters` present
-  (`starts=1 pic_fail=0 enc_reopen=0 cap_stall=0 dq_err=0 sub_off=0 exit3=0`), `memwatch.pending` written, A-MPDU TX
-  off, AWB-05 in manual mode in day (room lit at 22:49, day correct). **First boot after the update:** two
-  `rtl8xxxu_init_device: Failed power on` (probe -16) before the RTL8188FU came up, and `autorun` at 19.8 s
-  (`rtsp_launched` 31.2 s) instead of 12-13 s (25 s). **Reboot at 22:51:** no Wi-Fi failure, `autorun` 12.8 s,
-  `rtsp_launched` 25.6 s: the first boot after the web update only (the Wi-Fi chip probably left powered by the old
-  firmware across the update's reboot; the .24 on 3.0.1 has no such line). Watch at the next update: if it repeats,
-  reset the USB device (or the chip's power) before the update's reboot. `awb.state` carried over from 3.0.1 in the
-  old 2-number form (`260 744`, extra gains only): accepted. Still to see: AWB-NIGHT at the evening switch, DN-FLAP
-  over two evenings, FAILCOUNT after 24 h, MEMWATCH after 3 days.
-- **2026-11-18 03:00, both cameras on 3.0.1 for 2 days (readings for the project):**
-  - **Stable:** no reboot, `tc100_rtsp` up 58.5 h on both, 0 `picture failed` in the logs kept, CPU 23 % busy on
-    average since boot (user 6.5 %, system 13 %, softirq 3.6 %), load 1.1-1.6.
-  - **Memory:** `MemAvailable` 17.9 MB at boot -> 17.0 (.11) / 16.8 MB (.24) after 2 days. Not the user space
-    (AnonPages 1.9-2.0 MB, largest process 1.6 MB `sh`, `tc100_rtsp` 1.2-1.5 MB): Cached 11.4 MB, Slab 4.5 MB
-    (SUnreclaim 3.7 MB), Shmem 1.5 MB (/tmp 0.8-0.9 MB + /mnt 0.4-0.5 MB, logs capped), CMA 30 MB with 2.2-2.3 MB free.
-    No `/proc/slabinfo` on 6.6: to tell slab growth from cache, log `SUnreclaim` and `Shmem` in the stability file.
-  - **Wi-Fi:** signal -31 dBm (.11) / -43 dBm (.24), 0 TX URB error, 0 RX URB lost, TCP retransmits 0.12 % / 0.09 %
-    of segments, `txq_stops` 680 (.11) / 5242 (.24) (always matched by wakes), RX dropped 1.6 % of packets on both
-    (`/proc/net/dev`, errors 0: frames for protocols the camera does not run, e.g. IPv6 / LLDP; harmless, about 180
-    received packets / s).
-  - **Day / night flip-flop on the .11 (new, the main finding):** 9 night -> day -> night cycles on 16/11 22:13-23:51
-    and 4 on 18/11 00:52-01:57 (3-9 min each, IR-cut clack every time). Source `vendor` (luma + AWB counts), room
-    dimly lit by a lamp or a screen. In night (IR on) the IR raises the picture: `lum` 1670-1880 near
-    `VENDOR_DAY_LUM` 1536 and the AWB counts show visible light (`DN_AWB_VIS`=1) -> day; in day (IR off) the sensor
-    is at its maximum gain (`idx` 33000-75000, `lum` 3000-6800 > `VENDOR_NIGHT_LUM` 3584) but the AWB counts stay
-    around `AWB_DAY_CNT` 200000 (177000-650000) and hold day until they dip below -> night again. See the
-    implementer list (DN-FLAP).
-  - **Night bit rate at the ceiling on the .24 (new):** 1618 kbit/s for hours (night since 21:37, the video server
-    running since 15/11). Video restart at 02:10 (same scene, same saved gains `rex 375 bex 1228`):
-    `RTSP_AWB_MANUAL=0` 680 kbit/s, then the normal settings again 650 kbit/s and staying there (no "ISP in manual
-    mode" line: AWB-05 does not start at night after a start). So the ceiling built up across the day -> night switch
-    of a running server, most likely AWB-05 kept steering the ISP gains under IR (blue x 4.8, `bex` 1228 near the
-    1536 cap; the .11 at night: `bex` 141, 941 kbit/s): grey-world on an IR picture, chroma noise amplified. Also
-    `awb.state` now holds that night blue gain. To confirm at the next evening switch (bit rate and MWB gains
-    before / after a video restart). See the implementer list (AWB-NIGHT).
-- **2026-11-16 18:55, both cameras on 3.0.1 for 32 h (one night):** no reboot; `tc100_rtsp` up 26.5 h without a
-  restart on both (its only restart, 15/11 15:24-15:27, follows the owner's `set_all_password` in the audit log), so
-  no failure storm (L2 would exit after 30); 0 `picture failed` / AKUIO_WAIT_IRQ in the logs kept (the log cap keeps the
-  last 2-4 h only: a per-day failure counter in `STAT` or the stability file would close this). Memory: `MemAvailable`
-  17.1-17.7 MB on both, 17.9 MB just after boot: no leak. Night: .11 01:32 -> 07:47, .24 23:21 -> 07:49 (local),
-  switches done by the vendor-luma source; **.24 went back to day for 3 min at dawn (06:43 -> 06:46, then night until
-  07:49)**: the dawn flip-flop of the polish list, seen once. Evening (18:52) both in day mode with room lights on
-  (exposure at its maximum, luma 87 / 111): correct. .24: `FAT-fs ... not properly unmounted` at the update reboot
-  (SD card, harmless). Still to see by eye: the AWB-05 tint (owner).
-- **2026-11-15, .24, second look (same still night scene):** the RAM binary had 4 `picture failed` (AKUIO_WAIT_IRQ
-  timeout, one picture each, the next one fine) in 15 min, each within seconds of a `service-watchdog` restart of the
-  stock `tc100_rtsp` (its check did not see a process of that name): that start resets the encoder core (`fe_hw_init`)
-  before it finds the capture busy (`REQBUFS: Resource busy`). Run under the name `tc100_rtsp` (watchdog satisfied): 0
-  failed in 2 x 55 s. A RAM-test artefact, not an ENC-02 fault; see the implementer list (a second instance must not
-  touch the core before it holds the capture). The bit rate is the white balance, not the encoder: rc44 400 KB / 5 s
-  (P 6.7 KB, IDR 68-78 KB every 50 at budget 8000); new binary with `RTSP_AWB_MANUAL=0` 1 MB / 5 s (P 18 KB: the ISP's
-  automatic white balance moves the colour every picture, and R1 now lets that rise to the 1600 kbit/s ceiling at
-  10 fps); new binary with AWB-05 (default) 155 KB / 5 s (P 170 bytes, IDR 73 KB every 25).
+- **What is left (2026-12-07):** nothing of the plan above has closed on both cameras. On the 2026-11-15 reading only the start, the night budget line and the IDR sizes were seen (1 with `RTSP_FE_SUBBUF=1`, 2 on a busy or noisy night scene, 3 with `smart=1`, 4 over 24 h on both cameras and 5 were still to do); the dated readings of 15-25/11 follow no change of these criteria.
+- History: [test-queue-archive.md](test-queue-archive.md), "ENC-02 — readings moved from test-queue.md (2026-12-07)".
 
 ### T1-QP-SKIP Opt-in per-CTB static skip / +QP map in `tc100_rtsp` (`RTSP_QP_SKIP`, default `0`) — `to test`
 - **What:** wires the T1 E6 proof (`freeenc.h` word `0x09` `0x03000000` on HEVC P frames, `32x32` CTBs, `8`-byte stride)
