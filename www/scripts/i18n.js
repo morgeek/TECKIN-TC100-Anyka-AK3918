@@ -1,24 +1,41 @@
-/* TC100 web UI language switch (English / Français).
+/* TC100 web UI language switch (English, Francais, Espanol, Deutsch, Portugues, Chinese).
  *
- * The pages are written in English. In French, i18n/fr.js is loaded once
- * (cached by version) and every visible text node, placeholder, title,
- * aria-label and confirmation message whose English text is in the
- * dictionary is replaced; a MutationObserver does the same for the parts the
- * scripts load or update later. "rules" handle the few messages built with
- * numbers ("Running for 3 h"). In English nothing runs after the toggle is
- * drawn. The choice is kept per browser (localStorage), defaulting to the
- * browser language. Switching reloads the page.
+ * The pages are written in English. For any other language, i18n/<code>.js is
+ * loaded once (only the chosen one; cached by version) and every visible text
+ * node, placeholder, title, aria-label and confirmation message whose English
+ * text is in the dictionary is replaced; a MutationObserver does the same for
+ * the parts the scripts load or update later. "rules" handle the few messages
+ * built with numbers ("Running for 3 h"). In English nothing runs after the
+ * selector is drawn. The language list is LANGS below (the only place: the
+ * tests and src/webui/stamp-assets.sh read it, each dictionary has its "v").
+ * The choice is kept per browser (localStorage "tc100_lang"); on a first visit
+ * the first of navigator.languages that is in LANGS is used, else English.
+ * Switching (the <select id="lang_select"> of the pages) reloads the page.
  */
 (function () {
   "use strict";
   var KEY = "tc100_lang";
-  var VERSION = "62e95c59";
+  // code, name shown in the selector (in its own language), dictionary stamp
+  // (src/webui/stamp-assets.sh keeps "v" equal to the md5 of i18n/<code>.js)
+  var LANGS = [
+    { code: "en", name: "English" },
+    { code: "fr", name: "Français", v: "62e95c59" }
+  ];
+  function known(c) {
+    for (var i = 0; i < LANGS.length; i++) if (LANGS[i].code === c) return LANGS[i];
+    return null;
+  }
   var lang = null;
   try { lang = window.localStorage.getItem(KEY); } catch (e) { /* storage blocked */ }
-  if (lang !== "fr" && lang !== "en") {
-    lang = /^fr\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || "") ? "fr" : "en";
+  if (!known(lang)) {
+    var prefs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ""];
+    lang = "en";
+    for (var p = 0; p < prefs.length; p++) {
+      var c = String(prefs[p] || "").slice(0, 2).toLowerCase();
+      if (known(c)) { lang = c; break; }
+    }
   }
-  document.documentElement.lang = lang;
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : lang === "pt" ? "pt-BR" : lang;
 
   var ATTRS = ["placeholder", "title", "aria-label", "data-message", "data-content"];
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, PRE: 1, CODE: 1, NOSCRIPT: 1 };
@@ -106,15 +123,21 @@
                                 attributes: true, attributeFilter: ATTRS });
   }
 
-  function drawToggle() {
-    var btn = document.getElementById("lang_toggle");
-    if (!btn) return;
-    btn.textContent = lang === "fr" ? "EN" : "FR";
-    btn.setAttribute("title", lang === "fr" ? "Switch to English" : "Passer en français");
-    btn.setAttribute("translate", "no");
-    btn.addEventListener("click", function (ev) {
-      ev.preventDefault();
-      try { window.localStorage.setItem(KEY, lang === "fr" ? "en" : "fr"); } catch (e) { return; }
+  function drawSelector() {
+    var sel = document.getElementById("lang_select");
+    if (!sel || sel.nodeName !== "SELECT") return;
+    sel.setAttribute("translate", "no");
+    sel.setAttribute("title", "Language");
+    sel.setAttribute("aria-label", "Language");
+    for (var i = 0; i < LANGS.length; i++) {
+      var o = document.createElement("option");
+      o.value = LANGS[i].code;
+      o.textContent = LANGS[i].name;
+      if (LANGS[i].code === lang) o.selected = true;
+      sel.appendChild(o);
+    }
+    sel.addEventListener("change", function () {
+      try { window.localStorage.setItem(KEY, sel.value); } catch (e) { sel.value = lang; return; }
       window.location.reload();
     });
   }
@@ -128,8 +151,8 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn);
     else fn();
   }
-  ready(drawToggle);
-  if (lang !== "fr") return;
+  ready(drawSelector);
+  if (lang === "en") return;
   // Hide the page until it is translated (no flash of English), at most 1.5 s.
   var root = document.documentElement;
   var hide = document.createElement("style");
@@ -138,13 +161,14 @@
   root.classList.add("i18n-pending");
   function reveal() { root.classList.remove("i18n-pending"); }
   setTimeout(reveal, 1500);
-  // The dictionary is a script (window.tc100I18nFr), served as is (no .gz copy: v3/build-stack.sh),
-  // and the versioned URL (?v=, src/webui/stamp-assets.sh) renews the browser's cache.
+  // The dictionary is a script (window.tc100I18nFr, ...Es, ...De, ...Pt, ...Zh), served as is (no .gz copy:
+  // v3/build-stack.sh), and the versioned URL (?v=, src/webui/stamp-assets.sh) renews the browser's cache.
   var tag = document.createElement("script");
-  tag.src = "/i18n/fr.js?v=" + VERSION;
+  var global = "tc100I18n" + lang.charAt(0).toUpperCase() + lang.charAt(1);
+  tag.src = "/i18n/" + lang + ".js?v=" + known(lang).v;
   tag.onload = function () {
     ready(function () {
-      try { if (window.tc100I18nFr) start(window.tc100I18nFr); } finally { reveal(); }
+      try { if (window[global]) start(window[global]); } finally { reveal(); }
     });
   };
   tag.onerror = reveal;

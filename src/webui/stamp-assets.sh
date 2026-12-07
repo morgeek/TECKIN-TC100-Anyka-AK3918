@@ -6,7 +6,7 @@
 # update, R22). Since R22 there is no Last-Modified: pages are revalidated by ETag, and the stamps change the URLs.
 #   src/webui/stamp-assets.sh [--check]
 # Covers www/*.html, www/cgi-bin/wizard.cgi and www/cgi-bin/scripts.cgi (every "<path>.js?v=" / "<path>.css?v=" of a file under www/), and the
-# French dictionary in www/scripts/i18n.js (it loads i18n/fr.js?v=VERSION). css/ui.pico.min.css keeps the stamp
+# dictionaries in www/scripts/i18n.js (its LANGS list holds one "v" stamp per www/i18n/<code>.js, loaded as i18n/<code>.js?v=). css/ui.pico.min.css keeps the stamp
 # that src/webui/build-css.sh gives it. src/webui/build-index.sh runs this after building the bundle; the tests run
 # --check: edit, build, stamp, commit all.
 set -eu
@@ -22,10 +22,14 @@ settle() {
   if [ $check = 1 ]; then echo "stale stamp: ${2#"$root"/}" >&2; stale=1; else cp "$1" "$2"; fi
 }
 
-# 1. the dictionary version inside i18n.js (stamped first: the pages stamp the new i18n.js)
+# 1. the dictionary versions inside i18n.js, one per www/i18n/<code>.js (stamped first: the pages stamp the new i18n.js)
 mkdir -p "$tmp/www/scripts"
-sed "s/^  var VERSION = \"[^\"]*\";/  var VERSION = \"$(stamp "$root/www/i18n/fr.js")\";/" "$root/www/scripts/i18n.js" \
-  > "$tmp/www/scripts/i18n.js"
+cp "$root/www/scripts/i18n.js" "$tmp/www/scripts/i18n.js"
+for dict in "$root"/www/i18n/*.js; do
+  code=$(basename "$dict" .js)
+  sed "s/^\(    { code: \"$code\", name: \"[^\"]*\", v: \"\)[^\"]*\"/\1$(stamp "$dict")\"/" "$tmp/www/scripts/i18n.js" > "$tmp/i18n.new"
+  mv "$tmp/i18n.new" "$tmp/www/scripts/i18n.js"
+done
 
 # 2. every versioned asset reference of the pages
 for page in "$root"/www/*.html "$root/www/cgi-bin/wizard.cgi" "$root/www/cgi-bin/scripts.cgi"; do

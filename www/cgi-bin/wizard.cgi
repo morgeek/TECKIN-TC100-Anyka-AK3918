@@ -457,7 +457,7 @@ cat << 'HTMLEOF'
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TC100 — Initial setup</title>
-<script src="/scripts/i18n.js?v=751f840c"></script>
+<script src="/scripts/i18n.js?v=9ebc0999"></script>
 <script src="/scripts/tzlist.js?v=dd72b6b1"></script>
 <style>
 /* no Bulma here (item 54): the wizard uses only its own wz-* classes; this is the part of Bulma's reset it relied on */
@@ -649,11 +649,10 @@ body {
 .wz-success-sub   { font-size: .83rem; color: #6b7280; }
 
 .wz-lang { display: flex; gap: .5rem; margin-bottom: 1.1rem; }
-.wz-lang-btn {
-    background: #191c2e; color: #94a3b8; border: 1px solid #2d3456; border-radius: 8px;
+.wz-lang-select {
+    background: #191c2e; color: #e2e8f0; border: 1px solid #6d58f5; border-radius: 8px;
     padding: .4rem .9rem; font-size: .82rem; cursor: pointer;
 }
-.wz-lang-btn.is-on { border-color: #6d58f5; color: #e2e8f0; background: #1a1730; }
 .wz-field-err { color: #f87171; font-size: .78rem; min-height: 1em; }
 .wz-success-sub + .wz-success-sub { margin-top: .5rem; }
 
@@ -690,10 +689,7 @@ body {
   <div class="wz-panel active" id="wp-start">
     <div class="wz-step-title">Language and Wi-Fi</div>
     <div class="wz-step-hint">Everything chosen here can be changed later in Settings.</div>
-    <div class="wz-lang" translate="no">
-      <button type="button" class="wz-lang-btn" data-lang="en" onclick="setLang('en')">English</button>
-      <button type="button" class="wz-lang-btn" data-lang="fr" onclick="setLang('fr')">Français</button>
-    </div>
+    <div class="wz-lang" translate="no"><select class="wz-lang-select" id="lang_select" translate="no"></select></div>
     <div class="wz-card" data-val="keep" data-group="wifi" onclick="pick(this)">
       <div class="wz-icon" style="background:rgba(109,88,245,.12)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1" fill="#a78bfa" stroke="none"/></svg></div>
       <div class="wz-card-body">
@@ -1056,11 +1052,6 @@ function mqttHostChanged() {
     byId('wbtn-mqtt').disabled = byId('wzMqttHost').value.trim() === '';
 }
 
-function setLang(l) {
-    try { window.localStorage.setItem('tc100_lang', l); } catch (e) { /* storage blocked */ }
-    if ((document.documentElement.lang || 'en') !== l) location.reload();
-}
-
 function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -1172,8 +1163,6 @@ function showSuccess(d) {
 }
 
 (function init() {
-    var l = document.documentElement.lang || 'en', b = document.querySelectorAll('.wz-lang-btn'), i;
-    for (i = 0; i < b.length; i++) if (b[i].getAttribute('data-lang') === l) b[i].classList.add('is-on');
     preselect('flash', 'later');
     tzInit();
     renderStepBar();

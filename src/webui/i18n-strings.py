@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""List the English strings of the web UI that www/i18n/fr.js must translate.
+"""List the English strings of the web UI that every www/i18n/<code>.js must translate.
 
 Sources: text nodes and placeholder/title/aria-label/data-message attributes
 of www/*.html, the HTML that the page CGIs print, and the UI messages set from
 the two main scripts (textContent/title/placeholder/... assignments).
 
 Usage: src/webui/i18n-strings.py            print the strings, one per line
-       src/webui/i18n-strings.py --missing  only those without a translation
-       src/webui/i18n-strings.py --unused   entries of fr.js ("strings" keys and
-                                            "untranslated") that nothing uses
-The regression tests run --missing and --unused and fail on any output.
+       src/webui/i18n-strings.py --missing  only those without a translation, "[code] string"
+       src/webui/i18n-strings.py --unused   entries of each dictionary ("strings" keys and
+                                            "untranslated") that nothing uses, "[code] entry"
+       src/webui/i18n-strings.py --check    structure of the dictionaries: same keys, same
+                                            "untranslated" and same rule patterns as fr.js,
+                                            regexes that compile, every $n of a replacement
+                                            is a capture group and every group is used,
+                                            %s / {n} / numbers kept in the translations
+       add --lang <code> to look at one dictionary (default: all of www/i18n/*.js)
+The regression tests run all three and fail on any output.
 
 --unused is conservative: an entry is kept when the scanner above collects it,
 when its text appears word for word in a source file of the web UI (pages,
@@ -111,17 +117,67 @@ def strings():
     return sorted(out)
 
 
-def load_fr():
-    text = (WWW / 'i18n/fr.js').read_text(encoding='utf-8')
+def languages():
+    """Codes of the dictionaries, from www/i18n/<code>.js (the list is LANGS in www/scripts/i18n.js)."""
+    return sorted(p.stem for p in (WWW / 'i18n').glob('*.js'))
+
+
+def load_dict(code):
+    text = (WWW / 'i18n' / (code + '.js')).read_text(encoding='utf-8')
     return json.loads(text[text.index('{'):text.rindex('}') + 1])
 
 
+def load_fr():
+    return load_dict('fr')
+
+
+def check(codes):
+    """Structural problems of the dictionaries, as lines."""
+    out = []
+    ref = load_dict('fr')
+    ref_rules = [r[0] for r in ref.get('rules', [])]
+    for code in codes:
+        d = load_dict(code)
+        tag = '[%s] ' % code
+        strings = d.get('strings', {})
+        if code != 'fr':
+            for k in ref['strings']:
+                if k not in strings:
+                    out.append(tag + 'no key: ' + k)
+            for k in strings:
+                if k not in ref['strings']:
+                    out.append(tag + 'key not in fr.js: ' + k)
+            if sorted(d.get('untranslated', [])) != sorted(ref.get('untranslated', [])):
+                out.append(tag + '"untranslated" differs from fr.js')
+            if [r[0] for r in d.get('rules', [])] != ref_rules:
+                out.append(tag + 'rule patterns differ from fr.js (same patterns, same order)')
+        for k, v in strings.items():
+            if not v.strip() and k.strip() != 'file.':
+                out.append(tag + 'empty translation: ' + k)
+            for ph in re.findall(r'%[sd]|\{\d+\}', k):
+                if k.count(ph) != v.count(ph):
+                    out.append(tag + 'placeholder ' + ph + ' not kept: ' + k)
+        for i, rule in enumerate(d.get('rules', [])):
+            try:
+                rx = re.compile(rule[0])
+            except re.error as e:
+                out.append(tag + 'rule %d does not compile (%s): %s' % (i, e, rule[0]))
+                continue
+            used = set(int(n) for n in re.findall(r'\$(\d)', rule[1]))
+            groups = set(range(1, rx.groups + 1))
+            if used - groups:
+                out.append(tag + 'rule %d uses $%s but has %d group(s): %s' % (i, sorted(used - groups)[0], rx.groups, rule[0]))
+            if groups - used:
+                out.append(tag + 'rule %d never uses $%s: %s' % (i, sorted(groups - used)[0], rule[0]))
+    return out
+
+
 def source_text():
-    fr_js = (WWW / 'i18n/fr.js').resolve()
+    dicts = set(p.resolve() for p in (WWW / 'i18n').glob('*.js'))
     parts = []
     for d in SOURCE_DIRS:
         for f in sorted((ROOT / d).rglob('*')):
-            if not f.is_file() or f.suffix not in SOURCE_EXT or f.resolve() == fr_js:
+            if not f.is_file() or f.suffix not in SOURCE_EXT or f.resolve() in dicts:
                 continue
             if 'node_modules' in f.parts:
                 continue
@@ -156,6 +212,7 @@ def prefixes(src):
 
 
 def unused(items, fr):
+    """Entries of the dictionary fr (any language) that nothing uses."""
     seen = set(items) | set(RUNTIME)
     src = source_text()
     pre = prefixes(src)
@@ -168,14 +225,28 @@ def unused(items, fr):
 def main():
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')   # a cp1252 console would crash
+    codes = languages()
+    if '--lang' in sys.argv:
+        codes = [sys.argv[sys.argv.index('--lang') + 1]]
+    if '--check' in sys.argv:
+        for line in check(codes):
+            print(line)
+        return
     items = strings()
     if '--unused' in sys.argv:
-        items = unused(items, load_fr())
-    elif '--missing' in sys.argv:
-        fr = load_fr()
-        known = fr.get('strings', {})
-        ignore = set(fr.get('untranslated', []))
-        items = [s for s in items if s not in known and s not in ignore]
+        for code in codes:
+            for k in unused(items, load_dict(code)):
+                print('[%s] %s' % (code, k))
+        return
+    if '--missing' in sys.argv:
+        for code in codes:
+            d = load_dict(code)
+            known = d.get('strings', {})
+            ignore = set(d.get('untranslated', []))
+            for s in items:
+                if s not in known and s not in ignore:
+                    print('[%s] %s' % (code, s))
+        return
     for s in items:
         print(s)
 
