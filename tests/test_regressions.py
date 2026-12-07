@@ -939,13 +939,31 @@ class Regressions(unittest.TestCase):
 
 
 class WebUiLanguage(unittest.TestCase):
-    """FR/EN switch: www/scripts/i18n.js + www/i18n/fr.js."""
+    """Language selector: www/scripts/i18n.js + one www/i18n/<code>.js per language (LANGS)."""
+
+    @staticmethod
+    def dictionaries():
+        return sorted((ROOT / 'www/i18n').glob('*.js'))
+
+    def test_language_list_matches_the_dictionaries(self):
+        js = (ROOT / 'www/scripts/i18n.js').read_text(encoding='utf-8')
+        listed = re.findall(r'^    \{ code: "([a-z]{2})", name: "[^"]+"(?:, v: "[0-9a-f]{8}")? \}', js, re.M)
+        self.assertEqual(listed[0], 'en')
+        self.assertEqual(sorted(listed[1:]), [p.stem for p in self.dictionaries()])
+
+    def test_dictionary_structure_is_consistent(self):
+        # same keys, "untranslated" and rule patterns as fr.js; capture groups used; placeholders kept
+        r = subprocess.run([sys.executable, str(ROOT / 'src/webui/i18n-strings.py'), '--check'],
+                           capture_output=True, text=True, encoding='utf-8', timeout=60,
+                           env=dict(os.environ, PYTHONIOENCODING='utf-8'))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), '', 'dictionary problems: ' + r.stdout)
 
     def test_every_ui_string_has_a_translation(self):
         r = subprocess.run([sys.executable, str(ROOT / 'src/webui/i18n-strings.py'), '--missing'],
                            capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout.strip(), '', 'add these to www/i18n/fr.js:\n' + r.stdout)
+        self.assertEqual(r.stdout.strip(), '', 'add these to the www/i18n/<code>.js shown:\n' + r.stdout)
 
     def test_every_dictionary_entry_is_used(self):
         # AU-47: fr.js is fetched whole by every French page; dead entries cost bytes on each load
@@ -953,7 +971,7 @@ class WebUiLanguage(unittest.TestCase):
                            capture_output=True, text=True, encoding='utf-8', timeout=120,
                            env=dict(os.environ, PYTHONIOENCODING='utf-8'))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout.strip(), '', 'remove these from www/i18n/fr.js (or, if a script builds '
+        self.assertEqual(r.stdout.strip(), '', 'remove these from the www/i18n/<code>.js shown (or, if a script builds '
                          'them at run time, add them to RUNTIME in src/webui/i18n-strings.py):\n' + r.stdout)
 
     def test_unused_keeps_what_is_built_at_run_time(self):
@@ -982,7 +1000,7 @@ class WebUiLanguage(unittest.TestCase):
                                capture_output=True, text=True, encoding='utf-8', timeout=60,
                                env=dict(os.environ, PYTHONIOENCODING='utf-8'))
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(r.stdout.split('\n'), ['Gone away', 'Old name', ''])
+            self.assertEqual(r.stdout.split('\n'), ['[fr] Gone away', '[fr] Old name', ''])
 
     def test_runtime_allow_list_is_in_the_dictionary(self):
         spec = importlib.util.spec_from_file_location('i18n_strings', ROOT / 'src/webui/i18n-strings.py')
@@ -993,24 +1011,29 @@ class WebUiLanguage(unittest.TestCase):
             self.assertIn(k, fr['strings'], 'RUNTIME entry no longer in fr.js: drop it from the allow-list')
 
     def test_dictionary_is_valid(self):
-        text = (ROOT / 'www/i18n/fr.js').read_text(encoding='utf-8')
-        self.assertTrue(text.startswith('window.tc100I18nFr = {'))
-        data = json.loads(text[text.index('{'):text.rindex('}') + 1])
-        for k, v in data['strings'].items():
-            self.assertTrue(v.strip() or k.strip() == 'file.', k)
-        for pattern, _ in data['rules']:
-            re.compile(pattern)
+        for path in self.dictionaries():
+            code = path.stem
+            text = path.read_text(encoding='utf-8')
+            self.assertTrue(text.startswith('window.tc100I18n%s = {' % code.capitalize()), code)
+            data = json.loads(text[text.index('{'):text.rindex('}') + 1])
+            for k, v in data['strings'].items():
+                self.assertTrue(v.strip() or k.strip() == 'file.', (code, k))
+            for pattern, _ in data['rules']:
+                re.compile(pattern)
 
     def test_pages_load_the_switch(self):
         index = (ROOT / 'www/index.html').read_text(encoding="utf-8")
         self.assertIn('scripts/i18n.js?v=', index)
-        self.assertIn('id="lang_toggle"', index)
+        self.assertIn('id="lang_select"', index)
+        self.assertIn('id="lang_select"', (ROOT / 'www/cgi-bin/wizard.cgi').read_text(encoding='utf-8'))
         self.assertIn('/scripts/i18n.js?v=', (ROOT / 'www/cgi-bin/wizard.cgi').read_text(encoding='utf-8'))
         # the stamps are the files' md5 (src/webui/stamp-assets.sh): i18n.js by its own, fr.js inside i18n.js
         js = (ROOT / 'www/scripts/i18n.js').read_bytes()
         self.assertIn('i18n.js?v=' + hashlib.md5(js).hexdigest()[:8], index)
-        version = re.search(r'VERSION = "([^"]+)"', js.decode()).group(1)
-        self.assertEqual(version, hashlib.md5((ROOT / 'www/i18n/fr.js').read_bytes()).hexdigest()[:8])
+        stamps = dict(re.findall(r'\{ code: "([a-z]{2})", name: "[^"]+", v: "([0-9a-f]{8})" \}', js.decode()))
+        self.assertEqual(sorted(stamps), [p.stem for p in self.dictionaries()])
+        for p in self.dictionaries():
+            self.assertEqual(stamps[p.stem], hashlib.md5(p.read_bytes()).hexdigest()[:8], p.name)
 
 
 class MultiviewPage(unittest.TestCase):

@@ -2,6 +2,7 @@
 an explanation at the other place), U2, U4 (boot.conf keys without a reader: commented out once, never deleted), U5-U9.
 Static wiring of the pages and, where a script is involved, a run under busybox ash with fixtures."""
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
@@ -300,6 +301,14 @@ class Translations(unittest.TestCase):
                   'Four ways to keep settings, from the whole camera to one setting page:'):
             self.assertIn('"%s":' % s, FR)
         self.assertIn('Stop turns that setting off for good', FR)
+
+    def test_every_language_is_complete(self):
+        # --missing, --unused and --check run over every www/i18n/*.js: no missing key, no dead key, valid rules
+        for flag in ('--missing', '--unused', '--check'):
+            r = subprocess.run(['python3' if shutil.which('python3') else 'python', str(ROOT / 'src/webui/i18n-strings.py'), flag],
+                               capture_output=True, text=True, encoding='utf-8', timeout=180,
+                               env=dict(os.environ, PYTHONIOENCODING='utf-8'))
+            self.assertEqual(r.stdout.strip(), '', flag)
 
     def test_stamps_and_bundle_are_current(self):
         for script in ('stamp-assets.sh', 'build-index.sh'):

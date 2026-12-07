@@ -401,7 +401,8 @@ input[type="checkbox"][switch]:focus-visible { outline: 3px solid var(--v2-accen
 .sec32-facts div { display: flex; flex-direction: column; }
 .sec32-facts dt { font-size: 0.72rem; color: var(--v2-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .sec32-facts dd { margin: 0; font-size: 0.85rem; font-weight: 600; }
-.navbar-item.lang-toggle { font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .06em; }
+.lang-select { font-size: 12px; font-weight: 600; font-family: inherit; color: inherit; background: transparent; border: 1px solid var(--v2-rule); border-radius: 6px; padding: .2rem .35rem; max-width: 9rem; cursor: pointer; }
+.lang-select option { color: #1d2129; background: #fff; }
 
 /* Tools menu: section label */
 .navbar-item.nav-section-label { text-transform: uppercase; letter-spacing: .06em; padding-bottom: .25rem; cursor: default; }

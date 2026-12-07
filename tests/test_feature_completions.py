@@ -127,7 +127,7 @@ class AssetStamps(unittest.TestCase):
         self.assertGreaterEqual(len(refs), 6)
         for path, v in refs:
             self.assertRegex(v, r'^[0-9a-f]{8}$', path)
-        self.assertRegex(text('www/scripts/i18n.js'), r'var VERSION = "[0-9a-f]{8}";')
+        self.assertRegex(text('www/scripts/i18n.js'), r'\{ code: "fr", name: "[^"]+", v: "[0-9a-f]{8}" \}')
         self.assertIn('sh "$root/src/webui/stamp-assets.sh"', text('src/webui/build-index.sh'))
 
 

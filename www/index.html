@@ -26,8 +26,8 @@
     <!-- The look of the interface: Pico CSS (item 50; the Classic look, Bulma, was removed in rc32, owner 2026-11-06).
          css/ui.pico.min.css = css/pico-2.0.6.min.css + css/pico-shim.css (the Bulma classes of the pages drawn with
          Pico) + css/ui.css, built by src/webui/build-css.sh, which stamps the ?v=. Edit the sources, not the bundle. -->
-    <link href="css/ui.pico.min.css?v=8e3880d0" rel="stylesheet">
-    <script src="scripts/i18n.js?v=751f840c"></script>
+    <link href="css/ui.pico.min.css?v=32838280" rel="stylesheet">
+    <script src="scripts/i18n.js?v=0032be28"></script>
     <script src="scripts/tzlist.js?v=dd72b6b1"></script>
     <link href="icomoon/style.css" rel="stylesheet">
     <!-- Prefer lightweight bundles; global jQuery removed to lower client CPU and memory -->
@@ -178,7 +178,7 @@
                     <span class="navbar-item storage-badge" id="storage_badge" title="The firmware runs from the camera's flash memory: no SD card needed" hidden>Flash</span>
                     <a id="sd_trial_badge" class="navbar-item storage-badge sd-trial-badge onpage" href="#tab-backup" data-target="settings.html" data-tab="tab-backup" title="Running from the SD card (trial mode). Open Update &amp; backup to install to flash." hidden>SD trial · Install</a>
                     <span class="navbar-item storage-badge cfgsave-badge" id="cfgsave_badge" title="The settings could not be saved to the flash." hidden>Settings not saved</span>
-                    <a class="navbar-item lang-toggle" id="lang_toggle" href="#" translate="no">FR</a>
+                    <span class="navbar-item lang-item"><select class="lang-select" id="lang_select" translate="no"></select></span>
                     <a class="navbar-item" id="theme_toggle" href="#" role="button" title="Toggle Light/Dark Mode" aria-label="Toggle Light/Dark Mode">
                         <span class="nav-icon" id="theme_toggle_icon">
                             <svg viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px;">
