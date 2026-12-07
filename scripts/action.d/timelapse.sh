@@ -37,9 +37,10 @@
     set_timelapse_config)
       _tl_c=/mnt/config/timelapse.conf
       _tl_days=
-      for _tl_n in 1 2 3 4 5 6 7; do
-        eval "_tl_v=\${F_tl_day_$_tl_n:-}"
-        case "$_tl_v" in 1|on|true|yes) _tl_days="$_tl_days$_tl_n" ;; esac
+      # one checkbox per ISO day (1 = Monday), read by name (no eval)
+      for _tl_v in "1${F_tl_day_1:-}" "2${F_tl_day_2:-}" "3${F_tl_day_3:-}" "4${F_tl_day_4:-}" \
+          "5${F_tl_day_5:-}" "6${F_tl_day_6:-}" "7${F_tl_day_7:-}"; do
+        case "${_tl_v#?}" in 1|on|true|yes) _tl_days="$_tl_days${_tl_v%"${_tl_v#?}"}" ;; esac
       done
       if [ -z "$_tl_days" ]; then
         json_body_err "INVALID_VALUE" "Pick at least one day."
