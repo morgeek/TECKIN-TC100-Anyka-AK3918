@@ -59,7 +59,32 @@ details and results are in [linux-port/test-queue.md](linux-port/test-queue.md):
 - **Frame rate in low light:** configurable via `LOWLIGHT_FPS_VALUE` (10, 15, or 20 fps) with proportional sensor exposure scaling.
 - **MQTT and Telegram settings:** the MQTT user / password and the Telegram token / chat id cannot hold spaces,
   quotes or `$ ` \ ; & | < > ( )` (the files that hold them are read by shell scripts). Use other characters.
+- **Telegram without an SD card (3.4.0):** notifications and bot replies failed on a camera with no SD card (the
+  upload path needed a file on the card). Fixed after 3.4.0 by sending through `tc100-fetch`; the fix is on `main` and
+  `DEV` and comes with the next release (test-queue `TELEGRAM-FETCH`).
 - **Web UI responsiveness:** immutable binary versions and short-lived device states are cached in RAM (`/tmp/`), avoiding
   slow repeated SquashFS decompression loops.
 
 The 2.x-era notes (remote syslog 2.1.5, reading the camera logs 2.1.2, the 2026 bring-up fixes, the `tr(1)` platform constraint of the 2.x busybox) moved to [linux-port/history.md](linux-port/history.md#2x-known-issues-history).
+
+## On the development branch (3.5.0-dev, not released)
+
+Everything below is on `DEV` only (`VERSION` `3.5.0-dev1`), **to be tested on a camera**; it is not in 3.4.0. Details:
+[CHANGELOG.md](../CHANGELOG.md) ([Unreleased]), [linux-port/test-queue.md](linux-port/test-queue.md),
+[linux-port/upgrade-3.5/mbedtls4.md](linux-port/upgrade-3.5/mbedtls4.md).
+
+What changes for a tester of a DEV build:
+- **Mbed TLS 4.1.2 LTS only** (supported until March 2029): `tc100-httpsd`, `tc100-whep` and `tc100-fetch` use it through
+  the PSA API. The migration has **not been run on a camera yet**: HTTPS, WebRTC and fetch are the first things to check.
+- **curl and libcurl are gone, and so is the `FETCH_CURL` switch of `boot.conf`** (it still works on 3.4.x / `main`).
+  `tc100-fetch` is the only HTTP(S) client, and `/mnt/bin/curl` runs it. Anything that needed real curl (for example
+  `rtsp://`, `mqtt://` or `-F` uploads) now fails with exit code 2 and one line in `/tmp/logs/tc100-fetch.log`. The legacy
+  curl `mqtt://` subscription of the MQTT bridge falls back to polling.
+- **Six web UI languages** (English, French, Spanish, German, Brazilian Portuguese, Simplified Chinese), chosen with a
+  language selector that replaces the EN/FR toggle. The new translations are machine-made and need review. Time-zone
+  group names are still in English in es, de, pt and zh.
+- **New, off by default or opt-in:** timelapse (SD card only, never flash or RAM), local AI vision for Home Assistant
+  (best shot over MQTT, blueprint in [ha/](ha/)), installable web app (PWA), ready-to-paste go2rtc and Scrypted snippets
+  in Diagnostics.
+- **Kernel:** the memory guards are removed and patch `0013` is dropped.
+- **Telegram** works through `tc100-fetch` (this fix is also on `main`).
