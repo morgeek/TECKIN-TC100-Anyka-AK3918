@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Installable web app (PWA, roadmap 3.5.0 R3):** `www/manifest.webmanifest`, two generated icons `www/icons/icon-192.png`
   / `icon-512.png` (`src/webui/make-icons.py`, ~5.6 KB in all), `<link rel="manifest">`, `apple-touch-icon` and
   `theme-color` in `index.html`, `.webmanifest` media type in `web-auth`. No service worker (no stale UI after an update).
+- **Scrypted / HomeKit and standalone go2rtc snippets (roadmap 3.5.0 R3):** Diagnostics shows a ready-to-paste `go2rtc.yaml` and a Scrypted
+  sheet (RTSP Camera / ONVIF Camera values, Rebroadcast + HomeKit steps, H.265 main vs H.264 sub advice) next to the Frigate YAML, with copy
+  buttons (`state.cgi?cmd=go2rtcyaml` / `cmd=scryptedcfg`; no password in either). Test `SCRYPTED-01`.
 
 ### Fixed
 - **Home Assistant MQTT switches showing "Unknown" (`src/mqttd/mqttd.c`, `scripts/mqtt-bridge.sh`):** added
