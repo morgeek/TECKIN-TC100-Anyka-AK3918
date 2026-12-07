@@ -33,24 +33,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `failover`, `failover_since`, `failover_count` (written with the state, nothing per frame); `tc100_rtsp` runs
   `scripts/rec-failover-event.sh` at each change, which publishes retained MQTT topics (nothing when MQTT is off). The
   Recordings page shows a warning banner during a failover (six languages). The optional upload to a NAS stays undecided.
-
-### Changed
-- **Time-zone group names translated (`[i18n-3.5]`, test-queue `I18N-6`):** the group labels of the time-zone list (Europe, America, Asia, Australia and Pacific, Africa) follow all six UI languages, English fallback; `www/scripts/tzlist.js` only.
-- **Linux kernel 6.6.163 -> 6.6.164 (`[kernel-6.6.164]`, test-queue `KERNEL-6.6.164`, `DEV` only):** `LINUX_TAG` and
-  `LINUX_COMMIT` of `.github/ci-pins.sh` move to `v6.6.164`; the 31 patches apply; 0020 and 0023 (rtl8xxxu debug counters) were re-hooked on the reworked RX URB code of stable (counters only). The released `3.4.x` line on `main`
-  stays on 6.6.163. SD kernel first on one camera.
-- **Mbed TLS 4.1 LTS in the image, curl removed (roadmap 3.5.0 R2, `[mbedtls4]`, test-queue `MBEDTLS4-A`,
-  `MBEDTLS4-HTTPS/-WHEP/-FETCH/-RAM`):** the base image builds Mbed TLS 4.1.2 with TF-PSA-Crypto (supported until March
-  2029) from our package `v3/buildroot/package/mbedtls4` instead of Buildroot's Mbed TLS 3.6 (end of support March 2027):
-  the AU-23 slim configuration translated to the 4.x names, DTLS-SRTP on, and a configure check that stops the build on a
-  stale option name or a missing mechanism. `tc100-httpsd`, `tc100-whep` and `tc100-fetch` use the PSA API through
-  `src/common/tc100_tls.h` (they still build on 3.6 for the host tests) and refuse at build time a library without
-  ChaCha20-Poly1305, X25519, AES-GCM or P-256. `curl`, `libcurl` and the `FETCH_CURL` switch of `boot.conf` are gone:
-  `/mnt/bin/curl` runs `tc100-fetch`, which refuses what it does not implement with exit code 2 (logged once in
-  `/tmp/logs/tc100-fetch.log`); the legacy curl `mqtt://` subscription of the MQTT bridge (`MQTT_PERSISTENT_SUBSCRIBE=0`)
-  falls back to polling. Details: `docs/linux-port/upgrade-3.5/mbedtls4.md`.
-
-### Added
 - **Fuzz harness for `tc100-fetch` (roadmap R2, tests):** `tests/fuzz/fuzz_fetch.c` (targets `fetch_resp`, `fetch_url`, `fetch_args`, `fetch.dict`, generated seeds) feeds the shipped `src/fetch/tc100_fetch.c` (built `FETCH_NO_TLS`, no socket to a peer, no TLS): the server response (status line, Content-Length / Transfer-Encoding / Location, length, chunked and until-close bodies, 1xx blocks), the redirect resolution (`parse_url` + `resolve`) and the command line with `build_request`. The only change to the client is behaviour-identical: the response loop of `transact()` is now `read_response()`. `FUZZ_TARGETS="..."` selects targets in `local-ci.sh fuzz`.
 - **Read-only API token (roadmap 3.5.0 R3, `[apitoken-3.5]`, test-queue `APITOKEN-01`):** off by default; Settings ->
   Update & backup -> Security creates, regenerates or revokes a token (32 bytes of `/dev/urandom`, shown once, only its
@@ -82,6 +64,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   description and the picture), guide `docs/ha/README.md`. The MQTT event picture (`MQTT_SNAPSHOT_ON_EVENT=1`) is now the
   best shot when `motion_best_shot=1`; new `WEBHOOK_ATTACH_IMAGE=1` (`notify.conf`, default 0) sends the webhook as
   multipart with the picture. Test `AIVISION-01`.
+
+### Changed
+- **Time-zone group names translated (`[i18n-3.5]`, test-queue `I18N-6`):** the group labels of the time-zone list (Europe, America, Asia, Australia and Pacific, Africa) follow all six UI languages, English fallback; `www/scripts/tzlist.js` only.
+- **Linux kernel 6.6.163 -> 6.6.164 (`[kernel-6.6.164]`, test-queue `KERNEL-6.6.164`, `DEV` only):** `LINUX_TAG` and
+  `LINUX_COMMIT` of `.github/ci-pins.sh` move to `v6.6.164`; the 31 patches apply; 0020 and 0023 (rtl8xxxu debug counters) were re-hooked on the reworked RX URB code of stable (counters only). The released `3.4.x` line on `main`
+  stays on 6.6.163. SD kernel first on one camera.
+- **Mbed TLS 4.1 LTS in the image, curl removed (roadmap 3.5.0 R2, `[mbedtls4]`, test-queue `MBEDTLS4-A`,
+  `MBEDTLS4-HTTPS/-WHEP/-FETCH/-RAM`):** the base image builds Mbed TLS 4.1.2 with TF-PSA-Crypto (supported until March
+  2029) from our package `v3/buildroot/package/mbedtls4` instead of Buildroot's Mbed TLS 3.6 (end of support March 2027):
+  the AU-23 slim configuration translated to the 4.x names, DTLS-SRTP on, and a configure check that stops the build on a
+  stale option name or a missing mechanism. `tc100-httpsd`, `tc100-whep` and `tc100-fetch` use the PSA API through
+  `src/common/tc100_tls.h` (they still build on 3.6 for the host tests) and refuse at build time a library without
+  ChaCha20-Poly1305, X25519, AES-GCM or P-256. `curl`, `libcurl` and the `FETCH_CURL` switch of `boot.conf` are gone:
+  `/mnt/bin/curl` runs `tc100-fetch`, which refuses what it does not implement with exit code 2 (logged once in
+  `/tmp/logs/tc100-fetch.log`); the legacy curl `mqtt://` subscription of the MQTT bridge (`MQTT_PERSISTENT_SUBSCRIBE=0`)
+  falls back to polling. Details: `docs/linux-port/upgrade-3.5/mbedtls4.md`.
 
 ### Fixed
 - **Home Assistant MQTT switches showing "Unknown" (`src/mqttd/mqttd.c`, `scripts/mqtt-bridge.sh`):** added
