@@ -58,6 +58,11 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### PWA-01 Installable web app (`[pwa-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (browsers; no flash write)
+- What: `manifest.webmanifest` + `icons/icon-192.png`/`icon-512.png`, linked from `index.html`; `web-auth` adds the `.webmanifest` media type. No service worker. Off switch: none (inert unless the browser installs it).
+- Test: (1) Chrome/Edge desktop on the HTTPS front with a trusted certificate: address-bar Install, the app opens standalone on the dashboard. (2) Android Chrome: menu "Install app". (3) Safari iOS over HTTP: Share, Add to Home Screen, icon shown, opens full screen. (4) `curl -sI http://CAM/manifest.webmanifest` gives `application/manifest+json`, icons `image/png`.
+- Pass: installs and starts on (1)-(3) with the camera icon and name "TC100"; with the self-signed certificate Chrome may refuse (documented limit, not a failure); login still asked when a password is set.
+
 ### DEV-3.4.0 — 3.4.0-dev1 bundle on branch `DEV` (`AU-01`, `AU-25`, `F3`, `AU-23`, `AU-49`, `AU-17`, `AU-45`) — `passed (2026-12-05, IPCAM1/.24 SD trial, run 47549342460)`
 - **`AU01-I2C-CLK` (kernel patch `0031`, branch `DEV`):** fixes `i2c_val |= ~AK39_I2C_CLR_DELAY` -> `&= ~AK39_I2C_CLR_DELAY` in `drivers/i2c/busses/i2c-ak39.c`. **Switch:** `i2c_ak39.legacy_sda_mask=1` (0644) restores the old `|=` behaviour. **Result (2026-12-05, `.24` SD):** **PASS** — `devmem 0x20150000 32` dropped from `0x000383FF` (~7.3 kHz) to **`0x000083F0`** (`NOSTOP=0`, `NACKEN=0`, `TX_CLK_DIV=0` -> 117 kHz, 16x faster); `legacy_sda_mask=N`; `sensor id 0xf23` probed cleanly, 0 I2C timeouts.
 - **`AU25-SIMD-LUMA` (`tc100_rtsp.c`, branch `DEV`):** 128-byte AWB grid step and aligned 32-bit luma reads in `qp_skip_update`. **Result (2026-12-05, `.24` SD):** **PASS** — `STAT cap 51 enc 51 clients 2 dropped 0 pic_fail 0`, AWB converged (`rex=256 bex=256 u=-6 v=6`).

@@ -4,7 +4,8 @@
 # applies the new password at once. One account, root, with the camera password (config/user.pwd when no argument
 # is given), like the lighttpd login of 2.x. The password is stored as an MD5 crypt hash when httpd can make one.
 # No password at all (first start, before the wizard): no login line, the pages stay open.
-# Media types: recordings (fragmented MP4, older MKV) so that browsers play them.
+# Media types: recordings (fragmented MP4, older MKV) so that browsers play them; the PWA manifest
+# (.png and .json are in the httpd built-in table).
 CONF=/etc/httpd.conf
 PW=$1
 [ $# -ge 1 ] || PW=$(head -n 1 /mnt/config/user.pwd 2>/dev/null)
@@ -18,5 +19,6 @@ else
 fi
 ( umask 077
   { [ -n "$H" ] && printf '/:root:%s\n' "$H"
-    printf '%s\n' .mp4:video/mp4 .mkv:video/x-matroska .m4s:video/iso.segment
+    printf '%s\n' .mp4:video/mp4 .mkv:video/x-matroska .m4s:video/iso.segment \
+      .webmanifest:application/manifest+json
   } > "$CONF.tmp" ) && mv -f "$CONF.tmp" "$CONF"

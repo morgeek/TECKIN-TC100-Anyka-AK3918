@@ -26,7 +26,7 @@ changement.
   `httpsd_interop`, essai long HTTPS + WebRTC + mise à jour sur caméra.
 - [ ] **R3. Fonctions sans noyau (en parallèle de R1-R2, un chantier par fonction) :**
   - interface en 6 langues (ES, ZH, DE, PT en plus de FR ; sélecteur, `navigator.languages`, tests de couverture) ;
-  - application installable (PWA, `manifest.json` + icônes) ;
+  - [x] application installable (PWA, `manifest.webmanifest` + icônes), fait sur DEV, à tester (`PWA-01`) ;
   - jeton d'API en lecture seule, révocable (`state.cgi`, `metrics.cgi`, `snapshot.cgi`) ;
   - mise à jour en un clic depuis GitHub (aujourd'hui `update-check.sh` ne fait que vérifier) : téléchargement
     sortant, Ed25519 avant tout, puis le chemin de `update66.sh` ;

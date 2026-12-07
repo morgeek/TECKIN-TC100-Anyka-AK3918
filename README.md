@@ -32,7 +32,9 @@ settings. What changed:
   the microphone as a direct ALSA audio track.
   `rtsp://CAMERA-IP:554/video0_unicast` (main) and `rtsp://CAMERA-IP:554/video1_unicast` (sub).
 - **Live view in the browser**: low-latency WebRTC (WHEP) when the browser supports it, otherwise smooth HTML5 video;
-  a 2x2 multi-view page for up to 4 cameras; still pictures for Home Assistant.
+  a 2x2 multi-view page for up to 4 cameras; still pictures for Home Assistant. The web interface is installable as an
+  app (PWA: Chrome/Edge "Install", Safari "Add to Home Screen"; no offline mode). Chrome may refuse to install over HTTPS
+  with the self-signed certificate until it is trusted, and over plain HTTP it offers installation only on `localhost`.
 - **ONVIF** (Profile T: discovery, events, two-way audio; port 8081, verified with UniFi Protect). Off by default: switch it on in Services.
 - **MQTT and Home Assistant**: automatic discovery of about 50 entities (Wi-Fi signal, light, sound, night mode, SD
   card, LEDs...), commands from Home Assistant, chime and siren.
