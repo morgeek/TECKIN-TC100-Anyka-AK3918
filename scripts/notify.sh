@@ -122,17 +122,48 @@ case "$event_type" in
   sound)  _ntfy_tags="camera,loudspeaker" ;;
 esac
 
+# _cut N TEXT: TEXT cut to at most N bytes, never inside a UTF-8 character. tc100-fetch refuses (exit 2) a header line
+# over 2 KB and a -u user:password over 250 bytes, and the output goes to /dev/null: a long message must be shortened here.
+_cut() {
+  _CUT_S="$2" LC_ALL=C awk -v n="$1" 'BEGIN {
+    s = ENVIRON["_CUT_S"]; l = length(s)
+    if (l > n) {
+      c = ""; for (i = 128; i < 192; i++) c = c sprintf("%c", i)
+      l = n; while (l > 0 && index(c, substr(s, l + 1, 1))) l--
+      s = substr(s, 1, l)
+    }
+    printf "%s", s }'
+}
+
+# a credential tc100-fetch cannot take is refused once (a marker in the state dir), never sent
+_long_cred() {
+  _lc=$(printf '%s' "$2" | LC_ALL=C awk '{ print length($0) }')
+  [ "${_lc:-0}" -gt "$1" ] 2>/dev/null || return 1
+  if [ ! -e "$TMPD/.notify_credlong" ]; then
+    : > "$TMPD/.notify_credlong" 2>/dev/null
+    echo "notify: $3 is longer than $1 bytes, not used" >&2
+    logger -t notify "$3 is longer than $1 bytes, not used" 2>/dev/null
+  fi
+  return 0
+}
+
 # Ntfy: $1 = picture file or "", $2 = message (no eval: the message is passed as one argument)
 _ntfy() {
   [ "${NTFY_ENABLE:-0}" = "1" ] && [ -n "$NTFY_TOPIC" ] && [ -n "$CURL_BIN" ] || return 0
   _nu="${NTFY_URL%/}/${NTFY_TOPIC}"
+  _ntitle=$(_cut 200 "[${cam_name}] ${event_type}")
+  _nmsg=$(_cut 1500 "$2")
+  _nauth="$NTFY_AUTH"
+  if [ -n "$_nauth" ] && [ "$(printf '%s' "$_nauth" | LC_ALL=C awk '{ print length($0) }')" -gt 1800 ]; then
+    _long_cred 1800 "$_nauth" NTFY_AUTH; return 0
+  fi
   if [ -n "$1" ]; then
-    "$CURL_BIN" -s -m 10 ${NTFY_AUTH:+-H "Authorization: $NTFY_AUTH"} -H "Title: [${cam_name}] ${event_type}" \
-      -H "Priority: ${NTFY_PRIORITY:-default}" -H "Tags: $_ntfy_tags" -H "Filename: snapshot.jpg" -H "X-Message: $2" \
+    "$CURL_BIN" -s -m 10 ${_nauth:+-H "Authorization: $_nauth"} -H "Title: $_ntitle" \
+      -H "Priority: ${NTFY_PRIORITY:-default}" -H "Tags: $_ntfy_tags" -H "Filename: snapshot.jpg" -H "X-Message: $_nmsg" \
       -T "$1" "$_nu" >/dev/null 2>&1
   else
-    "$CURL_BIN" -s -m 10 ${NTFY_AUTH:+-H "Authorization: $NTFY_AUTH"} -H "Title: [${cam_name}] ${event_type}" \
-      -H "Priority: ${NTFY_PRIORITY:-default}" -H "Tags: $_ntfy_tags" -d "$2" "$_nu" >/dev/null 2>&1
+    "$CURL_BIN" -s -m 10 ${_nauth:+-H "Authorization: $_nauth"} -H "Title: $_ntitle" \
+      -H "Priority: ${NTFY_PRIORITY:-default}" -H "Tags: $_ntfy_tags" -d "$_nmsg" "$_nu" >/dev/null 2>&1
   fi
 }
 
@@ -148,6 +179,7 @@ _stamp="$(date +%Y%m%d-%H%M%S 2>/dev/null || echo "$now_s")"
 _upload() {
   case "$NOTIFY_UPLOAD_URL" in http://*|https://*) ;; *) return 0 ;; esac
   [ -n "$CURL_BIN" ] && [ -s "$1" ] || return 0
+  _long_cred 250 "$NOTIFY_UPLOAD_AUTH" NOTIFY_UPLOAD_AUTH && return 0
   "$CURL_BIN" -s -m 30 ${NOTIFY_UPLOAD_AUTH:+-u "$NOTIFY_UPLOAD_AUTH"} -T "$1" \
     "${NOTIFY_UPLOAD_URL%/}/${cam_name}_${_stamp}_${event_type}_$2.jpg" >/dev/null 2>&1
 }

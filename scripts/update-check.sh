@@ -13,19 +13,19 @@ CURL="/mnt/bin/curl"
 # the GitHub answer is read with scripts/jsonflat.awk (audit 2026-11-06 S1: no jq in the flash image any more)
 JSONFLAT="${JSONFLAT:-/mnt/scripts/jsonflat.awk}"
 
-# ver_to_int: Converts v1.2.3 to a comparable integer (001002003)
-# (no tr: absent on the camera — the awk already here handles the v prefix)
-ver_to_int() {
-    echo "$1" | awk -F. '{ sub(/^v/, "", $1); printf("%03d%03d%03d", $1,$2,$3); }'
+# ver_older A B: 0 when version A is older than B (3.2.3-rc2 < 3.2.3, 3.4.0-rc1 < 3.4.0, rc2 < rc10, 3.9 < 3.10).
+# Same logic as ver_older in www/cgi-bin/update.cgi (keep the two in step; tests/test_update_check_ver.py runs both),
+# plus the optional "v" prefix of a GitHub tag. A release is newer than its own -rcN.
+ver_older() {
+    awk -v a="$1" -v b="$2" 'function key(v,   base, rc, n, p) {
+        base = v; sub(/^v/, "", base); sub(/-.*/, "", base); n = split(base, p, ".")
+        rc = 999999; if (match(v, /-rc[0-9]+/)) rc = substr(v, RSTART + 3, RLENGTH - 3) + 0
+        return sprintf("%06d%06d%06d%06d", p[1], p[2], p[3], rc) }
+        BEGIN { exit !(key(a) < key(b)) }'
 }
 
 is_newer() {
-    _cur=$(ver_to_int "$1")
-    _new=$(ver_to_int "$2")
-    if [ "$_new" -gt "$_cur" ]; then
-        return 0
-    fi
-    return 1
+    ver_older "$1" "$2"
 }
 
 # 1. Check if check is forced or cache is expired
