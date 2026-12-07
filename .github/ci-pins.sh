@@ -10,8 +10,8 @@
 # Python packages (tests/docker/requirements-whep-interop.txt, `pip --require-hashes`), apt packages (signed by the
 # distribution) and the Docker base images (tags).
 
-LINUX_TAG=v6.6.163
-LINUX_COMMIT=e2bb30811e063ce0db964484357973b855b06572
+LINUX_TAG=v6.6.164
+LINUX_COMMIT=5988c32aec6c8c13172e7cbec889a6f68e1baf6c
 BUILDROOT_TAG=2025.02.20
 BUILDROOT_COMMIT=2f9129e7909bff6d78ae8cfda3d0e73503dfcac6
 MBEDTLS_VERSION=3.6.7

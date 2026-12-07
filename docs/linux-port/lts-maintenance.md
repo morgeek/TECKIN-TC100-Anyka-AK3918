@@ -39,7 +39,7 @@ Upstream end-of-life dates for the `3.4.x` stack:
 |---|---|---|---|
 | **Mbed TLS** | `3.6.7` LTS | **March 2027** | **Mbed TLS 4.1.2 LTS** (to March 2029): done on `DEV` 2026-12-07, `v3/buildroot/package/mbedtls4` (camera tests pending) |
 | **Buildroot** | `2025.02.20` LTS | **when 2028.02 is released** (3-year LTS) | follow `2025.02.x`; **Buildroot 2027.02 LTS** once `2027.02.1` is out |
-| **Linux kernel** | `6.6.163` LTS | **December 2027** | **Linux 6.12 LTS** or **Linux 6.18 LTS** |
+| **Linux kernel** | `6.6.163` LTS | **December 2027** | **Linux 6.12 LTS** or **Linux 6.18 LTS** (meanwhile `DEV` is on `6.6.164`, `[kernel-6.6.164]`, camera tests pending) |
 
 ### Preparation milestones for `v3.5.0` (on `DEV`)
 

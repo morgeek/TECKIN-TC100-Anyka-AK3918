@@ -88,6 +88,14 @@ Rules that apply to every entry:
 - **Pass:** (1)-(7) as described; no token in any log, file or export; `httpfront` RSS unchanged (~ the same few KB);
   then the entry can be closed (the token stays opt-in, nothing to make default).
 
+### KERNEL-6.6.164 Linux 6.6.163 -> 6.6.164 (`[kernel-6.6.164]`, branch `DEV`) — `to test` (SD kernel in RAM, one camera; no flash write)
+- **What:** `LINUX_TAG=v6.6.164` in `.github/ci-pins.sh` (stable bump, quarterly cadence of `lts-maintenance.md` section 2); the 31
+  patches apply (0020 and 0023, rtl8xxxu debug counters, re-hooked on the reworked RX URB code; Wi-Fi is the part to watch: `rx_urb_alive`/`rx_urb_lost` must stay sane). Take `tc100test/*` of the CI run titled `[kernel-6.6.164] ...`.
+- **Switch / way back:** none; boot it from the SD card (`boot66b.sh`), the way back is the previous CI kernel (6.6.163) or a power cycle.
+- **Test:** `/proc/cmdline` with the full initrd size, `uname -r` = 6.6.164, Wi-Fi up, video 1080p and 720p, audio, 1 h of
+  streaming without kernel errors in `dmesg`.
+- **Pass:** all of the above, no oops, no reboot. Then it may go into a flash write with the owner's agreement.
+
 ### I18N-6 Web UI in six languages (`[i18n-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (browsers, a phone; no flash write)
 
 - **What:** English, French, Spanish, German, Brazilian Portuguese and Simplified Chinese. `<select id="lang_select">` in the index navbar and in the setup wizard; first visit picks the first of `navigator.languages` that is supported (else English); the choice is kept in `localStorage` `tc100_lang`; only `www/i18n/<code>.js` is loaded. The es/de/pt/zh dictionaries are machine-made translations (glossary per language: camera, stream, recording, motion, night mode, settings, update, password): native speakers may review the wording later.
