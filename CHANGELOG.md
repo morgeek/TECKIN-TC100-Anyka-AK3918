@@ -50,6 +50,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `GUARD:` messages), unreachable since the device tree gave the zones back on 2026-10-29 and patch 0015 made the pool a
   CMA area. Capture buffer sizes (with their 4 KiB slack) are unchanged. Patches 0011, 0012, 0015, 0016, 0017, 0025,
   0026, 0027, 0030: line numbers and context only. Test-queue `GUARDS-OFF` (SD kernel first, alone in its boot test).
+- **Kernel patch 0013 (`otg_hs.fifo32`, AU-42, `[kernel-0013]`, branch `DEV`):** the optional 32-bit FIFO access of the
+  Wi-Fi USB host (off by default, no gain measured in rc7) is dropped; the USB host source is the one before 0013 again.
+  The number stays a gap (31 patches, `0001`-`0032`); 0021, 0022, 0024: line numbers and context only. Test-queue
+  `USB-0013-DROP`.
 
 ## [3.4.0] - 2026-12-06
 

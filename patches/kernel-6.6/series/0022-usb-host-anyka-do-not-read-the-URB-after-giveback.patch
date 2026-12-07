@@ -11,10 +11,10 @@ Take the pipe type before the giveback (as the read-only counters already do for
  1 file changed, 9 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/usb/host/anyka/usb-hc.c b/drivers/usb/host/anyka/usb-hc.c
-index 5f30be8426cb..3ac115a965cc 100644
+index 2240e45d3025..ae9fa6e1888d 100644
 --- a/drivers/usb/host/anyka/usb-hc.c
 +++ b/drivers/usb/host/anyka/usb-hc.c
-@@ -679,9 +679,13 @@ static void finish_request_epx(
+@@ -647,9 +647,13 @@ static void finish_request_epx(
  {
  	unsigned		i;
  	int is_out;
@@ -28,7 +28,7 @@ index 5f30be8426cb..3ac115a965cc 100644
  	/* read-only counters: take all they need from the URB now, the
  	 * completion below runs inline and may free it */
  	dbg_bulk = usb_pipebulk(urb->pipe);
-@@ -719,9 +723,13 @@ static void finish_request_epx(
+@@ -687,9 +691,13 @@ static void finish_request_epx(
  		return;
  	}
  

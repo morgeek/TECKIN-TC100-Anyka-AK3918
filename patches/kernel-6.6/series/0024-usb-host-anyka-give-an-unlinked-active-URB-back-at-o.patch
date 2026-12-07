@@ -16,10 +16,10 @@ endpoint_disable: it followed hep->hcpriv, freed the ep and cleared the pointer 
  1 file changed, 106 insertions(+), 14 deletions(-)
 
 diff --git a/drivers/usb/host/anyka/usb-hc.c b/drivers/usb/host/anyka/usb-hc.c
-index 3ac115a965cc..b1eafcacdbf6 100644
+index ae9fa6e1888d..9c35ae6d9fdb 100644
 --- a/drivers/usb/host/anyka/usb-hc.c
 +++ b/drivers/usb/host/anyka/usb-hc.c
-@@ -135,6 +135,20 @@ MODULE_PARM_DESC(bulk_out_oldest_ms, "age in ms of the head pending bulk OUT tra
+@@ -124,6 +124,20 @@ MODULE_PARM_DESC(bulk_out_oldest_ms, "age in ms of the head pending bulk OUT tra
  module_param_cb(bulk_in_oldest_ms, &akotg_dbg_ops_bulk_in_oldest_ms, NULL, 0444);
  MODULE_PARM_DESC(bulk_in_oldest_ms, "age in ms of the head pending bulk IN transfer, 0 if none; large when idle (read-only)");
  
@@ -37,10 +37,10 @@ index 3ac115a965cc..b1eafcacdbf6 100644
 +module_param(unlink_wait_irq, bool, 0644);
 +MODULE_PARM_DESC(unlink_wait_irq, "leave the unlink of a just started packet to the next interrupt (default: 0, give back at once)");
 +
- static void fifo_write(int epfifo, const unsigned char *buf, int len)
+ static inline int get_ep_type(int pipe)
  {
- 	u8 reg = ep_fifos[epfifo];
-@@ -1273,6 +1287,8 @@ int akotg_usbhc_urb_dequeue(struct usb_hcd *hcd, struct urb *urb, int status)
+ 	int eptype = 0;
+@@ -1243,6 +1257,8 @@ int akotg_usbhc_urb_dequeue(struct usb_hcd *hcd, struct urb *urb, int status)
  	struct akotghc_ep	*ep;
  	int			retval, i;
  	int			is_out = usb_pipeout(urb->pipe);
@@ -49,7 +49,7 @@ index 3ac115a965cc..b1eafcacdbf6 100644
  	
  	HDBG("Dequeue: Direction=%s, Type=%s, EP Num=%d, urb=%p\n",
  		is_out ? "OUT" : "IN", trans_desc[usb_pipetype(urb->pipe)], 
-@@ -1295,9 +1311,10 @@ int akotg_usbhc_urb_dequeue(struct usb_hcd *hcd, struct urb *urb, int status)
+@@ -1265,9 +1281,10 @@ int akotg_usbhc_urb_dequeue(struct usb_hcd *hcd, struct urb *urb, int status)
  		if (ep->hep->urb_list.next != &urb->urb_list) {
  			/* not front of queue?  never active */
  
@@ -62,7 +62,7 @@ index 3ac115a965cc..b1eafcacdbf6 100644
  				hc_index_writeb(0, 0, USB_REG_TXCSR1);
  				hc_index_writeb(0, 1 << 0, USB_REG_TXCSR2);
  				akotghc->active_ep0 = NULL;
-@@ -1307,13 +1324,28 @@ int akotg_usbhc_urb_dequeue(struct usb_hcd *hcd, struct urb *urb, int status)
+@@ -1277,13 +1294,28 @@ int akotg_usbhc_urb_dequeue(struct usb_hcd *hcd, struct urb *urb, int status)
  		} else {
  			for(i=0; i<MAX_EP_NUM; i++) {
  				if(akotghc->active_epx[i] == ep) {
@@ -93,7 +93,7 @@ index 3ac115a965cc..b1eafcacdbf6 100644
  						}
  						akotghc->active_epx[i] = NULL;
  					} else
-@@ -1325,7 +1357,11 @@ int akotg_usbhc_urb_dequeue(struct usb_hcd *hcd, struct urb *urb, int status)
+@@ -1295,7 +1327,11 @@ int akotg_usbhc_urb_dequeue(struct usb_hcd *hcd, struct urb *urb, int status)
  		}
  
  		if (urb) {
@@ -106,7 +106,7 @@ index 3ac115a965cc..b1eafcacdbf6 100644
  				finish_request_ep0(akotghc, ep, urb, 0);
  			else
  				finish_request_epx(akotghc, ep, urb, 0);
-@@ -1554,6 +1590,8 @@ akotg_usbhc_endpoint_reset(struct usb_hcd *hcd, struct usb_host_endpoint *hep)
+@@ -1524,6 +1560,8 @@ akotg_usbhc_endpoint_reset(struct usb_hcd *hcd, struct usb_host_endpoint *hep)
  {
  	struct akotg_usbhc *akotghc = hcd_to_akotg_usbhc(hcd);
  	int			epnum = usb_endpoint_num(&hep->desc);
@@ -115,7 +115,7 @@ index 3ac115a965cc..b1eafcacdbf6 100644
  	unsigned long		flags;
  
  	spin_lock_irqsave(&akotghc->lock, flags);
-@@ -1566,8 +1604,20 @@ akotg_usbhc_endpoint_reset(struct usb_hcd *hcd, struct usb_host_endpoint *hep)
+@@ -1536,8 +1574,20 @@ akotg_usbhc_endpoint_reset(struct usb_hcd *hcd, struct usb_host_endpoint *hep)
  		hc_index_writew(0, 0, USB_REG_TXCSR1);
  		flush_ep0_fifo();
  		enable_ep0_interrupt();
@@ -138,7 +138,7 @@ index 3ac115a965cc..b1eafcacdbf6 100644
  	}
  
  	spin_unlock_irqrestore(&akotghc->lock, flags);
-@@ -1576,15 +1626,29 @@ akotg_usbhc_endpoint_reset(struct usb_hcd *hcd, struct usb_host_endpoint *hep)
+@@ -1546,15 +1596,29 @@ akotg_usbhc_endpoint_reset(struct usb_hcd *hcd, struct usb_host_endpoint *hep)
  void
  akotg_usbhc_endpoint_disable(struct usb_hcd *hcd, struct usb_host_endpoint *hep)
  {
@@ -169,7 +169,7 @@ index 3ac115a965cc..b1eafcacdbf6 100644
  		return;
  	}
  
-@@ -1594,16 +1658,44 @@ akotg_usbhc_endpoint_disable(struct usb_hcd *hcd, struct usb_host_endpoint *hep)
+@@ -1564,16 +1628,44 @@ akotg_usbhc_endpoint_disable(struct usb_hcd *hcd, struct usb_host_endpoint *hep)
  	if (epnum_to_epfifo(&akotg_epfifo_mapping, epnum, is_out, &epfifo)) {
  		disable_ep_interrupt(epfifo);
  		flush_ep_fifo(epfifo);

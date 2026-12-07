@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """AU-42 clean-ups of the kernel series (branch DEV). [kernel-guards]: the memory guards of the stray-DMA hunt are
 removed (owner's decision of 2026-11-25): ak39_vi.guard (patch 0006) and the encoder pool guard zones (patch 0008).
-These checks read the patch text; the kernel itself is built by local-ci.sh kernel and by CI."""
+[kernel-0013]: patch 0013 (otg_hs.fifo32, no gain in rc7) is dropped, its number left as a gap. These checks read the patch text; the kernel itself is built by local-ci.sh kernel and by CI."""
 import glob
 import re
 import unittest
@@ -51,6 +51,36 @@ class GuardsRemoved(unittest.TestCase):
     def test_test_queue_entry(self):
         q = (ROOT / 'docs/linux-port/test-queue.md').read_text(encoding='utf-8')
         self.assertIn('### GUARDS-OFF ', q)
+
+
+class Patch0013Dropped(unittest.TestCase):
+    """[kernel-0013]: the optional 32-bit FIFO access (otg_hs.fifo32) is dropped; the number stays a gap."""
+
+    def test_gap_and_no_renumbering(self):
+        names = [Path(p).name for p in SERIES]
+        self.assertFalse([n for n in names if n.startswith('0013-')])
+        self.assertTrue([n for n in names if n.startswith('0012-')])
+        self.assertTrue([n for n in names if n.startswith('0014-')])
+        self.assertTrue([n for n in names if n.startswith('0024-usb-host-anyka-give-an-unlinked')])
+
+    def test_no_fifo32_in_the_usb_host(self):
+        lines = added_lines('drivers/usb/host/anyka/usb-hc.c')
+        self.assertTrue(lines)
+        self.assertEqual([l for l in lines if re.search(r'fifo32|fifo_write|fifo_read', l)], [])
+        # the byte loops of 0003 are what runs
+        p3 = Path(next(p for p in SERIES if Path(p).name.startswith('0003-'))).read_text(encoding='utf-8')
+        self.assertIn('hc_writeb(buf[i], ep_fifos[ep->epfifo]);', p3)
+        self.assertIn('*buf++ = hc_readb(ep_fifos[epfifo]);', p3)
+
+    def test_no_reference_left(self):
+        for f in ('AGENTS.md', 'docs/linux-port/hardware-acceleration.md', 'scripts/wifi-stall-watch.sh'):
+            s = (ROOT / f).read_text(encoding='utf-8', errors='replace')
+            for line in s.splitlines():
+                if 'fifo32' in line:
+                    self.assertIn('dropped', line, f)
+        readme = (ROOT / 'patches/kernel-6.6/series/README.md').read_text(encoding='utf-8')
+        self.assertIn('31 patches', readme)
+        self.assertIn('`0013` is a gap', readme)
 
 
 if __name__ == '__main__':
