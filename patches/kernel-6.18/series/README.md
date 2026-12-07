@@ -71,7 +71,10 @@ changed meaning or disappeared:
   `/sys/class/gpio/export` keep working), `ARM_PAN=y` (software PAN, `CPU_SW_DOMAIN_PAN` was already on),
   `CPU_MITIGATIONS=y`, `PROC_MEM_ALWAYS_FORCE=y` (the 6.6 behaviour), `USB_DEFAULT_AUTHORIZATION_MODE=1` (all devices
   authorized, as before), `BLK_DEV_WRITE_MOUNTED=y` (as before), `FUTEX_PRIVATE_HASH=y`,
-  `HAVE_LD_DEAD_CODE_DATA_ELIMINATION=y` (the option itself stays off here: it is its own change, see below).
+  `HAVE_LD_DEAD_CODE_DATA_ELIMINATION=y` (ARM gained it after 6.6).
+- **`LD_DEAD_CODE_DATA_ELIMINATION=y`**, the one option set by hand (its own commit, owner's decision 3 of 2026-12-07,
+  test-queue `KERNEL-6.18-DCE`): see "Dead-code elimination" below. The build without it (for `KERNEL-6.18-A`) is the
+  same file with the line back to `# ... is not set` (CI: manual run with `no_dce`).
 - Everything else that differs is compiler capability symbols (`CC_HAS_*`, `GCC*_NO_*`, `AS_*`) or `ARCH_HAS_*`.
 
 ## Size (GCC 12.2, Debian bookworm, `local-ci.sh kernel618`)
@@ -79,10 +82,32 @@ changed meaning or disappeared:
 | Build | zImage | uImage (zImage + DTB) | Margin to 0x1ce000 (1,892,352) |
 |---|---|---|---|
 | 6.6.164 (CI, GCC 13.3) | | about 1,817,300 | about +75,000 |
-| 6.18.67, this series, `defconfig` | 1,947,072 | **1,951,956** | **-59,604 (over)** |
+| 6.18.67, this series, without `LD_DEAD_CODE_DATA_ELIMINATION` | 1,947,072 | **1,951,956** | **-59,604 (over)** |
+| 6.18.67, this series, `defconfig` (with it) | 1,750,376 | **1,755,260** | **+137,092** |
 
 Without dead-code elimination the 6.18 kernel does not fit the 0x1ce000 that the two hand-installed cameras read (it fits
-the 2 MiB partition and the SD trial has no limit). `vmlinux` text / data / bss: 4,621,412 / 902,956 / 119,760.
+the 2 MiB partition, 145,196 bytes under, and the SD trial has no limit). `vmlinux` text / data / bss: 4,621,412 /
+902,956 / 119,760 without, 4,075,188 / 836,012 / 113,048 with.
+
+## Dead-code elimination
+
+`CONFIG_LD_DEAD_CODE_DATA_ELIMINATION` builds every function and object in its own section and links with
+`--gc-sections`: what nothing references is dropped. The generic linker script (`include/asm-generic/vmlinux.lds.h`)
+already wraps in `KEEP()` everything that is reached only through a linker-made table, so no `KEEP()` had to be added.
+Checked by comparing `System.map` and `objdump -h vmlinux` with and without it:
+
+- the same 267 initcalls, 230 `__param` entries (module parameters, ours included: `ak39_vi.*`, `ak39_venc.*`,
+  `rtl8xxxu.*`, `ak_isp.*`, ...), 249 `__setup` entries, 7 `__of_table_` entries (irqchip, timer, ...), 2 machine
+  descriptors, 6 built-in firmware symbols (`rtl8188fufw.bin`), every `of_device_id` table; `__ksymtab` is empty in both
+  (no modules);
+- 4,676 symbols are gone, 56 of them in our drivers: the `module_exit` functions of built-in drivers and vendor ISP /
+  audio helpers that nothing calls. The syscall table is unchanged (only `sys_*` entries ARM does not use are gone);
+- one section is gone: `.init.tagtable` (16 bytes, the ATAG parsers of `arch/arm/kernel/atags_parse.c`), used only when
+  the kernel gets no device tree. Our kernel always boots with the appended DTB (`ARM_APPENDED_DTB`), and U-Boot's ATAGs
+  (command line, initrd) are folded into it by the decompressor (`ARM_ATAG_DTB_COMPAT`), which is outside `vmlinux`; so
+  nothing reads that table. `/proc/cmdline` holding the full initrd size is the first check of `KERNEL-6.18-DCE`.
+
+It is new on ARM (the option appeared for ARM between 6.6 and 6.12), hence its own SD boot test.
 
 ## Warnings
 
