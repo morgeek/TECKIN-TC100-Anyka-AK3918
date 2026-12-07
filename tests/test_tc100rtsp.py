@@ -354,10 +354,14 @@ class Recorder(unittest.TestCase):
             d.mkdir()
             hook = Path(t) / 'hook.sh'
             log = Path(t) / 'hook.log'
-            hook.write_text('#!/bin/sh\necho "$1" >> "%s"\n' % log, encoding='utf-8', newline='\n')
-            hook.chmod(0o755)
+            fds = Path(t) / 'hook.fds'
+            # mode 644 on purpose (as on the camera): it is run through /bin/sh; and it must inherit nothing beyond 0-2
+            hook.write_text('echo "$1" >> "%s"\nls /proc/$$/fd >> "%s"\n' % (log, fds), encoding='utf-8', newline='\n')
+            hook.chmod(0o644)
             self.run_rec(d, 'h264', REC_TEST_FAILOVER=str(hook))
             self.assertEqual(log.read_text(encoding='utf-8').split(), ['on', 'off'])
+            seen = {int(x) for x in fds.read_text(encoding='utf-8').split()}
+            self.assertFalse([x for x in seen if 3 <= x < 10], seen)    # 0-2 and the shell's own script handle (10), the redirections (11) only
             st = dict(l.split('=', 1) for l in (d / 'status').read_text(encoding='utf-8').splitlines())
             self.assertEqual((st['mode'], st['failover'], st['failover_count']), ('offline', '0', '1'))
             self.assertGreater(int(st['failover_since']), 1_000_000_000)

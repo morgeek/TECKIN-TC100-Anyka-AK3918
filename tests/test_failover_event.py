@@ -53,6 +53,27 @@ class FailoverEvent(unittest.TestCase):
         self.assertEqual((b['stat_t'], b['dev_cla'], b['pl_on'], b['pl_off']), ('cam/x/rec_failover/state', 'problem', 'ON', 'OFF'))
         self.assertEqual(json.loads(lines['ha/sensor/n/rec_failover_last/config'])['stat_t'], 'cam/x/rec_failover/last')
 
+    def test_bridge_start_publishes_the_current_state(self):
+        s = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding='utf-8')
+        fn = s[s.index('publish_failover_current()'):s.index('# Publish a binary file')]
+        self.assertEqual(s.count('  publish_failover_current\n'), 2)
+        self.assertNotIn('"rec_failover/state" "OFF" 1 >/dev/null 2>&1 || true\n  mqtt_publish_topic_suffix "update', s)
+        with tempfile.TemporaryDirectory() as t:
+            st = Path(t) / 'st'
+            code = 'mqtt_publish_topic_suffix() { echo "$1=$2" >> "$OUTF"; }\nREC_STATUS_FILE=' + shlex.quote(str(st)) + '\n' + fn + '\npublish_failover_current'
+
+            outf = Path(t) / 'out'
+
+            def run():
+                outf.unlink(missing_ok=True)
+                subprocess.run(['sh', '-c', code], env=dict(os.environ, OUTF=str(outf)))
+                return outf.read_text(encoding='utf-8').split() if outf.exists() else []
+            self.assertEqual(run(), ['rec_failover/state=OFF'])                      # no file
+            st.write_text('mode=offline\nfailover=1\nfailover_since=1760000000\n', encoding='utf-8')
+            self.assertEqual(run()[0], 'rec_failover/state=ON')
+            st.write_text('failover=0\nfailover_since=0\n', encoding='utf-8')
+            self.assertEqual(run(), ['rec_failover/state=OFF'])
+
     def test_status_keys_reach_the_web_state(self):
         s = (ROOT / 'scripts/action.d/storage.sh').read_text(encoding='utf-8')
         self.assertIn('"failover":"%s","failover_since":"%s"', s)

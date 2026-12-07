@@ -811,14 +811,21 @@ static int paused(void)
 	return access(p, F_OK) == 0;
 }
 
-/* failover recording started/ended: `HOOK on|off` (vfork + exec, no shell; the hook returns at once, it backgrounds its work) */
+/* failover recording started/ended: `HOOK on|off` (vfork + /bin/sh HOOK, fds 3..255 closed; the hook returns at once, it backgrounds its work) */
 static void failover_hook(int on)
 {
 	pid_t pid;
 
 	if (!C.fo_hook[0]) return;
 	pid = vfork();
-	if (pid == 0) { execl(C.fo_hook, C.fo_hook, on ? "on" : "off", (char *)NULL); _exit(127); }
+	if (pid == 0) {		/* only async-signal-safe calls from here to exec; no inherited socket, device or recording file */
+		int i = open("/dev/null", O_RDWR);
+
+		if (i >= 0) { dup2(i, 0); dup2(i, 1); dup2(i, 2); }
+		for (i = 3; i < 256; i++) close(i);
+		execl("/bin/sh", "sh", C.fo_hook, on ? "on" : "off", (char *)NULL);	/* through sh: independent of the file mode */
+		_exit(127);
+	}
 	if (pid > 0) waitpid(pid, NULL, 0);
 }
 
