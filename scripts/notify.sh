@@ -165,10 +165,24 @@ fi
 # 3. Webhook Dispatch (Generic HTTP POST JSON)
 if [ "${WEBHOOK_ENABLE:-0}" = "1" ] && [ -n "$WEBHOOK_URL" ] && [ -n "$CURL_BIN" ]; then
   if [ "${WEBHOOK_ATTACH_IMAGE:-0}" = "1" ] && [ "$has_snap" -eq 1 ] && [ -s "$snapshot_path" ]; then
-    "$CURL_BIN" -s -m 20 -X "${WEBHOOK_METHOD:-POST}" --form-string "hostname=$cam_name" \
-      --form-string "event=$event_type" --form-string "message=$message" --form-string "timestamp=$now_s" \
-      -F "image=@${snapshot_path};type=image/jpeg;filename=${cam_name}_${event_type}.jpg" \
-      "$WEBHOOK_URL" >/dev/null 2>&1 &
+    # multipart body built by hand (tc100-fetch has no -F): single-line values, CRLF, the JPEG bytes as they are
+    (
+      _wb="tc100$(tr -d '-' < /proc/sys/kernel/random/uuid 2>/dev/null)$now_s$$"
+      _wf="$TMPD/.notify-webhook-$$.body"
+      _wm="$(printf '%s' "$message" | tr '\r\n' '  ')"
+      {
+        for _kv in "hostname=$cam_name" "event=$event_type" "message=$_wm" "timestamp=$now_s"; do
+          printf -- '--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' "$_wb" "${_kv%%=*}" "${_kv#*=}"
+        done
+        printf -- '--%s\r\nContent-Disposition: form-data; name="image"; filename="%s_%s.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' \
+          "$_wb" "$cam_name" "$event_type"
+        cat "$snapshot_path"
+        printf '\r\n--%s--\r\n' "$_wb"
+      } > "$_wf" 2>/dev/null
+      [ -s "$_wf" ] && "$CURL_BIN" -s -m 20 -X POST -H "Content-Type: multipart/form-data; boundary=$_wb" \
+        --data-binary "@$_wf" "$WEBHOOK_URL" >/dev/null 2>&1
+      rm -f "$_wf"
+    ) &
   else
     _json_msg="$(printf '%s' "$message" | sed 's/\\/\\\\/g; s/"/\\"/g')"
     _json_payload="{\"hostname\":\"$cam_name\",\"event\":\"$event_type\",\"message\":\"$_json_msg\",\"timestamp\":$now_s}"

@@ -1,6 +1,7 @@
 """Roadmap 3.5.0 R3 local AI vision: notify.sh webhook with the best-shot picture (WEBHOOK_ATTACH_IMAGE), the MQTT
 event picture taken from the best shot, and the Home Assistant blueprint."""
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -20,25 +21,42 @@ class WebhookImage(unittest.TestCase):
             calls = t / 'calls'
             (t / 'curl').write_text('#!/bin/sh\nl=\nfor a; do l="$l[$a]"; done\necho "$l" >> %s\n' % calls)
             (t / 'curl').chmod(0o755)
-            (t / 'best.jpg').write_text('JPEG')
+            (t / 'best.jpg').write_bytes(b'\xff\xd8JPEG\r\n\x00\xff\xd9')
+            # the stub keeps the body of --data-binary @file
+            (t / 'curl').write_text('#!/bin/sh\nl=\nprev=\nfor a; do l="$l[$a]"; case "$prev" in --data-binary) '
+                                    'cp "${a#@}" %s/body.bin;; esac; prev="$a"; done\necho "$l" >> %s\n' % (t, calls))
             env = dict(os.environ, NOTIFY_CONF=str(t / 'notify.conf'), NOTIFY_CURL=str(t / 'curl'),
                        NOTIFY_STATE_DIR=str(t), NOTIFY_SNAPSHOT_CMD='false')
             r = subprocess.run(SH + [str(ROOT / 'scripts/notify.sh'), 'motion', 'Motion "x"',
                                      str(t / 'best.jpg') if snap else ''], env=env, capture_output=True, text=True,
                                timeout=30)
             self.assertEqual(r.returncode, 0, r.stderr)
-            time.sleep(0.2)
+            time.sleep(0.5)
+            self.tmp = str(t)
+            self.body = (t / 'body.bin').read_bytes() if (t / 'body.bin').exists() else b''
             return calls.read_text(encoding='utf-8').splitlines() if calls.exists() else []
 
     def test_multipart_with_the_picture(self):
         c = self.run_notify('WEBHOOK_ENABLE=1\nWEBHOOK_URL="http://n/hook"\nWEBHOOK_ATTACH_IMAGE=1\n')
         self.assertEqual(len(c), 1)
-        self.assertIn('[--form-string][event=motion]', c[0])
-        self.assertIn('[--form-string][message=Motion "x"]', c[0])
-        self.assertIn('[image=@', c[0])
-        self.assertIn('type=image/jpeg', c[0])
-        self.assertTrue(c[0].endswith('[http://n/hook]'))
+        self.assertIn('[-X][POST]', c[0])
+        self.assertNotIn('--form', c[0])
         self.assertNotIn('application/json', c[0])
+        self.assertTrue(c[0].endswith('[http://n/hook]'))
+        m = re.search(r'\[Content-Type: multipart/form-data; boundary=(\w+)\]', c[0])
+        self.assertTrue(m, c[0])
+        b = m.group(1).encode()
+        body = self.body
+        self.assertTrue(body.startswith(b'--' + b + b'\r\n'))
+        self.assertTrue(body.endswith(b'\r\n--' + b + b'--\r\n'))
+        self.assertEqual(body.count(b'--' + b), 6)                  # 5 parts + the closing line
+        for name, val in ((b'hostname', None), (b'event', b'motion'), (b'message', b'Motion "x"'), (b'timestamp', None)):
+            self.assertIn(b'Content-Disposition: form-data; name="' + name + b'"\r\n\r\n', body)
+            if val:
+                self.assertIn(b'\r\n\r\n' + val + b'\r\n--' + b, body)
+        self.assertIn(b'name="image"; filename="', body)
+        self.assertIn(b'Content-Type: image/jpeg\r\n\r\n\xff\xd8JPEG\r\n\x00\xff\xd9\r\n--' + b + b'--', body)
+        self.assertEqual(list(Path(self.tmp).glob('.notify-webhook-*')), [])    # temp file removed
 
     def test_json_by_default_and_without_picture(self):
         for conf, snap in (('WEBHOOK_ENABLE=1\nWEBHOOK_URL="http://n/hook"\n', True),
