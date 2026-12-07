@@ -31,19 +31,10 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>	/* struct timeval: glibc brings it in through other headers, musl (the camera) does not */
-/* Mbed TLS 3 hides the structure fields: the negotiated SRTP profile (mbedtls_dtls_srtp_info) has no accessor in 3.6, so
- * its one field is read through MBEDTLS_PRIVATE() (needs this define before the first Mbed TLS include) */
-#define MBEDTLS_ALLOW_PRIVATE_ACCESS
-#include "mbedtls/ctr_drbg.h"
-#include "psa/crypto.h"
-#include "mbedtls/entropy.h"
-#include "mbedtls/md.h"
-#include "mbedtls/pk.h"
-#include "mbedtls/ssl.h"
+#include "tc100_tls.h"	/* Mbed TLS 3.6 LTS and 4.x: RNG, key generation, the required mechanisms */
 #include "mbedtls/x509_crt.h"
-#include "mbedtls/x509_csr.h"
-#include "mbedtls/ecp.h"
 #include "whep_proto.h"
+#include "whep_prf.h"
 
 #ifndef MBEDTLS_SSL_DTLS_SRTP
 #error "Mbed TLS built without MBEDTLS_SSL_DTLS_SRTP (v3/buildroot/external.mk enables it in the base image)"
@@ -92,8 +83,6 @@ static struct {
 	char iface[48], cdir[96], pwfile[96], ruser[48], auth[200];
 	int main_stream, max, audio, rtsp_port, idle_s;
 	uint64_t idle_since;
-	mbedtls_entropy_context ent;
-	mbedtls_ctr_drbg_context drbg;
 	mbedtls_x509_crt crt;
 	mbedtls_pk_context key;
 	char fp[100];
@@ -130,7 +119,8 @@ static void logf_(const char *fmt, ...)
 #define LOG(...) logf_("tc100-whep: " __VA_ARGS__)
 #define DBG(...) do { if (G.debug) logf_("tc100-whep: " __VA_ARGS__); } while (0)
 
-static void rnd(void *p, size_t n) { mbedtls_ctr_drbg_random(&G.drbg, p, n); }
+/* the PSA generator (initialised in main before anything else); without random bytes no ICE password, SSRC or serial */
+static void rnd(void *p, size_t n) { if (tc_tls_random(p, n)) { LOG("no random bytes"); abort(); } }
 
 static void rnd_text(char *d, size_t n, const char *alpha)	/* n characters and a NUL */
 {
@@ -168,14 +158,13 @@ static int cert_init(void)
 	snprintf(kp, sizeof kp, "%s/whep-key.pem", G.cdir);
 	snprintf(cp, sizeof cp, "%s/whep-cert.pem", G.cdir);
 	mbedtls_pk_init(&G.key); mbedtls_x509_crt_init(&G.crt);
-	if (!mbedtls_pk_parse_keyfile(&G.key, kp, NULL, mbedtls_ctr_drbg_random, &G.drbg) && !mbedtls_x509_crt_parse_file(&G.crt, cp)) return 0;
+	if (!mbedtls_pk_parse_keyfile(&G.key, kp, NULL TC_RNG) && !mbedtls_x509_crt_parse_file(&G.crt, cp)) return 0;
 	mbedtls_pk_free(&G.key); mbedtls_x509_crt_free(&G.crt);
 	mbedtls_pk_init(&G.key); mbedtls_x509_crt_init(&G.crt);
 	LOG("making the ECDSA P-256 certificate (once)");
 	mbedtls_pk_init(&k);
-	if ((r = mbedtls_pk_setup(&k, mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY))) ||
-	    (r = mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, mbedtls_pk_ec(k), mbedtls_ctr_drbg_random, &G.drbg))) {
-		LOG("key generation failed: -0x%x", -r); return -1;
+	if ((r = tc_tls_gen_p256(&k))) {
+		LOG("key generation failed: -0x%x", -r); mbedtls_pk_free(&k); return -1;
 	}
 	mbedtls_x509write_crt_init(&w);
 	rnd(der, 2);
@@ -188,15 +177,14 @@ static int cert_init(void)
 	    mbedtls_x509write_crt_set_issuer_name(&w, "CN=tc100-whep") ||
 	    mbedtls_x509write_crt_set_serial_raw(&w, serial, sizeof serial) ||
 	    mbedtls_x509write_crt_set_validity(&w, "20200101000000", "20500101000000");	/* the clock may be wrong: browsers do not check it */
-	if (!r) r = mbedtls_x509write_crt_pem(&w, (unsigned char *)cpem, sizeof cpem, mbedtls_ctr_drbg_random, &G.drbg);
+	if (!r) r = mbedtls_x509write_crt_pem(&w, (unsigned char *)cpem, sizeof cpem TC_RNG);
 	if (!r) r = mbedtls_pk_write_key_pem(&k, (unsigned char *)kpem, sizeof kpem);
 	mbedtls_x509write_crt_free(&w);
 	if (r) { LOG("certificate failed: -0x%x", -r); mbedtls_pk_free(&k); return -1; }
 	if (write_secret(kp, kpem, 0600) || write_secret(cp, cpem, 0644))
 		LOG("cannot keep the certificate in %s (a new one is made at every start)", G.cdir);
 	mbedtls_pk_free(&k);
-	if (mbedtls_pk_parse_key(&G.key, (unsigned char *)kpem, strlen(kpem) + 1, NULL, 0,
-				 mbedtls_ctr_drbg_random, &G.drbg) ||
+	if (mbedtls_pk_parse_key(&G.key, (unsigned char *)kpem, strlen(kpem) + 1, NULL, 0 TC_RNG) ||
 	    mbedtls_x509_crt_parse(&G.crt, (unsigned char *)cpem, strlen(cpem) + 1)) { LOG("made certificate does not parse"); return -1; }
 	return 0;
 }
@@ -204,9 +192,9 @@ static int cert_init(void)
 static void fp_text(const uint8_t *der, size_t n, char *out, size_t max)
 {
 	uint8_t h[32];
-	size_t i;
+	size_t i, hl;
 
-	mbedtls_md(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), der, n, h);
+	if (psa_hash_compute(PSA_ALG_SHA_256, der, n, h, sizeof h, &hl) != PSA_SUCCESS) memset(h, 0, sizeof h);	/* never matches */
 	for (i = 0; i < 32 && i * 3 + 3 <= max; i++) snprintf(out + i * 3, 4, "%02X%s", h[i], i < 31 ? ":" : "");
 }
 
@@ -259,28 +247,6 @@ static void export_keys(void *p, mbedtls_ssl_key_export_type type, const unsigne
 	if (type != MBEDTLS_SSL_KEY_EXPORT_TLS12_MASTER_SECRET || mslen != 48) return;
 	memcpy(s->ms, ms, 48); memcpy(s->cr, cr, 32); memcpy(s->sr, sr, 32);
 	s->prf = (int)prf; s->have_keys = 1;
-}
-
-/* TLS 1.2 PRF with SHA-256 (RFC 5246 5): the one cipher suite we offer uses it */
-static int prf256(const uint8_t *secret, size_t sn, const char *label, const uint8_t *seed, size_t seedn, uint8_t *out, size_t outn)
-{
-	const mbedtls_md_info_t *md = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
-	uint8_t a[32], buf[32 + 19 + 64], h[32];
-	size_t ln = strlen(label), done = 0;
-
-	if (ln + seedn > 83) return -1;
-	memcpy(buf + 32, label, ln); memcpy(buf + 32 + ln, seed, seedn);
-	if (mbedtls_md_hmac(md, secret, sn, buf + 32, ln + seedn, a)) return -1;			/* A(1) */
-	while (done < outn) {
-		size_t k = outn - done < 32 ? outn - done : 32;
-
-		memcpy(buf, a, 32);
-		if (mbedtls_md_hmac(md, secret, sn, buf, 32 + ln + seedn, h)) return -1;
-		memcpy(out + done, h, k); done += k;
-		if (mbedtls_md_hmac(md, secret, sn, buf, 32, h)) return -1;				/* A(i+1) */
-		memcpy(a, h, 32);
-	}
-	return 0;
 }
 
 static void sess_free(struct sess *s)
@@ -512,6 +478,8 @@ static void dtls_done(struct sess *s)
 	uint8_t seed[64], km[60];
 
 	mbedtls_ssl_get_dtls_srtp_negotiation_result(&s->ssl, &info);
+	/* the field is private in 3.6 and 4.x (no accessor); MBEDTLS_PRIVATE() names it without opening every private
+	 * declaration (MBEDTLS_ALLOW_PRIVATE_ACCESS would, the removed legacy functions included) */
 	if (info.MBEDTLS_PRIVATE(chosen_dtls_srtp_profile) != MBEDTLS_TLS_SRTP_AES128_CM_HMAC_SHA1_80) { LOG("no SRTP profile agreed"); sess_free(s); return; }
 	if (!pc) { LOG("the browser sent no certificate"); sess_free(s); return; }
 	fp_text(pc->raw.p, pc->raw.len, fp, sizeof fp);
@@ -674,7 +642,7 @@ static int ssl_prepare(struct sess *s)
 	mbedtls_ssl_config_init(&s->conf); mbedtls_ssl_init(&s->ssl);
 	s->ssl_on = 1;
 	if ((r = mbedtls_ssl_config_defaults(&s->conf, MBEDTLS_SSL_IS_SERVER, MBEDTLS_SSL_TRANSPORT_DATAGRAM, MBEDTLS_SSL_PRESET_DEFAULT))) return r;
-	mbedtls_ssl_conf_rng(&s->conf, mbedtls_ctr_drbg_random, &G.drbg);
+	tc_tls_conf_rng(&s->conf);
 	if ((r = mbedtls_ssl_conf_own_cert(&s->conf, &G.crt, &G.key))) return r;
 	mbedtls_ssl_conf_authmode(&s->conf, MBEDTLS_SSL_VERIFY_OPTIONAL);	/* the browser's self-signed certificate is checked by fingerprint */
 	mbedtls_ssl_conf_min_tls_version(&s->conf, MBEDTLS_SSL_VERSION_TLS1_2);
@@ -875,18 +843,13 @@ int main(int argc, char **argv)
 	if (G.max > MAXS) G.max = MAXS;
 	for (i = 0; i < MAXS; i++) G.s[i].rfd = -1;
 	signal(SIGPIPE, SIG_IGN); signal(SIGTERM, on_term); signal(SIGINT, on_term);
-#if defined(MBEDTLS_PSA_CRYPTO_C)
-	/* Mbed TLS 3.6: the PSA core must be initialised before mbedtls_ssl_setup when TLS 1.3 is built in or
-	 * MBEDTLS_USE_PSA_CRYPTO is on (ssl.h); the DTLS 1.2 path works without today, but a point release or a
-	 * configuration change must not turn into a failed handshake for every viewer */
+	/* before any key, certificate, TLS call or random byte: the PSA core is the only random generator (Mbed TLS 4.x;
+	 * passed explicitly on 3.6) and Mbed TLS needs it for every handshake */
 	{
 		psa_status_t ps = psa_crypto_init();
 
-		if (ps != PSA_SUCCESS) { LOG("psa_crypto_init failed: %d", (int)ps); return 1; }
+		if (ps != PSA_SUCCESS) { LOG("psa_crypto_init failed (no entropy?): %d", (int)ps); return 1; }
 	}
-#endif
-	mbedtls_entropy_init(&G.ent); mbedtls_ctr_drbg_init(&G.drbg);
-	if (mbedtls_ctr_drbg_seed(&G.drbg, mbedtls_entropy_func, &G.ent, (const unsigned char *)"tc100-whep", 10)) { LOG("no entropy"); return 1; }
 	if (cert_init()) return 1;
 	fp_text(G.crt.raw.p, G.crt.raw.len, G.fp, sizeof G.fp);
 	G.http = listen_on(SOCK_STREAM, G.http_port, INADDR_LOOPBACK);

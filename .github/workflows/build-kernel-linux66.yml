@@ -32,6 +32,7 @@ on:
       - 'src/whep/**'
       - 'src/httpsd/**'
       - 'src/fetch/**'
+      - 'src/common/**'
       - 'bin/**'
       - 'lib/**'
       - 'src/jpegenc/**'

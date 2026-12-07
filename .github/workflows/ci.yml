@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Install busybox
-        run: sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y -o Acquire::Retries=3 busybox-static libmbedtls-dev
+        run: sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y -o Acquire::Retries=3 busybox-static
       - name: Parse every camera-side shell script with busybox ash
         run: |
           fail=0
@@ -124,12 +124,15 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.12'
-      # builds Mbed TLS 3.6.7 with DTLS-SRTP (as the base image does), tc100-whep against it, then runs
-      # tests/whep_interop.py: a fake RTSP source, the daemon and aiortc as the browser (see the script)
+      # [mbedtls4] for Mbed TLS 3.6 (base image) and 4.1 (roadmap 3.5.0 R2), both pinned in ci-pins.sh: builds the
+      # library with DTLS-SRTP (CMake, as the base image does), tc100-whep, tc100-httpsd and tc100-fetch against it, the
+      # SRTP key PRF test, then tests/whep_interop.py (aiortc as the browser), tests/httpsd_interop.py and the HTTPS half
+      # of tests.test_fetch (see the script; the python job runs test_fetch over HTTP only)
       - name: tc100-whep with a real WebRTC client
         run: sh tests/docker/whep-interop.sh
-      # the camera's C library is musl: compile there too (the base image build is the only other place, 40 min)
-      - name: tc100-whep compiled with musl
+      # the camera's C library is musl: compile the three programs there too, on both lines (the base image build is the
+      # only other place, 40 min)
+      - name: tc100-whep, tc100-httpsd, tc100-fetch compiled with musl
         run: docker run --rm -v "$PWD:/src:ro" alpine:3.20 sh /src/tests/docker/whep-musl.sh
 
   # [up-fuzz] (audit 2026-11-27 SEC-5): libFuzzer on the parsers that read the network (RTSP, HTTP front, ONVIF, MQTT, STUN /

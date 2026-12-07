@@ -65,7 +65,7 @@ class DownloadsChecked(unittest.TestCase):
         s = text('.github/ci-pins.sh')
         for k in ('LINUX_COMMIT', 'BUILDROOT_COMMIT'):
             self.assertRegex(s, r'(?m)^%s=[0-9a-f]{40}$' % k)
-        for k in ('MBEDTLS_SHA256', 'RTL8188FU_FW_SHA256'):
+        for k in ('MBEDTLS_SHA256', 'MBEDTLS4_SHA256', 'RTL8188FU_FW_SHA256'):
             self.assertRegex(s, r'(?m)^%s=[0-9a-f]{64}$' % k)
         # the firmware checksum of the kernel series README is the same one (a single value to keep)
         m = re.search(r'(?m)^RTL8188FU_FW_SHA256=(\w+)$', s)
@@ -103,13 +103,18 @@ class DownloadsChecked(unittest.TestCase):
     def test_downloads_go_through_the_helpers(self):
         for f in ('.github/workflows/build-kernel-linux66.yml', '.github/workflows/build-base-rootfs.yml',
                   'scripts/build-kernel-docker.sh', 'tests/docker/whep-interop.sh', 'tests/docker/whep-musl.sh',
-                  'tests/docker/local-ci.sh'):
+                  'tests/docker/build-mbedtls.sh', 'tests/docker/local-ci.sh'):
             self.assertIn('ci-pins.sh', text(f), f)
         self.assertIn('git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT"', text('.github/workflows/build-kernel-linux66.yml'))
         self.assertIn('git_clone_pinned "$BUILDROOT_TAG" "$BUILDROOT_COMMIT"', text('.github/workflows/build-base-rootfs.yml'))
         self.assertIn('fetch_sha256 "$RTL8188FU_FW_SHA256"', text('.github/workflows/build-kernel-linux66.yml'))
+        # [mbedtls4] both Mbed TLS lines (3.6 and 4.1) come through one script, which checks the pinned SHA-256 of each
+        b = text('tests/docker/build-mbedtls.sh')
+        self.assertIn('fetch_sha256 "$SHA"', b)
+        self.assertIn('SHA=$MBEDTLS_SHA256', b)
+        self.assertIn('SHA=$MBEDTLS4_SHA256', b)
         for f in ('tests/docker/whep-interop.sh', 'tests/docker/whep-musl.sh'):
-            self.assertIn('fetch_sha256 "$MBEDTLS_SHA256"', text(f))
+            self.assertIn('tests/docker/build-mbedtls.sh', text(f))
 
     def test_pip_is_hash_pinned(self):
         for f in WORKFLOWS + BUILD_SCRIPTS:
