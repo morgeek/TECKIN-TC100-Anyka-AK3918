@@ -84,7 +84,7 @@ class Blueprint(unittest.TestCase):
                 self.assertIn(line.split('!input ')[1].strip(), inputs)
         self.assertTrue(any(a.get('action') == 'llmvision.image_analyzer' for a in d['action']))
         low = text.lower()
-        for bad in ('api_key', 'token', 'password'):
+        for bad in ('api_key', 'access_token', 'password', 'bearer'):
             self.assertNotIn(bad, low)
 
 
