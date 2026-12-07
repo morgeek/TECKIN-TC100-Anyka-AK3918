@@ -3156,6 +3156,7 @@ discovery_mode()
 # 40 KB per event), at most one picture every MQTT_SNAPSHOT_COOLDOWN_SECONDS (10).
 snapshot_event_mode()
 {
+  # $1 = event type, $2 = picture file (optional)
   load_config enabled || exit 0
   mqtt_enabled || exit 0
   is_truthy_local "$MQTT_SNAPSHOT_ON_EVENT" || exit 0
@@ -3171,7 +3172,9 @@ snapshot_event_mode()
   echo "$_se_now" > /tmp/mqtt-snapshot-event.last
   # a fixed path (no RAM build-up); the next one comes after the cooldown, once this one is sent
   _se_path=/tmp/mqtt-event-snapshot.jpg
-  take_snapshot "$_se_path" || exit 0
+  # $2 = the picture of the event when there is one (the best shot of motion_best_shot=1): sent as it is
+  if [ -n "$2" ] && [ -s "$2" ]; then cp "$2" "$_se_path" 2>/dev/null || take_snapshot "$_se_path" || exit 0
+  else take_snapshot "$_se_path" || exit 0; fi
   mqtt_publish_file "${MQTT_TOPIC_ROOT}/snapshot/image" "$_se_path" 1 >/dev/null 2>&1 || true
   mqtt_publish_topic_suffix "snapshot/event" "$(printf '{"ts":%s,"type":"%s"}' "$_se_now" "${_se_type:-event}")" 0 >/dev/null 2>&1 || true
 }
@@ -3259,7 +3262,7 @@ case "$1" in
     log_event "$2" "mqtt" "$3"
     ;;
   snapshot-event)
-    snapshot_event_mode "$2"
+    snapshot_event_mode "$2" "$3"
     ;;
   discovery)
     discovery_mode

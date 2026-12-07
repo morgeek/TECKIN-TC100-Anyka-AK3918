@@ -1,0 +1,109 @@
+blueprint:
+  name: TC100 motion with local AI description
+  description: >
+    When the TC100 reports motion, wait for its best-shot picture, ask a vision model to describe it ("a person at the
+    front door") and send that text with the picture. Needs the "LLM Vision" custom integration (HACS) with a provider
+    set up; Ollama on your own network keeps everything local. See docs/ha/README.md.
+  domain: automation
+  author: TC100 free firmware
+  input:
+    motion_sensor:
+      name: Motion sensor
+      description: The camera's "Motion" binary sensor (MQTT discovery).
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+              device_class: motion
+    camera:
+      name: Camera picture
+      description: >
+        The camera's "Live" camera entity. With mqtt.conf MQTT_SNAPSHOT_ON_EVENT=1 and motion.conf motion_best_shot=1
+        it shows the best shot of the event.
+      selector:
+        entity:
+          filter:
+            - domain: camera
+    provider:
+      name: Vision provider
+      description: >-
+        The LLM Vision provider (Ollama, OpenAI, Google, ...). Pick Ollama to stay local.
+      selector:
+        config_entry:
+          integration: llmvision
+    model:
+      name: Model
+      description: A vision model of that provider, for example llava or llama3.2-vision on Ollama.
+      default: llava
+      selector:
+        text:
+    prompt:
+      name: Question
+      default: >-
+        Describe in one short sentence what is happening on this security camera picture. Say if a person, an animal
+        or a vehicle is present. Do not guess.
+      selector:
+        text:
+          multiline: true
+    notify_action:
+      name: Notification action
+      description: The notify action to call, for example notify.mobile_app_my_phone.
+      default: notify.notify
+      selector:
+        text:
+    picture_delay:
+      name: Wait for the picture (seconds)
+      description: The best shot is taken and sent a moment after the motion state changes.
+      default: 4
+      selector:
+        number:
+          min: 0
+          max: 30
+          unit_of_measurement: s
+    cooldown:
+      name: Minimum time between two analyses (seconds)
+      default: 60
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: s
+
+mode: single
+max_exceeded: silent
+
+variables:
+  camera_entity: !input camera
+  notify_action: !input notify_action
+  cooldown: !input cooldown
+
+trigger:
+  - platform: state
+    entity_id: !input motion_sensor
+    to: "on"
+
+condition:
+  - condition: template
+    value_template: >
+      {{ this.attributes.last_triggered is none or
+         (now() - this.attributes.last_triggered).total_seconds() >= cooldown | float(0) }}
+
+action:
+  - delay:
+      seconds: !input picture_delay
+  - action: llmvision.image_analyzer
+    data:
+      provider: !input provider
+      model: !input model
+      message: !input prompt
+      image_entity:
+        - "{{ camera_entity }}"
+      max_tokens: 100
+      target_width: 1280
+    response_variable: vision
+  - action: "{{ notify_action }}"
+    data:
+      title: "{{ state_attr(camera_entity, 'friendly_name') | default('Camera') }}"
+      message: "{{ vision.response_text | default('Motion detected') }}"
+      data:
+        image: "/api/camera_proxy/{{ camera_entity }}"
