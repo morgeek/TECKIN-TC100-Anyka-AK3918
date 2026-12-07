@@ -1353,9 +1353,22 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      snapshot.
   2. `sh /tmp/recette.sh --out /tmp/r --only AUDIT-1116-KERNEL --disruptive` (`stream-cycles`: 20 stop/start cycles)
      and one day/night switch: the four `direct capture` lines come back at each start; `dmesg` without an oops.
-  3. Optional, the refused case (needs a small program, not shipped: video server stopped, `open("/dev/video0")`,
-     `VIDIOC_S_FMT` as `tc100_rtsp`, `VIDIOC_REQBUFS` count 4 with `V4L2_MEMORY_USERPTR`, then `AK39_VI_G_PHYS` index 0):
-     the ioctl fails with `EINVAL`, `dmesg` without an oops, and the video server starts normally afterwards.
+  3. Optional, the refused case, with the probe `vi-gphys-probe` (source `v3/dev/vi_gphys_probe.c`, built by CI into the
+     test pack: `tc100test/vi-gphys-probe` of the `[vi-gphys]` run, next to `tc100_rtsp`; never in the flash image; it
+     only opens `/dev/video0` and issues ioctls). Copy it to the SD card (`tc100test/`, `/mnt/tc100test/` on the camera), then:
+     ```sh
+     sh /mnt/controlscripts/rtsp-h26x stop            # the probe refuses to run while tc100_rtsp holds /dev/video0
+     /mnt/tc100test/vi-gphys-probe --mmap             # control, MMAP queue: G_PHYS succeeds
+     /mnt/tc100test/vi-gphys-probe                    # USERPTR (then DMABUF) queue: G_PHYS refused
+     echo "exit $?"; dmesg | tail -30                 # no oops
+     sh /mnt/controlscripts/rtsp-h26x start           # the video server starts normally
+     ```
+     Expected: `PASS: G_PHYS on an MMAP queue: buffer 0 at 0x... (... bytes)`; then `PASS: G_PHYS refused on a USERPTR
+     queue (EINVAL)` and either `PASS: ... DMABUF queue (EINVAL)` or `SKIP: DMABUF not supported by REQBUFS (...)`;
+     exit code `0`; `dmesg` without an oops; four `direct capture` lines in `/tmp/logs/tc100_rtsp.log` after the start.
+     `FAIL:` lines say what came back (`0` or another errno). If the program prints no verdict and does not return,
+     the kernel has oopsed (patch 0030 missing or wrong): `dmesg | tail -50`, report it, reboot. On the old kernel
+     (without 0030) this is exactly the crash the patch fixes: only run it on the `[vi-gphys]` kernel.
 - **Pass:** direct capture from the driver at every start, 20/20 cycles, no oops; step 3 (if run) `EINVAL` and the
   video still works without a reboot.
 - **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, steps 1–2):** MMAP direct capture

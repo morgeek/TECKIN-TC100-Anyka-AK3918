@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **VI-GPHYS probe (tests/tools, AU-19 (e)):** `v3/dev/vi_gphys_probe.c` (`tc100test/vi-gphys-probe` in the CI test pack, never in the flash image) checks that `AK39_VI_G_PHYS` is refused with `EINVAL` on a USERPTR/DMABUF queue (kernel patch 0030) and works on MMAP (`--mmap`); step 3 of the VI-GPHYS test-queue entry uses it.
 - **Installable web app (PWA, roadmap 3.5.0 R3):** `www/manifest.webmanifest`, two generated icons `www/icons/icon-192.png`
   / `icon-512.png` (`src/webui/make-icons.py`, ~5.6 KB in all), `<link rel="manifest">`, `apple-touch-icon` and
   `theme-color` in `index.html`, `.webmanifest` media type in `web-auth`. No service worker (no stale UI after an update).

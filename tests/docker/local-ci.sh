@@ -68,6 +68,9 @@ run_cross() {
 		# [t1-qp] the T1 bench (docs/linux-port/frontier/t1-qp-bench.md): a bench tool, in the test pack only
 		make -C src/h265enc CROSS=arm-linux-gnueabi- CFLAGS="-O2 -Wall -Wextra -Werror -march=armv5te -mtune=arm926ej-s -mfloat-abi=soft" qpbench >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }
 		qemu-arm src/h265enc/qpbench --dry -x map=+10,top | grep -q "^p tables 0x0040 1020 0x0a" || { echo "qpbench --dry (qemu)"; exit 1; }
+		# [vi-gphys] the camera-side probe of AK39_VI_G_PHYS (test pack only)
+		arm-linux-gnueabi-gcc -Os -Wall -Wextra -Werror -static -march=armv5te -mtune=arm926ej-s -mfloat-abi=soft -idirafter /usr/include -idirafter /usr/include/x86_64-linux-gnu -s v3/dev/vi_gphys_probe.c -o /tmp/vi-gphys-probe
+		qemu-arm /tmp/vi-gphys-probe --dev /nonexistent 2>&1 | grep -q "open /nonexistent" || { echo "vi-gphys-probe (qemu)"; exit 1; }
 		make -C src/tc100rtsp CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		sh v3/musl/build-musl.sh	# 2026-11-07: the daemons below are musl programs (src/musl.mk)
 		make -C src/libakuio CROSS=arm-linux-gnueabi- musl >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
