@@ -24,7 +24,7 @@ jobs:
           path: |
             br-out/images/rootfs.cpio.gz
             br-out/show-info.json
-          key: base-rootfs-${{ hashFiles('v3/buildroot/**', 'src/whep/**', 'src/httpsd/**', 'src/fetch/**', '.github/workflows/build-base-rootfs.yml', '.github/ci-pins.sh') }}
+          key: base-rootfs-${{ hashFiles('v3/buildroot/**', 'src/whep/**', 'src/httpsd/**', 'src/fetch/**', 'src/common/**', '.github/workflows/build-base-rootfs.yml', '.github/ci-pins.sh') }}
 
       - name: Build dependencies
         if: steps.base.outputs.cache-hit != 'true'

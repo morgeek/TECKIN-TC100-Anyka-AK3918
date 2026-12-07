@@ -35,13 +35,11 @@
 #include <unistd.h>
 
 #ifndef FETCH_NO_TLS
-#include "mbedtls/ctr_drbg.h"
-#include "mbedtls/entropy.h"
-#include "mbedtls/ssl.h"
-#include "mbedtls/version.h"
+#include "tc100_tls.h"	/* Mbed TLS 3.6 LTS and 4.x: RNG, the required mechanisms */
 #include "mbedtls/x509_crt.h"
-#ifdef MBEDTLS_PSA_CRYPTO_C
-#include "psa/crypto.h"
+/* a client also meets RSA certificates (most public CAs): their signatures must verify */
+#if !defined(PSA_WANT_KEY_TYPE_RSA_PUBLIC_KEY) || !defined(PSA_WANT_ALG_RSA_PKCS1V15_SIGN) || !defined(PSA_WANT_ALG_RSA_PSS)
+#error "tc100-fetch: Mbed TLS without RSA signature verification"
 #endif
 #endif
 
@@ -236,8 +234,6 @@ static int g_tls;
 static mbedtls_ssl_context g_ssl;
 static mbedtls_ssl_config g_conf;
 static mbedtls_x509_crt g_ca;
-static mbedtls_entropy_context g_ent;
-static mbedtls_ctr_drbg_context g_drbg;
 static int g_tls_ready;
 
 static int bio_send(void *c, const unsigned char *b, size_t n)
@@ -262,25 +258,16 @@ static void tls_setup(void)
 	int r;
 	if (g_tls_ready)
 		return;
-#ifdef MBEDTLS_PSA_CRYPTO_C
+	/* the PSA core is the random generator of Mbed TLS 4.x (and of this program on 3.6): before any TLS call */
 	if (psa_crypto_init() != PSA_SUCCESS)
-		die(35, "SSL connect error: crypto init failed");
-#endif
+		die(35, "SSL connect error: crypto init failed (no entropy?)");
 	mbedtls_ssl_config_init(&g_conf);
 	mbedtls_x509_crt_init(&g_ca);
-	mbedtls_entropy_init(&g_ent);
-	mbedtls_ctr_drbg_init(&g_drbg);
-	if (mbedtls_ctr_drbg_seed(&g_drbg, mbedtls_entropy_func, &g_ent, NULL, 0))
-		die(35, "SSL connect error: no entropy");
 	if (mbedtls_ssl_config_defaults(&g_conf, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM,
 					MBEDTLS_SSL_PRESET_DEFAULT))
 		die(35, "SSL connect error: configuration");
-#if MBEDTLS_VERSION_NUMBER >= 0x03000000
 	mbedtls_ssl_conf_min_tls_version(&g_conf, MBEDTLS_SSL_VERSION_TLS1_2);
-#else
-	mbedtls_ssl_conf_min_version(&g_conf, MBEDTLS_SSL_MAJOR_VERSION_3, MBEDTLS_SSL_MINOR_VERSION_3);
-#endif
-	mbedtls_ssl_conf_rng(&g_conf, mbedtls_ctr_drbg_random, &g_drbg);
+	tc_tls_conf_rng(&g_conf);
 	if (O.insecure) {
 		mbedtls_ssl_conf_authmode(&g_conf, MBEDTLS_SSL_VERIFY_NONE);
 	} else {
@@ -365,7 +352,10 @@ static int net_read(void *buf, size_t max)
 #ifndef FETCH_NO_TLS
 		if (g_tls) {
 			int r = mbedtls_ssl_read(&g_ssl, buf, max);
-			if (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE)
+			/* a TLS 1.3 NewSessionTicket: Mbed TLS 4.x reports it by default (3.6 discards it), this client does not
+			 * resume sessions */
+			if (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE ||
+			    r == MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET)
 				continue;
 			if (r == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY || r == MBEDTLS_ERR_SSL_CONN_EOF)
 				return 0;
@@ -820,7 +810,7 @@ static int is_redirect(int st)
 /* One request on a new connection. Returns the final status; a redirect to follow leaves its target in loc. */
 static int transact(const struct url *u, const char *method, int body, const char *user, int may_follow, char *loc, size_t locmax)
 {
-	size_t hl;
+	size_t hl = 0;	/* set by read_head(); GCC 13 -Os (musl) cannot see it */
 	int st = 0, sink;
 	build_request(u, method, body, g_body_fd >= 0 ? g_body_len : O.datalen, user);
 	arm(1);

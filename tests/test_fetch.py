@@ -1,7 +1,9 @@
 """Flash item F3: tc100-fetch (src/fetch) against a local HTTP server, compared with curl where curl exists.
 
-The C program is built natively: with Mbed TLS when the host has its headers (HTTPS tests run against a Python TLS
-server with a throw-away certificate), HTTP only (-DFETCH_NO_TLS) otherwise. Also: the /mnt/bin/curl wrapper and its
+The C program is built natively: with Mbed TLS 3.6 or 4.x when it is found (HTTPS tests run against a Python TLS
+server with a throw-away certificate), HTTP only (-DFETCH_NO_TLS) otherwise. TC100_MBEDTLS_PREFIX=<dir with include/
+and lib/> takes a built Mbed TLS (tests/docker/whep-interop.sh runs this module once per line, 3.6 and 4.1, with
+TC100_FETCH_REQUIRE_TLS=1); an older distribution package (2.28) is not used. Also: the /mnt/bin/curl wrapper and its
 FETCH_CURL switch, the fallback to the real curl, and the wiring (Buildroot package, image list, boot.conf, autorun).
 Run: python3 -m unittest tests.test_fetch -v
 """
@@ -35,10 +37,20 @@ def read(rel):
     return (ROOT / rel).read_text(encoding='utf-8')
 
 
+def mbedtls_flags():
+    """compiler flags for Mbed TLS: the src/common compatibility header, and TC100_MBEDTLS_PREFIX if set"""
+    pre = os.environ.get('TC100_MBEDTLS_PREFIX')
+    inc = ['-I', str(ROOT / 'src/common')] + (['-I', os.path.join(pre, 'include')] if pre else [])
+    lib = (['-L', os.path.join(pre, 'lib')] if pre else []) + ['-lmbedtls', '-lmbedx509', '-lmbedcrypto']
+    return inc, lib
+
+
 def have_mbedtls():
+    """an Mbed TLS that tc100_tls.h accepts (3.6 LTS or 4.x, with the mechanisms the program needs)"""
     if not CC:
         return False
-    r = subprocess.run([CC, '-E', '-x', 'c', '-'], input='#include <mbedtls/ssl.h>\n', capture_output=True, text=True)
+    inc, _ = mbedtls_flags()
+    r = subprocess.run([CC, '-E', '-x', 'c', '-'] + inc, input='#include "tc100_tls.h"\n', capture_output=True, text=True)
     return r.returncode == 0
 
 
@@ -150,8 +162,12 @@ def setUpModule():
     TMP = tempfile.mkdtemp(prefix='fetch-test-')
     BIN = os.path.join(TMP, 'tc100-fetch')
     HAVE_TLS = have_mbedtls()
-    cmd = [CC, '-O2', '-Wall', '-Wextra', '-Werror', '-o', BIN, str(SRC)]
-    cmd += ['-lmbedtls', '-lmbedx509', '-lmbedcrypto'] if HAVE_TLS else ['-DFETCH_NO_TLS']
+    if os.environ.get('TC100_FETCH_REQUIRE_TLS') == '1' and not HAVE_TLS:
+        raise RuntimeError('TC100_FETCH_REQUIRE_TLS=1 but no usable Mbed TLS (TC100_MBEDTLS_PREFIX=%s)'
+                           % os.environ.get('TC100_MBEDTLS_PREFIX'))
+    inc, lib = mbedtls_flags()
+    cmd = [CC, '-O2', '-Wall', '-Wextra', '-Werror'] + (inc if HAVE_TLS else []) + ['-o', BIN, str(SRC)]
+    cmd += lib if HAVE_TLS else ['-DFETCH_NO_TLS']
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(r.stderr)

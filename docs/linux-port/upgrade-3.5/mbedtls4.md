@@ -176,3 +176,34 @@ Total about 5 to 6 working days plus the camera rounds; it fits before March 202
 4. Whether step 1 (dual-API code, still on 3.6) may go to `main` as a hardening change, or stays on `DEV` with the rest.
 5. WHEP key derivation: the 4.x exporter (`mbedtls_ssl_export_keying_material`, less code) or keep our own PRF on
    PSA HMAC (same code on 3.6 and 4.x).
+
+## 8. Phase A (steps 2 and 3 of the plan): done on branch `mbedtls4-a`, 2026-12-07
+
+The three programs build against Mbed TLS 3.6.7 (the image, unchanged) and 4.1.2 from one source; the base image is not
+switched yet (phase B: the `mbedtls4` Buildroot package; phase C: curl removed, 4.x only). Camera entry: `MBEDTLS4-A`
+in [../test-queue.md](../test-queue.md).
+
+| Piece | What |
+|---|---|
+| `src/common/tc100_tls.h` | the only version guards: `TC_RNG` (the trailing RNG pair of `mbedtls_pk_parse_key[file]` / `mbedtls_x509write_crt_pem`: empty on 4.x, `mbedtls_psa_get_random, MBEDTLS_PSA_RANDOM_STATE` on 3.6), `TC_TICKET_AEAD` (`mbedtls_ssl_ticket_setup`), `tc_tls_conf_rng()` (3.6 only), `tc_tls_random()` (`psa_generate_random`), `tc_tls_gen_p256()` (`psa_generate_key` + `mbedtls_pk_copy_from_psa`, both present in 3.6); `#error` for Mbed TLS < 3.6 and for a library without PSA, TLS 1.2, ECDHE-ECDSA, P-256 ECDSA/ECDH, AES-GCM or SHA-256 (the `PSA_WANT_*` names, which 3.6 derives from its legacy options) |
+| `tc100_httpsd.c` | entropy/CTR_DRBG removed (`psa_crypto_init()` seeds the one generator), PSA key generation, `#error` without ChaCha20-Poly1305 or X25519; the cipher-suite and group lists are unconditional (the silent loss of section 2 cannot happen) |
+| `tc100_whep.c` | no `MBEDTLS_ALLOW_PRIVATE_ACCESS` (the SRTP profile field is still read through `MBEDTLS_PRIVATE()`), the PRF in `src/whep/whep_prf.h` on `psa_mac_compute(PSA_ALG_HMAC(PSA_ALG_SHA_256))`, the fingerprint with `psa_hash_compute`; `rnd()` aborts if PSA gives no random bytes (it ignored the error before) |
+| `tc100_fetch.c` | entropy/CTR_DRBG and the 2.28 branch removed; `#error` without RSA signature verification (public CAs); `MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET` is skipped in the read loop: **4.x reports TLS 1.3 tickets by default** (3.6 discards them), which made every HTTPS read fail with exit 56 on 4.1 before the fix |
+| `src/whep/prf_test.c` | the published TLS 1.2 PRF vector (SHA-256, "test label", 100 bytes), an RFC 5764-shaped case (expected bytes from Python's `hmac`), and on 3.6 the former `mbedtls_md_hmac` code on 200 inputs: identical |
+| `tests/docker/build-mbedtls.sh` | one Mbed TLS line (3 or 4) from the pinned tarball, CMake, default configuration + `MBEDTLS_SSL_DTLS_SRTP`, static libraries |
+| `.github/ci-pins.sh` | `MBEDTLS4_VERSION=4.1.2`, `MBEDTLS4_SHA256` (= the SHA-256 on the GitHub release page), `MBEDTLS4_URL` |
+| `tests/docker/whep-interop.sh` | per line: the three programs with `-Werror`, `prf_test`, `whep_interop.py` (aiortc), `httpsd_interop.py`, `tests.test_fetch` with HTTPS (`TC100_MBEDTLS_PREFIX`, `TC100_FETCH_REQUIRE_TLS=1`) |
+| `tests/docker/whep-musl.sh` | the three programs under musl (alpine), both lines |
+| `tests/test_mbedtls_compat.py` | the guards on stand-in headers (each missing mechanism is an `#error`, < 3.6 refused), no legacy call left, both lines pinned and tested |
+| `local-ci.sh`, `ci.yml` | Debian/Ubuntu `libmbedtls-dev` (2.28) no longer installed: the python job runs `test_fetch` over HTTP only, its HTTPS half runs in the `whep` stage / `whep-interop` job on both lines |
+| `tc100-fetch.mk` | `-I src/common` for the header (as httpsd and whep) |
+
+Results (local CI, 2026-12-07): `tests` 1917 tests OK (83 skipped), `cross` OK, `whep` OK on both lines (per line:
+`prf_test` OK, on 3.6 also equal to the old `mbedtls_md_hmac` code on 200 inputs; `whep_interop.py` 1/1,
+`httpsd_interop.py` 8/8, `tests.test_fetch` 59/59 with HTTPS; `whep-musl.sh` OK for the three programs on both lines).
+**Open point:** during a period of heavy Docker load, `httpsd_interop.py` failed 4 times out of about 20 runs (both
+lines): `ssl.SSLError: [X509] PEM lib` when the test loaded the daemon's freshly generated `https-cert.pem`. The
+unchanged 3.4.x daemon passed 10 runs out of 10 at about the same time. The failure did not come back in 18 later runs,
+nor in 700 certificate generations checked one by one with `openssl x509` and Python's `ssl`. The cause is not known.
+Step 2 of `MBEDTLS4-A` checks newly generated certificates on the camera; phase B must not start before the cause is
+found.

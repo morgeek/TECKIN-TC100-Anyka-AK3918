@@ -25,16 +25,9 @@
 #include <unistd.h>
 #include <arpa/inet.h>
 
-#include "mbedtls/ctr_drbg.h"
-#include "mbedtls/ecp.h"
-#include "mbedtls/entropy.h"
+#include "tc100_tls.h"	/* Mbed TLS 3.6 LTS and 4.x: RNG, key generation, the required mechanisms */
 #include "mbedtls/oid.h"
-#include "mbedtls/pk.h"
-#include "mbedtls/ssl.h"
 #include "mbedtls/x509_crt.h"
-#ifdef MBEDTLS_PSA_CRYPTO_C
-#include "psa/crypto.h"
-#endif
 #ifdef MBEDTLS_SSL_SESSION_TICKETS
 #include "mbedtls/ssl_ticket.h"
 #endif
@@ -43,6 +36,12 @@
 #endif
 
 #include "httpsd_http.h"
+
+/* the cipher suite and the group offered first (ARM926: ChaCha20-Poly1305 and X25519 are 3-5 times faster than AES-GCM
+ * and P-256 in software, docs/linux-port/upgrade-3.2/https.md): a library without them must not build a slower daemon */
+#if !defined(PSA_WANT_ALG_CHACHA20_POLY1305) || !defined(PSA_WANT_KEY_TYPE_CHACHA20) || !defined(PSA_WANT_ECC_MONTGOMERY_255)
+#error "tc100-httpsd: Mbed TLS without ChaCha20-Poly1305 or X25519"
+#endif
 
 #ifndef MSG_NOSIGNAL
 #define MSG_NOSIGNAL 0
@@ -101,8 +100,6 @@ static struct {
 	char cdir[128], hostname[80], ip_str[32];
 	struct httpsd_nets nets;
 	struct httpsd_lockout lockout;
-	mbedtls_entropy_context ent;
-	mbedtls_ctr_drbg_context drbg;
 	mbedtls_x509_crt crt;
 	mbedtls_pk_context key;
 	mbedtls_ssl_config conf;
@@ -118,20 +115,16 @@ static struct {
 } G;
 
 static const int CIPHERS[] = {
-#if defined(MBEDTLS_CHACHAPOLY_C) && defined(MBEDTLS_TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256)
 	MBEDTLS_TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
-#endif
 	MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
 	0
 };
 
-#if defined(MBEDTLS_SSL_IANA_TLS_GROUP_X25519) && defined(MBEDTLS_ECP_DP_CURVE25519_ENABLED) && defined(MBEDTLS_SSL_IANA_TLS_GROUP_SECP256R1)
 static const uint16_t GROUPS[] = {
 	MBEDTLS_SSL_IANA_TLS_GROUP_X25519,
 	MBEDTLS_SSL_IANA_TLS_GROUP_SECP256R1,
 	0
 };
-#endif
 
 static uint64_t now_ms(void)
 {
@@ -230,7 +223,7 @@ static int cert_init(void)
 	snprintf(cp, sizeof cp, "%s/https-cert.pem", G.cdir);
 	mbedtls_pk_init(&G.key);
 	mbedtls_x509_crt_init(&G.crt);
-	if (!mbedtls_pk_parse_keyfile(&G.key, kp, NULL, mbedtls_ctr_drbg_random, &G.drbg) &&
+	if (!mbedtls_pk_parse_keyfile(&G.key, kp, NULL TC_RNG) &&
 	    !mbedtls_x509_crt_parse_file(&G.crt, cp)) {
 		if (G.crt.valid_to.year - G.crt.valid_from.year > 3) {
 			LOG("upgrading legacy long-lived CA:TRUE certificate in %s to leaf cert (AU-49)", G.cdir);
@@ -246,13 +239,11 @@ static int cert_init(void)
 	mbedtls_x509_crt_init(&G.crt);
 
 	mbedtls_pk_init(&k);
-	if ((r = mbedtls_pk_setup(&k, mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY))) ||
-	    (r = mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, mbedtls_pk_ec(k), mbedtls_ctr_drbg_random, &G.drbg))) {
+	if ((r = tc_tls_gen_p256(&k)) || (r = tc_tls_random(serial, sizeof serial))) {
 		LOG("ECDSA keygen failed (-0x%x)", -r);
 		mbedtls_pk_free(&k);
 		return -1;
 	}
-	mbedtls_ctr_drbg_random(&G.drbg, serial, sizeof serial);
 	serial[0] &= 0x7f;
 
 	snprintf(subj, sizeof subj, "CN=%s", G.hostname[0] ? G.hostname : "tc100");
@@ -294,7 +285,7 @@ static int cert_init(void)
 							MBEDTLS_OID_SIZE(MBEDTLS_OID_SUBJECT_ALT_NAME),
 							0, san, (size_t)slen);
 	}
-	if (!r) r = mbedtls_x509write_crt_pem(&w, (unsigned char *)cpem, sizeof cpem, mbedtls_ctr_drbg_random, &G.drbg);
+	if (!r) r = mbedtls_x509write_crt_pem(&w, (unsigned char *)cpem, sizeof cpem TC_RNG);
 	if (!r) r = mbedtls_pk_write_key_pem(&k, (unsigned char *)kpem, sizeof kpem);
 	mbedtls_x509write_crt_free(&w);
 	mbedtls_pk_free(&k);
@@ -305,7 +296,7 @@ static int cert_init(void)
 	} else {
 		LOG("generated persistent ECDSA P-256 certificate in %s", G.cdir);
 	}
-	if (mbedtls_pk_parse_key(&G.key, (unsigned char *)kpem, strlen(kpem) + 1, NULL, 0, mbedtls_ctr_drbg_random, &G.drbg) ||
+	if (mbedtls_pk_parse_key(&G.key, (unsigned char *)kpem, strlen(kpem) + 1, NULL, 0 TC_RNG) ||
 	    mbedtls_x509_crt_parse(&G.crt, (unsigned char *)cpem, strlen(cpem) + 1)) {
 		LOG("generated certificate failed self-parse");
 		memset(kpem, 0, sizeof kpem);
@@ -328,19 +319,16 @@ static int tls_init(void)
 	}
 	mbedtls_ssl_conf_min_tls_version(&G.conf, MBEDTLS_SSL_VERSION_TLS1_2);
 	mbedtls_ssl_conf_max_tls_version(&G.conf, MBEDTLS_SSL_VERSION_TLS1_2);
-	mbedtls_ssl_conf_rng(&G.conf, mbedtls_ctr_drbg_random, &G.drbg);
+	tc_tls_conf_rng(&G.conf);
 	mbedtls_ssl_conf_ciphersuites(&G.conf, CIPHERS);
-#if defined(MBEDTLS_SSL_IANA_TLS_GROUP_X25519) && defined(MBEDTLS_ECP_DP_CURVE25519_ENABLED) && defined(MBEDTLS_SSL_IANA_TLS_GROUP_SECP256R1)
 	mbedtls_ssl_conf_groups(&G.conf, GROUPS);
-#endif
 	if ((r = mbedtls_ssl_conf_own_cert(&G.conf, &G.crt, &G.key))) {
 		LOG("ssl_conf_own_cert failed (-0x%x)", -r);
 		return -1;
 	}
 #ifdef MBEDTLS_SSL_SESSION_TICKETS
 	mbedtls_ssl_ticket_init(&G.ticket);
-	if ((r = mbedtls_ssl_ticket_setup(&G.ticket, mbedtls_ctr_drbg_random, &G.drbg,
-					  MBEDTLS_CIPHER_AES_128_GCM, 86400)) == 0) {
+	if ((r = mbedtls_ssl_ticket_setup(&G.ticket, TC_TICKET_AEAD, 86400)) == 0) {
 		mbedtls_ssl_conf_session_tickets_cb(&G.conf, mbedtls_ssl_ticket_write,
 						    mbedtls_ssl_ticket_parse, &G.ticket);
 	}
@@ -942,15 +930,8 @@ int main(int argc, char **argv)
 	httpsd_nets_parse(&G.nets, getenv("TC100_NET_ALLOW"));
 	httpsd_lockout_init(&G.lockout);
 
-#ifdef MBEDTLS_PSA_CRYPTO_C
-	if (psa_crypto_init() != PSA_SUCCESS) { LOG("psa_crypto_init failed"); return 1; }
-#endif
-	mbedtls_entropy_init(&G.ent);
-	mbedtls_ctr_drbg_init(&G.drbg);
-	if (mbedtls_ctr_drbg_seed(&G.drbg, mbedtls_entropy_func, &G.ent, (const unsigned char *)"tc100-httpsd", 12)) {
-		LOG("entropy seed failed");
-		return 1;
-	}
+	/* before any key, certificate or TLS call; also seeds the PSA random generator (both Mbed TLS lines) */
+	if (psa_crypto_init() != PSA_SUCCESS) { LOG("psa_crypto_init failed (no entropy?)"); return 1; }
 	if (cert_init() || tls_init()) return 1;
 
 	G.lfd = listen_tcp(G.port);
@@ -1059,7 +1040,6 @@ int main(int argc, char **argv)
 	mbedtls_ssl_config_free(&G.conf);
 	mbedtls_x509_crt_free(&G.crt);
 	mbedtls_pk_free(&G.key);
-	mbedtls_ctr_drbg_free(&G.drbg);
-	mbedtls_entropy_free(&G.ent);
+	mbedtls_psa_crypto_free();
 	return 0;
 }

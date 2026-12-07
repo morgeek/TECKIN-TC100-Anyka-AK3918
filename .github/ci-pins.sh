@@ -16,6 +16,10 @@ BUILDROOT_TAG=2025.02.20
 BUILDROOT_COMMIT=2f9129e7909bff6d78ae8cfda3d0e73503dfcac6
 MBEDTLS_VERSION=3.6.7
 MBEDTLS_SHA256=a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6
+# Mbed TLS 4.1 LTS (to March 2029, TF-PSA-Crypto inside the tarball): roadmap 3.5.0 R2, host tests only until the base
+# image moves (docs/linux-port/upgrade-3.5/mbedtls4.md); SHA-256 = the one of the GitHub release page
+MBEDTLS4_VERSION=4.1.2
+MBEDTLS4_SHA256=392215e5e4846df04e2f4c4516079303bd73edde837d8f3e68fb4d4d7ddf0126
 # RTL8188FU firmware (embedded in the kernel), linux-firmware tag and the file's checksum (patches/kernel-6.6/series/README.md)
 LINUX_FIRMWARE_TAG=20241017
 RTL8188FU_FW_SHA256=e6189d6d7032b83f0ed4284629c43db66262449a866f33fd329e611239f62e1f
@@ -23,6 +27,7 @@ RTL8188FU_FW_URLS="https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linu
 # the torvalds mirror has no 6.6.y stable tags: gregkh/linux is the stable mirror
 LINUX_URLS="https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git https://github.com/gregkh/linux.git"
 MBEDTLS_URL="https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$MBEDTLS_VERSION/mbedtls-$MBEDTLS_VERSION.tar.bz2"
+MBEDTLS4_URL="https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$MBEDTLS4_VERSION/mbedtls-$MBEDTLS4_VERSION.tar.bz2"
 
 fetch_sha256() {
 	_sha=$1; _out=$2; shift 2

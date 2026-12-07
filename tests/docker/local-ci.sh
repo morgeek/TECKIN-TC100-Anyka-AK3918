@@ -3,7 +3,7 @@
 #   sh tests/docker/local-ci.sh tests    # Python regressions + frontend tests (as the CI job)
 #   sh tests/docker/local-ci.sh cross    # ARM build of tc100_rtsp, libakuio, httpfront, tc100-mqttd, tc100-onvifd, tc100-logfwd, libnetacl.so (as the kernel job)
 #   sh tests/docker/local-ci.sh kernel   # Linux 6.6.y (LINUX_TAG) + patches/kernel-6.6/series + zImage + dtbs (slow the first time)
-#   sh tests/docker/local-ci.sh whep     # item 35: the WHEP daemon against aiortc (builds mbedTLS, needs network; not part of all)
+#   sh tests/docker/local-ci.sh whep     # item 35 / R2: whep, httpsd, fetch against real clients on Mbed TLS 3.6 and 4.1 (builds both, needs network; not part of all)
 #   sh tests/docker/local-ci.sh fuzz      # [up-fuzz] libFuzzer on the network parsers (clang, 60 s per target; FUZZ_SECONDS=300 for longer; not part of all)
 #   sh tests/docker/local-ci.sh all      # tests, cross, kernel
 # Works from Git Bash on Windows (Docker Desktop) and from Linux. The tree is copied into the container (read-only
@@ -19,7 +19,7 @@ rc=0
 run_tests() {
 	echo "== tests (python + node, busybox ash)"
 	docker run --rm -v "$SRC:/src:ro" node:22-bookworm sh -c '
-		apt-get update -qq >/dev/null && apt-get install -y -qq busybox-static python3 gawk mawk original-awk ffmpeg squashfs-tools libmbedtls-dev >/dev/null 2>&1
+		apt-get update -qq >/dev/null && apt-get install -y -qq busybox-static python3 gawk mawk original-awk ffmpeg squashfs-tools >/dev/null 2>&1
 		cp -r /src /w && cd /w && rm -rf /w/.claude && git config --global --add safe.directory /w
 		# host test programs left in the working tree (ignored by git) look newer than their sources after the copy:
 		# make would run them instead of building the current code
@@ -111,9 +111,11 @@ run_cross() {
 }
 
 run_whep() {
-	echo "== item 35: tc100-whep against aiortc (Mbed TLS 3.6.7 with DTLS-SRTP built in the container; needs network)"
+	echo "== item 35 / R2: tc100-whep (aiortc), tc100-httpsd, tc100-fetch on Mbed TLS 3.6 and 4.1 (built in the container; needs network)"
 	docker volume create tc100-whep >/dev/null
-	docker run --rm -v "$SRC:/src:ro" -v tc100-whep:/tmp/whep-work python:3.12-bookworm sh -c 'cp -r /src /w && cd /w && rm -rf /w/.claude && sh tests/docker/whep-interop.sh' || rc=1
+	# the Mbed TLS programs no longer build against the distribution's libmbedtls-dev (2.28): the tests stage runs
+	# tests.test_fetch over HTTP only, its HTTPS half runs here once per Mbed TLS line
+	docker run --rm -v "$SRC:/src:ro" -v tc100-whep:/tmp/whep-work python:3.12-bookworm sh -c 'apt-get update -qq >/dev/null && apt-get install -y -qq cmake >/dev/null 2>&1; cp -r /src /w && cd /w && rm -rf /w/.claude && sh tests/docker/whep-interop.sh' || rc=1
 	docker run --rm -v "$SRC:/src:ro" alpine:3.20 sh /src/tests/docker/whep-musl.sh | tail -n 1 || rc=1
 }
 
