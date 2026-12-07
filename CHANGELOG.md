@@ -8,6 +8,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **Telegram notifications and bot replies failed on a camera without an SD card since 3.4.0 (`bin/telegram`):**
+  the script used `curl -F` and `--data-urlencode`, which `tc100-fetch` hands over to the real curl, and 3.4.0 took curl
+  out of the flash. Messages are now sent as JSON and pictures / files as a multipart body built by the script
+  (`--data-binary @file`), all handled by `tc100-fetch`. Found by the 3.5.0 R3 study. Test-queue `TELEGRAM-FETCH`.
 - **HTTPS certificate refused by OpenSSL and Go clients, 1 time in 256 (`tc100-httpsd`):** the random serial number
   could start with a zero byte that DER does not allow (non-minimal INTEGER). Mbed TLS accepted it, so the camera kept
   serving that certificate for 820 days while Python, curl and go2rtc refused it. Serials are now always minimal, and a

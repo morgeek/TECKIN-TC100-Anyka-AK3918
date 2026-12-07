@@ -1,43 +1,74 @@
 #!/bin/sh
+# bin/telegram m|f|p <data>: Telegram Bot API (m: message, f: file, p: picture) through /mnt/bin/curl.
+# Only options that tc100-fetch (the client of the flash image) handles itself: -s -X -H -d and --data-binary @file.
+# Since 3.4.0 the real curl is no longer in the flash; -F and --data-urlencode made tc100-fetch hand the request over
+# to it, so every message, picture and file failed on a camera without a card (fixed 2026-12-07). The message goes as
+# JSON, the picture and the file as a multipart/form-data body built here.
 what="$1"
 shift
-data="$@"
-CURL="/mnt/bin/curl"
+data="$*"
+CURL="${TELEGRAM_CURL:-/mnt/bin/curl}"
+TMPD="${TELEGRAM_TMPD:-/tmp}"
 
-. /mnt/config/telegram.conf
+. "${TELEGRAM_CONF:-/mnt/config/telegram.conf}"
+API="https://api.telegram.org/bot$apiToken"
+
+# stdin -> the content of a JSON string: backslash, quote and control bytes escaped, lines joined with \n, UTF-8 kept
+json_str() {
+  awk 'BEGIN { for (k = 1; k < 32; k++) c[sprintf("%c", k)] = sprintf("\\u%04x", k); c["\t"] = "\\t"; c["\r"] = "\\r" }
+    NR > 1 { printf "\\n" }
+    { n = length($0); o = ""
+      for (i = 1; i <= n; i++) {
+        ch = substr($0, i, 1)
+        if (ch == "\\") o = o "\\\\"; else if (ch == "\"") o = o "\\\""; else if (ch in c) o = o c[ch]; else o = o ch
+      }
+      printf "%s", o }'
+}
 
 sendMessage() {
-  text="$(echo "${@}" | sed 's:\\n:\n:g')"
+  # a literal \n in the text is a new line (as before)
+  text="$(printf '%s' "$*" | sed 's:\\n:\n:g')"
   echo "Sending message: $text"
+  body="{\"chat_id\":\"$(printf '%s' "$userChatId" | json_str)\",\"text\":\"$(printf '%s' "$text" | json_str)\"}"
+  "$CURL" -s -X POST -H "Content-Type: application/json" -d "$body" "$API/sendMessage"
+}
 
-  $CURL -s \
-    -X POST \
-    https://api.telegram.org/bot$apiToken/sendMessage \
-    --data-urlencode "text=$text" \
-    -d "chat_id=$userChatId"
+# multipart_send METHOD FIELD FILE CONTENT_TYPE [CAPTION]: the body is written to a temporary file and sent with
+# --data-binary @file (tc100-fetch streams it); the temporary file is removed on every path
+multipart_send() {
+  [ -s "$3" ] || { echo "telegram: no file $3" >&2; return 1; }
+  b="tc100$(tr -d '-' < /proc/sys/kernel/random/uuid 2>/dev/null)$$"
+  f="$TMPD/.telegram-$$.body"
+  fn=$(printf '%s' "${3##*/}" | tr -d '"\r\n')
+  {
+    printf -- '--%s\r\nContent-Disposition: form-data; name="chat_id"\r\n\r\n%s\r\n' "$b" "$userChatId"
+    [ -n "$5" ] && printf -- '--%s\r\nContent-Disposition: form-data; name="caption"\r\n\r\n%s\r\n' "$b" "$5"
+    printf -- '--%s\r\nContent-Disposition: form-data; name="%s"; filename="%s"\r\nContent-Type: %s\r\n\r\n' \
+      "$b" "$2" "$fn" "$4"
+    cat "$3"
+    printf -- '\r\n--%s--\r\n' "$b"
+  } > "$f" || { rm -f "$f"; return 1; }
+  "$CURL" -s -X POST -H "Content-Type: multipart/form-data; boundary=$b" --data-binary "@$f" "$API/$1"
+  r=$?
+  rm -f "$f"
+  return $r
 }
 
 sendFile() {
   echo "Sending file: $1"
-  $CURL -s \
-    -X POST \
-    https://api.telegram.org/bot$apiToken/sendDocument \
-    -F chat_id="$userChatId" \
-    -F document=@"$1"
+  multipart_send sendDocument document "$1" application/octet-stream
 }
 
 sendPhoto() {
   caption="$(hostname)-$(date +"%d%m%Y_%H%M%S")"
-  echo "Sending Photo: $1 $caption" >> /tmp/telegram.log
-  $CURL -s \
-    -X POST \
-    https://api.telegram.org/bot$apiToken/sendPhoto \
-    -F chat_id="$userChatId" \
-    -F photo="@${1}" \
-    -F caption="${caption}"
+  echo "Sending Photo: $1 $caption" >> "$TMPD/telegram.log"
+  multipart_send sendPhoto photo "$1" image/jpeg "$caption"
 }
 
-[ "$what" == "m" ] && sendMessage $data
-[ "$what" == "f" ] && sendFile $data
-[ "$what" == "p" ] && sendPhoto $data
-[ -z "$what" ] && echo -e "$0 <m|f|p> <data>\n m: message\n f: file\n p: picture"
+# the exit status is the one of the request (it was always 1 before: the last test of a list)
+case "$what" in
+  m) sendMessage $data ;;
+  f) sendFile $data ;;
+  p) sendPhoto $data ;;
+  *) printf '%s <m|f|p> <data>\n m: message\n f: file\n p: picture\n' "$0"; exit 2 ;;
+esac
