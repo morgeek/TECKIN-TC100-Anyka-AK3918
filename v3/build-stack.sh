@@ -81,14 +81,14 @@ for f in $GZ_WWW; do
 done
 
 # 2. Free tools of the Buildroot base that the initramfs leaves out (v3/initramfs-prune.txt), with the libraries
-#    they need that the initramfs does not have, and the CA bundle for curl
+#    they need that the initramfs does not have, and the CA bundle for tc100-fetch
 mkdir "$W/base"; cd "$W/base"
 gzip -dc "$BASE" | cpio -idu --quiet --no-absolute-filenames 'bin/*' 'sbin/*' 'usr/*' 'lib/*' 'etc/ssl/*' 2>/dev/null || true
 pruned() { grep -vE '^(#|$)' "$REPO/v3/initramfs-prune.txt" | grep -qxF "$1"; }
 find_lib() { for d in lib usr/lib; do [ -e "$d/$1" ] && { echo "$d/$1"; return 0; }; done; return 1; }
 mkdir -p "$T/ext/bin" "$T/ext/lib" "$T/ext/etc/ssl/certs"
 : > "$W/libs"
-for b in usr/bin/curl usr/sbin/iw usr/sbin/wpa_cli usr/sbin/hostapd usr/bin/mksquashfs \
+for b in usr/sbin/iw usr/sbin/wpa_cli usr/sbin/hostapd usr/bin/mksquashfs \
 	usr/bin/aplay usr/bin/arecord usr/bin/amixer usr/sbin/dropbear; do
 	[ -f "$b" ] || { echo "build-stack: $b missing from the base" >&2; exit 1; }
 	cp -L "$b" "$T/ext/bin/"
@@ -101,16 +101,16 @@ done
 for b in sbin/mkfs.fat usr/sbin/mkfs.fat; do
 	[ -f "$b" ] && { cp -L "$b" "$T/ext/bin/"; echo "$b" >> "$W/todo"; break; }
 done
-# tc100-whep (item 35, WebRTC gateway, ~45 KB; built by Buildroot against the system mbedTLS, which is already in ext/lib
-# for curl): required because WHEP is enabled by default. Rebuild the base image if this binary is absent.
+# tc100-whep (item 35, WebRTC gateway, ~45 KB; built by Buildroot against Mbed TLS 4.1, package/mbedtls4, whose
+# libraries come along through NEEDED): required because WHEP is enabled by default. Rebuild the base image if this binary is absent.
 [ -f usr/bin/tc100-whep ] || { echo "build-stack: usr/bin/tc100-whep missing from base (rebuild with BR2_PACKAGE_TC100_WHEP=y)" >&2; exit 1; }
 cp -L usr/bin/tc100-whep "$T/ext/bin/"
 echo usr/bin/tc100-whep >> "$W/todo"
 [ -f usr/bin/tc100-httpsd ] || { echo "build-stack: usr/bin/tc100-httpsd missing from base (rebuild with BR2_PACKAGE_TC100_HTTPSD=y)" >&2; exit 1; }
 cp -L usr/bin/tc100-httpsd "$T/ext/bin/"
 echo usr/bin/tc100-httpsd >> "$W/todo"
-# tc100-fetch (flash item F3): the small curl-compatible client; shipped NEXT TO curl in this release (the wrapper below
-# runs it unless boot.conf FETCH_CURL=1, and it hands over to curl for what it does not implement)
+# tc100-fetch (flash item F3): the small curl-compatible client, the only HTTP(S) client since 3.5.0 (curl removed,
+# roadmap R2; the wrapper below runs it, what it does not implement is refused and logged)
 [ -f usr/bin/tc100-fetch ] || { echo "build-stack: usr/bin/tc100-fetch missing from base (rebuild with BR2_PACKAGE_TC100_FETCH=y)" >&2; exit 1; }
 cp -L usr/bin/tc100-fetch "$T/ext/bin/"
 echo usr/bin/tc100-fetch >> "$W/todo"
@@ -178,7 +178,7 @@ for d in lib usr/lib; do
 done
 CHECK_SKIP="bin/busybox" READELF="$READELF" sh "$REPO/v3/check-needed.sh" "$T" "$T/ext/lib:$T/lib:$W/rdlib"
 cd "$REPO"
-# scripts call /mnt/bin/curl: a wrapper (a FAT card cannot hold links) that runs tc100-fetch, or curl with FETCH_CURL=1
+# scripts call /mnt/bin/curl: a wrapper (a FAT card cannot hold links) that runs tc100-fetch
 # (v3/curl-wrapper.sh, flash item F3). No jq any more (audit 2026-11-06 S1: the two
 # scripts that used it read JSON with scripts/jsonflat.awk; jq, libjq and oniguruma were ~110-240 KB of the image)
 for b in curl; do cp "$REPO/v3/curl-wrapper.sh" "$T/bin/$b"; done
@@ -200,9 +200,7 @@ chmod -R a+rX "$T"; chmod 755 "$T"/bin/* "$T"/ext/bin/* "$T"/tc100test/tc100_rts
 #    - ext/bin/alsa, ext/lib/libasound.so.2, ext/share/alsa (item F4, ~230 KB): tc100-pcm passed FLASH-F4 on hardware
 #      and no binary in stack.sqfs links libasound; the real alsa-utils stay in the SD card tree (/mnt/sd/ext/bin/alsa)
 #      for PCM_ALSA_UTILS=1 fallback.
-#    - ext/bin/curl, ext/lib/libcurl.so.4, ext/lib/libz.so.1, ext/lib/libatomic.so.1 (item F3, ~310 KB): tc100-fetch
-#      passed FETCH-01 on hardware, action.cgi/state.cgi DESCRIBE use BusyBox nc, and no other binary in stack.sqfs
-#      links libcurl, libz, or libatomic; curl stays in the SD card tree for FETCH_CURL=1 fallback.
+#    (curl, libcurl, libz and libatomic, item F3, are no longer built at all since 3.5.0: roadmap R2)
 # 128 KiB blocks: a page read from the flash decompresses half as much as with 256 KiB, and the kernel's squashfs
 # caches (data, fragment, xz dictionary: one block each) take about 384 KB less RAM; about 45 KB more flash
 # (2026-10-30: 2,240,512 B against 2,195,456; lzo 2.96 MB and lz4 3.2-3.9 MB do not fit the 2.83 MB partition)
@@ -218,7 +216,7 @@ sdt=; [ -z "${SOURCE_DATE_EPOCH:-}" ] || sdt="-mkfs-time $SOURCE_DATE_EPOCH -all
 # shellcheck disable=SC2086
 env -u SOURCE_DATE_EPOCH mksquashfs "$T" "$OUT/stack.sqfs" -comp xz $bcj $sdt -b 128K -noappend -all-root -quiet \
 	-p "bin/busybox s 777 0 0 /bin/busybox" \
-	-e ext/bin/mksquashfs ext/lib/liblzma.so.5 ext/bin/hostapd ext/bin/alsa ext/lib/libasound.so.2 ext/share/alsa ext/bin/curl ext/lib/libcurl.so.4 ext/lib/libz.so.1 ext/lib/libatomic.so.1 bin/busybox scripts/build-kernel-docker.sh scripts/flash_budget.py scripts/generate_sounds.py scripts/pcm2alaw.py \
+	-e ext/bin/mksquashfs ext/lib/liblzma.so.5 ext/bin/hostapd ext/bin/alsa ext/lib/libasound.so.2 ext/share/alsa bin/busybox scripts/build-kernel-docker.sh scripts/flash_budget.py scripts/generate_sounds.py scripts/pcm2alaw.py \
 	scripts/sbom.py scripts/cve-report.py scripts/cve-report.sh scripts/sign_update.py scripts/wifi-stall-watch.sh \
 	v3/install/envtool.c v3/install/RELEASE-NOTES.md v3/install/README-SD.txt \
 	v3/install/LISEZ-MOI.txt v3/install/LISEZ-MOI-INVENTAIRE.txt v3/install/stock-hook.sh \

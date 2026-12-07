@@ -85,7 +85,6 @@ class FlashImage(unittest.TestCase):
             if name in (
                 'bin/busybox', 'ext/bin/mksquashfs', 'ext/lib/liblzma.so.5',
                 'ext/bin/hostapd', 'ext/bin/alsa', 'ext/lib/libasound.so.2', 'ext/share/alsa',
-                'ext/bin/curl', 'ext/lib/libcurl.so.4', 'ext/lib/libz.so.1', 'ext/lib/libatomic.so.1',
                 'v3/install/update-keys/README.txt',
             ):
                 continue

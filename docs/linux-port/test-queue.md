@@ -137,6 +137,13 @@ Pass: all five, no `psa_crypto_init failed` / `no random bytes` in the logs, RSS
   returned `200` (`Accessible for all.`), zero fallback logged in `/tmp/logs/tc100-fetch.log`; `/mnt/bin/curl` wrapper
   also passed HTTPS `302` to `.11`, `UPDATE_CHECK=1 sh /mnt/scripts/update-check.sh` and
   `sh /mnt/scripts/time-fallback.sh once` ran with `tc100-fetch.log` empty (`clean_no_fallback`). (Notify/Telegram/config-exchange/WHEP steps remain open.)
+- **2026-12-07, branch `DEV` (3.5.0, `[mbedtls4]` step 5, owner's decision):** `curl`, `libcurl` and `FETCH_CURL` are
+  removed: `/mnt/bin/curl` runs `tc100-fetch` only, and what it does not implement now fails with exit code 2 (logged
+  once in `/tmp/logs/tc100-fetch.log`) instead of running curl. The switch above no longer exists on `DEV`; the open
+  steps 1, 2, 5, 6 are run with `tc100-fetch` in `MBEDTLS4-FETCH`. Callers checked: every shipped `curl` call uses
+  options `tc100-fetch` implements; `bin/telegram` (`-F`, `--data-urlencode`) is fixed on `main` (`[telegram-fetch]`);
+  the legacy `mqtt://` stream subscription of `mqtt-bridge.sh` (`MQTT_PERSISTENT_SUBSCRIBE=0` with
+  `MQTT_STREAM_ENABLE=1`) falls back to the forged one-shot polling; the RTSP `DESCRIBE` of `action.cgi` already used `nc`.
 
 ### WEB-1204 Multi-View in English, labelled fields, streams on a click, `fr.js` pruned (`[web-1204]`, AU-47, branch `main`) — `to test` (a browser; no flash write)
 - **What:** `www/multiview.html` is written in English (the French comes from `www/i18n/fr.js`); its 8 address/name

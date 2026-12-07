@@ -823,7 +823,7 @@ run_postchange_integration_selftest() {
         record_auto_stream_selftest_result "RTSP main" "OK" "DESCRIBE succeeded for video0_unicast." blocking
         ;;
       2)
-        record_auto_stream_selftest_result "RTSP main" "WARN" "curl is unavailable, so DESCRIBE validation was skipped." nonblocking
+        record_auto_stream_selftest_result "RTSP main" "WARN" "nc is unavailable, so DESCRIBE validation was skipped." nonblocking
         ;;
       *)
         record_auto_stream_selftest_result "RTSP main" "FAIL" "DESCRIBE failed for video0_unicast." blocking
@@ -845,7 +845,7 @@ run_postchange_integration_selftest() {
         record_auto_stream_selftest_result "RTSP sub" "OK" "DESCRIBE succeeded for video1_unicast." blocking
         ;;
       2)
-        record_auto_stream_selftest_result "RTSP sub" "WARN" "curl is unavailable, so substream DESCRIBE validation was skipped." nonblocking
+        record_auto_stream_selftest_result "RTSP sub" "WARN" "nc is unavailable, so substream DESCRIBE validation was skipped." nonblocking
         ;;
       *)
         record_auto_stream_selftest_result "RTSP sub" "FAIL" "DESCRIBE failed for video1_unicast." blocking

@@ -863,7 +863,7 @@ binary_version() {
       [ -z "$v" ] && v="$(run_strings "$path" | grep -m1 'BusyBox v')"
       ;;
     curl)
-      v="$(run_strings "$path" | grep -m1 -E '^curl [0-9]')"
+      v="tc100-fetch wrapper"   # 3.5.0: curl itself is gone, /mnt/bin/curl runs tc100-fetch
       ;;
     rwconf)
       v="$(run_strings "$path" | grep -m1 'Read/Write ini-file utility')"
