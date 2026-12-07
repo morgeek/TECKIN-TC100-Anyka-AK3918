@@ -63,7 +63,7 @@ class ActionsPinned(unittest.TestCase):
 class DownloadsChecked(unittest.TestCase):
     def test_pin_values(self):
         s = text('.github/ci-pins.sh')
-        for k in ('LINUX_COMMIT', 'BUILDROOT_COMMIT'):
+        for k in ('LINUX_COMMIT', 'LINUX618_COMMIT', 'BUILDROOT_COMMIT'):
             self.assertRegex(s, r'(?m)^%s=[0-9a-f]{40}$' % k)
         for k in ('MBEDTLS_SHA256', 'MBEDTLS4_SHA256', 'RTL8188FU_FW_SHA256'):
             self.assertRegex(s, r'(?m)^%s=[0-9a-f]{64}$' % k)
@@ -78,6 +78,8 @@ class DownloadsChecked(unittest.TestCase):
         # so a stable mirror must be among the sources, and no script may hardcode a base tag of its own
         s = text('.github/ci-pins.sh')
         self.assertRegex(s, r'(?m)^LINUX_TAG=v6\.6\.\d+$')
+        # [kernel-6.18] the 6.18 series (roadmap R4) is pinned the same way, on a 6.18.y stable tag
+        self.assertRegex(s, r'(?m)^LINUX618_TAG=v6\.18\.\d+$')
         self.assertRegex(s, r'(?m)^LINUX_URLS=.*(stable/linux\.git|gregkh/linux\.git)')
         local = text('tests/docker/local-ci.sh')
         self.assertNotIn('/k/v6.6', local)

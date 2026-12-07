@@ -12,6 +12,10 @@
 
 LINUX_TAG=v6.6.164
 LINUX_COMMIT=5988c32aec6c8c13172e7cbec889a6f68e1baf6c
+# Linux 6.18 LTS (roadmap 3.5.0 R4, patches/kernel-6.18/): second CI kernel job, artifacts only; 6.6 stays shipped.
+# LINUX618_COMMIT = the peeled commit of the tag (git ls-remote ... refs/tags/v6.18.N^{})
+LINUX618_TAG=v6.18.67
+LINUX618_COMMIT=18432203ad73e7a43af5a25973d8c8f0746a8121
 BUILDROOT_TAG=2025.02.20
 BUILDROOT_COMMIT=2f9129e7909bff6d78ae8cfda3d0e73503dfcac6
 MBEDTLS_VERSION=3.6.7
