@@ -733,7 +733,7 @@ class OwnerTool(unittest.TestCase):
         with tarfile.open(w / 'tampered.tar', 'w:', format=tarfile.GNU_FORMAT) as t:
             for m, data in members:
                 if m.name == 'c66.img':
-                    data = b'x' + data[1:]
+                    data = bytes([data[0] ^ 0xff]) + data[1:]	# always a change (the fixture is random: b'x' could equal it)
                 t.addfile(m, io.BytesIO(data))
         self.assertNotEqual(self.py('verify', w / 'tampered.tar', w / 'mine.pub').returncode, 0)
 
