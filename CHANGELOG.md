@@ -7,6 +7,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **"Recording Failover" entity for Home Assistant (roadmap 3.5.0 R3 remainder, `[failover-3.5]`, test-queue `FAILOVER-01`):** a
+  binary sensor (device class `problem`) is On while the camera records to its SD card because the recorder (Frigate / NVR)
+  is not receiving the stream (`REC_WHEN=offline`), plus a "Last Change" timestamp sensor. `/var/run/tc100rec` gains
+  `failover`, `failover_since`, `failover_count` (written with the state, nothing per frame); `tc100_rtsp` runs
+  `scripts/rec-failover-event.sh` at each change, which publishes retained MQTT topics (nothing when MQTT is off). The
+  Recordings page shows a warning banner during a failover (six languages). The optional upload to a NAS stays undecided.
+
 ### Changed
 - **Mbed TLS 4.1 LTS in the image, curl removed (roadmap 3.5.0 R2, `[mbedtls4]`, test-queue `MBEDTLS4-A`,
   `MBEDTLS4-HTTPS/-WHEP/-FETCH/-RAM`):** the base image builds Mbed TLS 4.1.2 with TF-PSA-Crypto (supported until March

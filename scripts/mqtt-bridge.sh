@@ -744,6 +744,32 @@ mqtt_publish_topic_suffix()
   mqtt_publish_raw "${MQTT_TOPIC_ROOT}/${suffix}" "$payload" "$retain"
 }
 
+# The recording-failover state as the recorder says it now (/var/run/tc100rec: failover=, failover_since=), published at
+# bridge start / reconnect so that HA is right after a restart and an "on" lost while the broker was away is repeated.
+# OFF only when the file is absent or says so.
+publish_failover_current()
+{
+  _pf_f="${REC_STATUS_FILE:-/var/run/tc100rec}"
+  _pf_on=0; _pf_since=0
+  if [ -r "$_pf_f" ]; then
+    while IFS='=' read -r _pf_k _pf_v; do
+      case "$_pf_k" in
+        failover) [ "$_pf_v" = 1 ] && _pf_on=1 ;;
+        failover_since) case "$_pf_v" in ''|*[!0-9]*) ;; *) _pf_since="$_pf_v" ;; esac ;;
+      esac
+    done < "$_pf_f"
+  fi
+  if [ "$_pf_on" = 1 ]; then
+    mqtt_publish_topic_suffix "rec_failover/state" "ON" 1 >/dev/null 2>&1 || true
+  else
+    mqtt_publish_topic_suffix "rec_failover/state" "OFF" 1 >/dev/null 2>&1 || true
+  fi
+  if [ "$_pf_since" -gt 1000000000 ] 2>/dev/null; then
+    _pf_t="$(date -u -d "@$_pf_since" +%Y-%m-%dT%H:%M:%S+00:00 2>/dev/null)"
+    [ -z "$_pf_t" ] || mqtt_publish_topic_suffix "rec_failover/last" "$_pf_t" 1 >/dev/null 2>&1 || true
+  fi
+}
+
 # Publish a binary file (e.g. JPEG image) over a dedicated one-shot connection.
 mqtt_publish_file()
 {
@@ -1063,6 +1089,18 @@ DIAG
   alarm_cfg_topic="${discovery_prefix}/binary_sensor/${node_id}/alarm/config"
   alarm_cfg_payload="$(printf '{"name":"%s Smoke/Siren Alarm","uniq_id":"%s_alarm","stat_t":"%s","dev_cla":"safety","pl_on":"ON","pl_off":"OFF","avty_t":"%s","pl_avail":"online","pl_not_avail":"offline","ic":"mdi:fire-alert","dev":{"ids":["%s"],"name":"%s","mf":"Morgeek","mdl":"TC100/AK3918"}}' "$device_name_json" "$device_id_json" "$alarm_state_topic_json" "$avail_topic_json" "$device_id_json" "$device_name_json")"
   publish_discovery_config "$alarm_cfg_topic" "$alarm_cfg_payload"
+
+  # Recording failover (<root>/rec_failover/state, <root>/rec_failover/last: scripts/rec-failover-event.sh, called by tc100_rtsp):
+  # ON while the camera records to its card because the recorder (Frigate / NVR) is not receiving the stream.
+  # device_class "problem": ON means something is wrong somewhere (the recorder is away), not that the camera is running.
+  fo_state_topic_json="$(json_escape "${MQTT_TOPIC_ROOT}/rec_failover/state")"
+  fo_last_topic_json="$(json_escape "${MQTT_TOPIC_ROOT}/rec_failover/last")"
+  publish_discovery_config "${discovery_prefix}/binary_sensor/${node_id}/rec_failover/config" \
+    "$(printf '{"name":"%s Recording Failover","uniq_id":"%s_rec_failover","stat_t":"%s","dev_cla":"problem","pl_on":"ON","pl_off":"OFF","ent_cat":"diagnostic","ic":"mdi:sd",%s,%s}' \
+      "$device_name_json" "$device_id_json" "$fo_state_topic_json" "$_avty_json" "$_dev_json")"
+  publish_discovery_config "${discovery_prefix}/sensor/${node_id}/rec_failover_last/config" \
+    "$(printf '{"name":"%s Recording Failover Last Change","uniq_id":"%s_rec_failover_last","stat_t":"%s","dev_cla":"timestamp","ent_cat":"diagnostic","ic":"mdi:sd",%s,%s}' \
+      "$device_name_json" "$device_id_json" "$fo_last_topic_json" "$_avty_json" "$_dev_json")"
 
   # Switches (Interactive Toggles)
   for cmd in ir_led front_led red_led motion_detection night_mode auto_night_mode privacy; do
@@ -3037,6 +3075,7 @@ run_loop()
   mqtt_publish_topic_suffix "babyphone/state" "OFF" 1 >/dev/null 2>&1 || true
   mqtt_publish_topic_suffix "tamper/state" "OFF" 1 >/dev/null 2>&1 || true
   mqtt_publish_topic_suffix "alarm/state" "OFF" 1 >/dev/null 2>&1 || true
+  publish_failover_current
   mqtt_publish_topic_suffix "update/state" '{"update_status":"none"}' 1 >/dev/null 2>&1 || true
 
 
@@ -3239,6 +3278,7 @@ startup_mode()
   mqtt_publish_topic_suffix "babyphone/state" "OFF" 1 >/dev/null 2>&1 || true
   mqtt_publish_topic_suffix "tamper/state" "OFF" 1 >/dev/null 2>&1 || true
   mqtt_publish_topic_suffix "alarm/state" "OFF" 1 >/dev/null 2>&1 || true
+  publish_failover_current
   mqtt_publish_topic_suffix "update/state" '{"update_status":"none"}' 1 >/dev/null 2>&1 || true
 }
 

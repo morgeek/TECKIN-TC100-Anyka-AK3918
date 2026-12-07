@@ -37,11 +37,12 @@
       _lr_seg="$(_lr_kv REC_SEGMENT_SEC 300)"; case "$_lr_seg" in ''|*[!0-9]*) _lr_seg=300 ;; esac
       _lr_card=0; grep -qE " /mnt/sd (vfat|exfat) | /mnt vfat " /proc/mounts 2>/dev/null && _lr_card=1
       _lr_paused=0; [ -f /var/run/tc100rec.pause ] && _lr_paused=1
-      printf '{"ok":true,"rec_local":"%s","rec_when":"%s","rec_stream":"%s","rec_segment_min":%s,"rec_reserve_mb":"%s","card":%s,"paused":%s,"state":"%s","file":"%s","files":"%s","free_mb":"%s","rtsp_client":"%s","storage":"%s"}\n' \
+      printf '{"ok":true,"rec_local":"%s","rec_when":"%s","rec_stream":"%s","rec_segment_min":%s,"rec_reserve_mb":"%s","card":%s,"paused":%s,"state":"%s","file":"%s","files":"%s","free_mb":"%s","rtsp_client":"%s","failover":"%s","failover_since":"%s","storage":"%s"}\n' \
         "$(json_escape "$(_lr_kv REC_LOCAL 0)")" "$(json_escape "$(_lr_kv REC_WHEN offline)")" "$(json_escape "$(_lr_kv REC_STREAM main)")" \
         "$((_lr_seg / 60))" "$(json_escape "$(_lr_kv REC_RESERVE_MB 256)")" "$_lr_card" "$_lr_paused" \
         "$(json_escape "$(_lr_st state)")" "$(json_escape "$(_lr_st file)")" "$(json_escape "$(_lr_st files)")" \
         "$(json_escape "$(_lr_st free_mb)")" "$(json_escape "$(_lr_st rtsp_client)")" \
+        "$(json_escape "$(_lr_st failover)")" "$(json_escape "$(_lr_st failover_since)")" \
         "$(cat /tmp/tc100-storage 2>/dev/null || { [ -f /tmp/flashmode ] && echo flash; } || echo sd)"
     ;;
 

@@ -3686,6 +3686,7 @@ static void rec_reload(void)
 	memset(&rc, 0, sizeof rc);
 	snprintf(rc.dir, sizeof rc.dir, "%s", rec_dir);
 	snprintf(rc.status, sizeof rc.status, "/var/run/tc100rec");
+	snprintf(rc.fo_hook, sizeof rc.fo_hook, "/mnt/scripts/rec-failover-event.sh");	/* MQTT entity "Recording failover" */
 	if (cfg_get(bc, "", "REC_LOCAL", v, sizeof v) && truthy(v)) {
 		rc.mode = REC_OFFLINE;
 		if (cfg_get(bc, "", "REC_WHEN", v, sizeof v))

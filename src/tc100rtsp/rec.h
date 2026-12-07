@@ -20,6 +20,7 @@ struct rec_cfg {
 	int audio;		/* REC_AUDIO: a G.711 A-law track (8 kHz mono) next to the video, fed by rec_audio() */
 	int keep_events;	/* REC_KEEP_EVENTS: a full card loses the recordings without an event first */
 	int aac;		/* RTSP_REC_AAC (rtsp.env, on unless 0): the audio track is AAC-LC (aacenc.c) instead of A-law, so that browsers play it */
+	char fo_hook[96];	/* program run as `HOOK on|off` when a failover recording (REC_OFFLINE) starts / ends; empty: none */
 	int aac_bps;		/* RTSP_REC_AAC_KBPS: its average bit rate (default 24000) */
 };
 

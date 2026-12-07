@@ -494,7 +494,7 @@ static void dpub(const char *comp, const char *obj, const char *fmt, ...)
 
 static void discovery_publish(void)
 {
-	char dn[600], di[300], ht[400], av[400], cj[600], sw[160], mo[400], bb[400], tp[400], al[400], ist[400];
+	char dn[600], di[300], ht[400], av[400], cj[600], sw[160], mo[400], bb[400], tp[400], al[400], fos[400], fol[400], ist[400];
 	char devj[1000], avtyj[700], tmp[400];
 	static const struct { const char *id, *name, *tpl, *extra; } diag[] = {
 #define DG(id, name, tpl, extra) { id, name, "{{ value_json.diag." tpl " }}", extra },
@@ -548,6 +548,8 @@ static void discovery_publish(void)
 	snprintf(tmp, sizeof tmp, "%s/babyphone/state", C.root); json_esc(bb, sizeof bb, tmp);
 	snprintf(tmp, sizeof tmp, "%s/tamper/state", C.root); json_esc(tp, sizeof tp, tmp);
 	snprintf(tmp, sizeof tmp, "%s/alarm/state", C.root); json_esc(al, sizeof al, tmp);
+	snprintf(tmp, sizeof tmp, "%s/rec_failover/state", C.root); json_esc(fos, sizeof fos, tmp);
+	snprintf(tmp, sizeof tmp, "%s/rec_failover/last", C.root); json_esc(fol, sizeof fol, tmp);
 	snprintf(devj, sizeof devj, DEV, di, dn);
 	snprintf(avtyj, sizeof avtyj, AVTY, av);
 
@@ -570,6 +572,9 @@ static void discovery_publish(void)
 	dpub("binary_sensor", "babyphone", "{\"name\":\"%s Babyphone\",\"uniq_id\":\"%s_babyphone\",\"stat_t\":\"%s\",\"dev_cla\":\"sound\",\"pl_on\":\"ON\",\"pl_off\":\"OFF\"," AVTY ",\"ic\":\"mdi:baby\"," DEV "}", dn, di, bb, av, di, dn);
 	dpub("binary_sensor", "tamper", "{\"name\":\"%s Tamper\",\"uniq_id\":\"%s_tamper\",\"stat_t\":\"%s\",\"dev_cla\":\"problem\",\"pl_on\":\"ON\",\"pl_off\":\"OFF\"," AVTY ",\"ic\":\"mdi:shield-alert\"," DEV "}", dn, di, tp, av, di, dn);
 	dpub("binary_sensor", "alarm", "{\"name\":\"%s Smoke/Siren Alarm\",\"uniq_id\":\"%s_alarm\",\"stat_t\":\"%s\",\"dev_cla\":\"safety\",\"pl_on\":\"ON\",\"pl_off\":\"OFF\"," AVTY ",\"ic\":\"mdi:fire-alert\"," DEV "}", dn, di, al, av, di, dn);
+	/* scripts/rec-failover-event.sh (called by tc100_rtsp): ON while the card records because the recorder is away; "problem": something is wrong elsewhere */
+	dpub("binary_sensor", "rec_failover", "{\"name\":\"%s Recording Failover\",\"uniq_id\":\"%s_rec_failover\",\"stat_t\":\"%s\",\"dev_cla\":\"problem\",\"pl_on\":\"ON\",\"pl_off\":\"OFF\",\"ent_cat\":\"diagnostic\",\"ic\":\"mdi:sd\",%s,%s}", dn, di, fos, avtyj, devj);
+	dpub("sensor", "rec_failover_last", "{\"name\":\"%s Recording Failover Last Change\",\"uniq_id\":\"%s_rec_failover_last\",\"stat_t\":\"%s\",\"dev_cla\":\"timestamp\",\"ent_cat\":\"diagnostic\",\"ic\":\"mdi:sd\",%s,%s}", dn, di, fol, avtyj, devj);
 
 	for (size_t i = 0; i < sizeof sw_tab / sizeof sw_tab[0]; i++) {
 		/* the uniq_id and the names are not JSON-escaped in the shell either (fixed strings, the node id is a slug) */
