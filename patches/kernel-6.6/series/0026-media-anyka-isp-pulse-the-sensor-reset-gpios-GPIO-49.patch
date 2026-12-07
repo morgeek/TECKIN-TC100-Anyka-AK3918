@@ -20,7 +20,7 @@ power-up. ak39_vi.sensor_reset=0 (0644) turns the pulse off.
  2 files changed, 36 insertions(+)
 
 diff --git a/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts b/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts
-index 39b169e7d..b5ccefdd6 100644
+index 7825a3d62f39..a6362cddaad2 100644
 --- a/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts
 +++ b/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts
 @@ -244,6 +244,11 @@ vi: video-input@20000000 {
@@ -36,7 +36,7 @@ index 39b169e7d..b5ccefdd6 100644
  		 * sensor clock pad (pin 3) and the I2C pins (27, 28). The 4.4
  		 * values also muxed the Ethernet RMII pads (10 11 13 14 15 19 20
 diff --git a/drivers/media/platform/anyka-isp/ak39_vi.c b/drivers/media/platform/anyka-isp/ak39_vi.c
-index 8218272b2..5e62eac66 100644
+index 375dc3aa9e2d..ede47e9dc99f 100644
 --- a/drivers/media/platform/anyka-isp/ak39_vi.c
 +++ b/drivers/media/platform/anyka-isp/ak39_vi.c
 @@ -30,6 +30,7 @@
@@ -47,7 +47,7 @@ index 8218272b2..5e62eac66 100644
  #include <linux/i2c.h>
  #include <linux/interrupt.h>
  #include <linux/io.h>
-@@ -122,6 +123,7 @@ struct ak39_vi {
+@@ -118,6 +119,7 @@ struct ak39_vi {
  	int irq;
  	struct i2c_adapter *adap;
  	struct i2c_client *client;
@@ -55,7 +55,7 @@ index 8218272b2..5e62eac66 100644
  	AK_ISP_SENSOR_CB *scb;
  	bool isp_owned;
  
-@@ -263,11 +265,34 @@ static void mipi_setup(struct ak39_vi *vi)
+@@ -258,11 +260,34 @@ static void mipi_setup(struct ak39_vi *vi)
  
  /* -------------------------------------------------------------- sensor -- */
  
@@ -90,7 +90,7 @@ index 8218272b2..5e62eac66 100644
  	while ((si = ispdrv_get_sensor(&index))) {
  		int rd, want;
  
-@@ -935,6 +960,12 @@ static int vi_probe(struct platform_device *pdev)
+@@ -857,6 +882,12 @@ static int vi_probe(struct platform_device *pdev)
  	of_property_read_u32(dev->of_node, "mclk-mhz", &vi->mclk_mhz);
  	of_property_read_u32_array(dev->of_node, "anyka,sharepin-or",
  				   vi->share_board, 4);

@@ -16,7 +16,7 @@ Not run on a camera yet: test-queue entry AUDIT-1116-VENCIRQ.
  1 file changed, 35 insertions(+)
 
 diff --git a/drivers/misc/ak39_venc.c b/drivers/misc/ak39_venc.c
-index f346e744cd3c..a28f2aa104c2 100644
+index 1054b7c6054b..386634338236 100644
 --- a/drivers/misc/ak39_venc.c
 +++ b/drivers/misc/ak39_venc.c
 @@ -47,6 +47,7 @@ struct ak39_venc {
@@ -27,7 +27,7 @@ index f346e744cd3c..a28f2aa104c2 100644
  	spinlock_t lock;
  	struct mutex pool_lock;
  	void *pool_virt;
-@@ -73,6 +74,24 @@ static char *pool = "9600K";
+@@ -63,6 +64,24 @@ static char *pool = "9600K";
  module_param(pool, charp, 0444);
  MODULE_PARM_DESC(pool, "encoder pool size when the memory-region is a reusable CMA area (default 9600K; 12M: the whole area)");
  
@@ -49,10 +49,10 @@ index f346e744cd3c..a28f2aa104c2 100644
 +module_param(irq_unlazy, bool, 0644);
 +MODULE_PARM_DESC(irq_unlazy, "mask the encoder interrupt at the controller when it is disarmed, so that a late interrupt is not replayed at the next wait (default 1; 0: lazy disable as before)");
 +
- #define GUARD_PAT	0xA5
- #define GUARD_NEAR	SZ_64K
- 
-@@ -131,6 +150,20 @@ static void venc_soft_reset(void)
+ static void sysctrl_update(u32 reg, u32 mask, u32 val)
+ {
+ 	unsigned long flags;
+@@ -83,6 +102,20 @@ static void venc_soft_reset(void)
  	sysctrl_update(SYSCTRL_SOFTRST, VENC_BIT, 0);
  }
  
@@ -73,7 +73,7 @@ index f346e744cd3c..a28f2aa104c2 100644
  static irqreturn_t ak39_venc_irq(int irq, void *data)
  {
  	struct ak39_venc *v = data;
-@@ -202,6 +235,7 @@ static int ak39_venc_wait_irq(struct ak39_venc *v)
+@@ -154,6 +187,7 @@ static int ak39_venc_wait_irq(struct ak39_venc *v)
  	if (!v->irq_armed) {
  		v->irq_armed = true;
  		reinit_completion(&v->irq_done);
@@ -81,7 +81,7 @@ index f346e744cd3c..a28f2aa104c2 100644
  		enable_irq(v->irq);
  	}
  	spin_unlock_irqrestore(&v->lock, flags);
-@@ -379,6 +413,7 @@ static int ak39_venc_probe(struct platform_device *pdev)
+@@ -330,6 +364,7 @@ static int ak39_venc_probe(struct platform_device *pdev)
  	if (v->irq < 0)
  		return v->irq;
  	irq_set_status_flags(v->irq, IRQ_NOAUTOEN);

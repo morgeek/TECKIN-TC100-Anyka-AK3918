@@ -14,10 +14,10 @@ Userspace that does not ask keeps the coherent (uncached) buffers.
  1 file changed, 1 insertion(+)
 
 diff --git a/drivers/media/platform/anyka-isp/ak39_vi.c b/drivers/media/platform/anyka-isp/ak39_vi.c
-index 6a34cf41e175..ed0b6e6b8119 100644
+index 8e96b02bfd66..2b9560cd40ad 100644
 --- a/drivers/media/platform/anyka-isp/ak39_vi.c
 +++ b/drivers/media/platform/anyka-isp/ak39_vi.c
-@@ -965,6 +965,7 @@ static int vi_probe(struct platform_device *pdev)
+@@ -887,6 +887,7 @@ static int vi_probe(struct platform_device *pdev)
  	vi->q.buf_struct_size = sizeof(struct ak39_vi_buf);
  	vi->q.ops = &vi_qops;
  	vi->q.mem_ops = &vb2_dma_contig_memops;

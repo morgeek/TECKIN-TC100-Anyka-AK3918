@@ -24,7 +24,7 @@ old wait.
  4 files changed, 27 insertions(+), 3 deletions(-)
 
 diff --git a/drivers/media/platform/anyka-isp/ak39_isp2.c b/drivers/media/platform/anyka-isp/ak39_isp2.c
-index 88a67b35c..76ab69ae3 100644
+index 88a67b35c4b8..76ab69ae3915 100644
 --- a/drivers/media/platform/anyka-isp/ak39_isp2.c
 +++ b/drivers/media/platform/anyka-isp/ak39_isp2.c
 @@ -4555,6 +4555,9 @@ int ak_isp_vp_get_effect_attr(AK_ISP_EFFECT_ATTR *p_effect_attr)
@@ -66,10 +66,10 @@ index 88a67b35c..76ab69ae3 100644
  		if (REG32(isp->base + GEN_CTRL_ADDR) & (1 << ISP_ENABLE)) {
  			/*isp enable bit is not cleared in irq, then clear it now*/
 diff --git a/drivers/media/platform/anyka-isp/ak39_vi.c b/drivers/media/platform/anyka-isp/ak39_vi.c
-index 5e62eac66..b56b43520 100644
+index ede47e9dc99f..f4f4993f99de 100644
 --- a/drivers/media/platform/anyka-isp/ak39_vi.c
 +++ b/drivers/media/platform/anyka-isp/ak39_vi.c
-@@ -770,13 +770,24 @@ static int start_streaming(struct vb2_queue *q, unsigned int count)
+@@ -694,13 +694,24 @@ static int start_streaming(struct vb2_queue *q, unsigned int count)
  	return ret;
  }
  
@@ -96,7 +96,7 @@ index 5e62eac66..b56b43520 100644
  	/* no slot may keep a buffer address once vb2 can free the buffers */
  	for (i = 0; i < NUM_SLOTS; i++)
 diff --git a/drivers/media/platform/anyka-isp/ispdrv_interface.c b/drivers/media/platform/anyka-isp/ispdrv_interface.c
-index 1a6bc6631..56a3394d2 100644
+index 1a6bc6631a07..56a3394d2253 100644
 --- a/drivers/media/platform/anyka-isp/ispdrv_interface.c
 +++ b/drivers/media/platform/anyka-isp/ispdrv_interface.c
 @@ -147,6 +147,13 @@ int ispdrv_set_isp_pause(void)
@@ -114,7 +114,7 @@ index 1a6bc6631..56a3394d2 100644
  {
  	return ak_isp_set_isp_capturing(1);
 diff --git a/include/mach-anyka/ispdrv_interface.h b/include/mach-anyka/ispdrv_interface.h
-index b2e0fc58f..81857ed92 100644
+index b2e0fc58fd77..81857ed92705 100644
 --- a/include/mach-anyka/ispdrv_interface.h
 +++ b/include/mach-anyka/ispdrv_interface.h
 @@ -71,6 +71,7 @@ void ispdrv_remove_all_sensors(void);
@@ -126,5 +126,5 @@ index b2e0fc58f..81857ed92 100644
  
  int ispdrv_set_td(void);
 -- 
-2.39.5
+2.43.0
 

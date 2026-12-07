@@ -122,7 +122,7 @@ hardware facts, test loop), then `docs/known-issues.md`.
   command line, U-Boot `flashargs`/`flashboot`, `stock-hook.sh`); `tc100_rtsp`
   then takes the 640x360 picture from the ISP (`RTSP_HWSUB=0` = CPU sampling). U-Boot reads at most 256 characters per line:
   long values are set through a variable (`setenv flashboot run flashload\; setenv bootargs \${flashargs}\; bootm 0x82000000`).
-- Debug switches: `ak39_vi.guard=1`, `slub_debug=ZP page_poison=1`, `oops=panic`, `ak_wdt_reboot=300`,
+- Debug switches: `slub_debug=ZP page_poison=1`, `oops=panic`, `ak_wdt_reboot=300`,
   `AKUIO_REGSCAN=1` (libakuio).
 - Audio: the microphone is ALSA `hw:0,0` (mono, S16_LE, fixed 512-byte period). Do not pass `arecord -F/-B` (I/O errors).
   `/dev/akpcm_cdev*` of the vendor firmware does not exist on 6.6. The capture start is delayed 300 ms in the driver; the

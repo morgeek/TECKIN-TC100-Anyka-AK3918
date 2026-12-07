@@ -58,6 +58,30 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### GUARDS-OFF Kernel memory guards removed (`[kernel-guards]`, AU-42, patches 0006 and 0008, branch `DEV`) — `to test` (SD kernel in RAM, one camera; no flash write)
+- **What:** owner's decision of 2026-11-25: the stray-DMA hunt is closed, the memory guards go. `ak39_vi` (0006) loses
+  `ak39_vi.guard` (off by default; with `=1` it filled the capture buffer tails with 0xA5, checked them each frame and
+  logged `GUARD:` lines). `ak39_venc` (0008) loses the guard zones around the encoder pool (`ak39_venc.guard`, on by
+  default but idle: the device tree has had no guard zones since 2026-10-29 and the pool is a CMA area since 0015, so
+  it never found a zone to watch). At the default nothing else changes: capture buffer sizes (main + sub + 4 KiB slack),
+  pool size and placement, interrupts, parameters other than `guard`. Built by `local-ci.sh kernel` only, never run.
+- **Switch:** none in the new kernel (the code is gone): the way back is the previous CI kernel (`tc100test/c66.img`
+  of the `DEV` run before `[kernel-guards]`) on the SD card. **Alone in its boot test** (owner, 25/11): no other kernel
+  change in the same SD kernel (in particular not together with `[kernel-0013]` if a failure must be attributed: that
+  one changes only the USB host and can be tried in a second run, see the series README).
+- **Test (SD kernel in RAM, nothing written to the flash):**
+  1. Boot the SD kernel of the `[kernel-guards]` run (`pack66/boot66b.sh`); check `/proc/cmdline` (full initrd size).
+     `ls /sys/module/ak39_vi/parameters/ /sys/module/ak39_venc/parameters/`: no `guard` in either;
+     `dmesg | grep -i guard` prints nothing; `dmesg | grep 'video encoder'` shows the pool (9600 KiB, CMA) as before.
+  2. Video at 1080p with 3D-NR on (`NR3D=1`, the default): picture normal in a client (main and `/ch1`),
+     `cat /sys/module/ak39_vi/parameters/nr3d` = 1, `nr3d_overflow` does not grow.
+  3. `sh /tmp/recette.sh --out /tmp/r --only AUDIT-1116-KERNEL --disruptive` (its `stream-cycles` check: 20
+     stop/start cycles): every cycle ok, the picture comes back after each start.
+  4. Main stream at 720p (Streams & audio), restart the video server: picture normal, 3D-NR still on; back to 1080p.
+  5. After all this: `dmesg | grep -E 'Oops|BUG|Unable to handle|GUARD'` prints nothing.
+- **Pass:** normal video at 1080p and 720p with 3D-NR on, 20/20 stream cycles, no oops, no guard line in the kernel log.
+  Then the kernel may go to the flash with the next `DEV` kernel write (owner's agreement for that write).
+
 ### TIMELAPSE-01 Timelapse to the SD card with an in-browser accelerated player (`[timelapse-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (one camera with an SD card; no flash write)
 - What: service `timelapse` (Services page, "Other", off by default; one housekeeper job, or a small loop with `HOUSEKEEPER=0`) copies `/tmp/stream.jpg` (the 640x360 picture the video server already makes, at least every 2 s) to `/mnt/sd/timelapse/YYYY-MM-DD/HHMMSS.jpg` every `TIMELAPSE_INTERVAL` s inside the window `TIMELAPSE_START_HOUR`..`END_HOUR` on `TIMELAPSE_DAYS` (`config/timelapse.conf`, the one place; Settings -> Detection -> Timelapse). Old day folders go when above `TIMELAPSE_KEEP_DAYS` / `TIMELAPSE_MAX_MB` only (never the day in progress, never a folder dated in the future); with less than 64 MB free (other data) it stops with `disk_full` and deletes nothing more; clock before 2025 (no NTP yet): `no_time`, nothing written. No card mounted read-write: nothing is written anywhere, the state is `no_card`. Player: Recordings page -> Timelapse (5/10/25 fps, slider, delete day; `cgi-bin/timelapse.cgi`, pictures read through `/timelapse/`). Off switch: the Services toggle (`controlscripts/timelapse stop`). No daily export (left out: `notify.sh` uploads single event pictures only).
 - Test: (1) No card (or `mount -o remount,ro /mnt/sd`): switch the service on: `sh /mnt/scripts/timelapse.sh status` says `no_card`, nothing under `/tmp` grows (`df /tmp`), the Services health says warn. (2) With a card: Settings -> Detection -> Timelapse: interval 10, a window of 10 minutes around now (hours), all days, Save; switch the service on. After 10 min: `ls /mnt/sd/timelapse/$(date +%F) | wc -l` is about 60, the settings line shows the count. A time outside the window (change the hours) gives `idle` and no new files. (3) Recordings -> Timelapse: the day is listed with its count, play at 10 fps: smooth, no stall (the picture changes every 100 ms), the slider seeks, 25 fps plays faster, Delete day empties it. (4) CPU: `top -b -n 1` during a run and `top -b -d 10 -n 3` for the service: no resident `sh timelapse.sh` between pictures with the housekeeper (job `bg`), a tick is a few ms; RTSP frame rate unchanged (`RTSP_FPS`). Memory: `MemAvailable` unchanged within 200 KB. (5) Cleanup: `TIMELAPSE_KEEP_DAYS=1` and two fake day folders (`mkdir /mnt/sd/timelapse/2026-01-01`) -> the old one is deleted at the next new-day picture or `timelapse.sh prune`; `TIMELAPSE_MAX_MB=16` with big files keeps the newest day. (6) Reboot with the service on (Boot toggle): capture resumes, `/tmp/www/timelapse` exists.
