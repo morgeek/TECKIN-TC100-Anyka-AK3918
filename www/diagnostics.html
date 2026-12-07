@@ -53,6 +53,8 @@
                 <a class="button is-small is-light" href="cgi-bin/stability.cgi" download>Download CSV</a>
                 <a class="button is-small is-light" href="cgi-bin/httpscert.cgi" download>HTTPS Cert (.pem)</a>
                 <button class="button is-small" id="copy_frigate" type="button">Copy Frigate YAML</button>
+                <button class="button is-small" id="copy_go2rtc" type="button">Copy go2rtc YAML</button>
+                <button class="button is-small" id="copy_scrypted" type="button">Copy Scrypted sheet</button>
             </div>
         </div>
         <div class="diagnostics-grid">
@@ -64,6 +66,14 @@
             <div>
                 <h3>Frigate / go2rtc</h3>
                 <pre id="frigate_preview">Loading configuration…</pre>
+            </div>
+            <div>
+                <h3>go2rtc (standalone)</h3>
+                <pre id="go2rtc_preview">Loading configuration…</pre>
+            </div>
+            <div>
+                <h3>Scrypted / HomeKit</h3>
+                <pre id="scrypted_preview">Loading configuration…</pre>
             </div>
         </div>
         <section class="card status_card mt-4" aria-labelledby="sec32_diag_title">
@@ -140,13 +150,18 @@
                 fetch("cgi-bin/health.cgi", {cache:"no-store"}).then(function(r){return r.json();}),
                 fetch("cgi-bin/stability.cgi", {cache:"no-store"}).then(function(r){return r.text();}),
                 fetch("cgi-bin/state.cgi?cmd=frigateyaml&redact=1", {cache:"no-store"}).then(function(r){return r.text();}),
-                fetch("cgi-bin/action.cgi?cmd=security_status&format=json", {cache:"no-store"}).then(function(r){return r.json();}).catch(function(){return null;})
+                fetch("cgi-bin/action.cgi?cmd=security_status&format=json", {cache:"no-store"}).then(function(r){return r.json();}).catch(function(){return null;}),
+                fetch("cgi-bin/state.cgi?cmd=go2rtcyaml&redact=1", {cache:"no-store"}).then(function(r){return r.text();}).catch(function(){return "";}),
+                fetch("cgi-bin/state.cgi?cmd=scryptedcfg&redact=1", {cache:"no-store"}).then(function(r){return r.text();}).catch(function(){return "";})
             ]).then(function(data) {
                 var health = data[0] || {}, services = health.services || {}, bad = 0;
                 Object.keys(services).forEach(function(k){ if (services[k] === "unhealthy" || services[k] === "error") bad++; });
                 if (summary) summary.textContent = bad ? bad + " service issue(s)" : "Core services healthy";
                 var preview = document.getElementById("frigate_preview");
                 if (preview) preview.textContent = data[2];
+                var g2 = document.getElementById("go2rtc_preview"), sc = document.getElementById("scrypted_preview");
+                if (g2) g2.textContent = data[4];
+                if (sc) sc.textContent = data[5];
                 drawStabilityChart(data[1], health.system ? health.system.mem_total_kb : 0);
                 var sec = data[3];
                 if (sec && sec.ok) {
@@ -163,18 +178,20 @@
             });
         }
 
-        var copy = document.getElementById("copy_frigate");
-        if (copy) {
+        [["copy_frigate", "frigate_preview", "Copy Frigate YAML"], ["copy_go2rtc", "go2rtc_preview", "Copy go2rtc YAML"],
+         ["copy_scrypted", "scrypted_preview", "Copy Scrypted sheet"]].forEach(function (c) {
+            var copy = document.getElementById(c[0]);
+            if (!copy) return;
             copy.addEventListener("click", function () {
-                var text = document.getElementById("frigate_preview") ? document.getElementById("frigate_preview").textContent : "";
+                var pre = document.getElementById(c[1]), text = pre ? pre.textContent : "";
                 if (navigator.clipboard && text) {
                     navigator.clipboard.writeText(text).then(function(){
                         copy.textContent = "Copied";
-                        setTimeout(function(){copy.textContent="Copy Frigate YAML";}, 1200);
+                        setTimeout(function(){copy.textContent = c[2];}, 1200);
                     });
                 }
             });
-        }
+        });
 
         function show(id, reload) {
             current = id;

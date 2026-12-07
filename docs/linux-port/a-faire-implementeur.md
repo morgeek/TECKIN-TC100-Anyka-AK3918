@@ -33,7 +33,8 @@ changement.
   - clips MP4 de 3 à 5 s dans les notifications (Telegram, ntfy, HA), sans réencodage ;
   - bascule sur la carte SD quand le Wi-Fi ou le NVR tombe (à partir de `REC_WHEN=offline`) ;
   - WebDAV : les clips en plus des photos (`NOTIFY_UPLOAD_URL`) ; timelapse : lecteur accéléré et export quotidien ;
-  - générateur Scrypted / HomeKit à côté de go2rtc / Frigate ; webhook et blueprint HA pour l'IA locale (la
+  - [x] générateur Scrypted / HomeKit et go2rtc autonome à côté de Frigate (Diagnostics), fait sur DEV, à tester (`SCRYPTED-01`) ;
+  - webhook et blueprint HA pour l'IA locale (la
     sélection de la meilleure image existe) ;
   - configuration Wi-Fi par QR code (`quirc`, ~25 Ko, seulement hors réseau ou sur appui volontaire du bouton).
   Déjà faits : `metrics.cgi`, pré-enregistrement en RAM (`REC_RING_KB`), capture timelapse, photos en WebDAV.

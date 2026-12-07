@@ -58,6 +58,11 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### SCRYPTED-01 Scrypted / HomeKit and standalone go2rtc snippets in Diagnostics (`[scrypted-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (a browser; a Scrypted instance if the owner has one; no flash write)
+- What: Live view -> More tools -> Diagnostics -> "Stability & Frigate" now also shows "go2rtc (standalone)" and "Scrypted / HomeKit" next to the Frigate YAML, each with a copy button (`state.cgi?cmd=go2rtcyaml` / `cmd=scryptedcfg`, `&redact=1` blanks the user name). The go2rtc YAML keeps the password in `${CAMERA_RTSP_PASSWORD}`; the Scrypted sheet says `PASSWORD` (never the real one). Off switch: none (read-only text).
+- Test: (1) open the tab: main/sub RTSP addresses, codecs and sizes match Settings -> Streams; with `RTSP_SUBSTREAM=0` no sub line; ONVIF address shown as active only when ONVIF is on (Services). (2) Default codecs (H.265 main, H.264 sub): the sheet says to use the sub stream for HomeKit. (3) Paste the go2rtc YAML into go2rtc with the variable set: both streams play; with `RTSP_LITE_TALK=1` the main stream has no `#backchannel=0`. (4) Scrypted: add an "RTSP Camera" with the sheet values, enable Rebroadcast + HomeKit, add to the Home app, live view and a Secure Video clip.
+- Pass: values correct and no password anywhere in the page or the copied text; go2rtc streams play; Scrypted live view works in the Home app (HKSV recording only if the owner has iCloud+).
+
 ### PWA-01 Installable web app (`[pwa-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (browsers; no flash write)
 - What: `manifest.webmanifest` + `icons/icon-192.png`/`icon-512.png`, linked from `index.html`; `web-auth` adds the `.webmanifest` media type. No service worker. Off switch: none (inert unless the browser installs it).
 - Test: (1) Chrome/Edge desktop on the HTTPS front with a trusted certificate: address-bar Install, the app opens standalone on the dashboard. (2) Android Chrome: menu "Install app". (3) Safari iOS over HTTP: Share, Add to Home Screen, icon shown, opens full screen. (4) `curl -sI http://CAM/manifest.webmanifest` gives `application/manifest+json`, icons `image/png`.
