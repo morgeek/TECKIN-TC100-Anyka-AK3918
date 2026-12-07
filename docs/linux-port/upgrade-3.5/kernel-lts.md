@@ -1,6 +1,8 @@
 # Kernel LTS port: Linux 6.6 -> 6.12 or 6.18 (roadmap 3.5.0, item R4), study
 
-**Owner's decisions: pending.** The questions are listed in section 7.
+**Owner's decisions: taken on 2026-12-07** (section 7 questions; answers in `../a-faire-implementeur.md` R4: 6.18, 0x1ce000
+kept, dead-code elimination as its own change, start now on `DEV`). Phase 1 (port, CI job) is in `patches/kernel-6.18/`
+(its README) and the test-queue entries `KERNEL-6.18-A` / `KERNEL-6.18-DCE`.
 
 Study of 2026-12-07 on branch `r4-study` (from `DEV` `d9e0a69f`). Nothing here changes code: it is the evidence and the
 plan for item R4 of [../a-faire-implementeur.md](../a-faire-implementeur.md) ("Feuille de route 3.5.0") and milestone 4

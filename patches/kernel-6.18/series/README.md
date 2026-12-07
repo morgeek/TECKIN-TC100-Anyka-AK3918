@@ -84,6 +84,7 @@ changed meaning or disappeared:
 | 6.6.164 (CI, GCC 13.3) | | about 1,817,300 | about +75,000 |
 | 6.18.67, this series, without `LD_DEAD_CODE_DATA_ELIMINATION` | 1,947,072 | **1,951,956** | **-59,604 (over)** |
 | 6.18.67, this series, `defconfig` (with it) | 1,750,376 | **1,755,260** | **+137,092** |
+| the same, `local-ci.sh kernel618` (other build stamp and tree) | 1,748,704 | **1,753,588** | **+138,764** |
 
 Without dead-code elimination the 6.18 kernel does not fit the 0x1ce000 that the two hand-installed cameras read (it fits
 the 2 MiB partition, 145,196 bytes under, and the SD trial has no limit). `vmlinux` text / data / bss: 4,621,412 /

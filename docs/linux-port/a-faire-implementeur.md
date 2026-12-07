@@ -67,6 +67,13 @@ changement.
   mort, 24 h sans perte d'image sur les deux caméras, puis flash par la mise à jour web avec l'accord du propriétaire
   pour chaque caméra. Piège : depuis 6.8, videobuf2 impose `min_queued_buffers + 1` tampons (4 au lieu de 3, ~3 Mio). En
   attendant, la 6.6 est passée en 6.6.164 sur `DEV` (`[kernel-6.6.164]`, entrée `KERNEL-6.6.164`). WireGuard (~70 Ko) seulement après, si la place le permet.
+  **Avancement 07/12 (phase 1, `[kernel-6.18]`) :** `LINUX618_TAG=v6.18.67` ; `patches/kernel-6.18/` (31 patches,
+  mêmes numéros, README : ce qui change par patch ; 0020 rebasé à la main, compteurs seuls) ; tampons vb2 : la caméra
+  garde 3 tampons (`min_queued_buffers = slots - 1`, `min_reqbufs_allocation = slots`) ; noyau 1 951 956 octets sans
+  l'élimination du code mort (59 604 de trop), 1 753 588-1 755 260 avec (≈137 Ko sous la limite, aucun `KEEP()` à
+  ajouter) ; second job de CI `build-kernel-linux618.yml` (artefact `tc100-linux618-kernel`, `no_dce` pour l'essai SD
+  sans) et `local-ci.sh kernel618`. Reste : les essais caméra `KERNEL-6.18-A` puis `KERNEL-6.18-DCE` (test-queue),
+  le soak 24 h, puis la bascule (chemins `patches/kernel-6.6` des scripts, tests et docs) une fois validé.
 - [ ] **R5. Sortie :** trier `test-queue.md` (79 entrées « to test » le 07/12, dont une partie déjà validée en 3.3.0 /
   3.4.0 : à confirmer) ; vérifier le premier passage de la CI GitHub (cache du noyau, étape CVE, artefact réduit) ;
   dernières versions correctives au moment de la sortie (Buildroot 2025.02.x, Mbed TLS 4.1.x, noyau) ; relecture des
