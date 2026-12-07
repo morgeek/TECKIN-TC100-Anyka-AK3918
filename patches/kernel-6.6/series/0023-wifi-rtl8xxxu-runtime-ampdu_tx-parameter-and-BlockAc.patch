@@ -59,8 +59,8 @@ index a0e5ed6abc2b..74c562860631 100644
 +RTL8XXXU_DBG_PARAM(tx_other, atomic_read(&rtl8xxxu_dbg_tx_other));
 +MODULE_PARM_DESC(tx_other, "Other frames handed to the driver (read-only)");
  
+ static void rtl8xxxu_stop(struct ieee80211_hw *hw);
  static int rtl8xxxu_submit_rx_urb(struct rtl8xxxu_priv *priv,
- 				  struct rtl8xxxu_rx_urb *rx_urb);
 @@ -5642,6 +5660,7 @@ static void rtl8xxxu_tx(struct ieee80211_hw *hw,
  	/* (tx_info->flags & IEEE80211_TX_CTL_AMPDU) && */
  	ampdu_enable = false;

@@ -49,6 +49,7 @@ changement.
   taille 0x1ce000 (≈ 70 Ko de marge en 6.6 ; un noyau plus récent est plus gros) s'applique-t-elle encore à toutes les
   caméras ? (b) 6.12 ou 6.18 ? Puis report des 31 patches dans `patches/kernel-6.<n>/`, carte SD d'abord, 24 h sans
   perte d'image sur les deux caméras. WireGuard (~70 Ko de noyau) seulement ici, si la place le permet.
+  Note (2026-12-07) : en attendant, `DEV` est passé de 6.6.163 à 6.6.164 (`[kernel-6.6.164]`, entrée `KERNEL-6.6.164`).
 - [ ] **R5. Sortie :** relever `STACK_MAX` à la taille F6 (3,57 Mio) une fois toutes les caméras passées par 3.4.x ;
   passer les entrées `to test` de `DEV` ; essai long de 24 h sur les deux caméras ; fusion `DEV` -> `main` (décision
   du propriétaire) ; tag `v3.5.0`.

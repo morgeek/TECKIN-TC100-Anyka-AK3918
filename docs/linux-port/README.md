@@ -53,7 +53,7 @@ reports in [test-queue.md](test-queue.md).
 
 ## Building the 6.6 kernel
 
-The port is a series of 30 patches on the stable tag `v6.6.163` (`LINUX_TAG` in `.github/ci-pins.sh`), in `patches/kernel-6.6/series/`:
+The port is a series of 30 patches on the stable tag `v6.6.164` (`LINUX_TAG` in `.github/ci-pins.sh`), in `patches/kernel-6.6/series/`:
 
 1. `ARM: anyka` — `ARCH_ANYKA`, machine, interrupt controller, system timer, UART
 2. `soc: anyka` — L2 buffer engine helper and the SD/MMC host (`akmci`)
@@ -87,7 +87,7 @@ The port is a series of 30 patches on the stable tag `v6.6.163` (`LINUX_TAG` in 
 30. `media: anyka-isp` — `AK39_VI_G_PHYS` only for MMAP buffers: `-EINVAL` instead of a NULL dereference for a USERPTR or DMABUF buffer (audit 2026-12-03 AU-07)
 
 ```
-git clone --depth 1 -b v6.6.163 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
+git clone --depth 1 -b v6.6.164 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
 cd linux && git am ../patches/kernel-6.6/series/*.patch
 cp ../patches/kernel-6.6/defconfig_cma .config && make ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- olddefconfig
 make ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- -j$(nproc) zImage dtbs

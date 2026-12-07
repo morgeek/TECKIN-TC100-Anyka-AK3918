@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- **Linux kernel 6.6.163 -> 6.6.164 (`[kernel-6.6.164]`, test-queue `KERNEL-6.6.164`, `DEV` only):** `LINUX_TAG` and
+  `LINUX_COMMIT` of `.github/ci-pins.sh` move to `v6.6.164`; the 31 patches apply; 0020 and 0023 (rtl8xxxu debug counters) were re-hooked on the reworked RX URB code of stable (counters only). The released `3.4.x` line on `main`
+  stays on 6.6.163. SD kernel first on one camera.
 - **Mbed TLS 4.1 LTS in the image, curl removed (roadmap 3.5.0 R2, `[mbedtls4]`, test-queue `MBEDTLS4-A`,
   `MBEDTLS4-HTTPS/-WHEP/-FETCH/-RAM`):** the base image builds Mbed TLS 4.1.2 with TF-PSA-Crypto (supported until March
   2029) from our package `v3/buildroot/package/mbedtls4` instead of Buildroot's Mbed TLS 3.6 (end of support March 2027):

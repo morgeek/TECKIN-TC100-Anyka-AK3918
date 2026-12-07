@@ -5,8 +5,8 @@ Subject: [PATCH] wifi: rtl8xxxu: read-only TX/RX counters
 
 Read-only (0444) module parameters to see where the transmit path waits during a Wi-Fi stall: free TX URBs (now and lowest), mac80211 queue stops and wakes, TX URB errors, time since the last TX completion, RX URBs lost and alive. Counters only, no behaviour change.
 ---
- .../wireless/realtek/rtl8xxxu/rtl8xxxu_core.c | 72 +++++++++++++++++++
- 1 file changed, 72 insertions(+)
+ .../wireless/realtek/rtl8xxxu/rtl8xxxu_core.c | 73 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 73 insertions(+)
 
 diff --git a/drivers/net/wireless/realtek/rtl8xxxu/rtl8xxxu_core.c b/drivers/net/wireless/realtek/rtl8xxxu/rtl8xxxu_core.c
 index ad085b8acbf3..a0e5ed6abc2b 100644
@@ -67,9 +67,9 @@ index ad085b8acbf3..a0e5ed6abc2b 100644
 +RTL8XXXU_DBG_PARAM(rx_urb_alive, atomic_read(&rtl8xxxu_dbg_rx_alive));
 +MODULE_PARM_DESC(rx_urb_alive, "RX URBs in flight or pending (read-only)");
 +
+ static void rtl8xxxu_stop(struct ieee80211_hw *hw);
  static int rtl8xxxu_submit_rx_urb(struct rtl8xxxu_priv *priv,
  				  struct rtl8xxxu_rx_urb *rx_urb);
- 
 @@ -5161,6 +5212,7 @@ static void rtl8xxxu_free_tx_resources(struct rtl8xxxu_priv *priv)
  	list_for_each_entry_safe(tx_urb, tmp, &priv->tx_urb_free_list, list) {
  		list_del(&tx_urb->list);
@@ -122,22 +122,38 @@ index ad085b8acbf3..a0e5ed6abc2b 100644
  	}
  
  	spin_unlock_irqrestore(&priv->rx_urb_lock, flags);
-@@ -5857,6 +5919,7 @@ static void rtl8xxxu_queue_rx_urb(struct rtl8xxxu_priv *priv,
- 		skb = (struct sk_buff *)rx_urb->urb.context;
- 		dev_kfree_skb_irq(skb);
+@@ -5848,6 +5891,7 @@ static int rtl8xxxu_alloc_rx_urbs(struct rtl8xxxu_priv *priv)
+ 		usb_init_urb(&rx_urb->urb);
+ 		INIT_LIST_HEAD(&rx_urb->list);
+ 		rx_urb->hw = priv->hw;
++		atomic_inc(&rtl8xxxu_dbg_rx_alive);
+ 
+ 		list_add_tail(&rx_urb->list, &priv->rx_urb_pending_list);
+ 		priv->rx_urb_pending_count++;
+@@ -5875,6 +5919,7 @@ static void rtl8xxxu_queue_rx_urb(struct rtl8xxxu_priv *priv,
+ 			mod_delayed_work(system_percpu_wq, &priv->rx_urb_wq, 0);
+ 	} else {
  		usb_free_urb(&rx_urb->urb);
 +		atomic_dec(&rtl8xxxu_dbg_rx_alive);
  	}
  
  	spin_unlock_irqrestore(&priv->rx_urb_lock, flags);
-@@ -5899,6 +5962,8 @@ static void rtl8xxxu_rx_urb_work(struct work_struct *work)
- 			dev_warn(&priv->udev->dev,
- 				 "failed to requeue urb with error %i\n", ret);
+@@ -5902,6 +5947,8 @@ static int rtl8xxxu_submit_rx_urbs(struct rtl8xxxu_priv *priv, bool startup)
+ 			break;
+ 		default:
  			usb_free_urb(&rx_urb->urb);
 +			atomic_dec(&rtl8xxxu_dbg_rx_alive);
 +			atomic_inc(&rtl8xxxu_dbg_rx_lost);
- 		}
+ 			if (startup)
+ 				goto free_remaining;
+ 			dev_warn(&priv->udev->dev,
+@@ -5916,6 +5963,7 @@ static int rtl8xxxu_submit_rx_urbs(struct rtl8xxxu_priv *priv, bool startup)
+ 	list_for_each_entry_safe(rx_urb, tmp, &local, list) {
+ 		list_del(&rx_urb->list);
+ 		usb_free_urb(&rx_urb->urb);
++		atomic_dec(&rtl8xxxu_dbg_rx_alive);
  	}
+ 	return ret;
  }
 @@ -6481,6 +6546,8 @@ static void rtl8xxxu_rx_complete(struct urb *urb)
  	return;
@@ -148,7 +164,7 @@ index ad085b8acbf3..a0e5ed6abc2b 100644
  	usb_free_urb(urb);
  	dev_kfree_skb(skb);
  }
-@@ -7227,7 +7294,10 @@ static int rtl8xxxu_start(struct ieee80211_hw *hw)
+@@ -7227,7 +7294,11 @@ static int rtl8xxxu_start(struct ieee80211_hw *hw)
  		tx_urb->hw = hw;
  		list_add(&tx_urb->list, &priv->tx_urb_free_list);
  		priv->tx_urb_free_count++;
@@ -156,25 +172,10 @@ index ad085b8acbf3..a0e5ed6abc2b 100644
  	}
 +	atomic_set(&rtl8xxxu_dbg_tx_min, priv->tx_urb_free_count);
 +	WRITE_ONCE(rtl8xxxu_dbg_tx_last, 0UL);
- 
- 	priv->tx_stopped = false;
- 
-@@ -7235,6 +7305,7 @@ static int rtl8xxxu_start(struct ieee80211_hw *hw)
- 	priv->shutdown = false;
- 	spin_unlock_irqrestore(&priv->rx_urb_lock, flags);
- 
 +	atomic_set(&rtl8xxxu_dbg_rx_alive, 0);
- 	for (i = 0; i < RTL8XXXU_RX_URBS; i++) {
- 		rx_urb = kmalloc(sizeof(struct rtl8xxxu_rx_urb), GFP_KERNEL);
- 		if (!rx_urb) {
-@@ -7246,6 +7317,7 @@ static int rtl8xxxu_start(struct ieee80211_hw *hw)
- 		usb_init_urb(&rx_urb->urb);
- 		INIT_LIST_HEAD(&rx_urb->list);
- 		rx_urb->hw = hw;
-+		atomic_inc(&rtl8xxxu_dbg_rx_alive);
  
- 		ret = rtl8xxxu_submit_rx_urb(priv, rx_urb);
- 		if (ret)
+ 	ret = rtl8xxxu_alloc_rx_urbs(priv);
+ 	if (ret)
 -- 
 2.43.0
 
