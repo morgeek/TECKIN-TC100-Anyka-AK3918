@@ -60,15 +60,17 @@ class Wiring(unittest.TestCase):
 
     def test_base_image(self):
         mk = read('v3/buildroot/external.mk')
-        self.assertIn('MBEDTLS_POST_CONFIGURE_HOOKS += MBEDTLS_CHECK_DTLS_SRTP', mk)
-        self.assertIn('MBEDTLS_SSL_DTLS_SRTP', mk)
-        self.assertIn('BR2_PACKAGE_MBEDTLS_DTLS_SRTP=y', read('v3/buildroot/configs/tc100_defconfig'))
+        # [mbedtls4] DTLS-SRTP is set and checked by the Mbed TLS 4.1 package
+        lib = read('v3/buildroot/package/mbedtls4/mbedtls4.mk')
+        self.assertIn('MBEDTLS4_SET = MBEDTLS_SSL_DTLS_SRTP', lib)
+        self.assertIn('MBEDTLS4_PRE_CONFIGURE_HOOKS += MBEDTLS4_CONFIGURE_SLIM', lib)
+        self.assertIn('BR2_PACKAGE_MBEDTLS4=y', read('v3/buildroot/configs/tc100_defconfig'))
         self.assertIn('include $(sort $(wildcard $(BR2_EXTERNAL_TC100_PATH)/package/*/*.mk))', mk)
         self.assertIn('BR2_PACKAGE_TC100_WHEP=y', read('v3/buildroot/configs/tc100_defconfig'))
         self.assertIn('package/tc100-whep/Config.in', read('v3/buildroot/Config.in'))
         pk = read('v3/buildroot/package/tc100-whep/tc100-whep.mk')
         self.assertIn('TC100_WHEP_SITE_METHOD = local', pk)
-        self.assertIn('TC100_WHEP_DEPENDENCIES = mbedtls', pk)
+        self.assertIn('TC100_WHEP_DEPENDENCIES = mbedtls4', pk)
         self.assertIn('usr/bin/tc100-whep', read('v3/initramfs-prune.txt').split())
         self.assertIn('usr/bin/tc100-whep', read('v3/build-stack.sh'))
         self.assertIn("'src/whep/**'", read('.github/workflows/build-base-rootfs.yml'))

@@ -3,8 +3,9 @@
 The C program is built natively: with Mbed TLS 3.6 or 4.x when it is found (HTTPS tests run against a Python TLS
 server with a throw-away certificate), HTTP only (-DFETCH_NO_TLS) otherwise. TC100_MBEDTLS_PREFIX=<dir with include/
 and lib/> takes a built Mbed TLS (tests/docker/whep-interop.sh runs this module once per line, 3.6 and 4.1, with
-TC100_FETCH_REQUIRE_TLS=1); an older distribution package (2.28) is not used. Also: the /mnt/bin/curl wrapper and its
-FETCH_CURL switch, the fallback to the real curl, and the wiring (Buildroot package, image list, boot.conf, autorun).
+TC100_FETCH_REQUIRE_TLS=1); an older distribution package (2.28) is not used. Also: the /mnt/bin/curl wrapper (tc100-fetch only
+since 3.5.0: curl, libcurl and FETCH_CURL were removed, roadmap R2), the refusal of what it does not implement, and the
+wiring (Buildroot package, image list, boot.conf, autorun).
 Run: python3 -m unittest tests.test_fetch -v
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -509,19 +510,14 @@ class Http(Same):
             self.assertEqual(fh.read(), b'hello')
 
 
-class Fallback(unittest.TestCase):
-    def stub(self):
-        p = os.path.join(TMP, 'stubcurl')
-        with open(p, 'w', encoding='utf-8') as f:
-            f.write('#!/bin/sh\necho "stub-curl[$FETCH_MARK] $*"\nexit 9\n')
-        os.chmod(p, 0o755)
-        return p
+class Unsupported(unittest.TestCase):
+    """3.5.0: no curl to hand over to; what tc100-fetch does not implement fails with exit 2 and one log line"""
 
-    def test_unsupported_things_run_the_real_curl_and_log_once(self):
+    def test_unsupported_things_fail_with_2_and_log_once(self):
         log = os.path.join(TMP, 'fb.log')
         if os.path.exists(log):
             os.unlink(log)
-        env = {'TC100_FETCH_CURL': self.stub(), 'TC100_FETCH_LOG': log, 'FETCH_MARK': 'x'}
+        env = {'TC100_FETCH_LOG': log}
         for args in (['-s', '-X', 'DESCRIBE', 'rtsp://127.0.0.1:554/video0_unicast'],
                      ['-s', '--no-buffer', '--max-time', '5', 'mqtt://h:1883/topic'],
                      ['-s', '--compressed', SRV.url('/get')],
@@ -530,32 +526,36 @@ class Fallback(unittest.TestCase):
                      ['-s', '-w', '%{time_total}', SRV.url('/get')],
                      ['-s', 'http://[::1]:80/']):
             a = fetch(*args, env=env)
-            self.assertEqual(a.returncode, 9, args)
-            self.assertEqual(a.stdout.decode().split('\n')[0], 'stub-curl[x] ' + ' '.join(args), args)
-        self.assertEqual(fetch('-s', '--compressed', SRV.url('/get'), env=env).returncode, 9)
+            self.assertEqual(a.returncode, 2, args)
+            self.assertEqual(a.stdout, b'', args)
+        self.assertEqual(fetch('-s', '--compressed', SRV.url('/get'), env=env).returncode, 2)
         with open(log, encoding='utf-8') as fh:
             lines = fh.read().splitlines()
         self.assertEqual(len(lines), len(set(lines)), 'each reason is logged once')
         self.assertEqual(len(lines), 5)   # rtsp:// and the IPv6 literal share one reason
         self.assertTrue(any('--compressed' in l for l in lines))
+        self.assertFalse(any('-> curl' in l for l in lines), lines)
 
-    def test_fallback_notice_never_reaches_stderr_with_s(self):
-        env = {'TC100_FETCH_CURL': self.stub(), 'TC100_FETCH_LOG': os.path.join(TMP, 'fb2.log'), 'FETCH_MARK': 'x'}
+    def test_notice_never_reaches_stderr_with_s(self):
+        env = {'TC100_FETCH_LOG': os.path.join(TMP, 'fb2.log')}
         for args in (['-s', '--compressed', SRV.url('/get')], ['--compressed', '-sS', SRV.url('/get')],
                      ['--compressed', '--silent', SRV.url('/get')]):
             self.assertEqual(fetch(*args, env=env).stderr, b'', args)
-        self.assertIn(b'running curl', fetch('--compressed', SRV.url('/get'), env=env).stderr)
+        err = fetch('--compressed', SRV.url('/get'), env=env).stderr
+        self.assertIn(b'tc100-fetch', err)
+        self.assertIn(b'not supported', err)
         with open(os.path.join(TMP, 'fb2.log'), encoding='utf-8') as fh:
             self.assertIn('--compressed', fh.read())      # the log line stays
 
-    def test_no_curl_to_fall_back_to_is_an_error_not_silence(self):
-        a = fetch('-s', '--compressed', SRV.url('/get'), env={'TC100_FETCH_CURL': '/nonexistent/curl'})
-        self.assertNotEqual(a.returncode, 0)
-        self.assertIn(b'tc100-fetch', a.stderr)
-
-    def test_no_loop_when_the_fallback_is_this_program(self):
-        a = fetch('-s', '--compressed', SRV.url('/get'), env={'TC100_FETCH_CURL': BIN})
-        self.assertEqual(a.returncode, 2)
+    def test_no_curl_is_ever_run(self):
+        # the variable of the former fallback is ignored: nothing is executed
+        stub = os.path.join(TMP, 'stubcurl')
+        with open(stub, 'w', encoding='utf-8') as f:
+            f.write('#!/bin/sh\necho stub-curl\nexit 9\n')
+        os.chmod(stub, 0o755)
+        a = fetch('-s', '--compressed', SRV.url('/get'), env={'TC100_FETCH_CURL': stub})
+        self.assertEqual((a.returncode, a.stdout), (2, b''))
+        self.assertNotIn('execv', read('src/fetch/tc100_fetch.c'))
 
 
 @unittest.skipUnless(CC and have_mbedtls() and shutil.which('openssl'), 'needs Mbed TLS headers and openssl')
@@ -629,7 +629,7 @@ class Tls(Same):
 
 
 class Wrapper(unittest.TestCase):
-    """v3/curl-wrapper.sh: tc100-fetch by default, curl when /tmp/fetch_curl exists (boot.conf FETCH_CURL=1)."""
+    """v3/curl-wrapper.sh: tc100-fetch only since 3.5.0 (no flag file, no curl)."""
 
     def setUp(self):
         self.d = Path(tempfile.mkdtemp(prefix='wrap-'))
@@ -637,9 +637,7 @@ class Wrapper(unittest.TestCase):
         for n in ('curl', 'tc100-fetch'):
             (self.d / 'bin' / n).write_text('#!/bin/sh\necho "%s $*"\n' % n)
             (self.d / 'bin' / n).chmod(0o755)
-        self.flag = self.d / 'fetch_curl'
-        src = read('v3/curl-wrapper.sh').replace('/mnt/ext', str(self.d)).replace('/tmp/fetch_curl', str(self.flag))
-        (self.d / 'wrapper.sh').write_text(src)
+        (self.d / 'wrapper.sh').write_text(read('v3/curl-wrapper.sh').replace('/mnt/ext', str(self.d)))
 
     def tearDown(self):
         shutil.rmtree(self.d, ignore_errors=True)
@@ -647,18 +645,14 @@ class Wrapper(unittest.TestCase):
     def call(self, *a):
         return subprocess.run(SH + [str(self.d / 'wrapper.sh')] + list(a), capture_output=True, text=True).stdout.strip()
 
-    def test_default_is_tc100_fetch_and_arguments_pass_unchanged(self):
+    def test_tc100_fetch_and_arguments_pass_unchanged(self):
         self.assertEqual(self.call('-s', '-d', 'a b', 'http://x/'), 'tc100-fetch -s -d a b http://x/')
 
-    def test_flag_file_selects_curl(self):
-        self.flag.write_text('')
-        self.assertEqual(self.call('-s', 'http://x/'), 'curl -s http://x/')
-        self.flag.unlink()
-        self.assertEqual(self.call('-s'), 'tc100-fetch -s')
-
-    def test_no_fetch_in_the_image_means_curl(self):
-        (self.d / 'bin' / 'tc100-fetch').unlink()
-        self.assertEqual(self.call('-s'), 'curl -s')
+    def test_no_switch_to_curl_left(self):
+        w = read('v3/curl-wrapper.sh')
+        self.assertNotIn('fetch_curl', w)
+        self.assertNotIn('ext/bin/curl', w)
+        self.assertEqual([l for l in w.splitlines() if l and not l.startswith('#')], ['exec /mnt/ext/bin/tc100-fetch "$@"'])
 
 
 class Wiring(unittest.TestCase):
@@ -669,32 +663,29 @@ class Wiring(unittest.TestCase):
         build = lambda s: re.search(r'define \w+_BUILD_CMDS.*?endef', norm(s), re.S).group(0)
         strip_inc = lambda s: s.replace(' -I$(BR2_EXTERNAL_TC100_PATH)/../../src/common', '')
         self.assertEqual(strip_inc(build(mk)).replace('tc100_X.c', 'F'), strip_inc(build(ref)).replace('tc100_X.c', 'F'))
-        self.assertIn('TC100_FETCH_DEPENDENCIES = mbedtls', mk)
-        self.assertIn('-lmbedtls -lmbedx509 -lmbedcrypto', mk)
+        self.assertIn('TC100_FETCH_DEPENDENCIES = mbedtls4', mk)
+        self.assertIn('-lmbedtls -lmbedx509 -ltfpsacrypto', mk)
         self.assertIn('package/tc100-fetch/Config.in', read('v3/buildroot/Config.in'))
         self.assertIn('BR2_PACKAGE_TC100_FETCH=y', read('v3/buildroot/configs/tc100_defconfig'))
-        self.assertIn('BR2_PACKAGE_LIBCURL_CURL=y', read('v3/buildroot/configs/tc100_defconfig'), 'curl stays in this release')
+        # 3.5.0 (roadmap R2): curl and libcurl are no longer built
+        self.assertNotRegex(read('v3/buildroot/configs/tc100_defconfig'), r'(?m)^BR2_PACKAGE_LIBCURL')
         self.assertIn('usr/bin/tc100-fetch', read('v3/initramfs-prune.txt').splitlines())
         self.assertIn("'tc100-fetch'", read('scripts/sbom.py'))
 
-    def test_stack_ships_both_and_the_wrapper_switches(self):
+    def test_stack_ships_fetch_and_the_wrapper_only(self):
         st = read('v3/build-stack.sh')
         self.assertIn('usr/bin/tc100-fetch', st)
-        self.assertIn('usr/bin/curl', st)          # still shipped: removed in the next release, after the camera test
+        self.assertNotIn('usr/bin/curl', st)
+        self.assertNotIn('ext/lib/libcurl', st)
         self.assertIn('v3/curl-wrapper.sh', st)
         self.assertRegex(st, r'(?m)^for b in curl; do cp "\$REPO/v3/curl-wrapper.sh"')
-        w = read('v3/curl-wrapper.sh')
-        self.assertIn('/tmp/fetch_curl', w)
-        self.assertIn('exec /mnt/ext/bin/curl "$@"', w)
-        self.assertIn('exec /mnt/ext/bin/tc100-fetch "$@"', w)
+        self.assertNotIn('usr/bin/curl', read('v3/initramfs-prune.txt').splitlines())
 
-    def test_boot_conf_switch_is_one_key_applied_by_autorun(self):
-        dist = read('config/boot.conf.dist')
-        self.assertEqual(len(re.findall(r'(?m)^FETCH_CURL=0$', dist)), 1)
+    def test_fetch_curl_switch_is_gone(self):
+        self.assertNotRegex(read('config/boot.conf.dist'), r'(?m)^#? ?FETCH_CURL')
         auto = read('v3/autorun-linux66.sh')
-        self.assertIn('on "$BC_FETCH_CURL"', auto)
-        self.assertIn('/tmp/fetch_curl', auto)
-        self.assertLess(auto.index('BC_$_k'), auto.index('BC_FETCH_CURL'))   # after boot.conf was parsed
+        self.assertNotIn('BC_FETCH_CURL', auto)
+        self.assertIn('rm -f /tmp/fetch_curl', auto)   # a flag file left by 3.4.x is cleared
 
     def test_every_caller_goes_through_the_wrapper(self):
         # whep.cgi and time-fallback.sh used to call the real curl directly (PATH or /mnt/ext/bin)

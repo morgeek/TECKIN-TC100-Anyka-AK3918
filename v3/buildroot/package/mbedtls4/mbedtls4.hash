@@ -1,0 +1,5 @@
+# The SHA-256 of the GitHub release page, the same as MBEDTLS4_SHA256 in .github/ci-pins.sh (tests/test_mbedtls4_package.py)
+sha256  392215e5e4846df04e2f4c4516079303bd73edde837d8f3e68fb4d4d7ddf0126  mbedtls-4.1.2.tar.bz2
+# Locally computed
+sha256  9b405ef4c89342f5eae1dd828882f931747f71001cfba7d114801039b52ad09b  LICENSE
+sha256  da8c58f05f135a9d15e9ffad4ecf854cfcc1f014c8abfd75ba05f62630ccc118  tf-psa-crypto/LICENSE

@@ -1,0 +1,14 @@
+config BR2_PACKAGE_MBEDTLS4
+	bool "mbedtls4"
+	depends on !BR2_PACKAGE_MBEDTLS
+	help
+	  Mbed TLS 4.1 LTS with TF-PSA-Crypto (one release tarball),
+	  the TLS / DTLS / X.509 library of tc100-httpsd, tc100-whep and
+	  tc100-fetch (roadmap 3.5.0 R2,
+	  docs/linux-port/upgrade-3.5/mbedtls4.md). Shared libraries
+	  libmbedtls, libmbedx509 and libtfpsacrypto, slim configuration
+	  (package/mbedtls4/mbedtls4.mk). Replaces Buildroot's mbedtls
+	  package (3.6), which cannot be selected with it: both install
+	  the same headers and library names.
+
+	  https://www.trustedfirmware.org/projects/mbed-tls/

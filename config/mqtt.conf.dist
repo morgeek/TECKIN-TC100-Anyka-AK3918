@@ -44,11 +44,9 @@ MQTT_HEALTH_INTERVAL_SECONDS=300
 MQTT_HEALTH_SLOW_CACHE_TTL_SECONDS=300
 MQTT_COMMAND_WAIT_SECONDS=12
 MQTT_COMMAND_REPEAT_WINDOW_SECONDS=20
-# Persistent command subscription (recommended). Holds one MQTT connection
-# open for up to MQTT_STREAM_MAX_SECONDS and dispatches commands as they
-# arrive (~1s latency), instead of reconnecting every MQTT_COMMAND_WAIT_SECONDS.
-# Cuts connection churn ~25x and lowers idle CPU. Falls back to one-shot
-# polling automatically if the shell lacks read-timeout support.
+# Legacy curl stream subscription (only with MQTT_PERSISTENT_SUBSCRIBE=0): it
+# needed curl, removed in 3.5.0, so it is ignored now and the bridge falls back
+# to one-shot polling (the default persistent listener does not use curl).
 MQTT_STREAM_ENABLE=1
 MQTT_STREAM_MAX_SECONDS=300
 # Subscribe retry backoff when broker polling fails (reduces retry churn if broker is down)

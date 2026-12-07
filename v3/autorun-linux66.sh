@@ -190,9 +190,9 @@ fi
 # the file again for each service (ash reads it one byte per system call)
 SW_BC=1
 on() { case "$1" in 1|true|yes|on|enabled) return 0 ;; esac; return 1; }
-# F3: /mnt/bin/curl runs the small free client tc100-fetch; boot.conf FETCH_CURL=1 makes it run the real curl instead
-# (the wrapper tests this flag file, so it does not read boot.conf at every call)
-if on "$BC_FETCH_CURL"; then : > /tmp/fetch_curl; else rm -f /tmp/fetch_curl; fi
+# F3: /mnt/bin/curl runs tc100-fetch only since 3.5.0 (curl and boot.conf FETCH_CURL removed, roadmap R2); the flag
+# file of the old switch is cleared so nothing reads a stale one
+rm -f /tmp/fetch_curl
 # [flash-f4] PCM_ALSA_UTILS=1: aplay / arecord / amixer run the real alsa-utils (ext/bin/alsa/) instead of tc100-pcm. Applied
 # here, once, through the flag file the three programs look at (boot.conf is not read at each call); absent or 0 = tc100-pcm.
 # Test queue FLASH-F4. Live: `touch /tmp/pcm-alsa-utils` (real tools) or `rm /tmp/pcm-alsa-utils` (tc100-pcm).

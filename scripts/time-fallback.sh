@@ -15,7 +15,7 @@
 #   time-fallback.sh once    one round of the list now; exit 0 when the clock was set
 #   time-fallback.sh parse "Thu, 05 Nov 2026 09:30:00 GMT"   seconds since 1970 (tests)
 CONF="${TF_CONF:-/mnt/config/boot.conf}"
-# /mnt/bin/curl is the wrapper that runs tc100-fetch, or the real curl when boot.conf FETCH_CURL=1 (F3)
+# /mnt/bin/curl is the wrapper that runs tc100-fetch (F3; curl itself was removed in 3.5.0)
 CURL="${TF_CURL:-/mnt/bin/curl}"
 [ -x "$CURL" ] || CURL=curl
 TRIES="${TF_TRIES:-12}"

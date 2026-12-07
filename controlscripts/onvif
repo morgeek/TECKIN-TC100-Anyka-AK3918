@@ -244,7 +244,7 @@ health()
   if [ -x /mnt/bin/curl ]; then
     attempt=1
     while [ "$attempt" -le "$ONVIF_HEALTHCHECK_RETRIES" ]; do
-      # Plain HTTP (the curl in flash has no TLS).
+      # Plain HTTP to the local daemon (/mnt/bin/curl = tc100-fetch).
       if /mnt/bin/curl -s -S -m "$ONVIF_HEALTHCHECK_TIMEOUT_SECONDS" -o /dev/null \
           "http://127.0.0.1:${ONVIF_PORT}/" >/dev/null 2>&1; then
         echo "HEALTHY"

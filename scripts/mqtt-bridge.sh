@@ -2816,7 +2816,13 @@ EOF
 
 stream_mode_enabled()
 {
-  is_truthy_local "$MQTT_STREAM_ENABLE"
+  # The FIFO stream mode subscribed with curl (mqtt:// URL); curl left the image in 3.5.0 (roadmap R2) and
+  # tc100-fetch has no MQTT: MQTT_STREAM_ENABLE=1 now falls back to the forged one-shot polling below. The default
+  # listener (MQTT_PERSISTENT_SUBSCRIBE=1, nc) never used curl.
+  if is_truthy_local "$MQTT_STREAM_ENABLE"; then
+    log_msg "MQTT_STREAM_ENABLE=1 needs curl, removed in 3.5.0: using one-shot polling"
+  fi
+  return 1
 }
 
 stream_read_supported()

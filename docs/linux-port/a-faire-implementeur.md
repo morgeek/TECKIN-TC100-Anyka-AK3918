@@ -24,6 +24,12 @@ changement.
 - [ ] **R2. Mbed TLS 4.1 LTS (avant mars 2027, fin de 3.6 LTS) — étude faite le 07/12 ([upgrade-3.5/mbedtls4.md](upgrade-3.5/mbedtls4.md)), décisions du propriétaire du 07/12 : 4.1.x LTS, `curl` retiré en 3.5.0, pas de 3.6.8 sur `main` en attendant, tout sur `DEV`.** Porter `tc100-httpsd`, `tc100-whep`,
   `tc100-fetch` vers l'API PSA, refaire `MBEDTLS_SLIM_CONFIG` (`v3/buildroot/external.mk`), fuzz, `whep_interop`,
   `httpsd_interop`, essai long HTTPS + WebRTC + mise à jour sur caméra.
+  - [x] Phase A (07/12, `[mbedtls4]`) : les trois programmes sur l'API PSA, une seule source pour 3.6 et 4.1
+    (`src/common/tc100_tls.h`), tests d'hôte et d'interopérabilité sur les deux versions (`MBEDTLS4-A`).
+  - [x] Phases B-C (07/12, `[mbedtls4]`, à tester sur caméra) : paquet Buildroot `v3/buildroot/package/mbedtls4`
+    (4.1.2 + TF-PSA-Crypto, configuration réduite vérifiée à la construction), `mbedtls` de Buildroot, `curl`, `libcurl`
+    et `FETCH_CURL` retirés, `stack.sqfs` mesuré (mbedtls4.md section 9).
+  - [ ] Caméra : `MBEDTLS4-HTTPS`, `-WHEP`, `-FETCH`, `-RAM`, puis l'essai d'une nuit (test-queue.md), carte SD d'abord.
 - [ ] **R3. Fonctions sans noyau (en parallèle de R1-R2, un chantier par fonction) :**
   - [x] interface en 6 langues (ES, ZH, DE, PT en plus de FR ; sélecteur, `navigator.languages`, tests de couverture) : fait sur DEV, à tester (`I18N-6`) ; traductions faites par machine (ES, DE, PT-BR, ZH-CN), relecture par des locuteurs bienvenue ;
   - [x] application installable (PWA, `manifest.webmanifest` + icônes), fait sur DEV, à tester (`PWA-01`) ;

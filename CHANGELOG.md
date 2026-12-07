@@ -7,6 +7,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- **Mbed TLS 4.1 LTS in the image, curl removed (roadmap 3.5.0 R2, `[mbedtls4]`, test-queue `MBEDTLS4-A`,
+  `MBEDTLS4-HTTPS/-WHEP/-FETCH/-RAM`):** the base image builds Mbed TLS 4.1.2 with TF-PSA-Crypto (supported until March
+  2029) from our package `v3/buildroot/package/mbedtls4` instead of Buildroot's Mbed TLS 3.6 (end of support March 2027):
+  the AU-23 slim configuration translated to the 4.x names, DTLS-SRTP on, and a configure check that stops the build on a
+  stale option name or a missing mechanism. `tc100-httpsd`, `tc100-whep` and `tc100-fetch` use the PSA API through
+  `src/common/tc100_tls.h` (they still build on 3.6 for the host tests) and refuse at build time a library without
+  ChaCha20-Poly1305, X25519, AES-GCM or P-256. `curl`, `libcurl` and the `FETCH_CURL` switch of `boot.conf` are gone:
+  `/mnt/bin/curl` runs `tc100-fetch`, which refuses what it does not implement with exit code 2 (logged once in
+  `/tmp/logs/tc100-fetch.log`); the legacy curl `mqtt://` subscription of the MQTT bridge (`MQTT_PERSISTENT_SUBSCRIBE=0`)
+  falls back to polling. Details: `docs/linux-port/upgrade-3.5/mbedtls4.md`.
+
 ### Added
 - **Web UI in six languages (roadmap 3.5.0 R3, `I18N-6`):** English, French, Spanish, German, Brazilian Portuguese and Simplified Chinese. A compact language selector (`<select id="lang_select">`, index page and setup wizard) replaces the EN/FR toggle; the first visit follows `navigator.languages` (first supported prefix, else English), the choice is kept in `localStorage` (`tc100_lang`), `<html lang>` follows, and only the chosen dictionary `www/i18n/<code>.js` (~120-130 KB, ~38 KB xz each) is loaded. One language list (`LANGS` in `www/scripts/i18n.js`); `stamp-assets.sh` stamps every dictionary; `src/webui/i18n-strings.py --missing/--unused/--check` and `tests/test_ui_r20.py` / `test_regressions.py` fail on a missing or dead key, a bad regex rule or an unused capture group in any language. The new translations are machine-made: native review welcome. Time-zone group names stay English outside French.
 - **VI-GPHYS probe (tests/tools, AU-19 (e)):** `v3/dev/vi_gphys_probe.c` (`tc100test/vi-gphys-probe` in the CI test pack, never in the flash image) checks that `AK39_VI_G_PHYS` is refused with `EINVAL` on a USERPTR/DMABUF queue (kernel patch 0030) and works on MMAP (`--mmap`); step 3 of the VI-GPHYS test-queue entry uses it.

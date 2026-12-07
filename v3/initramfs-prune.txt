@@ -1,7 +1,6 @@
 # Removed from the RAM test initramfs only (the flash squashfs keeps them).
 # Usable RAM on the 6.6 test kernel is ~15 MB (28 MiB CMA + 12 MiB venc pool),
 # so the unpacked initramfs has to stay under ~7 MB.
-usr/bin/curl
 usr/bin/tc100-whep
 usr/bin/tc100-httpsd
 usr/bin/tc100-fetch
@@ -10,20 +9,15 @@ usr/bin/alsamixer
 usr/bin/alsactl
 usr/sbin/alsactl
 usr/sbin/wpa_cli
-usr/lib/libcurl.so
-usr/lib/libcurl.so.4
-usr/lib/libcurl.so.4.8.0
-usr/lib/libmbedcrypto.so
-usr/lib/libmbedcrypto.so.16
-usr/lib/libmbedcrypto.so.3.6.7
+usr/lib/libtfpsacrypto.so
+usr/lib/libtfpsacrypto.so.2
+usr/lib/libtfpsacrypto.so.1.1.2
 usr/lib/libmbedtls.so
-usr/lib/libmbedtls.so.21
-usr/lib/libmbedtls.so.3.6.7
+usr/lib/libmbedtls.so.23
+usr/lib/libmbedtls.so.4.1.2
 usr/lib/libmbedx509.so
-usr/lib/libmbedx509.so.7
-usr/lib/libmbedx509.so.3.6.7
-usr/lib/libeverest.so
-usr/lib/libp256m.so
+usr/lib/libmbedx509.so.9
+usr/lib/libmbedx509.so.4.1.2
 usr/lib/libnl-route-3.so
 usr/lib/libnl-route-3.so.200
 usr/lib/libnl-route-3.so.200.26.0

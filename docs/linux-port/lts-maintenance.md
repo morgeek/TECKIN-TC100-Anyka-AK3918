@@ -12,9 +12,9 @@ at 06:15 UTC, or manually via `workflow_dispatch`).
 
 - Never modifies repository files or opens automated PRs.
 - Generates a CycloneDX SBOM (`scripts/sbom.py`), runs `scripts/cve-report.sh`, and queries upstream LTS tags
-  (`Linux 6.6.y`, `Buildroot 2025.02.x`, `Mbed TLS 3.6.x`).
+  (`Linux 6.6.y`, `Buildroot 2025.02.x`, `Mbed TLS 4.1.x` of the image and `3.6.x` of the host tests).
 - Creates or updates a single GitHub issue (`Monthly LTS & CVE watch`) **only** when:
-  - a new `Mbed TLS 3.6.x` or `Buildroot 2025.02.x` point release is available,
+  - a new `Mbed TLS 4.1.x` (the image, `DEV` since 3.5.0), `Mbed TLS 3.6.x` or `Buildroot 2025.02.x` point release is available,
   - `Linux 6.6.y` is at least 5 stable releases behind, or
   - `cve-report.sh` flags at least 1 Buildroot CVE.
 
@@ -37,7 +37,7 @@ Upstream end-of-life dates for the `3.4.x` stack:
 
 | Component | Current pin (`3.4.x`) | Upstream EOL | Target for `v3.5.0` |
 |---|---|---|---|
-| **Mbed TLS** | `3.6.7` LTS | **March 2027** | **Mbed TLS 4.x** (PSA Crypto API) |
+| **Mbed TLS** | `3.6.7` LTS | **March 2027** | **Mbed TLS 4.1.2 LTS** (to March 2029): done on `DEV` 2026-12-07, `v3/buildroot/package/mbedtls4` (camera tests pending) |
 | **Buildroot** | `2025.02.20` LTS | **when 2028.02 is released** (3-year LTS) | follow `2025.02.x`; **Buildroot 2027.02 LTS** once `2027.02.1` is out |
 | **Linux kernel** | `6.6.163` LTS | **December 2027** | **Linux 6.12 LTS** or **Linux 6.18 LTS** |
 

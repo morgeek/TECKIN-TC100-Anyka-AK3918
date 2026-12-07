@@ -27,20 +27,19 @@ BR2_PACKAGE_ALSA_UTILS_APLAY=y
 # BR2_PACKAGE_ALSA_LIB_TOPOLOGY is not set
 BR2_PACKAGE_ALSA_LIB_PCM_PLUGINS="copy linear route mulaw alaw rate plug lfloat iec958 asym dmix dsnoop mmap_emul"
 BR2_PACKAGE_ALSA_LIB_CTL_PLUGINS="ext"
-# the 3.0 kernel has no IPv6 (slim config): BusyBox, curl and the rest are built without it
+# the 3.0 kernel has no IPv6 (slim config): BusyBox and the rest are built without it
 # BR2_INET_IPV6 is not set
 BR2_PACKAGE_CA_CERTIFICATES=y
-BR2_PACKAGE_MBEDTLS=y
-# DTLS-SRTP (RFC 5764) for tc100-whep: Buildroot 2025.02 enables MBEDTLS_SSL_DTLS_SRTP itself (v3/buildroot/external.mk checks it)
-BR2_PACKAGE_MBEDTLS_DTLS_SRTP=y
+# roadmap 3.5.0 R2: Mbed TLS 4.1 LTS + TF-PSA-Crypto (v3/buildroot/package/mbedtls4: slim configuration, DTLS-SRTP for
+# tc100-whep, a check of what the three programs need); replaces Buildroot's mbedtls package (3.6, end of support 03/2027)
+BR2_PACKAGE_MBEDTLS4=y
 # item 35: the WebRTC (WHEP) gateway, built from src/whep; the runtime service is on by default (boot.conf WHEP=1)
 BR2_PACKAGE_TC100_WHEP=y
 # 3.2.1: native low-CPU HTTPS reverse proxy, built from src/httpsd; boot.conf HTTPS=1 by default (owner 2026-11-28)
 BR2_PACKAGE_TC100_HTTPSD=y
-# flash item F3: small curl-compatible client from src/fetch; shipped next to curl (boot.conf FETCH_CURL=1 runs curl instead)
+# flash item F3: the small curl-compatible client from src/fetch, the only HTTP(S) client since 3.5.0 (curl, libcurl and
+# boot.conf FETCH_CURL removed, roadmap R2; /mnt/bin/curl runs tc100-fetch)
 BR2_PACKAGE_TC100_FETCH=y
-BR2_PACKAGE_LIBCURL=y
-BR2_PACKAGE_LIBCURL_CURL=y
 BR2_PACKAGE_DROPBEAR=y
 # the camera is only an ssh/scp server (dbclient/ssh are not called by any script)
 # BR2_PACKAGE_DROPBEAR_CLIENT is not set

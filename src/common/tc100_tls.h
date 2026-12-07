@@ -1,6 +1,8 @@
 /* tc100_tls.h: the Mbed TLS calls that differ between Mbed TLS 3.6 LTS (the base image of 3.4.x) and Mbed TLS 4.x
  * (TF-PSA-Crypto, roadmap 3.5.0 item R2, docs/linux-port/upgrade-3.5/mbedtls4.md), for tc100-httpsd, tc100-whep and
- * tc100-fetch. One source builds against both.
+ * tc100-fetch. One source builds against both. Since 3.5.0 the image uses 4.1 only (v3/buildroot/package/mbedtls4);
+ * the 3.6 branch stays for the second line of the host tests (tests/docker/whep-interop.sh, whep-musl.sh), cheap to keep
+ * until 3.6 LTS ends in March 2027; then this branch and MBEDTLS_VERSION of ci-pins.sh go together.
  *
  * Mbed TLS 4.x has no application random generator: the f_rng/p_rng argument pairs and mbedtls_ssl_conf_rng() are gone,
  * PSA keeps one generator per process. On 3.6 the same PSA generator is passed explicitly (mbedtls_psa_get_random), so

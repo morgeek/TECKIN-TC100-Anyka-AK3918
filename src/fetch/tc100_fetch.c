@@ -7,14 +7,15 @@
  * IPv4 only (the kernel has no IPv6), HTTP/1.1 with "Connection: close", HTTPS through Mbed TLS with the
  * certificate chain and the host name verified, SNI sent.
  *
- * Anything else (another option, rtsp://, mqtt://, an IPv6 literal, -F, -d @file ...) makes it exec the real curl
- * (TC100_FETCH_CURL, else /mnt/ext/bin/curl, else curl in PATH) with the original arguments and log the reason once
- * in /tmp/logs/tc100-fetch.log: it never fails silently. Exit codes and error texts follow curl's.
+ * Anything else (another option, rtsp://, mqtt://, an IPv6 literal, -F, -d @file ...) is refused with exit code 2
+ * and the reason, logged once in /tmp/logs/tc100-fetch.log: it never fails silently. curl itself left the image in
+ * 3.5.0 (roadmap R2, docs/linux-port/upgrade-3.5/mbedtls4.md); until then it was run instead. Exit codes and error
+ * texts follow curl's.
  *
  * Network-facing parser: the response header block is limited to HDR_MAX bytes, a chunk-size line to 80, a
  * Content-Length to 18 digits, redirects to MAX_REDIR. No heap allocation in this file: fixed buffers only.
  * Build: cc -Os -o tc100-fetch tc100_fetch.c -lmbedtls -lmbedx509 -lmbedcrypto
- *   -DFETCH_NO_TLS: HTTP only, https:// URLs go to the curl fallback (host tests without Mbed TLS).
+ *   -DFETCH_NO_TLS: HTTP only, https:// URLs are refused (host tests without Mbed TLS).
  */
 #define _GNU_SOURCE
 #include <ctype.h>
@@ -68,14 +69,13 @@ static struct {
 	int nh;
 } O;
 
-static char **g_argv;
 static int g_loc_overflow;	/* a Location header that did not fit */
 static int g_httpcode;	/* last status, 0 = none: -w prints 000 */
 static unsigned long long g_got;
 static struct timespec g_t0;
 static int g_outfd = -1, g_dumpfd = -1;
 
-/* ---- fallback to the real curl ---- */
+/* ---- what this client does not do ---- */
 static void log_once(const char *why)
 {
 	char line[256], old[4096];
@@ -83,7 +83,7 @@ static void log_once(const char *why)
 	int fd, n = 0;
 	if (!p)
 		p = "/tmp/logs/tc100-fetch.log";
-	snprintf(line, sizeof line, "unsupported: %s -> curl\n", why);
+	snprintf(line, sizeof line, "unsupported: %s\n", why);
 	fd = open(p, O_RDWR | O_CREAT | O_APPEND, 0644);
 	if (fd < 0)
 		return;
@@ -98,25 +98,12 @@ static void log_once(const char *why)
 	close(fd);
 }
 
-static void fallback(const char *why)
+/* curl's "failed to initialize" (2): there is no other client to hand the request to since curl left the image */
+static void unsupported(const char *why)
 {
-	const char *c = getenv("TC100_FETCH_CURL");
-	if (getenv("TC100_FETCH_FALLBACK")) {
-		fprintf(stderr, "tc100-fetch: %s, and the curl fallback does not exist\n", why);
-		exit(2);
-	}
 	log_once(why);
 	if (!O.silent)	/* with -s nothing may reach stderr: config_exchange.cgi reads it with 2>&1 */
-		fprintf(stderr, "tc100-fetch: %s: running curl\n", why);
-	setenv("TC100_FETCH_FALLBACK", "1", 1);
-	g_argv[0] = (char *)"curl";
-	if (c)
-		execv(c, g_argv);
-	else {
-		execv("/mnt/ext/bin/curl", g_argv);
-		execvp("curl", g_argv);
-	}
-	fprintf(stderr, "tc100-fetch: %s, and no curl to run instead\n", why);
+		fprintf(stderr, "tc100-fetch: %s: not supported\n", why);
 	exit(2);
 }
 
@@ -378,7 +365,7 @@ struct url {
 	char path[URL_MAX];
 };
 
-/* 0 ok, 1 malformed, 2 not handled here (the real curl does it) */
+/* 0 ok, 1 malformed, 2 not handled here (refused) */
 static int parse_url(const char *u, struct url *o)
 {
 	const char *a, *e, *c;
@@ -516,7 +503,7 @@ static void build_request(const struct url *u, const char *method, int body, uns
 	if (user && !has_hdr("Authorization")) {
 		char tok[400], cred[260];
 		if (strlen(user) > 250)
-			fallback("a user name and password over 250 bytes");
+			unsupported("a user name and password over 250 bytes");
 		/* curl without a terminal sends an empty password for "-u user" */
 		snprintf(cred, sizeof cred, "%s%s", user, strchr(user, ':') ? "" : ":");
 		b64(cred, strlen(cred), tok);
@@ -538,7 +525,7 @@ static void build_request(const struct url *u, const char *method, int body, uns
 			continue;	/* "Name:" removes the header */
 		k = (size_t)snprintf(line, sizeof line, "%.*s:%s%s", (int)(s - h), h, *v ? " " : "", v);
 		if (k >= sizeof line)
-			fallback("a header over 2 KB");
+			unsupported("a header over 2 KB");
 		for (j = 0; j < k; j++)
 			if (line[j] == '\r' || line[j] == '\n')
 				line[j] = ' ';	/* no header injection through a message text */
@@ -552,7 +539,7 @@ static void build_request(const struct url *u, const char *method, int body, uns
 		rq("Content-Length: 0\r\n");
 	rq("Connection: close\r\n\r\n");
 	if (reqover)
-		fallback("a request over 16 KB");
+		unsupported("a request over 16 KB");
 }
 
 /* ---- output ---- */
@@ -994,7 +981,7 @@ static void validate_w(void)
 	for (; f && *f; f++)
 		if (*f == '%' && f[1] == '{') {
 			if (strncmp(f, "%{http_code}", 12))
-				fallback("-w variable other than %{http_code}");
+				unsupported("-w variable other than %{http_code}");
 			f += 11;
 		}
 }
@@ -1011,17 +998,17 @@ static void set_opt(int code, const char *a)
 	case C_NOOP: break;
 	case 'm':
 		if (parse_secs(a, &O.maxtime))
-			fallback("a --max-time value that is not a number of seconds");
+			unsupported("a --max-time value that is not a number of seconds");
 		break;
 	case C_CONNECT:
 		if (parse_secs(a, &O.ctimeout))
-			fallback("a --connect-timeout value that is not a number of seconds");
+			unsupported("a --connect-timeout value that is not a number of seconds");
 		break;
 	case C_MAXREDIR: {
 		char *e;
 		long v = strtol(a, &e, 10);
 		if (e == a || *e || v < 0)
-			fallback("a --max-redirs value that is not a count");
+			unsupported("a --max-redirs value that is not a count");
 		O.maxredir = v > MAX_REDIR ? MAX_REDIR : (int)v;
 		break;
 	}
@@ -1034,32 +1021,32 @@ static void set_opt(int code, const char *a)
 		size_t i;
 		for (i = 0; a[i]; i++)
 			if (!isalpha((unsigned char)a[i]) && a[i] != '-' && a[i] != '_')
-				fallback("a -X method with odd characters");
+				unsupported("a -X method with odd characters");
 		if (!i)
-			fallback("an empty -X method");
+			unsupported("an empty -X method");
 		O.method = a;
 		break;
 	}
 	case 'H':
 		if (O.nh >= MAX_HDRS)
-			fallback("more than 32 -H headers");
+			unsupported("more than 32 -H headers");
 		if (!strncasecmp(a, "Content-Length", 14) || !strncasecmp(a, "Transfer-Encoding", 17) || !strncasecmp(a, "Connection", 10))
-			fallback("a Content-Length, Transfer-Encoding or Connection header");
+			unsupported("a Content-Length, Transfer-Encoding or Connection header");
 		O.hdrs[O.nh++] = a;
 		break;
 	case 'd':
 		if (O.data || O.datafile || O.upfile)
-			fallback("several data options");
+			unsupported("several data options");
 		if (a[0] == '@')
-			fallback("-d @file (curl strips its newlines)");
+			unsupported("-d @file (curl strips its newlines)");
 		O.data = a; O.datalen = strlen(a);
 		break;
 	case C_DATABIN:
 		if (O.data || O.datafile || O.upfile)
-			fallback("several data options");
+			unsupported("several data options");
 		if (a[0] == '@') {
 			if (!strcmp(a, "@-"))
-				fallback("--data-binary @-");
+				unsupported("--data-binary @-");
 			O.datafile = a + 1;
 		} else {
 			O.data = a; O.datalen = strlen(a);
@@ -1067,9 +1054,9 @@ static void set_opt(int code, const char *a)
 		break;
 	case 'T':
 		if (O.data || O.datafile || O.upfile)
-			fallback("several data options");
+			unsupported("several data options");
 		if (!strcmp(a, "-"))
-			fallback("-T - (upload from stdin)");
+			unsupported("-T - (upload from stdin)");
 		O.upfile = a;
 		break;
 	}
@@ -1078,7 +1065,7 @@ static void set_opt(int code, const char *a)
 static void parse_args(int argc, char **argv)
 {
 	int i, endopts = 0;
-	for (i = 1; i < argc; i++) {	/* -s first: a fallback on a later option must stay quiet too */
+	for (i = 1; i < argc; i++) {	/* -s first: a refusal on a later option must stay quiet too */
 		const char *a = argv[i], *q;
 		if (!strcmp(a, "--silent"))
 			O.silent = 1;
@@ -1093,7 +1080,7 @@ static void parse_args(int argc, char **argv)
 		const char *a = argv[i];
 		if (endopts || a[0] != '-' || !a[1]) {
 			if (O.url)
-				fallback("several URLs");
+				unsupported("several URLs");
 			O.url = a;
 			continue;
 		}
@@ -1109,11 +1096,11 @@ static void parse_args(int argc, char **argv)
 			if (!l->name) {
 				char w[160];
 				snprintf(w, sizeof w, "the option %.100s", a);
-				fallback(w);
+				unsupported(w);
 			}
 			if (l->arg) {
 				if (++i >= argc)
-					fallback("an option without its value");
+					unsupported("an option without its value");
 				set_opt(l->code, argv[i]);
 			} else
 				set_opt(l->code, NULL);
@@ -1127,7 +1114,7 @@ static void parse_args(int argc, char **argv)
 				if (!l->name) {
 					char w[64];
 					snprintf(w, sizeof w, "the option -%c", *p);
-					fallback(w);
+					unsupported(w);
 				}
 				if (l->arg) {
 					if (p[1])
@@ -1135,7 +1122,7 @@ static void parse_args(int argc, char **argv)
 					else if (++i < argc)
 						set_opt(l->code, argv[i]);
 					else
-						fallback("an option without its value");
+						unsupported("an option without its value");
 					break;
 				}
 				set_opt(l->code, NULL);
@@ -1153,20 +1140,19 @@ int main(int argc, char **argv)
 	char firsthost[256];
 	int firstport, firsttls;
 
-	g_argv = argv;
 	O.maxredir = DEF_REDIR;
 	parse_args(argc, argv);
 	if (!O.url)
-		fallback("no URL");
+		unsupported("no URL");
 	if (O.head && (O.data || O.datafile || O.upfile))
-		fallback("-I together with a body");
+		unsupported("-I together with a body");
 	validate_w();
 	rc = parse_url(O.url, &u);
 	if (rc == 2)
-		fallback("a URL that is not http:// or https:// (or has a user name or an IPv6 address)");
+		unsupported("a URL that is not http:// or https:// (or has a user name or an IPv6 address)");
 #ifdef FETCH_NO_TLS
 	if (rc == 0 && u.tls)
-		fallback("https:// in a build without TLS");
+		unsupported("https:// in a build without TLS");
 #endif
 	signal(SIGPIPE, SIG_IGN);
 	signal(SIGALRM, on_alarm);
