@@ -43,6 +43,9 @@ Contents: [Full feature list](#full-feature-list) - [How the SD install works, a
   or the web interface.
 - A Frigate configuration ready to paste (Live view → More tools → Diagnostics, or `state.cgi?cmd=frigateyaml`).
 - Any RTSP / ONVIF NVR works: Blue Iris, Synology Surveillance Station, iSpy, go2rtc…
+- **3.5.0-dev (not released)**: Diagnostics also shows a ready-to-paste standalone `go2rtc.yaml` and a Scrypted / HomeKit
+  sheet (RTSP / ONVIF Camera values, Rebroadcast + HomeKit steps), with copy buttons (`state.cgi?cmd=go2rtcyaml` / `cmd=scryptedcfg`;
+  no password in either).
 
 **Recording**
 - MP4 files on the SD card with universal **AAC-LC audio** (native fixed-point C encoder), playable instantly in all HTML5 web browsers without transcode.
@@ -62,6 +65,14 @@ Contents: [Full feature list](#full-feature-list) - [How the SD install works, a
 **Detection**
 - The camera's own motion detection (MQTT event, picture on motion), with **motion zones**. Off by default: Frigate
   does the detection.
+- **3.5.0-dev (not released): local AI vision.** With `motion_best_shot=1` the MQTT event picture (`MQTT_SNAPSHOT_ON_EVENT=1`)
+  is the best shot of the motion; the Home Assistant blueprint `docs/ha/tc100-ai-vision.yaml` ([guide](../ha/README.md))
+  sends it to a vision model you choose (LLM Vision; Ollama recommended) and notifies with the description and the picture.
+  The webhook can carry the picture too (`WEBHOOK_ATTACH_IMAGE=1` in `notify.conf`, default 0). Nothing leaves your network unless you point it elsewhere.
+- **3.5.0-dev (not released): timelapse** (service `timelapse`, off by default, **SD card only**: never the flash or RAM). Copies the
+  live picture every N seconds inside a time window and days of the week to `/mnt/sd/timelapse/YYYY-MM-DD/`; oldest days are deleted
+  above a day or size limit. The Recordings page plays a day sped up in the browser (5 / 10 / 25 fps, no video file made).
+  Settings: Settings → Detection (`config/timelapse.conf`).
 
 **Running it**
 - From the **flash memory**, with or without an SD card (the card holds recordings and saved logs); or from the SD
@@ -69,7 +80,12 @@ Contents: [Full feature list](#full-feature-list) - [How the SD install works, a
 - **Recovers by itself:** the Wi-Fi chip when it fails to start after a reboot (probe, power cycle, one clean
   restart), the video server when it stops, the network (a guard restarts the camera after a long outage); settings
   changed just before a reboot are kept.
-- Setup wizard, French / English interface, light / dark theme, phone layout.
+- Setup wizard, light / dark theme, phone layout. Interface in French and English; **3.5.0-dev (not released)**: six languages
+  (English, French, Spanish, German, Brazilian Portuguese, Simplified Chinese) with a language selector (index page and
+  wizard); the first visit follows the browser's language list, the choice is kept in the browser, and only the chosen
+  dictionary (`www/i18n/<code>.js`) is loaded. The new translations are machine-made: native review welcome.
+- **3.5.0-dev (not released)**: the web interface is an **installable web app** (PWA: manifest and icons, no service worker,
+  so no stale UI after an update).
 - Firmware updates from the web page, written to the flash and read back.
 - Wi-Fi from a `wifi.txt` file on the card, from the web page, or from a rescue access point when the Wi-Fi is lost;
   the current network is always kept as a fallback.
@@ -78,6 +94,10 @@ Contents: [Full feature list](#full-feature-list) - [How the SD install works, a
 - Diagnostics: memory, processes, events, service health, reboot history with the cause.
 
 **Privacy**
+- **3.5.0-dev (not released): Mbed TLS 4.1.2** (TF-PSA-Crypto, supported until March 2029) from our own Buildroot package
+  `v3/buildroot/package/mbedtls4` replaces Mbed TLS 3.6 for `tc100-httpsd`, `tc100-whep` and `tc100-fetch`; **curl is removed**
+  and `tc100-fetch` is the only HTTP(S) client (`/mnt/bin/curl` runs it and refuses what it does not implement with exit code 2).
+  Details: [upgrade-3.5/mbedtls4.md](upgrade-3.5/mbedtls4.md).
 - No cloud. The only outgoing connection by default is the clock (NTP: `ntp_srv.conf`, `ENABLE_NTP=0` in `boot.conf`
   turns it off); the GitHub release check (`UPDATE_CHECK=1`) is off by default. Web login,
   CSRF protection and only the local network may connect by default (web page, RTSP, telnet, FTP; not ssh).
@@ -535,11 +555,15 @@ patches/kernel-6.6/ Linux 6.6 patch series (series/), kernel config
 v3/                 3.0 system: boot script (autorun-linux66.sh), initramfs and user space builders, Buildroot base
   install/          SD card install hook, flash install and update, way back to the stock firmware
   linux66-sd/       Glue between the web interface and the free stack, flash writer (flashw), settings slots
-  dev/              Bench helpers for a test camera (try-rtsp.sh, aec-measure.sh, aec-probe.py), not called by the boot or the web UI
+  dev/              Bench helpers for a test camera (try-rtsp.sh, aec-measure.sh, aec-probe.py, vi_gphys_probe.c: VI-GPHYS kernel check, in the CI test pack only), not called by the boot or the web UI
+  buildroot/package/mbedtls4/  3.5.0-dev: Mbed TLS 4.1.2 package (replaces Buildroot's 3.6)
 src/tc100rtsp/      tc100_rtsp: RTSP server, recorder, pictures, motion, sound level, two-way audio, live MP4
 src/libakuio/       Free replacement for the vendor encoder-memory library
 src/jpegenc/        Hardware JPEG encoder
 src/h265enc/        Free hardware H.265 / H.264 encoder (freeenc.h, listgen.h, worktab.h) built into tc100_rtsp
+src/common/         Headers shared by the musl programs (priv_drop.h, tc100_tls.h: the Mbed TLS PSA wrapper)
+src/fetch/          tc100-fetch: the only HTTP(S) client (also installed as /mnt/bin/curl since 3.5.0-dev)
+src/httpsd/         tc100-httpsd: HTTPS on port 443
 src/httpfront/      Front for busybox httpd (redirects /, one connection per request, local-network filter)
 src/ispflip/        isp_flip: picture flip / mirror through the ISP (called by bin/setconf)
 src/logfwd/         tc100-logfwd: filtered, rate-limited forwarding of the local log to a remote syslog
@@ -554,7 +578,9 @@ src/ssp-freestanding.h  Stack canary of the freestanding programs (httpfront, tc
 src/webui/          Web UI sources: index/ (main script, built by src/webui/build-index.sh), i18n check, CSS and minify build, screenshots
 src/whep/           tc100-whep: WebRTC (WHEP) gateway behind whep.cgi
 www/                Web interface (Pico CSS); www/cgi-bin/ are shell CGIs
-scripts/            Daemons and tools (wifi-txt.sh, wifi-rescue.sh, mqtt-bridge.sh…)
+  i18n/             UI dictionaries, one per language (fr, es, de, pt, zh; English is in the page); language list in www/scripts/i18n.js
+  manifest.webmanifest, icons/  PWA manifest and icons (generated by src/webui/make-icons.py)
+scripts/            Daemons and tools (wifi-txt.sh, wifi-rescue.sh, mqtt-bridge.sh, timelapse.sh…)
   action.d/         The web commands of www/cgi-bin/action.cgi, one file per group
 controlscripts/     Services, started and stopped from the web page
 config/             Templates (*.dist) and the services started at boot (config/autostart/)
@@ -563,7 +589,10 @@ bin/                busybox (SD hook), isp_flip, tc100-logfwd, setconf, telegram
 lib/                libnetacl-musl.so (local-build copy); origins: CREDITS.md
 sounds/             Audio clips
 tests/              python3 -m unittest discover -s tests; node --test tests/*.test.js
+  fuzz/             Fuzz targets (httpfront, httpsd, mdns, mqttd, onvif, rtsp, whep) with seeds, dictionaries and run.sh
 docs/               API, known issues, screenshots; docs/linux-port: the Linux 6.6 port, install, status
+  ha/               Home Assistant: AI vision blueprint (tc100-ai-vision.yaml) and its guide
+  linux-port/upgrade-3.5/  Notes of the 3.5.0 roadmap (mbedtls4.md, r3-clips-failover-ota.md)
 ```
 
 Live configuration with secrets (`config/mqtt.conf`, `config/user.pwd`, `wpa_supplicant.conf`) is never in git; only
@@ -598,4 +627,5 @@ Controlscripts (`controlscripts/`, started and stopped from the web Services pag
 - `ir-led`: the infrared LEDs.
 - `ir-cut`: the IR-cut filter (`ir_cut on` / `off`).
 - `black-white`: black and white (night) picture; also switches the automatic night mode off.
+- `timelapse`: 3.5.0-dev, SD card timelapse (`scripts/timelapse.sh`, `config/timelapse.conf`).
 - `button-actions`: reset button, held 3 to 7 s = Wi-Fi access point for rescue, 8 s = reboot, 20 s = back to the built-in code and reboot.
