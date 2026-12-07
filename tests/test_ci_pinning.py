@@ -41,7 +41,7 @@ CLONE = re.compile(r'\bgit\s+clone\b')
 
 class ActionsPinned(unittest.TestCase):
     def test_workflows_found(self):
-        self.assertEqual(len(WORKFLOWS), 4, WORKFLOWS)
+        self.assertEqual(len(WORKFLOWS), 5, WORKFLOWS)   # [kernel-6.18] + build-kernel-linux618.yml
 
     def test_every_uses_is_a_full_sha(self):
         n = 0
@@ -63,7 +63,7 @@ class ActionsPinned(unittest.TestCase):
 class DownloadsChecked(unittest.TestCase):
     def test_pin_values(self):
         s = text('.github/ci-pins.sh')
-        for k in ('LINUX_COMMIT', 'BUILDROOT_COMMIT'):
+        for k in ('LINUX_COMMIT', 'LINUX618_COMMIT', 'BUILDROOT_COMMIT'):
             self.assertRegex(s, r'(?m)^%s=[0-9a-f]{40}$' % k)
         for k in ('MBEDTLS_SHA256', 'MBEDTLS4_SHA256', 'RTL8188FU_FW_SHA256'):
             self.assertRegex(s, r'(?m)^%s=[0-9a-f]{64}$' % k)
@@ -78,6 +78,8 @@ class DownloadsChecked(unittest.TestCase):
         # so a stable mirror must be among the sources, and no script may hardcode a base tag of its own
         s = text('.github/ci-pins.sh')
         self.assertRegex(s, r'(?m)^LINUX_TAG=v6\.6\.\d+$')
+        # [kernel-6.18] the 6.18 series (roadmap R4) is pinned the same way, on a 6.18.y stable tag
+        self.assertRegex(s, r'(?m)^LINUX618_TAG=v6\.18\.\d+$')
         self.assertRegex(s, r'(?m)^LINUX_URLS=.*(stable/linux\.git|gregkh/linux\.git)')
         local = text('tests/docker/local-ci.sh')
         self.assertNotIn('/k/v6.6', local)
@@ -106,6 +108,10 @@ class DownloadsChecked(unittest.TestCase):
                   'tests/docker/build-mbedtls.sh', 'tests/docker/local-ci.sh'):
             self.assertIn('ci-pins.sh', text(f), f)
         self.assertIn('git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT"', text('.github/workflows/build-kernel-linux66.yml'))
+        # [kernel-6.18] the second kernel job and its local-ci stage clone the pinned 6.18 tag the same way
+        self.assertIn('git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT"', text('.github/workflows/build-kernel-linux618.yml'))
+        self.assertIn('git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT"', text('tests/docker/local-ci.sh'))
+        self.assertIn('fetch_sha256 "$RTL8188FU_FW_SHA256"', text('.github/workflows/build-kernel-linux618.yml'))
         self.assertIn('git_clone_pinned "$BUILDROOT_TAG" "$BUILDROOT_COMMIT"', text('.github/workflows/build-base-rootfs.yml'))
         self.assertIn('fetch_sha256 "$RTL8188FU_FW_SHA256"', text('.github/workflows/build-kernel-linux66.yml'))
         # [mbedtls4] both Mbed TLS lines (3.6 and 4.1) come through one script, which checks the pinned SHA-256 of each

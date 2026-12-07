@@ -119,6 +119,40 @@ Rules that apply to every entry:
 - **Pass:** (1)-(7) as described; no token in any log, file or export; `httpfront` RSS unchanged (~ the same few KB);
   then the entry can be closed (the token stays opt-in, nothing to make default).
 
+### KERNEL-6.18-A Linux 6.18.67 from the SD card, without dead-code elimination (`[kernel-6.18]`, roadmap 3.5.0 R4, branch `DEV`) — `to test` (SD kernel in RAM only, one camera; nothing written to the flash)
+- **What:** the 31 patches ported to `v6.18.67` (`patches/kernel-6.18/`, README there: what changed per patch). The
+  points to watch: the UART TX path on the serial kfifo (0001), the capture buffer count (videobuf2 6.8: 0006 sets
+  `min_queued_buffers = 2`, `min_reqbufs_allocation = 3`, so REQBUFS must still give **3** buffers, not 4), the rtl8xxxu
+  counters rebased on 6.18 (0020, 0023), reserved memory and the SPI-NOR core under the new kernel. This kernel is
+  59,604 bytes over 0x1ce000: **SD trial only, never flashed**. Take `tc100test/c66.img` of the artifact
+  `tc100-linux618-kernel-nodce` (manual run of `Build Linux 6.18 LTS Kernel ...` with `no_dce`, titled `[kernel-6.18] ...`)
+  in place of the 6.6 `c66.img`; the initramfs and programs stay those of the 6.6 run of the same commit.
+- **Switch / way back:** the previous 6.6 `c66.img` on the card, or a power cycle (the flash firmware boots).
+- **Test (one camera, `boot66b.sh`):** `/proc/cmdline` with the full initrd size; `uname -r` = `6.18.67+`; `/proc/iomem`
+  shows the encoder pool at 0x81800000 and CMA 20 MiB at 0x82c00000; SYSCTRL 0x08 = 0x010213f0 (480 MHz); `/proc/mtd`
+  the same table as 6.6 and a read-only `dd` of each partition identical to the 6.6 one (no write); serial console in
+  and out (UART); sensor found, I2C at 117 kHz; video 1080p and 720p, both streams (`RTSP_HWSUB` on), `NR3D=1` (3D-NR
+  reference allocated); `cat /sys/module/ak39_vi/parameters/slots` = 3 and `dmesg` shows 3 capture buffers (no
+  REQBUFS error), `MemAvailable` and `CmaFree` at 1080p and 720p within a few hundred KB of 6.6; Wi-Fi up with
+  `ampdu_tx=0`, `tx_atten`, the counters of `/sys/module/rtl8xxxu/parameters/` sane (`rx_urb_alive` stable,
+  `rx_urb_lost` 0, `tx_urb_min` > 0); USB NAK counters; audio (microphone track, a sound played); SD card mounted and
+  a recording; ONVIF, WebRTC, day / night; then 1 h of RTSP.
+- **Pass:** all of the above, no oops, no warning or error in `dmesg`, no reboot or wedge in the hour. Then `KERNEL-6.18-DCE`.
+
+### KERNEL-6.18-DCE Linux 6.18.67 with `CONFIG_LD_DEAD_CODE_DATA_ELIMINATION` (`[kernel-6.18]`, roadmap 3.5.0 R4, branch `DEV`) — `to test` (SD kernel in RAM only, one camera; nothing written to the flash; after KERNEL-6.18-A, in its own boot)
+- **What:** the only difference with `KERNEL-6.18-A` is dead-code elimination (owner's decision 3 of 2026-12-07, a
+  separate change): uImage 1,753,588-1,755,260 bytes, about 137-139 KB under 0x1ce000. `System.map` checks of the
+  build (series README): the same initcalls, module parameters, `__setup` entries, OF tables, built-in firmware; only
+  `.init.tagtable` (ATAG parsers, unused with the appended DTB) is gone. Take `tc100test/c66.img` of the normal
+  artifact `tc100-linux618-kernel` (push run of the same commit).
+- **Switch / way back:** the `-nodce` `c66.img` of `KERNEL-6.18-A`, the 6.6 one, or a power cycle.
+- **Test:** the whole list of `KERNEL-6.18-A`, first `/proc/cmdline` (the command line and initrd now come only through
+  the ATAG-to-DTB step of the decompressor) and `ls /sys/module/*/parameters/` (every parameter of our drivers present,
+  `ak39_vi`, `ak39_venc`, `rtl8xxxu`, `ak_isp`, ...); then 1 h of RTSP; then the 24 h soak (`nq/`) on both cameras from
+  the SD card.
+- **Pass:** as `KERNEL-6.18-A`, plus the soak: zero frame loss, no kernel error, no reboot, no wedge. Only then, with the
+  owner's agreement for each camera, a flash write by the web update (`imgcheck.sh` checks the size the camera reads).
+
 ### KERNEL-6.6.164 Linux 6.6.163 -> 6.6.164 (`[kernel-6.6.164]`, branch `DEV`) — `to test` (SD kernel in RAM, one camera; no flash write)
 - **What:** `LINUX_TAG=v6.6.164` in `.github/ci-pins.sh` (stable bump, quarterly cadence of `lts-maintenance.md` section 2); the 31
   patches apply (0020 and 0023, rtl8xxxu debug counters, re-hooked on the reworked RX URB code; Wi-Fi is the part to watch: `rx_urb_alive`/`rx_urb_lost` must stay sane). Take `tc100test/*` of the CI run titled `[kernel-6.6.164] ...`.

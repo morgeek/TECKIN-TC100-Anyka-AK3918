@@ -19,6 +19,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   languages. `update66.sh sigpolicy` (read only) gives the policy and key count. Upload, discard and download take one package
   lock (then look for an install; the install takes its lock, then looks for the package lock), and `tc100-fetch -L` now
   refuses a redirect from https to http (exit 1). `-devN` versions compare before `-rcN`.
+- **Linux 6.18 LTS series, built next to 6.6 (roadmap 3.5.0 R4, `[kernel-6.18]`, test-queue `KERNEL-6.18-A`,
+  `KERNEL-6.18-DCE`, `DEV` only):** `patches/kernel-6.18/` ports the 31 patches to `v6.18.67` (`LINUX618_TAG` in
+  `.github/ci-pins.sh`) with the same numbers: serial kfifo, timer and `.remove` renames, `strscpy()`, the rtl8xxxu file
+  rename with the counters rebased by hand, and videobuf2 6.8 with the camera kept at 3 capture buffers
+  (`min_queued_buffers = slots - 1`). `CONFIG_LD_DEAD_CODE_DATA_ELIMINATION` (its own commit) brings the uImage from
+  59.6 KB over the 0x1ce000 limit to about 137 KB under. A second CI job (`build-kernel-linux618.yml`, artifact
+  `tc100-linux618-kernel`, the 0x1ce000 gate applies) and `local-ci.sh kernel618` build it. 6.6 stays the shipped
+  kernel: the 6.6 job and the release package are unchanged.
 - **"Recording Failover" entity for Home Assistant (roadmap 3.5.0 R3 remainder, `[failover-3.5]`, test-queue `FAILOVER-01`):** a
   binary sensor (device class `problem`) is On while the camera records to its SD card because the recorder (Frigate / NVR)
   is not receiving the stream (`REC_WHEN=offline`), plus a "Last Change" timestamp sensor. `/var/run/tc100rec` gains
