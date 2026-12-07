@@ -21,7 +21,7 @@ changement.
   hostapd), taille de `stack.sqfs` sous le plafond actuel (2,7 Mio, `STACK_MAX` de la version de migration F6),
   binaires musl, `test_sbom` / `cve-report`. Puis essai sur carte SD sur une caméra (démarrage, Wi-Fi, web, RTSP, MQTT,
   ONVIF, WHEP, mise à jour web).
-- [ ] **R2. Mbed TLS 4.x (avant mars 2027, fin de 3.6 LTS), sur la base R1.** Porter `tc100-httpsd`, `tc100-whep`,
+- [ ] **R2. Mbed TLS 4.1 LTS (avant mars 2027, fin de 3.6 LTS) — étude faite le 07/12 ([upgrade-3.5/mbedtls4.md](upgrade-3.5/mbedtls4.md)), décisions du propriétaire du 07/12 : 4.1.x LTS, `curl` retiré en 3.5.0, pas de 3.6.8 sur `main` en attendant, tout sur `DEV`.** Porter `tc100-httpsd`, `tc100-whep`,
   `tc100-fetch` vers l'API PSA, refaire `MBEDTLS_SLIM_CONFIG` (`v3/buildroot/external.mk`), fuzz, `whep_interop`,
   `httpsd_interop`, essai long HTTPS + WebRTC + mise à jour sur caméra.
 - [ ] **R3. Fonctions sans noyau (en parallèle de R1-R2, un chantier par fonction) :**

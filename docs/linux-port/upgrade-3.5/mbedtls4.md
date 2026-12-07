@@ -1,5 +1,11 @@
 # `[mbedtls4]`: Mbed TLS 3.6 LTS -> 4.x (roadmap 3.5.0, item R2), study
 
+**Owner's decisions (2026-12-07):** target **Mbed TLS 4.1.x LTS** (supported until March 2029); **curl, libcurl and
+`FETCH_CURL` are removed in 3.5.0** (one Mbed TLS in the image: our own `mbedtls4` package); no 3.6.8 bump on `main`
+in the meantime (wait for R2); everything on `DEV` (the dual-version step does not go to `main` early). WHEP key
+derivation (coordinator's choice): keep our own PRF, rewritten on PSA HMAC (same bytes, least browser risk); the 4.x
+keying-material exporter can replace it later in a separate change.
+
 Study of 2026-12-07 on branch `mbedtls4-study` (from `DEV` `5daa69e3`). Nothing here changes code: it is the evidence
 and the plan for item R2 of [../a-faire-implementeur.md](../a-faire-implementeur.md) ("Feuille de route 3.5.0") and
 milestone 3 of [../lts-maintenance.md](../lts-maintenance.md) section 3. The previous move (2.28 -> 3.6) is in
