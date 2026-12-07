@@ -102,8 +102,8 @@ Contents: [Full feature list](#full-feature-list) - [How the SD install works, a
   turns it off); the GitHub release check (`UPDATE_CHECK=1`) is off by default. Web login,
   CSRF protection and only the local network may connect by default (web page, RTSP, telnet, FTP; not ssh).
 
-**What 3.0 does not do**: HTTPS on the camera (it serves plain HTTP with a login; put a
-[reverse proxy](#https-with-a-reverse-proxy) in front of it), a VPN, arbitrary custom resolutions beyond 1080p/720p main and
+**What it does not do**: a VPN (HTTPS is on by default since 3.2.2 with `tc100-httpsd`; a
+[reverse proxy](#https-with-a-reverse-proxy) in front still works), arbitrary custom resolutions beyond 1080p/720p main and
 640x360 sub, and the vendor library's variable GOP: `smart=2` runs as `smart=1` (the free smart mode, which needs `vbr=1`
 and keeps GOP up to 250 frames on a still scene; `RTSP_FE_SMART_GOP`, `RTSP_FE_SMART_QP`). Not yet qualified on camera: push-to-talk and two-way audio through the speaker (speaker playback itself
 works since 3.0.1), the stock day / night method as a source (the picture luminance is the default). What is known
