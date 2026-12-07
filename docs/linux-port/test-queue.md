@@ -1971,8 +1971,8 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
      (`scripts/service-watchdog.sh`, one check a minute, its usual error count before a reboot) starts it again: no
      restart storm. A picture without interrupt takes 2 s: reopen after 10 s, exit after 60 s. The sub-stream still
      goes off after 50.
-- **Switches / revert (`/mnt/config/rtsp.env`, then `controlscripts/rtsp-h26x restart`):** `RTSP_FE_FPS=0`: the
-  capture rate is not given to the encoders (budget and GOP as before; the clock alone changes nothing at the
+- **Switches / revert (`/mnt/config/rtsp.env`, then `controlscripts/rtsp-h26x restart`):** `RTSP_FE_FPS=0` (obsolete since 2026-12-07, AU-41: the switch is removed, the rate is always given): the
+  capture rate was not given to the encoders (budget and GOP as before; the clock alone changes nothing at the
   configured rate). `RTSP_FE_SUBBUF=1`: the 128 KB sub-stream buffer (opt-in; the default stays the vendor's 57 KB until a bench test, the core has never been given that list value). `RTSP_FE_SMART_QP=2`: the still state's
   keyframes as the others. The QP +6 on an oversized picture, the IDR size limit, the frame buffer toggle and the
   escalation have no switch (they only act where the encoder failed or burst before).

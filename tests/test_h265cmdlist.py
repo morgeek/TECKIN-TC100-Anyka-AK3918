@@ -732,8 +732,8 @@ class FreeEncEnc02Wiring(unittest.TestCase):
         loop = loop[:loop.index('fe_set_still(')]
         self.assertLess(loop.index('fe_set_time(fe,'), loop.index('if (s->smart) {'))      # not only in smart mode
         self.assertLess(loop.index('fe_set_fps(fe, enc_rate);'), loop.index('if (s->smart) {'))
-        self.assertIn('fe_fps_on = !(sb && sb[0] == \'0\');', self.src)                    # RTSP_FE_FPS=0: as before
-        self.assertIn('getenv("RTSP_FE_FPS")', self.src)
+        self.assertNotIn('RTSP_FE_FPS', self.src)                                          # AU-41: the switch is gone
+        self.assertNotIn('RTSP_OSD_NIBBLE', self.src)
         # cap_fps_now knows the night set and the low-light rate; fr the idle rate
         f = self.src[self.src.index('static int cap_fps_now(void)'):]
         f = f[:f.index('\n}\n')]

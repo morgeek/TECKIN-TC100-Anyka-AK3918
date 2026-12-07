@@ -155,7 +155,7 @@ static int jpeg_init(void)
  * headers and rate control: no libakv_encode / libmpi_venc_ex / libplat_* (not even loaded). libakuio stays (the
  * pool, the interrupt wait). Any other main size or codec: the vendor library as before (logged). */
 static int free_enc;
-static int enc_rate, fe_fps_on = 1;	/* ENC-02: the capture rate in use, given to the free encoders (RTSP_FE_FPS=0: not given, as before) */
+static int enc_rate;	/* ENC-02: the capture rate in use, given to the free encoders */
 static struct fe_env fe_env;
 
 static void *fe_p_open(const struct venc_param *pa)
@@ -266,8 +266,6 @@ static int fe_setup(void)
 		const char *sb = getenv("RTSP_FE_SUBBUF");
 
 		if (!(sb && sb[0] == '1')) fe_sub_stream(FE_SUB_STREAM_VENDOR);
-		sb = getenv("RTSP_FE_FPS");
-		fe_fps_on = !(sb && sb[0] == '0');
 	}
 	close(fd);	/* AU-40: mmap keeps its own kernel reference; avoid leaking /dev/uio0 fd */
 	return 0;
@@ -1499,14 +1497,14 @@ static void ispx_ae_report(double tn)
 }
 
 /* The clock in an ISP OSD window (default; RTSP_ISPOSD=0: by the CPU): colours 0 and 1 the black box, 2 the white text; 4 bits per pixel,
- * the first pixel in the low nibble (RTSP_OSD_NIBBLE=1: high nibble), alpha RTSP_OSD_ALPHA (0..15, default 0). */
+ * the first pixel in the low nibble, alpha RTSP_OSD_ALPHA (0..15, default 0). */
 static const unsigned char font57[14][5];
 static void osd_tick(void)
 {
 	static char last[64];
 	static unsigned char bits[64 * 1024];
 	static int shown, colours;
-	static int hi, alpha;	/* RTSP_OSD_NIBBLE / RTSP_OSD_ALPHA, read once with RTSP_ISPOSD */
+	static int alpha;	/* RTSP_OSD_ALPHA, read once with RTSP_ISPOSD */
 	static time_t t_last;
 	char t[64];
 	struct isp_osd o;
@@ -1515,10 +1513,10 @@ static void osd_tick(void)
 	int sc, n, w, h, i, c, r;
 
 	if (osd_hw < 0) {
-		const char *e = getenv("RTSP_ISPOSD"), *nb = getenv("RTSP_OSD_NIBBLE"), *al = getenv("RTSP_OSD_ALPHA");
+		const char *e = getenv("RTSP_ISPOSD"), *al = getenv("RTSP_OSD_ALPHA");
 
 		osd_hw = e && e[0] == '0' ? 0 : 2;	/* 2: to be tried */
-		hi = nb && nb[0] == '1'; alpha = al && *al ? atoi_(al) & 15 : 0;
+		alpha = al && *al ? atoi_(al) & 15 : 0;
 	}
 	if (!osd_hw || ispx_open() < 0) return;
 	memset(&o, 0, sizeof o);
@@ -1560,7 +1558,7 @@ static void osd_tick(void)
 				int x = x0 + a, k = (y0 + b) * w + x;
 				unsigned char *p = &bits[k / 2];
 
-				if ((x & 1) ^ hi) *p = (unsigned char)((*p & 0x0f) | 0x20);
+				if (x & 1) *p = (unsigned char)((*p & 0x0f) | 0x20);
 				else *p = (unsigned char)((*p & 0xf0) | 0x02);
 			}
 		}
@@ -5174,7 +5172,7 @@ int main(int argc, char **argv)
 				if (s->idr_want) { s->idr_want = 0; fe_want_idr(s->enc); }
 				/* ENC-02: every free encoder gets the clock and the capture rate in use (budget per picture, GOP in time) */
 				fe_set_time(fe, (uint32_t)(uint64_t)(t_frame * 1000.0));	/* through uint64_t: wraps after 49.7 days (a double above 2^32 is undefined as uint32_t) */
-				if (fe_fps_on) {
+				{
 					int was_fps = fe->fps_now;
 
 					fe_set_fps(fe, enc_rate);
