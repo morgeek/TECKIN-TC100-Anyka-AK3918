@@ -186,14 +186,14 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   simultanées perdent une modification, et l'éditeur réécrit le fichier entier lu au chargement de la page.
   Correction : un verrou `mkdir` par fichier (reprise d'un verrou périmé comme `SavesOneAtATime`), et l'éditeur
   refuse si le fichier a changé depuis sa lecture. Effort M. Plausible.
-- [ ] **AU-19. ((a) et (b) faits le 04/12 sur `main` (`BOOT-1204`, `HTTPSD-1204`) ; (c), (d), (e) ouverts) Petits restes des corrections du 04/12.** (a) `update66.sh` relance toujours le bouton reset après
+- [ ] **AU-19. ((a) et (b) faits le 04/12 sur `main` (`BOOT-1204`, `HTTPSD-1204`), (e) fait sur `DEV` (`v3/dev/vi_gphys_probe.c`, paquet de test) ; (c), (d) ouverts) Petits restes des corrections du 04/12.** (a) `update66.sh` relance toujours le bouton reset après
   une mise à jour, même s'il était coupé (`install66.sh` et `restore-stock.sh` ne le font plus) ; (b) httpsd : un
   *corps* de requête envoyé lentement n'est borné que par l'inactivité de 30 s ; (c) une copie de la flash d'origine
   réduite aux sauvegardes par partition de la première installation (si `flash-stock.bin` a été effacé) ne bloque
   pas le formatage de la carte, faute de pouvoir la distinguer par son nom ; (d) un attaquant avec 65 adresses du
   réseau local peut remplir la table de verrouillage de httpsd et refuser HTTPS aux autres pendant 300 s (même règle
-  que httpfront, HTTP reste disponible) ; (e) la sonde du cas refusé de VI-GPHYS (un petit programme USERPTR) n'existe
-  pas encore.
+  que httpfront, HTTP reste disponible) ; (e) [fait] la sonde du cas refusé de VI-GPHYS : `vi-gphys-probe` (USERPTR/DMABUF refusés, `--mmap` en
+  témoin), dans `tc100test/` seulement.
 
 ### 2. Optimisations
 

@@ -285,6 +285,8 @@ jobs:
           # [t1-qp] the T1 bench of the encoder's QP control buffer (test pack only, docs/linux-port/frontier/t1-qp-bench.md)
           make -C src/h265enc CROSS=arm-linux-gnueabi- qpbench >/dev/null
           cp src/h265enc/qpbench $P/
+          # [vi-gphys] camera-side probe of AK39_VI_G_PHYS (test-queue VI-GPHYS step 3): the test pack only, never the flash image
+          arm-linux-gnueabi-gcc -Os -Wall -Wextra -Werror -static -march=armv5te -mtune=arm926ej-s -mfloat-abi=soft -idirafter /usr/include -idirafter /usr/include/x86_64-linux-gnu -s v3/dev/vi_gphys_probe.c -o $P/vi-gphys-probe
           cp v3/S39tc100-linux66 v3/autorun-linux66.sh $P/
           (cd $P && md5sum * > md5sums.txt)
 
