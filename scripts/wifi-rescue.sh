@@ -7,7 +7,8 @@
 #
 #   wifi-rescue.sh run              the watcher (controlscripts/wifi-rescue)
 #   wifi-rescue.sh start-ap [why]   start now (reset button held 3-7 s), for at
-#                                   least WIFI_RESCUE_MANUAL_MIN minutes
+#                                   least WIFI_RESCUE_MANUAL_MIN minutes; any reason but
+#                                   "manual" also opens a 60 s QR window (scripts/qr-wifi.sh)
 #   wifi-rescue.sh stop-ap          stop now
 #   wifi-rescue.sh status           ap=0|1, ssid, password
 #
@@ -317,6 +318,13 @@ case "${0##*/}" in
                 if [ "${2:-manual}" != manual ] && [ "${_wr_on:-1}" != 1 ]; then exit 3; fi
                 mkdir -p "$RUN"
                 echo $(( $(date +%s) + $(_wr_kv WIFI_RESCUE_MANUAL_MIN | awk '{ v = $1 + 0; print (v >= 1 ? v : 15) }') * 60 )) > "$RUN/manual_until"
+                # [qrwifi-3.5] the same press opens a 60 s QR window (scripts/qr-wifi.sh, roadmap 3.5.0 R3); the link is
+                # checked before the access point takes wlan0: a QR code that replaces a working network is notified
+                _wr_qr="${WR_QR:-/mnt/scripts/qr-wifi.sh}"
+                if [ "${2:-manual}" != manual ] && [ -f "$_wr_qr" ]; then
+                    _wr_up=0; wr_ap_up || { wr_link_ok && _wr_up=1; }
+                    sh "$_wr_qr" open 60 button "$_wr_up" </dev/null >/dev/null 2>&1
+                fi
                 wr_start_ap "${2:-manual}" ;;
             stop-ap) wr_ap_up && wr_stop_ap "${2:-manual}" ;;
             status)

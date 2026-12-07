@@ -39,4 +39,17 @@ if __name__ == "__main__":
             fade = min(1.0, i / 40, (total - 1 - i) / 40)
             f.write(struct.pack('<h', int(round(amp * fade * math.sin(phase)))))
 
+    # [qrwifi-3.5] Wi-Fi by QR code (scripts/qr-wifi.sh): "listening" one short beep, "code read / joined" two beeps,
+    # "refused / failed" one low beep. Short on purpose (about 4 KB of A-law in the image for the three).
+    generate_pcm("sounds/qr-listen.pcm", duration_sec=0.2, freq=1200)
+    beep = int(0.12 * rate)
+    gap = int(0.08 * rate)
+    generate_pcm("sounds/qr-ok.pcm", duration_sec=0.12, freq=1500)
+    with open("sounds/qr-ok.pcm", "rb") as f:
+        one = f.read()
+    with open("sounds/qr-ok.pcm", "wb") as f:
+        f.write(one + bytes(2 * gap) + one)
+    assert len(one) == 2 * beep
+    generate_pcm("sounds/qr-fail.pcm", duration_sec=0.5, freq=400)
+
     print("Generated PCM files in sounds/ directory.")

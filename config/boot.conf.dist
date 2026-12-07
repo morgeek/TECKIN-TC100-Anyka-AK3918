@@ -244,6 +244,14 @@ WIFI_RESCUE_CHANNEL=6
 # The access point runs on wpa_supplicant (item F2, smaller image than hostapd). 1 = hostapd, as before;
 # hostapd is also used by itself when wpa_supplicant does not bring the access point up.
 WIFI_RESCUE_HOSTAPD=0
+
+# [qrwifi-3.5] Wi-Fi by QR code (roadmap 3.5.0 R3, scripts/qr-wifi.sh): show the camera a Wi-Fi QR code (the "share
+# Wi-Fi" QR of a phone: WPA/WPA2 with a password; open and WPA3-only networks are refused) during a 60 s window, opened
+# by the reset button held 3-7 s (with the rescue access point, so WIFI_RESCUE=1 is needed for it) and, on a camera with
+# no network configured, at boot (then again after about 5 and 30 minutes). Never while a configured network is simply
+# down. A network that does not connect within 60 s is undone (the previous settings are put back byte for byte).
+# 0 = no QR window at all.
+QR_WIFI=1
 # Local backup recording (REC_LOCAL=1), made by tc100_rtsp: the frames the
 # encoder already produces for RTSP are copied into fragmented MP4 files on the
 # SD card, with no re-encoding: DCIM/YYYY-MM-DD_HH-MM-SS.mp4 and a .jpg
