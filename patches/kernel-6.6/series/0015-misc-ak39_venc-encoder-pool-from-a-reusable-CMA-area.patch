@@ -23,7 +23,7 @@ the old fixed pool. The TC100 device tree makes the region reusable.
  2 files changed, 43 insertions(+), 4 deletions(-)
 
 diff --git a/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts b/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts
-index 876559630f0b..39b169e7ddd8 100644
+index 56976faae8b3..7825a3d62f39 100644
 --- a/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts
 +++ b/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts
 @@ -42,7 +42,10 @@ capture_pool: linux,cma {
@@ -39,7 +39,7 @@ index 876559630f0b..39b169e7ddd8 100644
  	};
  
 diff --git a/drivers/misc/ak39_venc.c b/drivers/misc/ak39_venc.c
-index faeb51dfe1c4..fc5a0cbd061b 100644
+index 936be796984b..82ca15bdc766 100644
 --- a/drivers/misc/ak39_venc.c
 +++ b/drivers/misc/ak39_venc.c
 @@ -18,12 +18,14 @@
@@ -57,26 +57,24 @@ index faeb51dfe1c4..fc5a0cbd061b 100644
  #include <linux/platform_device.h>
  #include <linux/spinlock.h>
  #include <linux/string.h>
-@@ -50,6 +52,7 @@ struct ak39_venc {
+@@ -50,11 +52,16 @@ struct ak39_venc {
  	dma_addr_t pool_dma;
  	size_t pool_size;
  	bool pool_reserved;	/* memremap()ed no-map region, not dma_alloc */
 +	bool pool_cma;		/* allocated from a CMA area of its own */
  	int open_count;
+ };
  
- 	/* guard zones around the pool (0 = below, 1 = above), filled with GUARD_PAT */
-@@ -65,6 +68,10 @@ static bool guard = true;
- module_param(guard, bool, 0444);
- MODULE_PARM_DESC(guard, "watch the reserved guard zones around the encoder pool for stray DMA writes");
+ static DEFINE_SPINLOCK(sysctrl_lock);
  
 +static char *pool = "9600K";
 +module_param(pool, charp, 0444);
 +MODULE_PARM_DESC(pool, "encoder pool size when the memory-region is a reusable CMA area (default 9600K; 12M: the whole area)");
 +
- #define GUARD_PAT	0xA5
- #define GUARD_NEAR	SZ_64K
- 
-@@ -353,7 +360,32 @@ static int ak39_venc_probe(struct platform_device *pdev)
+ static void sysctrl_update(u32 reg, u32 mask, u32 val)
+ {
+ 	unsigned long flags;
+@@ -304,7 +311,32 @@ static int ak39_venc_probe(struct platform_device *pdev)
  	 * Without a memory-region the default DMA pool is used.
  	 */
  	np = of_parse_phandle(dev->of_node, "memory-region", 0);
@@ -110,7 +108,7 @@ index faeb51dfe1c4..fc5a0cbd061b 100644
  		struct resource rr;
  
  		ret = of_address_to_resource(np, 0, &rr);
-@@ -408,12 +440,14 @@ static int ak39_venc_probe(struct platform_device *pdev)
+@@ -335,12 +367,14 @@ static int ak39_venc_probe(struct platform_device *pdev)
  	ret = misc_register(&v->misc);
  	if (ret) {
  		ak39_venc_pool_free(v);
@@ -127,8 +125,8 @@ index faeb51dfe1c4..fc5a0cbd061b 100644
  	return 0;
  }
  
-@@ -424,6 +458,8 @@ static void ak39_venc_remove(struct platform_device *pdev)
- 	cancel_delayed_work_sync(&v->guard_work);
+@@ -350,6 +384,8 @@ static void ak39_venc_remove(struct platform_device *pdev)
+ 
  	misc_deregister(&v->misc);
  	ak39_venc_pool_free(v);
 +	if (v->pool_cma)

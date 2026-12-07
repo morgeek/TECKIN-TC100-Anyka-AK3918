@@ -13,7 +13,7 @@ Move the 2025 KiB 3D-NR UV reference plane out of the default 18 MiB CMA into th
  create mode 100644 include/linux/ak39_venc.h
 
 diff --git a/drivers/media/platform/anyka-isp/ak39_vi.c b/drivers/media/platform/anyka-isp/ak39_vi.c
-index 1e8c87571c1a..8218272b2583 100644
+index 5e3281069c6f..375dc3aa9e2d 100644
 --- a/drivers/media/platform/anyka-isp/ak39_vi.c
 +++ b/drivers/media/platform/anyka-isp/ak39_vi.c
 @@ -27,6 +27,7 @@
@@ -24,15 +24,15 @@ index 1e8c87571c1a..8218272b2583 100644
  #include <linux/delay.h>
  #include <linux/dma-mapping.h>
  #include <linux/i2c.h>
-@@ -132,6 +133,7 @@ struct ak39_vi {
+@@ -128,6 +129,7 @@ struct ak39_vi {
  	void *ref_y, *ref_uv;
  	dma_addr_t ref_y_dma, ref_uv_dma;
  	size_t ref_y_bytes, ref_uv_bytes;
 +	bool ref_uv_venc;
  
- 	struct delayed_work ae_work, awb_work, guard_work;
- 	size_t guard_last[4];
-@@ -358,9 +360,14 @@ static void free_ref(struct ak39_vi *vi)
+ 	struct delayed_work ae_work, awb_work;
+ 	unsigned long irq_jiffies;
+@@ -353,9 +355,14 @@ static void free_ref(struct ak39_vi *vi)
  {
  	if (vi->ref_y)
  		dma_free_coherent(vi->dev, vi->ref_y_bytes, vi->ref_y, vi->ref_y_dma);
@@ -49,7 +49,7 @@ index 1e8c87571c1a..8218272b2583 100644
  }
  
  /* the reference frame of the largest picture (try_fmt), kept until the driver goes. 0 or -ENOMEM */
-@@ -372,15 +379,19 @@ static int alloc_ref(struct ak39_vi *vi)
+@@ -367,15 +374,19 @@ static int alloc_ref(struct ak39_vi *vi)
  	vi->ref_uv_bytes = px;
  	vi->ref_y = dma_alloc_coherent(vi->dev, vi->ref_y_bytes,
  				       &vi->ref_y_dma, GFP_KERNEL);
@@ -74,7 +74,7 @@ index 1e8c87571c1a..8218272b2583 100644
  }
  
 diff --git a/drivers/misc/ak39_venc.c b/drivers/misc/ak39_venc.c
-index fc5a0cbd061b..f346e744cd3c 100644
+index 82ca15bdc766..1054b7c6054b 100644
 --- a/drivers/misc/ak39_venc.c
 +++ b/drivers/misc/ak39_venc.c
 @@ -30,6 +30,7 @@
@@ -85,7 +85,7 @@ index fc5a0cbd061b..f346e744cd3c 100644
  #include <linux/soc/anyka/ak_l2.h>
  #include <uapi/linux/ak39_venc.h>
  
-@@ -306,6 +307,39 @@ static const struct file_operations ak39_venc_fops = {
+@@ -258,6 +259,39 @@ static const struct file_operations ak39_venc_fops = {
  	.llseek		= noop_llseek,
  };
  
@@ -125,7 +125,7 @@ index fc5a0cbd061b..f346e744cd3c 100644
  static void ak39_venc_pool_free(struct ak39_venc *v)
  {
  	if (v->pool_reserved)
-@@ -445,6 +479,11 @@ static int ak39_venc_probe(struct platform_device *pdev)
+@@ -372,6 +406,11 @@ static int ak39_venc_probe(struct platform_device *pdev)
  		return ret;
  	}
  	platform_set_drvdata(pdev, v);
@@ -137,7 +137,7 @@ index fc5a0cbd061b..f346e744cd3c 100644
  	dev_info(dev, "video encoder: regs %pa+%zx irq %d, pool %zu KiB at %pad%s\n",
  		 &v->regs_phys, v->regs_size, v->irq, v->pool_size >> 10,
  		 &v->pool_dma, v->pool_cma ? " (CMA)" : "");
-@@ -455,6 +494,10 @@ static void ak39_venc_remove(struct platform_device *pdev)
+@@ -382,6 +421,10 @@ static void ak39_venc_remove(struct platform_device *pdev)
  {
  	struct ak39_venc *v = platform_get_drvdata(pdev);
  
@@ -145,9 +145,9 @@ index fc5a0cbd061b..f346e744cd3c 100644
 +	if (ak39_venc_aux_dev == v)
 +		ak39_venc_aux_dev = NULL;
 +	mutex_unlock(&ak39_venc_aux_lock);
- 	cancel_delayed_work_sync(&v->guard_work);
  	misc_deregister(&v->misc);
  	ak39_venc_pool_free(v);
+ 	if (v->pool_cma)
 diff --git a/include/linux/ak39_venc.h b/include/linux/ak39_venc.h
 new file mode 100644
 index 000000000000..17375709ce5c

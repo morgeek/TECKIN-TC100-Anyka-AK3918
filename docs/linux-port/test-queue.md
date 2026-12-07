@@ -65,6 +65,46 @@ Rules that apply to every entry:
 - **Test:** (1) in a browser set to each of the six languages (clear `tc100_lang` first) open the UI: it comes up in that language without a flash of English; a browser in another language (Italian) gives English. (2) Pick each language in the selector on the index page and in the wizard (`/cgi-bin/wizard.cgi`); the page reloads, the choice survives a reload, a new tab and a camera reboot. (3) Visit Live, Settings (every tab), Services, Logs, Diagnostics, Recordings, Multi-View, Update & backup: no English left except the technical names; a regex message, for example "Running for 3 h" on Services or "Connected to <ssid>", is translated with its value in place; the Settings save confirmation and a `confirm()` message are translated. (4) Layout: German (long words) and Chinese on a phone and on a desktop width: no overlapping, clipped buttons or horizontal scroll in the navbar, Settings tabs, tables and the wizard. (5) `<html lang>` is `es`, `de`, `pt-BR`, `zh-CN`, `fr`, `en`.
 - **Pass:** each language complete and readable, selector and auto-detection as above, persistence across reloads, no layout break in German and Chinese, no console error, page load time not visibly slower than English. Known limit: the time-zone group names are English outside French.
 
+### GUARDS-OFF Kernel memory guards removed (`[kernel-guards]`, AU-42, patches 0006 and 0008, branch `DEV`) — `to test` (SD kernel in RAM, one camera; no flash write)
+- **What:** owner's decision of 2026-11-25: the stray-DMA hunt is closed, the memory guards go. `ak39_vi` (0006) loses
+  `ak39_vi.guard` (off by default; with `=1` it filled the capture buffer tails with 0xA5, checked them each frame and
+  logged `GUARD:` lines). `ak39_venc` (0008) loses the guard zones around the encoder pool (`ak39_venc.guard`, on by
+  default but idle: the device tree has had no guard zones since 2026-10-29 and the pool is a CMA area since 0015, so
+  it never found a zone to watch). At the default nothing else changes: capture buffer sizes (main + sub + 4 KiB slack),
+  pool size and placement, interrupts, parameters other than `guard`. Built by `local-ci.sh kernel` only, never run.
+- **Switch:** none in the new kernel (the code is gone): the way back is the previous CI kernel (`tc100test/c66.img`
+  of the `DEV` run before `[kernel-guards]`) on the SD card. **Alone in its boot test** (owner, 25/11): no other kernel
+  change in the same SD kernel (in particular not together with `[kernel-0013]` if a failure must be attributed: that
+  one changes only the USB host and is tried in a second run, `USB-0013-DROP`).
+- **Test (SD kernel in RAM, nothing written to the flash):**
+  1. Boot the SD kernel of the `[kernel-guards]` run (`pack66/boot66b.sh`); check `/proc/cmdline` (full initrd size).
+     `ls /sys/module/ak39_vi/parameters/ /sys/module/ak39_venc/parameters/`: no `guard` in either;
+     `dmesg | grep -i guard` prints nothing; `dmesg | grep 'video encoder'` shows the pool (9600 KiB, CMA) as before.
+  2. Video at 1080p with 3D-NR on (`NR3D=1`, the default): picture normal in a client (main and `/ch1`),
+     `cat /sys/module/ak39_vi/parameters/nr3d` = 1, `nr3d_overflow` does not grow.
+  3. `sh /tmp/recette.sh --out /tmp/r --only AUDIT-1116-KERNEL --disruptive` (its `stream-cycles` check: 20
+     stop/start cycles): every cycle ok, the picture comes back after each start.
+  4. Main stream at 720p (Streams & audio), restart the video server: picture normal, 3D-NR still on; back to 1080p.
+  5. After all this: `dmesg | grep -E 'Oops|BUG|Unable to handle|GUARD'` prints nothing.
+- **Pass:** normal video at 1080p and 720p with 3D-NR on, 20/20 stream cycles, no oops, no guard line in the kernel log.
+  Then the kernel may go to the flash with the next `DEV` kernel write (owner's agreement for that write).
+
+### USB-0013-DROP Patch 0013 (`otg_hs.fifo32`) dropped from the series (`[kernel-0013]`, AU-42, branch `DEV`) — `to test` (SD kernel in RAM, one camera; no flash write; after GUARDS-OFF, in its own boot)
+- **What:** patch 0013 let the Wi-Fi USB host move FIFO data in 32-bit words (`otg_hs.fifo32=1`, off by default; no
+  gain measured in rc7, HW-03). It is dropped: the USB host source is the one before 0013 again (one byte access per
+  byte in `out_packet()` and `done()`); 0021, 0022 and 0024 only had their line numbers moved. With `fifo32=0` the
+  bus accesses were already the same (same FIFO register, same order, one per byte); the compiled loops differ
+  (0013 read the FIFO address once per packet), so it gets one short run of its own. The numbers of the other
+  patches do not change (0013 stays a gap).
+- **Switch:** none (the parameter is gone): the way back is the previous CI kernel on the SD card.
+- **Test (SD kernel of the `[kernel-0013]` run, or a later `DEV` kernel that has both commits once GUARDS-OFF passed):**
+  1. Boot it; `/proc/cmdline` complete; `ls /sys/module/otg_hs/parameters/` has no `fifo32` (the NAK counters and
+     `unlink_wait_irq` are still there).
+  2. 30 min of 1080p H.265 to one client over Wi-Fi: no `rtl8xxxu` error, `OverFlow` or `-EPROTO` in `dmesg`, STAT
+     `cap` as usual, `cat /sys/module/otg_hs/parameters/bulk_out_nak` does not climb.
+  3. 3 warm `reboot`s into the same SD kernel: the Wi-Fi associates every time.
+- **Pass:** stable Wi-Fi and stream, no USB error, 3/3 warm reboots associate.
+
 ### TIMELAPSE-01 Timelapse to the SD card with an in-browser accelerated player (`[timelapse-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (one camera with an SD card; no flash write)
 - What: service `timelapse` (Services page, "Other", off by default; one housekeeper job, or a small loop with `HOUSEKEEPER=0`) copies `/tmp/stream.jpg` (the 640x360 picture the video server already makes, at least every 2 s) to `/mnt/sd/timelapse/YYYY-MM-DD/HHMMSS.jpg` every `TIMELAPSE_INTERVAL` s inside the window `TIMELAPSE_START_HOUR`..`END_HOUR` on `TIMELAPSE_DAYS` (`config/timelapse.conf`, the one place; Settings -> Detection -> Timelapse). Old day folders go when above `TIMELAPSE_KEEP_DAYS` / `TIMELAPSE_MAX_MB` only (never the day in progress, never a folder dated in the future); with less than 64 MB free (other data) it stops with `disk_full` and deletes nothing more; clock before 2025 (no NTP yet): `no_time`, nothing written. No card mounted read-write: nothing is written anywhere, the state is `no_card`. Player: Recordings page -> Timelapse (5/10/25 fps, slider, delete day; `cgi-bin/timelapse.cgi`, pictures read through `/timelapse/`). Off switch: the Services toggle (`controlscripts/timelapse stop`). No daily export (left out: `notify.sh` uploads single event pictures only).
 - Test: (1) No card (or `mount -o remount,ro /mnt/sd`): switch the service on: `sh /mnt/scripts/timelapse.sh status` says `no_card`, nothing under `/tmp` grows (`df /tmp`), the Services health says warn. (2) With a card: Settings -> Detection -> Timelapse: interval 10, a window of 10 minutes around now (hours), all days, Save; switch the service on. After 10 min: `ls /mnt/sd/timelapse/$(date +%F) | wc -l` is about 60, the settings line shows the count. A time outside the window (change the hours) gives `idle` and no new files. (3) Recordings -> Timelapse: the day is listed with its count, play at 10 fps: smooth, no stall (the picture changes every 100 ms), the slider seeks, 25 fps plays faster, Delete day empties it. (4) CPU: `top -b -n 1` during a run and `top -b -d 10 -n 3` for the service: no resident `sh timelapse.sh` between pictures with the housekeeper (job `bg`), a tick is a few ms; RTSP frame rate unchanged (`RTSP_FPS`). Memory: `MemAvailable` unchanged within 200 KB. (5) Cleanup: `TIMELAPSE_KEEP_DAYS=1` and two fake day folders (`mkdir /mnt/sd/timelapse/2026-01-01`) -> the old one is deleted at the next new-day picture or `timelapse.sh prune`; `TIMELAPSE_MAX_MB=16` with big files keeps the newest day. (6) Reboot with the service on (Boot toggle): capture resumes, `/tmp/www/timelapse` exists.
@@ -603,7 +643,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
 - **2026-11-30 (`3.2.1` flash, bench):** `dmesg-errors`, `kill-loop` (10/10 on both, then 50/50 on IPCAM1), `irq` checks PASS; `stream-cycles` 19/20 FAIL on IPCAM1 (one start without a `STAT` line within 45 s; the bench does not say which cycle), 20/20 on IPCAM2 and 20/20 on IPCAM1 in the second run. After 103 starts of the boot on IPCAM1: every failure total `0`. [recette-2026-11-30.md](recette-2026-11-30.md).
 
 ### AUDIT-1116-USB Anyka USB host: unlink of the active URB, locked `endpoint_disable`, ep0 dispatch (`[usb0003]`, kernel patch 0024) — `to test` (the bench part only: steps that need the Mac + UART, unbind / bind, closed without a test (owner's decision 2026-11-27))
-- **What:** `0024-usb-host-anyka-give-an-unlinked-active-URB-back-at-o.patch`, on top of 0003/0013/0021/0022. The
+- **What:** `0024-usb-host-anyka-give-an-unlinked-active-URB-back-at-o.patch`, on top of 0003/0021/0022 (0013 dropped on 2026-12-07). The
   transfer paths (enqueue, interrupt handler, `done`) are not changed. **Shipped since v3.0.2-rc1** (3.2.1, 3.2.2, 3.2.3-rc1/rc2), on by default: both cameras run it from the flash. It was flashed
   without the SD-first step this entry asked for (found by the audit of 2026-12-03); the benches of 2026-11-28 and 2026-11-30
   ran on it. What is left is the camera check below, not a first run.

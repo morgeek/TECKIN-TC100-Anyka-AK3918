@@ -40,7 +40,7 @@ changement.
   Déjà faits : `metrics.cgi`, pré-enregistrement en RAM (`REC_RING_KB`), photos en WebDAV. (L'ancienne capture timelapse avait été retirée en 15d25d4b ; la nouvelle, plus légère, est faite sur DEV, à tester : `TIMELAPSE-01`.)
 - [ ] **R4. Noyau 6.12 ou 6.18 LTS (avant décembre 2027) — décisions du propriétaire d'abord :** (a) la limite de
   taille 0x1ce000 (≈ 70 Ko de marge en 6.6 ; un noyau plus récent est plus gros) s'applique-t-elle encore à toutes les
-  caméras ? (b) 6.12 ou 6.18 ? Puis report des 32 patches dans `patches/kernel-6.<n>/`, carte SD d'abord, 24 h sans
+  caméras ? (b) 6.12 ou 6.18 ? Puis report des 31 patches dans `patches/kernel-6.<n>/`, carte SD d'abord, 24 h sans
   perte d'image sur les deux caméras. WireGuard (~70 Ko de noyau) seulement ici, si la place le permet.
 - [ ] **R5. Sortie :** relever `STACK_MAX` à la taille F6 (3,57 Mio) une fois toutes les caméras passées par 3.4.x ;
   passer les entrées `to test` de `DEV` ; essai long de 24 h sur les deux caméras ; fusion `DEV` -> `main` (décision
@@ -279,14 +279,18 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   test-queue :** `RTSP_DIRECT=0` (et tout le mode copie), `RTSP_CACHED`, `RTSP_HWSUB=0`, `RTSP_ISPTUNE` /
   `ISPMASK` / `ISPOSD` / `ISPAWB=0`, `RTSP_OSD_NIBBLE` et `RTSP_FE_FPS=0` (R1 passé le 15/11). Garder seulement les
   replis automatiques pour un ioctl qu'un autre capteur pourrait refuser (A3). Effort M, risque moyen.
-- [x] **AU-42. (en-têtes `From:` des 23 patches alignés sur `morgeek` le 05/12 sur `DEV` ; regroupement / retrait `0013` optionnels plus tard) Hygiène de la série de patches noyau.**
+- [x] **AU-42. (en-têtes `From:` des 23 patches alignés sur `morgeek` le 05/12 sur `DEV` ; `0013` et les gardes mémoire retirés le 07/12 ; regroupement optionnel plus tard) Hygiène de la série de patches noyau.**
   - Une fois leurs tests passés, intégrer au code les interrupteurs de retour : `unlink_wait_irq`, `irq_unlazy`,
     `pause_wait`, `reset_on_timeout`, `sensor_reset`.
-  - Retirer `0013` (`fifo32`, sans gain mesuré en rc7, déjà décidé « ne pas mettre par défaut »).
-  - La garde du venc (`0008`) est inatteignable depuis le passage au CMA de `0015` : la retirer est sans risque.
+  - ~~Retirer `0013` (`fifo32`, sans gain mesuré en rc7, déjà décidé « ne pas mettre par défaut »).~~ Retiré le 07/12
+    sur `DEV` (`[kernel-0013]`) : le numéro reste libre (pas de renumérotation), `0021`/`0022`/`0024` n'ont changé que
+    de numéros de ligne ; source de l'hôte USB identique à celle d'avant `0013`. Test-queue `USB-0013-DROP`.
+  - ~~La garde du venc (`0008`) est inatteignable depuis le passage au CMA de `0015` : la retirer est sans risque.~~
+    Retirée le 07/12 sur `DEV` (`[kernel-guards]`, décision du propriétaire du 25/11), avec la garde `ak39_vi.guard`
+    de `0006` (désactivée par défaut) ; à tester seule, noyau SD d'abord : test-queue `GUARDS-OFF`.
   - ~~Le bloc `AK39_I2C_INTERRUPT_MODE` de `0005` ne compile même pas.~~ Retiré le 07/12 sur `DEV` (`[kernel-clean]`), mode poll seul ; code objet des chemins atteignables inchangé.
   - ~~Le chemin d'erreur de la sonde I2C appelle `free_irq` sur une IRQ jamais demandée.~~ Retiré le 07/12 (`[kernel-clean]`), dans la sonde et dans `ak39_i2c_remove` ; le champ inutilisé `regs` de `struct ak39_venc` (`0008`) aussi.
-  - Candidats à fusionner : `0016`/`0017` dans `0006`, `0015`/`0017`/`0025` dans `0008`, `0013`/`0021`/`0022`/`0024`
+  - Candidats à fusionner : `0016`/`0017` dans `0006`, `0015`/`0017`/`0025` dans `0008`, `0021`/`0022`/`0024`
     dans `0003`.
   - **Auteurs des patches** : `0001`-`0017` portent `From: Claude <noreply@anthropic.com>`, `0018`-`0024` portent
     `From: test <test@localhost>`. Ces en-têtes deviennent les auteurs des commits du `git am` de la CI. À aligner sur
@@ -661,7 +665,8 @@ foi. La liste d'origine date de rc25 ; les audits des 3, 4 et 6 novembre sont de
 
 Rapport : [audit-2026-11-24-optim.md](audit-2026-11-24-optim.md) (lecture seule ; tout ce qui suit est coché, mais W1 a échoué au banc, voir ce point). Ordre proposé :
 
-« Après la 3.0.2 : retirer les gardes mémoire du noyau (`ak39_vi.guard`, garde du venc), chasse aux DMA errants close ; un changement noyau à lui seul, noyau SD d'abord (décision du propriétaire 25/11). »
+« Après la 3.0.2 : retirer les gardes mémoire du noyau (`ak39_vi.guard`, garde du venc), chasse aux DMA errants close ; un changement noyau à lui seul, noyau SD d'abord (décision du propriétaire 25/11). » Fait le 07/12 sur `DEV`
+(`[kernel-guards]`, AU-42) ; test seul au démarrage : test-queue `GUARDS-OFF`.
 - [x] **B1 `onvifd` ne relit pas `user.pwd` (fait 2026-11-24 `[b1-onvif]`, à tester : test-queue `B1-ONVIF`) :** l'ancien mot de
   passe restait valable en ONVIF après un changement ; `user.pwd` relu avant chaque authentification, écrit de façon atomique.
 - [x] **B2 / B3 lecteurs de `boot.conf` trop courts (fait 2026-11-24 `[b2b3-conf]`, tampons 64 Ko, test-queue `B2B3-CONF`) :** `tc100-supervisord` (16 Ko, `REC_WHEN` à l'octet 16 461 : le son ne

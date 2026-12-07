@@ -19,10 +19,10 @@ unchanged for them. USERPTR and DMABUF capture stay accepted.
  1 file changed, 5 insertions(+)
 
 diff --git a/drivers/media/platform/anyka-isp/ak39_vi.c b/drivers/media/platform/anyka-isp/ak39_vi.c
-index b56b43520..ad1218e0f 100644
+index f4f4993f99de..88f587e79e1e 100644
 --- a/drivers/media/platform/anyka-isp/ak39_vi.c
 +++ b/drivers/media/platform/anyka-isp/ak39_vi.c
-@@ -907,6 +907,11 @@ static long vi_default(struct file *f, void *p, bool valid_prio,
+@@ -830,6 +830,11 @@ static long vi_default(struct file *f, void *p, bool valid_prio,
  	if (ph->index >= vi->q.num_buffers)
  		return -EINVAL;
  	vb = vi->q.bufs[ph->index];
@@ -35,5 +35,5 @@ index b56b43520..ad1218e0f 100644
  	if (!y || y > U32_MAX)
  		return -EFAULT;
 -- 
-2.39.5
+2.43.0
 

@@ -13,10 +13,10 @@ Without USERPTR support in the userspace, nothing changes.
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/drivers/media/platform/anyka-isp/ak39_vi.c b/drivers/media/platform/anyka-isp/ak39_vi.c
-index 23909bc2b7ec..6a34cf41e175 100644
+index 87278d8945b0..8e96b02bfd66 100644
 --- a/drivers/media/platform/anyka-isp/ak39_vi.c
 +++ b/drivers/media/platform/anyka-isp/ak39_vi.c
-@@ -960,7 +960,7 @@ static int vi_probe(struct platform_device *pdev)
+@@ -882,7 +882,7 @@ static int vi_probe(struct platform_device *pdev)
  		goto err_client;
  
  	vi->q.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;

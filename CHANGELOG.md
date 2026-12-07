@@ -48,6 +48,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Tests on Windows (AU-48): `tests/_platform.py` turns every launch of a POSIX tool (sh, busybox, gcc, QEMU...) into one skip "POSIX tools needed: run sh tests/docker/local-ci.sh tests" (no more WinError 2 errors, no `C:Users...` junk files); text reads in tests use `encoding='utf-8'`; `src/webui/i18n-strings.py` prints UTF-8 safely. Linux runs are unchanged.
 
+### Removed
+- **Kernel memory guards (AU-42, owner's decision of 25/11, `[kernel-guards]`, branch `DEV`):** the stray-DMA hunt is
+  closed (the corruption was the 640 MHz clock). Patch 0006 loses `ak39_vi.guard` (off by default: buffer tails filled
+  with 0xA5 and checked each frame); patch 0008 loses the encoder pool guard zones (`ak39_venc.guard`, its work item and
+  `GUARD:` messages), unreachable since the device tree gave the zones back on 2026-10-29 and patch 0015 made the pool a
+  CMA area. Capture buffer sizes (with their 4 KiB slack) are unchanged. Patches 0011, 0012, 0015, 0016, 0017, 0025,
+  0026, 0027, 0030: line numbers and context only. Test-queue `GUARDS-OFF` (SD kernel first, alone in its boot test).
+- **Kernel patch 0013 (`otg_hs.fifo32`, AU-42, `[kernel-0013]`, branch `DEV`):** the optional 32-bit FIFO access of the
+  Wi-Fi USB host (off by default, no gain measured in rc7) is dropped; the USB host source is the one before 0013 again.
+  The number stays a gap (31 patches, `0001`-`0032`); 0021, 0022, 0024: line numbers and context only. Test-queue
+  `USB-0013-DROP`.
+
 ## [3.4.0] - 2026-12-06
 
 ### Added / Changed
