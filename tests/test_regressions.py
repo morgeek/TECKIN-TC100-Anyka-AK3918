@@ -354,8 +354,9 @@ class Regressions(unittest.TestCase):
         # ffmpeg recorder, timelapse, motion mail and snapshots, ONVIF event
         # push. (audio_stream.cgi came back for 3.0: the microphone through ALSA.)
         # (controlscripts/recording came back for 3.0: it switches the recorder inside tc100_rtsp, no ffmpeg.)
-        for rel in ('controlscripts/timelapse', 'controlscripts/motion-mail',
-                    'controlscripts/motion-snapshot', 'scripts/timelapse.sh', 'scripts/sendPictureMail.sh',
+        # (the timelapse came back for 3.5 as a new, SD-card-only design: scripts/timelapse.sh, TIMELAPSE-01.)
+        for rel in ('controlscripts/motion-mail',
+                    'controlscripts/motion-snapshot', 'scripts/sendPictureMail.sh',
                     'scripts/onvif-notify.sh', 'bin/ffmpeg-min-recorder'):
             self.assertFalse((ROOT / rel).exists(), rel)
         self.assertNotIn('onvif-notify', (ROOT / 'scripts/motion-event.sh').read_text(encoding="utf-8"))
@@ -1918,7 +1919,7 @@ class SettingsByUse(unittest.TestCase):
 
     def test_local_recording_commands(self):
         text = action_cgi_text()
-        self.assertRegex(text, r'wifi_get_ssid\|wifi_rescue_info(\|wifi_country_info)?\|local_rec_status\|sd_card_info\|md_zones_info(\|motion_heatmap)?\|rtsp_server_info(\|events_info)?(\|hw_state)?(\|mem_budget)?(\|security_status)?(\|ha_discovery_info)?(\|presence_info)?\) ;;')     # read-only: no CSRF needed
+        self.assertRegex(text, r'wifi_get_ssid\|wifi_rescue_info(\|wifi_country_info)?\|local_rec_status\|sd_card_info\|md_zones_info(\|motion_heatmap)?\|rtsp_server_info(\|events_info)?(\|hw_state)?(\|mem_budget)?(\|security_status)?(\|ha_discovery_info)?(\|presence_info)?(\|timelapse_info)?\) ;;')     # read-only: no CSRF needed
         block = text[text.index('    set_local_recording)'):text.index('    local_rec_status)')]
         for key in ('REC_LOCAL', 'REC_WHEN', 'REC_STREAM', 'REC_SEGMENT_SEC', 'REC_RESERVE_MB'):
             self.assertIn('rewrite_config /mnt/config/boot.conf %s ' % key, block)

@@ -36,7 +36,7 @@ is_allowed_file() {
     boot.conf|mqtt.conf|rtspserver.conf|recording.conf|onvif.conf|\
     hostname.conf|ntp_srv.conf|timezone.conf|telegram.conf|\
     dns.conf|motion.conf|pttvolume.conf|\
-    sound_detection.conf|notify.conf|tamper.conf|presence.conf)
+    sound_detection.conf|notify.conf|tamper.conf|presence.conf|timelapse.conf)
       return 0 ;;
     *) return 1 ;;
   esac

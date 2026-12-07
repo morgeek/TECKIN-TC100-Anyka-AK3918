@@ -1,0 +1,19 @@
+# Timelapse (scripts/timelapse.sh, service "timelapse" of the Services page: off by default, one switch there).
+# A copy of the live picture (the 640x360 JPEG the video server already makes) is saved to the SD card every
+# TIMELAPSE_INTERVAL seconds inside the time window, in /mnt/sd/timelapse/YYYY-MM-DD/HHMMSS.jpg. Nothing is ever
+# written to the flash or to RAM: without a card (mounted read-write) it only reports "no_card". The pictures are
+# played, sped up, from the Recordings page ("Timelapse"). The only place of these settings.
+#
+# Seconds between two pictures (2-3600). The period of the job is read when the service starts: restart it after a change.
+TIMELAPSE_INTERVAL=10
+# Time window, local hours: from START_HOUR (0-23) up to, not including, END_HOUR (0-24). START greater than END wraps
+# over midnight (22 to 6); equal values (0 and 24, or 0 and 0) mean the whole day.
+TIMELAPSE_START_HOUR=0
+TIMELAPSE_END_HOUR=24
+# Days of the week that capture, digits 1 (Monday) to 7 (Sunday): 1234567 = every day, 12345 = Monday to Friday.
+TIMELAPSE_DAYS=1234567
+# Day folders kept (1-365); the oldest are deleted first.
+TIMELAPSE_KEEP_DAYS=7
+# Size limit of all the pictures, in MB (16-65535); the oldest day folders go first (never the day in progress).
+# The capture also stops when the card has less than 64 MB free.
+TIMELAPSE_MAX_MB=2048

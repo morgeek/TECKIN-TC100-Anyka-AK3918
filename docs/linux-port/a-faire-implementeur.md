@@ -32,12 +32,12 @@ changement.
     sortant, Ed25519 avant tout, puis le chemin de `update66.sh` ;
   - clips MP4 de 3 à 5 s dans les notifications (Telegram, ntfy, HA), sans réencodage ;
   - bascule sur la carte SD quand le Wi-Fi ou le NVR tombe (à partir de `REC_WHEN=offline`) ;
-  - WebDAV : les clips en plus des photos (`NOTIFY_UPLOAD_URL`) ; timelapse : lecteur accéléré et export quotidien ;
+  - WebDAV : les clips en plus des photos (`NOTIFY_UPLOAD_URL`) ; [x] timelapse : capture sur la carte SD, lecteur accéléré dans la page Enregistrements, fait sur DEV, à tester (`TIMELAPSE-01`) ; reste l'export quotidien (WebDAV) ;
   - [x] générateur Scrypted / HomeKit et go2rtc autonome à côté de Frigate (Diagnostics), fait sur DEV, à tester (`SCRYPTED-01`) ;
   - webhook et blueprint HA pour l'IA locale (la
     sélection de la meilleure image existe) ;
   - configuration Wi-Fi par QR code (`quirc`, ~25 Ko, seulement hors réseau ou sur appui volontaire du bouton).
-  Déjà faits : `metrics.cgi`, pré-enregistrement en RAM (`REC_RING_KB`), capture timelapse, photos en WebDAV.
+  Déjà faits : `metrics.cgi`, pré-enregistrement en RAM (`REC_RING_KB`), photos en WebDAV. (L'ancienne capture timelapse avait été retirée en 15d25d4b ; la nouvelle, plus légère, est faite sur DEV, à tester : `TIMELAPSE-01`.)
 - [ ] **R4. Noyau 6.12 ou 6.18 LTS (avant décembre 2027) — décisions du propriétaire d'abord :** (a) la limite de
   taille 0x1ce000 (≈ 70 Ko de marge en 6.6 ; un noyau plus récent est plus gros) s'applique-t-elle encore à toutes les
   caméras ? (b) 6.12 ou 6.18 ? Puis report des 32 patches dans `patches/kernel-6.<n>/`, carte SD d'abord, 24 h sans

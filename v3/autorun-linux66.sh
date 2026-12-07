@@ -579,6 +579,8 @@ if [ -f /tmp/flashmode ] && on "$BC_SD_AUTO_REPAIR" && dmesg 2>/dev/null | grep 
 fi
 # the Recordings page plays and downloads /DCIM/<clip>.mp4 and shows /DCIM/<clip>.jpg
 [ -e /tmp/www/DCIM ] || ln -sfn /mnt/DCIM /tmp/www/DCIM
+# the timelapse player (Recordings page) reads /timelapse/<day>/<HHMMSS>.jpg from the card (a link that may dangle)
+[ -L /tmp/www/timelapse ] || ln -sfn /mnt/sd/timelapse /tmp/www/timelapse
 # (the housekeeper does these three checks itself; web-guard.sh run is the loop of HOUSEKEEPER=0)
 sh /mnt/scripts/housekeeper.sh active </dev/null >/dev/null 2>&1 || ( exec sh /mnt/scripts/web-guard.sh run ) </dev/null >/dev/null 2>&1 &
 
