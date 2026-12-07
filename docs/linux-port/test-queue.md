@@ -1559,6 +1559,15 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   `192.168.77.58` (not `127.0.0.1`) for HTTPS POSTs (`action.cgi`, `configeditor.cgi`). (Steps 3 `411` chunked & 5
   `WEB_LOCKOUT=1` remain open.)
 
+### FIX-1208 — update check with -rc versions; long ntfy messages (`[fix-1208]`, `main`) — to test (one camera)
+- **What:** `update-check.sh` compares versions like `update.cgi` (rcN older than its release); `notify.sh` cuts the ntfy
+  title (200 bytes) and message (1500 bytes) so `tc100-fetch` never refuses the header, and refuses an over-long
+  credential once with a log line instead of a silent failure.
+- **Test:** (1) on a camera running an -rc build, Settings → Update → check: the release of the same number is offered,
+  an older one is not; (2) with ntfy on, a motion alert whose message is made very long (a long camera name) arrives,
+  cut, accents intact.
+- **Pass:** 1-2; host test `tests/test_update_check_ver.py`.
+
 ### TELEGRAM-FETCH — Telegram works with tc100-fetch alone (`[telegram-fetch]`, `main`) — to test (one camera, flash, no SD card)
 - **What:** `bin/telegram` used `curl -F` (picture, file) and `--data-urlencode` (message); `tc100-fetch` hands those to
   the real curl, which 3.4.0 removed from the flash: on a camera without a card every Telegram message, picture and

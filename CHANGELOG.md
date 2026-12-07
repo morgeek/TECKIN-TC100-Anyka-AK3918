@@ -8,6 +8,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **Update check and `-rc` versions (`scripts/update-check.sh`):** the version compare ignored the `-rc` suffix and
+  could announce a test build as newer than the release (or miss it); it now uses the same rule as `update.cgi`
+  (a release is newer than its own rcN, rc2 < rc10, 3.9 < 3.10). Test-queue `FIX-1208`.
+- **Long ntfy notifications lost silently (`scripts/notify.sh`):** a title or message making a header over 2 KB, or a
+  credential over the limits of `tc100-fetch`, made the request fail with nothing in the log. Title and message are now
+  cut (never inside a UTF-8 character) and an over-long credential is refused once with a log line.
 - **Telegram notifications and bot replies failed on a camera without an SD card since 3.4.0 (`bin/telegram`):**
   the script used `curl -F` and `--data-urlencode`, which `tc100-fetch` hands over to the real curl, and 3.4.0 took curl
   out of the flash. Messages are now sent as JSON and pictures / files as a multipart body built by the script
