@@ -31,6 +31,11 @@
  * (the Day/night and Hardware page polls), "GET /cgi-bin/state.cgi?cmd=isp_tune&format=json" and a fresh health.cgi
  * cache (poll.h).
  *
+ * Read-only API token (roadmap 3.5.0 R3, bearer.h; off until the admin creates one in Settings): "Authorization: Bearer
+ * <token>" whose SHA-256 is that of /mnt/config/api-token.hash may GET /cgi-bin/metrics.cgi, /cgi-bin/currentpic.cgi and
+ * the read commands of /cgi-bin/state.cgi, run by httpd with a configuration without login ("-c /dev/null"); a wrong
+ * token is a 401 counted as a failed login, a right one elsewhere a 403. A bearer request never reaches httpd otherwise.
+ *
  * Freestanding (no C library: raw ARM EABI system calls), a few KB instead of 630 KB for the static glibc
  * build it replaces. Build: arm-linux-gnueabi-gcc -Os -marm -march=armv5te -nostdlib -static -fno-builtin
  *   -fno-pic -no-pie -s -o httpfront httpfront.c
@@ -105,8 +110,10 @@ struct ts { long sec, nsec; };
 #define OKFILE "/tmp/.httpfront-ok"
 
 #include "md5crypt.h"
+#include "sha256.h"
+#include "bearer.h"
 
-static void _exit_(int c) { for (;;) sc(SYS_exit, c, 0, 0, 0, 0); }
+__attribute__((noreturn)) static void _exit_(int c) { for (;;) sc(SYS_exit, c, 0, 0, 0, 0); }
 static void sigset(int sig, long h) { struct ksigaction a = { h, 0, 0, { 0, 0 } }; sc(SYS_rt_sigaction, sig, (long)&a, 0, 8, 0); }
 static void ignore(int sig) { sigset(sig, 1 /* SIG_IGN */); }
 static void sleep100ms(void) { struct ts t = { 0, 100000000 }; sc(SYS_nanosleep, (long)&t, 0, 0, 0, 0); }
@@ -541,6 +548,8 @@ static int locked(u32 ip)
 #include "poll.h"
 
 static const char *httpd_bin = "/usr/sbin/httpd";	/* TC100_HTTPD_BIN: tests */
+static const char *api_token_file = "/mnt/config/api-token.hash";	/* TC100_API_TOKEN_FILE: tests */
+static const char *api_conf = "/dev/null";	/* httpd configuration of a bearer request: no login line (TC100_HTTPD_API_CONF: tests) */
 static int native_status;	/* TC100_NATIVE_STATUS=1: GET /cgi-bin/statusline.cgi answered here (status.h) */
 
 static void busy(int c)
@@ -562,12 +571,27 @@ static void redirect(int c, const char *to)
 	_exit_(0);
 }
 
+/* the connection to busybox httpd (inetd mode); conf: its configuration for a bearer request (no login line), 0 = the
+ * normal one (/etc/httpd.conf, Basic login) */
+__attribute__((noreturn)) static void run_httpd(int c, const char *home, char **envp, const char *conf)
+{
+	struct ts none = { 0, 0 };
+	const char *argv[] = { "httpd", "-i", "-h", home, conf ? "-c" : 0, conf, 0 };
+
+	sc(SYS_setsockopt, c, SOL_SOCKET, SO_RCVTIMEO, (long)&none, sizeof none);
+	sc(SYS_dup2, c, 0, 0, 0, 0);
+	sc(SYS_dup2, c, 1, 0, 0, 0);
+	if (c > 2) sc(SYS_close, c, 0, 0, 0, 0);
+	sc(SYS_execve, (long)httpd_bin, (long)argv, (long)envp, 0, 0);
+	_exit_(1);
+}
+
 static void serve(int c, const char *home, const char *target, char **envp, u32 ip)
 {
 	char b[4096];	/* a browser sends well under 1 KB of headers, cookies included */
 	long n;
 	int tries = 0;
-	struct ts rt = { 2, 0 }, none = { 0, 0 };	/* struct timeval: seconds, microseconds */
+	struct ts rt = { 2, 0 };	/* struct timeval: seconds, microseconds */
 
 	/* wait (max ~2 s) until the request line is complete; nothing by then: close (audit R2). The peek blocks while
 	 * nothing comes: a receive timeout bounds it, taken off again before httpd reads (a slow upload is not cut). */
@@ -577,7 +601,7 @@ static void serve(int c, const char *home, const char *target, char **envp, u32 
 		if (n <= 0) _exit_(0);
 		b[n] = 0;
 		if (n >= (long)sizeof b - 1) break;
-		if (has_nl(b, (int)n) && (!(lockout || native_status || host_check) || has_end(b, (int)n))) break;	/* the login / Host check needs the headers */
+		if (has_nl(b, (int)n) && has_end(b, (int)n)) break;	/* the login / Host / bearer checks need the headers */
 		if (++tries > 20) { if (has_nl(b, (int)n)) break; _exit_(0); }
 		sleep100ms();
 	}
@@ -605,6 +629,31 @@ static void serve(int c, const char *home, const char *target, char **envp, u32 
 	if (pfx(b, "GET / ") || pfx(b, "GET /?") || pfx(b, "HEAD / ")) redirect(c, target);
 	if (pfx(b, "GET /metrics ") || pfx(b, "GET /metrics?") || pfx(b, "HEAD /metrics ")) redirect(c, "/cgi-bin/metrics.cgi");
 	{
+		/* R3: a Bearer token is decided here and never reaches httpd with its normal configuration (bearer.h) */
+		char tok[BT_MAX + 1], hs[80];
+		int bt = bt_hdr(b, tok, sizeof tok), hl;
+
+		if (bt) {
+			static const char m400[] = "HTTP/1.0 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+			static const char m401[] = "HTTP/1.0 401 Unauthorized\r\nWWW-Authenticate: Bearer realm=\"tc100\"\r\n"
+						   "Content-Length: 0\r\nConnection: close\r\n\r\n";
+			static const char m403[] = "HTTP/1.0 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+			const char *m;
+			int ml;
+
+			if (!has_end(b, (int)n) || hdr_bad(b, (int)n) || auth_count(b) != 1) { m = m400; ml = sizeof m400 - 1; }
+			else if (bt < 0 || (hl = read_file(api_token_file, hs, sizeof hs)) <= 0 || !bt_check(tok, hs, hl)) {
+				if (lockout) write_file(fail_file, &ip, 4, O_APPEND);	/* a wrong token counts as a wrong password */
+				m = m401; ml = sizeof m401 - 1;
+			} else if (!bt_route(b)) { m = m403; ml = sizeof m403 - 1; }
+			else run_httpd(c, home, envp, api_conf);
+			for (int i = 0; i < (int)sizeof tok; i++) tok[i] = 0;
+			sc(SYS_read, c, (long)b, n, 0, 0);	/* the request we only peeked at: no reset on close */
+			sc(SYS_write, c, (long)m, ml, 0, 0);
+			_exit_(0);
+		}
+	}
+	{
 		/* item 55: the status line, natively, for a complete request whose Basic login is right (no login, a wrong
 		 * one, anything the native code cannot answer exactly: httpd as before, which answers 401 or the CGI) */
 		int route = native_status ? (pfx(b, "GET /cgi-bin/statusline.cgi") ? 1 : pfx(b, "GET /cgi-bin/dash.cgi") ? 2 : pl_route(b)) : 0;
@@ -622,16 +671,7 @@ static void serve(int c, const char *home, const char *target, char **envp, u32 
 			_exit_(0);
 		}
 	}
-	sc(SYS_setsockopt, c, SOL_SOCKET, SO_RCVTIMEO, (long)&none, sizeof none);
-	sc(SYS_dup2, c, 0, 0, 0, 0);
-	sc(SYS_dup2, c, 1, 0, 0, 0);
-	if (c > 2) sc(SYS_close, c, 0, 0, 0, 0);
-	{
-		const char *argv[] = { "httpd", "-i", "-h", home, 0 };
-
-		sc(SYS_execve, (long)httpd_bin, (long)argv, (long)envp, 0, 0);
-	}
-	_exit_(1);
+	run_httpd(c, home, envp, 0);
 }
 
 int run(int argc, char **argv, char **envp)
@@ -678,6 +718,8 @@ int run(int argc, char **argv, char **envp)
 		if ((f = getenv_(envp, "TC100_STATUS_ROOT"))) st_root = f;	/* tests */
 		if ((f = getenv_(envp, "TC100_HTTPD_BIN"))) httpd_bin = f;	/* tests */
 		if ((f = getenv_(envp, "TC100_HTTPD_CONF"))) httpd_conf = f;	/* tests */
+		if ((f = getenv_(envp, "TC100_API_TOKEN_FILE"))) api_token_file = f;	/* tests */
+		if ((f = getenv_(envp, "TC100_HTTPD_API_CONF"))) api_conf = f;	/* tests */
 		if ((f = getenv_(envp, "TC100_LOCK_DIR"))) {
 			static char ff[128], of[128];
 			int l = 0, m = 0;

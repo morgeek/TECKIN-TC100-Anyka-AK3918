@@ -8,6 +8,9 @@
 Fetch the token from `state.cgi?cmd=statusline` → field `csrf_token` (a per-boot hex string stored at `/tmp/csrf_token` on the camera).
 Read-only endpoints and a small set of explicitly whitelisted action commands are exempt.
 
+**Read-only API token (3.5.0, optional):** dashboards and scripts can read three endpoints with
+`Authorization: Bearer <token>` instead of the admin password; see [Read-only API token](#read-only-api-token) below.
+
 **Content negotiation:** Most endpoints that can return JSON do so when the request carries `Accept: application/json`.
 Endpoints that return HTML (noted below) ignore that header.
 
@@ -1844,6 +1847,54 @@ again from 3.0.1-rc9 on, test queue R9-03; the entity comes back once that passe
 
 ---
 
+## Read-only API token
+
+A revocable token for dashboards and scripts (Home Assistant, Prometheus, Uptime Kuma, curl) that never need the admin
+password. **Off by default.**
+
+- **Create / regenerate / revoke:** Settings → Update & backup → *Security & update policy* → *Read-only API token*.
+  The camera makes the token from 32 bytes of `/dev/urandom` (64 hex digits) and shows it **once**: copy it then.
+  Only its SHA-256 is stored (`/mnt/config/api-token.hash`, mode 600); it is never logged, never in the support bundle
+  nor in the settings export, and a factory reset erases it. *Regenerate* replaces it (the old one stops working at
+  once), *Revoke* deletes it. From a script: `POST action.cgi?cmd=set_api_token&format=json` with `op=create` or
+  `op=revoke`, Basic login and the CSRF header; `action.cgi?cmd=security_status` reports `"api_token":0|1`.
+- **How to send it:** only as the header `Authorization: Bearer <token>`, never in the URL. HTTP (80) and HTTPS (443)
+  both work (`tc100-httpsd` passes the header through to `httpfront`, which checks it).
+- **What it may read (GET only):**
+  - `/cgi-bin/metrics.cgi` (Prometheus text);
+  - `/cgi-bin/currentpic.cgi` (the JPEG snapshot);
+  - `/cgi-bin/state.cgi` with `cmd=` one of `hostname`, `daynight`, `lumawb`, `sysusage`, `isp_tune`, `dashinfo`,
+    `perfprofile`, `get_events`, `list_presets` (the query may hold only letters, digits and `_ = & . , -`).
+  Not allowed: the other `state.cgi` commands (`fullconfig`, `frigateyaml`, `integrationmanifest` carry settings or the
+  RTSP login; `statusline` and `healthsnapshot` carry the CSRF token), every other page or CGI, and any method but GET.
+- **Answers:** a right token on an allowed request: the normal answer. A right token anywhere else: `403`. A wrong,
+  malformed or revoked token (or none created): `401`, counted like a wrong password by the login lockout
+  (`WEB_LOCKOUT`, 10 failures in 5 minutes lock the address out for 5 minutes).
+
+```sh
+TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef   # a dummy: use your own
+curl -H "Authorization: Bearer $TOKEN" http://192.168.1.50/cgi-bin/metrics.cgi
+curl -k -H "Authorization: Bearer $TOKEN" -o snapshot.jpg https://192.168.1.50/cgi-bin/currentpic.cgi
+curl -H "Authorization: Bearer $TOKEN" "http://192.168.1.50/cgi-bin/state.cgi?cmd=daynight&format=json"
+```
+
+Prometheus (`prometheus.yml`):
+
+```yaml
+scrape_configs:
+  - job_name: tc100
+    metrics_path: /cgi-bin/metrics.cgi
+    authorization: { type: Bearer, credentials_file: /etc/prometheus/tc100.token }
+    static_configs: [ { targets: ['192.168.1.50'] } ]
+```
+
+Home Assistant (`configuration.yaml`, the token in `secrets.yaml`): a `camera` of platform `generic` with
+`still_image_url: http://192.168.1.50/cgi-bin/currentpic.cgi` cannot send a Bearer header; use a `rest` sensor for the
+JSON commands (`headers: { Authorization: !secret tc100_bearer }`, where the secret is `"Bearer <token>"`) and the MQTT
+discovery for the camera entity.
+
+---
+
 ## GET /cgi-bin/currentpic.cgi
 
 Returns a current JPEG snapshot from the camera sensor.
@@ -1856,6 +1907,8 @@ Returns a current JPEG snapshot from the camera sensor.
 ```sh
 curl -o snapshot.jpg http://root:pass@192.168.1.50/cgi-bin/currentpic.cgi
 ```
+
+With the [read-only API token](#read-only-api-token): `curl -H "Authorization: Bearer $TOKEN" -o snapshot.jpg http://192.168.1.50/cgi-bin/currentpic.cgi`.
 
 ---
 

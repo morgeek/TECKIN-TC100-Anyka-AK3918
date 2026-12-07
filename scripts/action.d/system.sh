@@ -629,12 +629,14 @@
       _sec_hc=0; [ -s "$_sec_cert" ] && _sec_hc=1
       _sec_fm=0; [ -f "$_sec_flash" ] && _sec_fm=1
       _sec_eff=0; [ "$_sec_req" = 1 ] && [ "$_sec_kcnt" -gt 0 ] && _sec_eff=1
+      # R3: whether a read-only API token exists (never the token nor its hash)
+      _sec_at=0; ( . "${TC100_API_TOKEN_LIB:-/mnt/scripts/api-token.sh}" && api_token_enabled ) 2>/dev/null && _sec_at=1
       if wants_json_response; then
-        printf '{"ok":true,"status":"success","privdrop":%s,"update_require_sig":%s,"effective":%s,"sig_keys":%s,"sig_key_ids":"%s","https_enabled":%s,"https_port":%s,"https_running":%s,"https_cert":%s,"flashmode":%s,"host_check":%s,"allowed_hosts":"%s"}\n' \
-          "$_sec_pd" "$_sec_req" "$_sec_eff" "$_sec_kcnt" "$_sec_kids" "$_sec_https" "$_sec_hport" "$_sec_hr" "$_sec_hc" "$_sec_fm" "$_sec_hchk" "$_sec_ahosts"
+        printf '{"ok":true,"status":"success","privdrop":%s,"update_require_sig":%s,"effective":%s,"sig_keys":%s,"sig_key_ids":"%s","https_enabled":%s,"https_port":%s,"https_running":%s,"https_cert":%s,"flashmode":%s,"host_check":%s,"allowed_hosts":"%s","api_token":%s}\n' \
+          "$_sec_pd" "$_sec_req" "$_sec_eff" "$_sec_kcnt" "$_sec_kids" "$_sec_https" "$_sec_hport" "$_sec_hr" "$_sec_hc" "$_sec_fm" "$_sec_hchk" "$_sec_ahosts" "$_sec_at"
       else
         # the names of the JSON answer (a settings key spelled out here would be a second reader of that switch)
-        echo "privdrop=$_sec_pd update_require_sig=$_sec_req sig_keys=$_sec_kcnt https_enabled=$_sec_https https_port=$_sec_hport host_check=$_sec_hchk"
+        echo "privdrop=$_sec_pd update_require_sig=$_sec_req sig_keys=$_sec_kcnt https_enabled=$_sec_https https_port=$_sec_hport host_check=$_sec_hchk api_token=$_sec_at"
       fi
     ;;
 
@@ -707,6 +709,34 @@
       fi
     ;;
 
+    set_api_token)
+      # R3: create (or replace) / revoke the read-only API token (scripts/api-token.sh). POST with the CSRF token only
+      # (not in ACTION_GET_READS). The new token is in this answer once and nowhere else: not logged (the audit log
+      # notes the command name only), not stored (only its SHA-256).
+      . "${TC100_API_TOKEN_LIB:-/mnt/scripts/api-token.sh}"
+      case "${F_op:-}" in
+        create)
+          if _at_new=$(api_token_create) && [ -n "$_at_new" ]; then
+            if wants_json_response; then
+              printf '{"ok":true,"status":"success","api_token":1,"token":"%s"}\n' "$_at_new"
+            else
+              echo "API token (shown once): $_at_new"
+            fi
+          else
+            if wants_json_response; then json_body_err "WRITE_ERROR" "Cannot create the API token"; else echo "ERROR: Cannot create the API token"; fi
+          fi
+          _at_new="" ;;
+        revoke)
+          if api_token_revoke; then
+            if wants_json_response; then printf '{"ok":true,"status":"success","api_token":0}\n'; else echo "API token revoked."; fi
+          else
+            if wants_json_response; then json_body_err "WRITE_ERROR" "Cannot revoke the API token"; else echo "ERROR: Cannot revoke the API token"; fi
+          fi ;;
+        *)
+          if wants_json_response; then json_body_err "INVALID_VALUE" "op must be create or revoke"; else echo "ERROR: op must be create or revoke"; fi ;;
+      esac
+    ;;
+
     factory_reset)
       _fr_cfg="${TC100_CONFIG_DIR:-/mnt/config}"
       _fr_dist="${TC100_DIST_DIR:-$_fr_cfg}"
@@ -737,7 +767,7 @@
                    presence.conf recording.conf hostname.conf timezone.conf dns.conf network.conf \
                    pttvolume.conf webcontrols.conf ntp_srv.conf onvif.conf service_trim.conf \
                    frigate_live.conf awb.state user.pwd https-cert.pem https-key.pem \
-                   whep-cert.pem whep-key.pem .wizard3_done .wizard_done .boot-guard; do
+                   whep-cert.pem whep-key.pem api-token.hash .wizard3_done .wizard_done .boot-guard; do
         rm -f "$_fr_cfg/$_fr_f" 2>/dev/null || true
       done
       for _fr_d in presets restore-point autostart log; do

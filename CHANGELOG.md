@@ -20,6 +20,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   falls back to polling. Details: `docs/linux-port/upgrade-3.5/mbedtls4.md`.
 
 ### Added
+- **Read-only API token (roadmap 3.5.0 R3, `[apitoken-3.5]`, test-queue `APITOKEN-01`):** off by default; Settings ->
+  Update & backup -> Security creates, regenerates or revokes a token (32 bytes of `/dev/urandom`, shown once, only its
+  SHA-256 kept in `config/api-token.hash`, mode 600, in `SECRET_FILES`, erased by the factory reset, never in the support
+  bundle or the settings export). `Authorization: Bearer <token>` (header only, HTTP or HTTPS) may GET
+  `/cgi-bin/metrics.cgi`, `/cgi-bin/currentpic.cgi` and the read commands of `/cgi-bin/state.cgi` that print no secret;
+  `httpfront` checks it (`src/httpfront/bearer.h`, freestanding SHA-256 `sha256.h`, constant-time compare) and runs
+  busybox httpd with a configuration without login (`-c /dev/null`) for those requests only, so the admin credential is
+  never used. A right token elsewhere is a 403; a wrong one a 401 counted by the login lockout. `action.cgi`
+  `set_api_token` (POST + CSRF), `security_status` reports `api_token`. Docs: `docs/api.md` "Read-only API token".
 - **Web UI in six languages (roadmap 3.5.0 R3, `I18N-6`):** English, French, Spanish, German, Brazilian Portuguese and Simplified Chinese. A compact language selector (`<select id="lang_select">`, index page and setup wizard) replaces the EN/FR toggle; the first visit follows `navigator.languages` (first supported prefix, else English), the choice is kept in `localStorage` (`tc100_lang`), `<html lang>` follows, and only the chosen dictionary `www/i18n/<code>.js` (~120-130 KB, ~38 KB xz each) is loaded. One language list (`LANGS` in `www/scripts/i18n.js`); `stamp-assets.sh` stamps every dictionary; `src/webui/i18n-strings.py --missing/--unused/--check` and `tests/test_ui_r20.py` / `test_regressions.py` fail on a missing or dead key, a bad regex rule or an unused capture group in any language. The new translations are machine-made: native review welcome. Time-zone group names stay English outside French.
 - **VI-GPHYS probe (tests/tools, AU-19 (e)):** `v3/dev/vi_gphys_probe.c` (`tc100test/vi-gphys-probe` in the CI test pack, never in the flash image) checks that `AK39_VI_G_PHYS` is refused with `EINVAL` on a USERPTR/DMABUF queue (kernel patch 0030) and works on MMAP (`--mmap`); step 3 of the VI-GPHYS test-queue entry uses it.
 - **Timelapse with an in-browser accelerated player (roadmap 3.5.0 R3, `TIMELAPSE-01`):** service `timelapse` (Services page, off by

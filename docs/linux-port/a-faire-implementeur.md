@@ -33,7 +33,7 @@ changement.
 - [ ] **R3. Fonctions sans noyau (en parallèle de R1-R2, un chantier par fonction) :**
   - [x] interface en 6 langues (ES, ZH, DE, PT en plus de FR ; sélecteur, `navigator.languages`, tests de couverture) : fait sur DEV, à tester (`I18N-6`) ; traductions faites par machine (ES, DE, PT-BR, ZH-CN), relecture par des locuteurs bienvenue ;
   - [x] application installable (PWA, `manifest.webmanifest` + icônes), fait sur DEV, à tester (`PWA-01`) ;
-  - jeton d'API en lecture seule, révocable (`state.cgi`, `metrics.cgi`, `snapshot.cgi`) ;
+  - [x] jeton d'API en lecture seule, révocable (`state.cgi` en lecture, `metrics.cgi`, `currentpic.cgi` = l'instantané) : fait sur DEV, à tester (`APITOKEN-01`) ; vérifié dans `httpfront` (`bearer.h`), httpd lancé sans identifiant (`-c /dev/null`) pour la liste autorisée seulement ;
   - mise à jour en un clic depuis GitHub (aujourd'hui `update-check.sh` ne fait que vérifier) : téléchargement
     sortant, Ed25519 avant tout, puis le chemin de `update66.sh` ;
   - clips MP4 de 3 à 5 s dans les notifications (Telegram, ntfy, HA), sans réencodage ;

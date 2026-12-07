@@ -58,6 +58,33 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### APITOKEN-01 Read-only API token (`[apitoken-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (one camera, SD card first; no flash write)
+
+- **What:** Settings -> Update & backup -> Security & update policy -> *Read-only API token*: Create / Regenerate /
+  Revoke (`action.cgi set_api_token`, POST + CSRF; `scripts/api-token.sh`). The token (64 hex digits from
+  `/dev/urandom`) is shown once; the camera keeps only its SHA-256 in `/mnt/config/api-token.hash` (600).
+  `httpfront` (`src/httpfront/bearer.h`) accepts `Authorization: Bearer <token>` for GET of `/cgi-bin/metrics.cgi`,
+  `/cgi-bin/currentpic.cgi` and `/cgi-bin/state.cgi?cmd=` hostname, daynight, lumawb, sysusage, isp_tune, dashinfo,
+  perfprofile, get_events, list_presets, and runs busybox httpd with `-c /dev/null` (no login line) for those only;
+  right token elsewhere = 403, wrong / revoked token = 401 counted by `WEB_LOCKOUT`. Basic logins are unchanged.
+- **Switch to turn it off:** it is off until a token is created; *Revoke* (or `rm /mnt/config/api-token.hash`) turns
+  it off again at once. The way back from the code itself is the previous `httpfront` / stack.
+- **Test:** (1) Settings: the card says "API token: Off"; *Create token* shows a 64-digit token once (reload: it is
+  gone, the card says On); `ls -l /mnt/config/api-token.hash` is `-rw-------`, holds 64 hex digits that are not the
+  token; `grep -r <token> /tmp/log /var/log` finds nothing; the support bundle and the settings export (with secrets)
+  do not contain the file. (2) With `T=<token>` from a PC, over HTTP and HTTPS (`curl -k`):
+  `curl -H "Authorization: Bearer $T" http://<cam>/cgi-bin/metrics.cgi` (Prometheus text),
+  `.../cgi-bin/currentpic.cgi -o s.jpg` (a JPEG), `".../cgi-bin/state.cgi?cmd=daynight&format=json"` (JSON);
+  Prometheus scraping with `authorization: {type: Bearer, credentials_file: ...}` and a Home Assistant `rest` sensor
+  with the header. (3) Refused with the right token: `state.cgi?cmd=fullconfig`, `?cmd=statusline`,
+  `action.cgi?cmd=hw_state`, `/index.html`, `curl -X POST .../state.cgi?cmd=hostname`, `curl -I .../metrics.cgi`:
+  each `403`; `?access_token=$T` without the header: `401` from httpd (no Basic login). (4) *Regenerate*: the old token
+  gets `401`, the new one works; *Revoke*: `401`, the card says Off. (5) Lockout (`WEB_LOCKOUT=1`): 10 requests with a
+  wrong token from one PC within 5 min, then that PC cannot connect for 5 min (HTTP and HTTPS), another PC still can.
+  (6) The web UI with the admin login still works everywhere (Live, Settings saves).
+- **Pass:** (1)-(6) as described; no token in any log, file or export; `httpfront` RSS unchanged (~ the same few KB);
+  then the entry can be closed (the token stays opt-in, nothing to make default).
+
 ### I18N-6 Web UI in six languages (`[i18n-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (browsers, a phone; no flash write)
 
 - **What:** English, French, Spanish, German, Brazilian Portuguese and Simplified Chinese. `<select id="lang_select">` in the index navbar and in the setup wizard; first visit picks the first of `navigator.languages` that is supported (else English); the choice is kept in `localStorage` `tc100_lang`; only `www/i18n/<code>.js` is loaded. The es/de/pt/zh dictionaries are machine-made translations (glossary per language: camera, stream, recording, motion, night mode, settings, update, password): native speakers may review the wording later.
