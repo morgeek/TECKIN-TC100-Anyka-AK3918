@@ -51,7 +51,7 @@ its settings. What changed:
   ~1 MB RAM) with a self-signed leaf certificate downloadable from *Diagnostics*, and a `Host` check against DNS
   rebinding (since 3.4.0; extra names in *Settings → Security & update policy*). Plain HTTP on port 80 stays available, and
   HTTPS can be switched on or off in *Services* (or `HTTPS=1` / `HTTPS=0`).
-- **Easy to run**: setup wizard, English and French, light and dark theme, phone layout, **updates from the web page**
+- **Easy to run**: setup wizard, six languages (English, French, Spanish, German, Brazilian Portuguese, Simplified Chinese; automatic from the browser), light and dark theme, phone layout, **updates from the web page**
   (no SD card needed), backups, diagnostics, Wi-Fi rescue access point, safe mode after repeated crashes.
 
 The full list is in [docs/linux-port/internals.md](docs/linux-port/internals.md#full-feature-list).
