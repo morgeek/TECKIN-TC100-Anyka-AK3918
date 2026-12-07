@@ -13,39 +13,7 @@ HOSTAPD_CONFIG_ENABLE := $(filter-out CONFIG_HS20 CONFIG_IEEE80211AX CONFIG_IEEE
 WPA_SUPPLICANT_CONFIG_ENABLE := $(filter-out CONFIG_P2P,$(WPA_SUPPLICANT_CONFIG_ENABLE))
 WPA_SUPPLICANT_CONFIG_DISABLE += CONFIG_P2P
 
-# Item 35 (WHEP / WebRTC): tc100-whep needs DTLS-SRTP (use_srtp, RFC 5764). Mbed TLS 3.6 has it off by default; since
-# Buildroot 2025.02 the package switches it on itself (BR2_PACKAGE_MBEDTLS_DTLS_SRTP=y in tc100_defconfig), which
-# replaces the sed of the 2.28 era (include/mbedtls/config.h is mbedtls_config.h now; MBEDTLS_SSL_EXPORT_KEYS no longer
-# exists, the key export is always built). The build stops here if an option the daemon needs is not on after the
-# configuration (another Mbed TLS version, a changed Buildroot hook). Everything else the daemon needs (DTLS, ECDSA /
-# P-256, X.509 and PEM writing) is on in the default configuration and is only checked; curl is not affected.
-# The package itself: package/tc100-whep.
-# Audit 2026-12-03 AU-23: drop unused ciphers, key exchanges, and curves from Mbed TLS (saves ~80-150 KB in stack.sqfs).
-# Keeps RSA, ECDSA, secp256r1/384r1, Curve25519, SHA-256/384/512, AES-GCM, ChaCha20-Poly1305, TLS 1.2/1.3, DTLS-SRTP.
-define MBEDTLS_SLIM_CONFIG
-	for o in MBEDTLS_DES_C MBEDTLS_CAMELLIA_C MBEDTLS_ARIA_C MBEDTLS_DHM_C \
-		MBEDTLS_KEY_EXCHANGE_PSK_ENABLED MBEDTLS_KEY_EXCHANGE_DHE_PSK_ENABLED \
-		MBEDTLS_KEY_EXCHANGE_ECDHE_PSK_ENABLED MBEDTLS_KEY_EXCHANGE_RSA_PSK_ENABLED \
-		MBEDTLS_KEY_EXCHANGE_DHE_RSA_ENABLED MBEDTLS_ECJPAKE_C \
-		MBEDTLS_ECP_DP_BP256R1_ENABLED MBEDTLS_ECP_DP_BP384R1_ENABLED MBEDTLS_ECP_DP_BP512R1_ENABLED \
-		MBEDTLS_ECP_DP_SECP192R1_ENABLED MBEDTLS_ECP_DP_SECP224R1_ENABLED \
-		MBEDTLS_ECP_DP_SECP192K1_ENABLED MBEDTLS_ECP_DP_SECP224K1_ENABLED MBEDTLS_ECP_DP_SECP256K1_ENABLED \
-		MBEDTLS_NIST_KW_C MBEDTLS_PKCS5_C MBEDTLS_PKCS12_C \
-		MBEDTLS_SSL_DTLS_CONNECTION_ID MBEDTLS_SSL_DTLS_CONNECTION_ID_COMPAT; do \
-		python3 $(@D)/scripts/config.py -f $(@D)/include/mbedtls/mbedtls_config.h unset $$o || exit 1; \
-	done
-endef
-MBEDTLS_POST_CONFIGURE_HOOKS += MBEDTLS_SLIM_CONFIG
-
-define MBEDTLS_CHECK_DTLS_SRTP
-	for o in MBEDTLS_SSL_DTLS_SRTP MBEDTLS_SSL_PROTO_DTLS MBEDTLS_SSL_DTLS_HELLO_VERIFY \
-		MBEDTLS_ECDSA_C MBEDTLS_ECP_DP_SECP256R1_ENABLED MBEDTLS_ECP_DP_CURVE25519_ENABLED \
-		MBEDTLS_X509_CRT_WRITE_C MBEDTLS_PK_WRITE_C MBEDTLS_PEM_WRITE_C \
-		MBEDTLS_KEY_EXCHANGE_ECDHE_ECDSA_ENABLED MBEDTLS_CHACHAPOLY_C \
-		MBEDTLS_SSL_SESSION_TICKETS MBEDTLS_SSL_CACHE_C; do \
-		grep -q "^#define $$o" $(@D)/include/mbedtls/mbedtls_config.h || { echo "mbedtls: $$o is off"; exit 1; }; \
-	done
-endef
-MBEDTLS_POST_CONFIGURE_HOOKS += MBEDTLS_CHECK_DTLS_SRTP
-
+# Mbed TLS: since roadmap 3.5.0 R2 the image uses package/mbedtls4 (Mbed TLS 4.1 LTS + TF-PSA-Crypto), which carries
+# the slim configuration of AU-23 and the check of what tc100-httpsd, tc100-whep and tc100-fetch need (DTLS-SRTP
+# included); Buildroot's mbedtls package (3.6) is no longer selected.
 include $(sort $(wildcard $(BR2_EXTERNAL_TC100_PATH)/package/*/*.mk))

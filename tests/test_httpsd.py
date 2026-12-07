@@ -146,11 +146,12 @@ class HttpsdPackagingAndWiringTests(unittest.TestCase):
         self.assertIn('package/tc100-httpsd/Config.in', read('v3/buildroot/Config.in'))
         self.assertIn('BR2_PACKAGE_TC100_HTTPSD=y', read('v3/buildroot/configs/tc100_defconfig'))
         mk = read('v3/buildroot/package/tc100-httpsd/tc100-httpsd.mk')
-        self.assertIn('TC100_HTTPSD_DEPENDENCIES = mbedtls', mk)
-        self.assertIn('-lmbedtls -lmbedx509 -lmbedcrypto', mk)
-        ext = read('v3/buildroot/external.mk')
-        for sym in ('MBEDTLS_CHACHAPOLY_C', 'MBEDTLS_ECP_DP_CURVE25519_ENABLED', 'MBEDTLS_SSL_SESSION_TICKETS', 'MBEDTLS_SSL_CACHE_C'):
-            self.assertIn(sym, ext)
+        self.assertIn('TC100_HTTPSD_DEPENDENCIES = mbedtls4', mk)
+        self.assertIn('-lmbedtls -lmbedx509 -ltfpsacrypto', mk)
+        # [mbedtls4] the library package checks what httpsd offers first (ChaCha20-Poly1305, X25519), tickets and cache
+        lib = read('v3/buildroot/package/mbedtls4/mbedtls4.mk')
+        for sym in ('PSA_WANT_ALG_CHACHA20_POLY1305', 'PSA_WANT_ECC_MONTGOMERY_255', 'MBEDTLS_SSL_SESSION_TICKETS', 'MBEDTLS_SSL_CACHE_C'):
+            self.assertIn(sym, lib.split('MBEDTLS4_REQUIRED =', 1)[1].split('\n\n', 1)[0])
         self.assertIn('usr/bin/tc100-httpsd', read('v3/initramfs-prune.txt').splitlines())
         self.assertIn('usr/bin/tc100-httpsd', read('v3/build-stack.sh'))
         self.assertIn("'tc100-httpsd'", read('scripts/sbom.py'))
