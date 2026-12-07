@@ -45,6 +45,19 @@ changement.
     image, `WEBHOOK_ATTACH_IMAGE=1`, `docs/ha/tc100-ai-vision.yaml` ;
   - configuration Wi-Fi par QR code (`quirc`, ~25 Ko, seulement hors réseau ou sur appui volontaire du bouton).
   Déjà faits : `metrics.cgi`, pré-enregistrement en RAM (`REC_RING_KB`), photos en WebDAV. (L'ancienne capture timelapse avait été retirée en 15d25d4b ; la nouvelle, plus légère, est faite sur DEV, à tester : `TIMELAPSE-01`.)
+**Décisions du propriétaire du 07/12 (R3) :**
+- **Mise à jour en un clic :** adresse du dépôt figée dans le firmware ; bouton refusé si `UPDATE_REQUIRE_SIG=0` ou sans
+  clé ; sans carte SD, même chemin que l'envoi manuel (arrêt des services, redémarrage si refus ou après 15 min).
+  Plan : [upgrade-3.5/r3-clips-failover-ota.md](upgrade-3.5/r3-clips-failover-ota.md) (c).
+- **Clips vidéo dans les notifications :** sous-flux H.264 seul ; Telegram et Home Assistant / webhook (pas ntfy) ; un clip
+  par minute au plus. Plan : même document (a).
+- **Enregistrement de secours :** pas d'envoi vers un NAS pour l'instant (l'entité Home Assistant suffit).
+- **Wi-Fi par QR code :** à faire ; le même appui de 3 s que le point d'accès de secours ouvre une fenêtre QR de 60 s, plus
+  une fenêtre au démarrage d'une caméra non configurée ; réseaux ouverts et WPA3 seul refusés en v1 ; notification quand un
+  QR remplace un réseau qui marchait. Plan : [upgrade-3.5/qr-wifi.md](upgrade-3.5/qr-wifi.md).
+- **Git :** les deux commits du 30/11 avec l'adresse personnelle seront réécrits (main et DEV, push forcé), une fois toutes
+  les branches de travail fusionnées. Les en-têtes `From:` des patches noyau sont déjà tous `morgeek`.
+
 - [ ] **R4. Noyau 6.12 ou 6.18 LTS (avant décembre 2027) — décisions du propriétaire d'abord :** (a) la limite de
   taille 0x1ce000 (≈ 70 Ko de marge en 6.6 ; un noyau plus récent est plus gros) s'applique-t-elle encore à toutes les
   caméras ? (b) 6.12 ou 6.18 ? Puis report des 31 patches dans `patches/kernel-6.<n>/`, carte SD d'abord, 24 h sans
