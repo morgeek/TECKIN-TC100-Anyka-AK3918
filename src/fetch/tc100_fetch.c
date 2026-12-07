@@ -1192,6 +1192,10 @@ int main(int argc, char **argv)
 				die(47, "Maximum (%d) redirects followed", O.maxredir);
 			if (resolve(&u, loc, &nu))
 				die(3, "URL rejected: Malformed input to a URL function");
+			/* never from https down to http (curl would follow it): no caller needs it, and the one-click update
+			 * (update.cgi fetch) must stay on TLS to the end; curl's "unsupported protocol" code */
+			if (u.tls && !nu.tls)
+				die(1, "Redirect from https to http refused");
 			/* credentials stay with the host, port and scheme that asked for them (curl without --location-trusted) */
 			g_strip = strcasecmp(nu.host, firsthost) || nu.port != firstport || nu.tls != firsttls;
 			user = g_strip ? NULL : O.user;

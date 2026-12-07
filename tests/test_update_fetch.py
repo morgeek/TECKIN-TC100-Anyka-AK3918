@@ -107,7 +107,7 @@ class OneClickUpdate(unittest.TestCase):
         sc = t / "mnt/bin/tc100-sigcheck"
         sc.write_text('#!/bin/sh\ncase "$1" in\n'
                       'keys) shift; n=0; for d in "$@"; do for f in "$d"/*.pub; do [ -f "$f" ] && n=$((n + 1)); done; done; echo $n ;;\n'
-                      'verify) w=$(sha256sum "$2" | cut -d" " -f1); [ "$(cat "$3")" = "$w" ] && { echo "signed b0b2065e"; exit 0; }; exit 1 ;;\n'
+                      f'verify) [ -f {t}/verify4 ] && exit 4; w=$(sha256sum "$2" | cut -d" " -f1); [ "$(cat "$3")" = "$w" ] && {{ echo "signed b0b2065e"; exit 0; }}; exit 1 ;;\n'
                       '*) exit 2 ;;\nesac\n')
         os.chmod(sc, 0o755)
         # the HTTPS client: the GitHub API answer, else the package (or an error exit code, or a pause while "hold" exists)
@@ -293,6 +293,60 @@ class OneClickUpdate(unittest.TestCase):
             self.assertNotEqual(self.cgi("GET", "status")["state"], "staged")
         self.assert_nothing_written()
 
+    def test_package_accepted_by_check_but_not_signed_is_refused(self):
+        # update66.sh check says ok for an "unsigned" verdict (sigcheck: no usable key, exit 4): the download still needs "signed"
+        (self.t / "verify4").write_text("")
+        self.assertTrue(self.cgi("POST", "fetch")["ok"])
+        r = self.fetch_done()
+        self.assertEqual((r["error"], r.get("sig")), ("unsigned", "unsigned"), r)
+        self.assertNotEqual(self.cgi("GET", "status")["state"], "staged")
+        self.assert_nothing_written()
+
+    def test_tag_with_a_path_is_refused(self):
+        for tag in ("9.0.0/../../x", "v9.0.0..x", "9.0.0%2f"):
+            url = PREFIX + tag + "/tc100-" + tag.lstrip("v") + "-update.tar"
+            (self.t / "tmp/update_status.json").write_text(
+                '{"update_available":1,"latest_version":"%s","current_version":"3.4.0","last_check":1,"asset_url":"%s","asset_size":5000}\n' % (tag, url))
+            d = self.cgi("POST", "fetch")
+            self.assertFalse(d["ok"], (tag, d))
+            self.assertIn(d["error"], ("url", "nocheck"), (tag, d))
+        self.assertEqual(self.downloads(), [])
+        self.assertFalse((self.t / "tmp/update66.fetching").exists())
+
+    def test_install_during_the_check_window_of_a_fetch_is_refused(self):
+        self.assertTrue(self.cgi("POST", "fetch")["ok"])
+        self.assertTrue(self.fetch_done()["ok"])			# a staged package an install could take
+        chk = self.t / "mnt/scripts/update-check.sh"
+        chk.rename(self.t / "mnt/scripts/update-check.real")
+        chk.write_text(f"sleep 3\nexec sh {self.t}/mnt/scripts/update-check.real \"$@\"\n")
+        old = time.time() - 3600
+        os.utime(self.t / "tmp/update_status.json", (old, old))	# fetch asks GitHub again: seconds with the lock held
+        e = self.env("POST", "fetch")
+        p = subprocess.Popen([ASH, "ash", str(self.cgi_path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=e)
+        try:
+            self.assertTrue(wait_for(self.t / "tmp/update66.fetching/pid", 5))
+            d = self.cgi("POST", "install&nobackup=1")
+            self.assertEqual(d["error"], "fetching", d)
+            self.assertFalse((self.t / "tmp/update66.running").exists(), "the install lock was left or the install started")
+            for cmd in ("upload", "discard", "fetch"):
+                self.assertEqual(self.cgi("POST", cmd, b"x" if cmd == "upload" else b"")["error"], "fetching", cmd)
+        finally:
+            out, _ = p.communicate(timeout=60)
+        self.assertTrue(body_json(out)["ok"], out)
+        self.assertTrue(self.fetch_done()["ok"])
+        self.assert_nothing_written()
+
+    def test_fetch_during_an_install_is_refused(self):
+        lock = self.t / "tmp/update66.running"
+        lock.mkdir()
+        (lock / "pid").write_text(f"{os.getpid()}\n")
+        with open("/proc/uptime") as f:
+            (lock / "ts").write_text(f.read().split(".")[0] + "\n")
+        self.assertEqual(self.cgi("POST", "fetch")["error"], "busy")
+        self.assertFalse((self.t / "tmp/update66.fetching").exists())
+        self.assertEqual(self.downloads(), [])
+        lock.joinpath("pid").unlink(); lock.joinpath("ts").unlink(); lock.rmdir()
+
     def test_network_errors_are_told_apart(self):
         for rc, err in (("6", "network"), ("60", "tls"), ("22", "http"), ("28", "timeout"), ("18", "download")):
             (self.t / "fail_rc").write_text(rc)
@@ -405,6 +459,28 @@ class Wiring(unittest.TestCase):
         tail = cgi[cgi.index("stage_tail() {"):cgi.index("\n}\n", cgi.index("stage_tail() {"))]
         self.assertLess(tail.index("sh $U check"), tail.index(': > "$WORK/ok"'))
         self.assertLess(tail.index("[ \"$_s\" = signed ]"), tail.index(': > "$WORK/ok"'))
+
+    def test_lock_order_fetch_then_install(self):
+        # fetch / upload / discard: package lock first (atomic mkdir), then look for an install; install: its lock first,
+        # then look for the package lock. Whichever comes second sees the other.
+        cgi = self.text("www/cgi-bin/update.cgi")
+        tf = cgi[cgi.index("take_flock() {"):cgi.index("\n}\n", cgi.index("take_flock() {"))]
+        self.assertLess(tf.index('mkdir "$FLOCK"'), tf.index("[ -e /tmp/update66.running ]"))
+        fe = cgi[cgi.index("POST:fetch)"):cgi.index("POST:upload)")]
+        self.assertLess(fe.index("take_flock keep"), fe.index("update-check.sh --force"))
+        self.assertLess(fe.index("take_flock keep"), fe.index("fetch_run"))
+        for cmd in ("POST:upload)", "POST:discard)"):
+            b = cgi[cgi.index(cmd):]
+            self.assertLess(b.index("take_flock"), b.index('rm -rf "$WORK"'), cmd)
+        ins = cgi[cgi.index("POST:install)"):cgi.index("POST:discard)")]
+        self.assertLess(ins.index("mkdir /tmp/update66.running"), ins.index('[ -d "$FLOCK" ]'))
+        self.assertLess(ins.index('[ -d "$FLOCK" ]'), ins.index("sh $U apply"))
+        run = cgi[cgi.index("fetch_run() {"):]
+        self.assertLess(run.index("[ -e /tmp/update66.running ]"), run.index('rm -rf "$WORK"'))
+
+    def test_client_refuses_a_downgrade(self):
+        src = self.text("src/fetch/tc100_fetch.c")
+        self.assertIn("if (u.tls && !nu.tls)", src)
 
     def test_mqtt_never_downloads(self):
         for rel in ("scripts/mqtt-bridge.sh",):

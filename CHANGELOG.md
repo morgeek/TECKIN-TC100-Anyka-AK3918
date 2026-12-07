@@ -16,7 +16,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the exact release download address of `morgeek/TECKIN-TC100-Anyka-AK3918`), the button is refused when
   `UPDATE_REQUIRE_SIG` is not 1 or no public key is installed, the package must be signed by a key of the camera and carry
   the version of its tag, and the install stays the existing confirmed button (the download never installs). Six
-  languages. `update66.sh sigpolicy` (read only) gives the policy and key count.
+  languages. `update66.sh sigpolicy` (read only) gives the policy and key count. Upload, discard and download take one package
+  lock (then look for an install; the install takes its lock, then looks for the package lock), and `tc100-fetch -L` now
+  refuses a redirect from https to http (exit 1). `-devN` versions compare before `-rcN`.
 - **"Recording Failover" entity for Home Assistant (roadmap 3.5.0 R3 remainder, `[failover-3.5]`, test-queue `FAILOVER-01`):** a
   binary sensor (device class `problem`) is On while the camera records to its SD card because the recorder (Frigate / NVR)
   is not receiving the stream (`REC_WHEN=offline`), plus a "Last Change" timestamp sensor. `/var/run/tc100rec` gains

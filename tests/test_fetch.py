@@ -604,12 +604,14 @@ class Tls(Same):
         a, b = self.assertSame(['-s', '--cacert', self.crt, self.u('/get', '127.0.0.1')], out=False)
         self.assertEqual(a.returncode, 60)
 
-    def test_https_to_http_redirect_on_the_same_host_drops_credentials(self):
+    def test_https_to_http_redirect_is_refused(self):
+        # [ota-3.5] never down from TLS (curl follows it; no caller needs it, the one-click update must not)
         del LOG[:]
-        a = fetch('-s', '-L', '--cacert', self.crt, '-u', 'me:pw', '-H', 'Authorization: Bearer x', self.u('/redir-http'))
-        self.assertEqual(a.stdout, b'hello')
+        a = fetch('-s', '-S', '-L', '--cacert', self.crt, '-u', 'me:pw', '-H', 'Authorization: Bearer x', self.u('/redir-http'))
+        self.assertEqual((a.returncode, a.stdout), (1, b''))
+        self.assertIn(b'Redirect from https to http refused', a.stderr)
+        self.assertEqual(len(LOG), 1)		# the plain-HTTP target was never asked
         self.assertIn('authorization', LOG[0]['h'])
-        self.assertNotIn('authorization', LOG[-1]['h'])
 
     def test_insecure_accepts_anything(self):
         a, _ = self.assertSame(['-s', '-k', self.u('/get', '127.0.0.1')])

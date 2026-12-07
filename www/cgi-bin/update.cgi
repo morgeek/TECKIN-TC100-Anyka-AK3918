@@ -62,11 +62,13 @@ sig_json() {
 # uploaded and checked since the camera started: the mark is in RAM (/tmp), gone at the next start.
 STAGED_MARK=${UPDATE_STAGED_MARK:-/tmp/update66.staged}
 staged_ok() { [ -f "$WORK/ok" ] && [ -f "$WORK/VERSION" ] && [ "$(cat "$STAGED_MARK" 2>/dev/null)" = "$WORK" ]; }
-# ver_older A B: 0 when version A is older than B (3.0.1-rc28 < 3.0.1-rc31 < 3.0.1; a -dev suffix counts as its rc)
+# ver_older A B: 0 when version A is older than B (3.0.1-rc28 < 3.0.1-rc31 < 3.0.1; -devN is a pre-release before the
+# rcs: 3.5.0-dev3 < 3.5.0-rc1 < 3.5.0)
 ver_older() {
 	awk -v a="$1" -v b="$2" 'function key(v,   base, rc, n, p) {
 		base = v; sub(/-.*/, "", base); n = split(base, p, ".")
-		rc = 999999; if (match(v, /-rc[0-9]+/)) rc = substr(v, RSTART + 3, RLENGTH - 3) + 0
+		rc = 999999; if (match(v, /-rc[0-9]+/)) rc = 500000 + substr(v, RSTART + 3, RLENGTH - 3)
+		else if (match(v, /-dev[0-9]*/)) rc = substr(v, RSTART + 4, RLENGTH - 4) + 0
 		return sprintf("%06d%06d%06d%06d", p[1], p[2], p[3], rc) }
 		BEGIN { exit !(key(a) < key(b)) }'
 }
@@ -207,6 +209,8 @@ ota_check() {
 	[ "$1" = 1 ] || { OTA_ERR=nosig; OTA_MSG="One-click update needs signed packages: turn on Require Ed25519 signature for firmware updates below (UPDATE_REQUIRE_SIG=1), or upload the package by hand."; return 1; }
 	case "$2" in ''|0|*[!0-9]*) OTA_ERR=nokey; OTA_MSG="One-click update needs a public signing key on the camera (update-keys): upload the package by hand."; return 1 ;; esac
 	_t=$(upst latest_version)
+	# a tag goes into the URL: letters, digits, dot, dash, underscore; never "/" or ".." (a planted status file)
+	case "$_t" in *[!0-9A-Za-z._-]*|*..*) OTA_ERR=url; OTA_MSG="The download address is not the one of the firmware's own GitHub releases: refused."; return 1 ;; esac
 	[ -n "$_t" ] || { OTA_ERR=nocheck; OTA_MSG="Check for an update first (GitHub could not be reached)."; return 1; }
 	{ [ -n "$cur" ] && ver_older "$cur" "${_t#v}"; } || { OTA_ERR=noupdate; OTA_MSG="No newer firmware on GitHub: this camera has the latest release."; return 1; }
 	_u=$(upst asset_url); _z=$(upst asset_size)
@@ -221,6 +225,8 @@ ota_check() {
 }
 # fetch_run: the background download. Its stdout is the answer (as upload's), kept in $FRES for fetchstatus
 fetch_run() {
+	# the lock order (fetch: FLOCK then running; install: running then FLOCK) makes this impossible; checked anyway
+	[ -e /tmp/update66.running ] && { echo '{"ok":false,"error":"busy","message":"Already installing."}'; exit 0; }
 	rm -rf "$WORK"; rm -f /tmp/update66.idle "$STAGED_MARK"
 	mkdir -p "$WORK" || fail_upload space "Cannot store the package."
 	echo room > "$FLOCK/phase"
@@ -262,6 +268,22 @@ status_json() {
 	printf '{"ok":true,"current":"%s","state":"%s","staged":"%s","kind":"linux66","message":"%s"%s%s%s}\n' "$cur" "$st" "$staged" "$msg" "$sj" "$oj" "$1"
 }
 
+# take_flock: the package folder belongs to one request at a time. upload, discard and fetch take the lock FLOCK (atomic
+# mkdir, then the pid of this CGI, or later of the download worker), then look for an install; install takes its own lock
+# (/tmp/update66.running), then looks for FLOCK. Whichever comes second sees the other: an install never starts while a
+# package is being written, and nothing writes the folder an install reads (review of c903a4cf). Released on exit,
+# except by fetch, whose worker keeps it.
+take_flock() {
+	mkdir "$FLOCK" 2>/dev/null || { echo '{"ok":false,"error":"fetching","message":"A download of the firmware is under way."}'; exit 0; }
+	echo $$ > "$FLOCK/pid"
+	[ "$1" = keep ] || trap 'rm -rf "$FLOCK"' EXIT
+	if [ -e /tmp/update66.running ] || [ -e /tmp/update66.failed ]; then
+		rm -rf "$FLOCK"; trap - EXIT
+		busy_or_failed
+		echo '{"ok":false,"error":"busy","message":"Already installing."}'; exit 0
+	fi
+}
+
 case "${REQUEST_METHOD:-GET}:$_cmd" in
 GET:status|GET:)
 	status_json ;;
@@ -281,11 +303,11 @@ POST:check)
 	status_json "$_ce" ;;
 POST:fetch)
 	busy_or_failed
+	take_flock keep
 	# the answer of the daily check may be a day old: asked again when older than 10 min
 	_age=$(( $(date +%s) - $(stat -c %Y /tmp/update_status.json 2>/dev/null || echo 0) ))
 	[ "$_age" -lt 600 ] || sh /mnt/scripts/update-check.sh --force >/dev/null 2>&1
-	ota_check || { printf '{"ok":false,"error":"%s","message":"%s"}\n' "$OTA_ERR" "$(js "$OTA_MSG")"; exit 0; }
-	mkdir "$FLOCK" 2>/dev/null || { echo '{"ok":false,"error":"fetching","message":"A download of the firmware is under way."}'; exit 0; }
+	ota_check || { rm -rf "$FLOCK"; printf '{"ok":false,"error":"%s","message":"%s"}\n' "$OTA_ERR" "$(js "$OTA_MSG")"; exit 0; }
 	rm -f "$FRES"; echo "$OTA_SIZE" > "$FLOCK/total"; printf '%s' "$OTA_TAG" > "$FLOCK/tag"; echo start > "$FLOCK/phase"
 	# the inner subshell is the worker: fail_upload ends it with "exit", the outer one still keeps the answer and drops the lock
 	( trap '' HUP; ( fetch_run ) > "$FRES.new" 2>/dev/null; mv -f "$FRES.new" "$FRES"; rm -rf "$FLOCK" ) </dev/null >/dev/null 2>&1 &
@@ -298,6 +320,7 @@ POST:upload)
 	n=${CONTENT_LENGTH:-0}
 	case "$n" in ''|*[!0-9]*) n=0 ;; esac
 	[ "$n" -gt 0 ] && [ "$n" -le $MAX_BYTES ] || { echo '{"ok":false,"error":"size","message":"Not a valid firmware update package (size)."}'; exit 0; }
+	take_flock
 	rm -rf "$WORK"; rm -f /tmp/update66.idle "$FRES"
 	mkdir -p "$WORK" || fail_upload space "Cannot store the package."
 	# without a card: room made in RAM, services stopped if needed (make_room)
@@ -322,14 +345,17 @@ POST:install)
 	fi
 	# atomic lock: mkdir fails for the second of two simultaneous POSTs (a test-then-create let both start an apply run).
 	# It is a directory, so every "[ -e /tmp/update66.running ]" reader keeps working; the run removes it when it ends (a stale one is cleaned by stale_lock).
-	mkdir /tmp/update66.running 2>/dev/null && read -r _up _r < /proc/uptime && echo "${_up%.*}" > /tmp/update66.running/ts ||
-	{ echo '{"ok":false,"error":"busy","message":"Already installing."}'; exit 0; }
+	mkdir /tmp/update66.running 2>/dev/null || { echo '{"ok":false,"error":"busy","message":"Already installing."}'; exit 0; }
+	# then the package lock (take_flock): an upload, discard or download that holds it is writing the folder
+	[ -d "$FLOCK" ] && { rm -rf /tmp/update66.running; echo '{"ok":false,"error":"fetching","message":"A download of the firmware is under way."}'; exit 0; }
+	read -r _up _r < /proc/uptime; echo "${_up%.*}" > /tmp/update66.running/ts
 	( trap '' HUP; UPDATE66_NOBACKUP=$_nb sh $U apply "$WORK"; rm -rf /tmp/update66.running ) </dev/null >/dev/null 2>&1 &
 	echo $! > /tmp/update66.running/pid		# the subshell lives as long as the apply run
 	echo '{"ok":true,"started":"install"}' ;;
 POST:discard)
 	# never during an install: it would delete the package being written, and the restart below would cut a flash erase
 	busy_or_failed
+	take_flock
 	rm -rf "$WORK"; rm -f "$STAGED_MARK" /tmp/update66.idle "$FRES"
 	# services stopped to make room for the package: back to normal with a restart
 	if restart_stopped "web UI update discarded, services restarted"; then echo '{"ok":true,"restarting":true}'; else echo '{"ok":true}'; fi ;;

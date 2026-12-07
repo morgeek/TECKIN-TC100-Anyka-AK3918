@@ -25,11 +25,12 @@ JSONFLAT="${JSONFLAT:-/mnt/scripts/jsonflat.awk}"
 
 # ver_older A B: 0 when version A is older than B (3.2.3-rc2 < 3.2.3, 3.4.0-rc1 < 3.4.0, rc2 < rc10, 3.9 < 3.10).
 # Same logic as ver_older in www/cgi-bin/update.cgi (keep the two in step; tests/test_update_check_ver.py runs both),
-# plus the optional "v" prefix of a GitHub tag. A release is newer than its own -rcN.
+# plus the optional "v" prefix of a GitHub tag. A release is newer than its own -rcN, an -rcN newer than any -devN.
 ver_older() {
     awk -v a="$1" -v b="$2" 'function key(v,   base, rc, n, p) {
         base = v; sub(/^v/, "", base); sub(/-.*/, "", base); n = split(base, p, ".")
-        rc = 999999; if (match(v, /-rc[0-9]+/)) rc = substr(v, RSTART + 3, RLENGTH - 3) + 0
+        rc = 999999; if (match(v, /-rc[0-9]+/)) rc = 500000 + substr(v, RSTART + 3, RLENGTH - 3)
+        else if (match(v, /-dev[0-9]*/)) rc = substr(v, RSTART + 4, RLENGTH - 4) + 0
         return sprintf("%06d%06d%06d%06d", p[1], p[2], p[3], rc) }
         BEGIN { exit !(key(a) < key(b)) }'
 }
@@ -76,7 +77,7 @@ if [ -z "$LATEST_TAG" ] || [ "$LATEST_TAG" = "null" ]; then
     exit 1
 fi
 # a tag goes into JSON and into a URL: letters, digits, dot, dash and underscore only
-case "$LATEST_TAG" in *[!0-9A-Za-z._-]*) exit 1 ;; esac
+case "$LATEST_TAG" in *[!0-9A-Za-z._-]*|*..*) exit 1 ;; esac
 
 # 5. Compare and Save Status
 UPDATE_AVAILABLE=0
