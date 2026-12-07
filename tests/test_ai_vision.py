@@ -82,8 +82,34 @@ class BestShotToMqtt(unittest.TestCase):
 
 
 class Blueprint(unittest.TestCase):
+    BP = ROOT / 'docs/ha/tc100-ai-vision.yaml'
+    INPUTS = ('motion_sensor', 'camera', 'provider', 'model', 'prompt', 'notify_action')
+
+    def test_structure_without_yaml(self):
+        # runs everywhere (the CI images have no PyYAML): top-level keys, the declared inputs, every !input declared,
+        # the vision action, no secret
+        text = self.BP.read_text(encoding='utf-8')
+        lines = text.splitlines()
+        top = [l.split(':')[0] for l in lines if l and not l.startswith((' ', '#', '-'))]
+        for k in ('blueprint', 'trigger', 'action'):
+            self.assertIn(k, top)
+        self.assertTrue(any(l.strip() == 'domain: automation' for l in lines))
+        declared = {l.strip()[:-1] for l in lines if l.startswith('    ') and not l.startswith('     ') and l.rstrip().endswith(':')}
+        for k in self.INPUTS:
+            self.assertIn(k, declared)
+        for l in lines:
+            if '!input ' in l:
+                self.assertIn(l.split('!input ')[1].strip(), declared)
+        self.assertIn('llmvision.image_analyzer', text)
+        low = text.lower()
+        for bad in ('api_key', 'access_token', 'password', 'bearer'):
+            self.assertNotIn(bad, low)
+
     def test_schema(self):
-        import yaml
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest('PyYAML not installed (test_structure_without_yaml covers the structure)')
 
         class L(yaml.SafeLoader):
             pass
