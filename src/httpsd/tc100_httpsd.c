@@ -236,6 +236,8 @@ static int cert_init(void)
 			LOG("upgrading legacy long-lived CA:TRUE certificate in %s to leaf cert (AU-49)", G.cdir);
 		} else if (mbedtls_x509_time_is_past(&G.crt.valid_to)) {
 			LOG("renewing expired certificate in %s", G.cdir);
+		} else if (!httpsd_serial_minimal(G.crt.serial.p, G.crt.serial.len)) {
+			LOG("renewing the certificate in %s: its serial number is not minimally encoded (OpenSSL and Go clients refuse it)", G.cdir);
 		} else {
 			return 0;
 		}
@@ -253,7 +255,7 @@ static int cert_init(void)
 		return -1;
 	}
 	mbedtls_ctr_drbg_random(&G.drbg, serial, sizeof serial);
-	serial[0] &= 0x7f;
+	httpsd_serial_fix(serial);
 
 	snprintf(subj, sizeof subj, "CN=%s", G.hostname[0] ? G.hostname : "tc100");
 	slen = httpsd_build_san_der(G.hostname, G.ip_str, san, sizeof san);

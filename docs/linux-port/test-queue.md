@@ -1503,6 +1503,19 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   `192.168.77.58` (not `127.0.0.1`) for HTTPS POSTs (`action.cgi`, `configeditor.cgi`). (Steps 3 `411` chunked & 5
   `WEB_LOCKOUT=1` remain open.)
 
+### HTTPSD-SERIAL — HTTPS certificate serial always minimally encoded (`[httpsd-serial]`, `main`) — to test (one camera)
+- **What:** `tc100-httpsd` generated an 8-byte random serial with only bit 7 cleared: 1 time in 256 it started with 0x00
+  followed by a byte below 0x80, a non-minimal DER INTEGER. Mbed TLS (the camera) accepts it; OpenSSL (Python, curl) and
+  Go (go2rtc) refuse the certificate. Found by the review of the Mbed TLS 4 phase A (intermittent `[X509] PEM lib` in
+  `tests/httpsd_interop.py`). Now bit 6 is set too (`httpsd_serial_fix`), and a stored certificate whose serial is not
+  minimal is made again at start (log line `renewing the certificate ... not minimally encoded`).
+- **Switch:** none (fix). Way back: the previous package.
+- **Test:** (1) after the update, `openssl x509 -in /mnt/config/https-cert.pem -noout -serial` (or from a PC:
+  `openssl s_client -connect CAMERA:443 </dev/null | openssl x509 -noout -serial`): the first hex digit is 4 to 7 for a
+  certificate made by this build; (2) `curl -k https://CAMERA/` and go2rtc over HTTPS, if used, connect; (3) the
+  certificate is kept across a restart (no new browser warning) unless its serial was a bad one, then it is made once.
+- **Pass:** 1-3; host test `httpsd_test` (`test_serial_encoding`).
+
 ### HTTPSD-1204 — HTTPS front: less resident RAM per connection, deadline for a slow request body (`[httpsd-1204]`, AU-24, AU-19 b) — to test (one camera, `main`)
 
 - **What:**

@@ -339,8 +339,29 @@ static void test_host_rebinding_guard(void)
 	assert(httpsd_host_allowed("192.168.77.11:badport", "IPCAMERA1", NULL) == 0);
 }
 
+static void test_serial_encoding(void)
+{
+	unsigned char s[8];
+	int b;
+
+	for (b = 0; b < 256; b++) {
+		memset(s, 0, sizeof s);
+		s[0] = (unsigned char)b;
+		httpsd_serial_fix(s);
+		assert(!(s[0] & 0x80) && s[0] != 0 && httpsd_serial_minimal(s, sizeof s));
+	}
+	{
+		const unsigned char bad[] = { 0x00, 0x12, 0x34 }, pad[] = { 0x00, 0x92 }, one[] = { 0x00 }, ok[] = { 0x52, 0x00 };
+		assert(!httpsd_serial_minimal(bad, sizeof bad));
+		assert(httpsd_serial_minimal(pad, sizeof pad));	/* 0x00 needed before a byte with bit 7 set */
+		assert(httpsd_serial_minimal(one, sizeof one));
+		assert(httpsd_serial_minimal(ok, sizeof ok));
+	}
+}
+
 int main(void)
 {
+	test_serial_encoding();
 	test_req_parsing_and_smuggling();
 	test_resp_rewriting();
 	test_acl_and_lockout_and_san();

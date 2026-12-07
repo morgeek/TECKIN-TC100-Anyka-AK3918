@@ -130,6 +130,21 @@ static inline int httpsd_cgi_name_eq(const char *name, size_t len, const char *w
 	return 1;
 }
 
+/* Certificate serial number (DER INTEGER content, as given to mbedtls_x509write_crt_set_serial_raw, which stores the
+ * bytes as they are). A first byte 0x00 followed by a byte below 0x80 is a non-minimal encoding: Mbed TLS accepts it,
+ * OpenSSL (Python, curl) and Go (go2rtc) refuse the certificate. Random serials made that 1 time in 256 (audit
+ * 2026-12-07). httpsd_serial_fix: positive (bit 7 clear) and minimal (bit 6 set). httpsd_serial_minimal: 0 for a
+ * stored serial that clients refuse (the certificate is made again). */
+static inline void httpsd_serial_fix(unsigned char *s)
+{
+	s[0] = (unsigned char)((s[0] & 0x7f) | 0x40);
+}
+
+static inline int httpsd_serial_minimal(const unsigned char *p, size_t len)
+{
+	return !(len > 1 && p[0] == 0 && !(p[1] & 0x80));
+}
+
 /* share of one address when every slot is taken: fewer than the slots, so that one host cannot keep them all against
  * the others (AU-02) */
 static inline int httpsd_per_ip_max(int max_conns)
