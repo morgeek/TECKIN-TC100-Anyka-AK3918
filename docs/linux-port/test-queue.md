@@ -1554,6 +1554,18 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   `192.168.77.58` (not `127.0.0.1`) for HTTPS POSTs (`action.cgi`, `configeditor.cgi`). (Steps 3 `411` chunked & 5
   `WEB_LOCKOUT=1` remain open.)
 
+### TELEGRAM-FETCH — Telegram works with tc100-fetch alone (`[telegram-fetch]`, `main`) — to test (one camera, flash, no SD card)
+- **What:** `bin/telegram` used `curl -F` (picture, file) and `--data-urlencode` (message); `tc100-fetch` hands those to
+  the real curl, which 3.4.0 removed from the flash: on a camera without a card every Telegram message, picture and
+  bot reply failed (`/tmp/logs/tc100-fetch.log` shows the hand-over). Now: message = JSON (`-H` + `-d`), picture and
+  file = multipart body built by the script and sent with `--data-binary @file`; the exit status is the request's.
+- **Switch:** none (fix). Way back: the previous package.
+- **Test (Telegram configured in Settings → Integrations, no SD card):** (1) Settings → Telegram test message arrives,
+  with an accented character and a quote; (2) a motion alert with picture arrives (`TELEGRAM_NOTIFY_ENABLE=1`);
+  (3) the bot answers `/snap` with a picture and `/mem` with text; (4) `/tmp/logs/tc100-fetch.log` has no new line
+  about handing over to curl; no `.telegram-*` file left in `/tmp`.
+- **Pass:** 1-4; host test `tests/test_telegram_bin.py`.
+
 ### HTTPSD-SERIAL — HTTPS certificate serial always minimally encoded (`[httpsd-serial]`, `main`) — to test (one camera)
 - **What:** `tc100-httpsd` generated an 8-byte random serial with only bit 7 cleared: 1 time in 256 it started with 0x00
   followed by a byte below 0x80, a non-minimal DER INTEGER. Mbed TLS (the camera) accepts it; OpenSSL (Python, curl) and
