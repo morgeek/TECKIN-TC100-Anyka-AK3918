@@ -1,6 +1,45 @@
-# Liste de l'implémenteur — état courant au 2026-12-05 (`main` : `3.3.0` unifiée, `DEV` alignée)
+# Liste de l'implémenteur — état courant au 2026-12-07 (`main` : `3.4.0` ; `DEV` : `3.5.0-dev1`, feuille de route 3.5.0 ci-dessous)
 
 **État 29/11 :** `main` porte 3.2.1 ainsi que les consolidations en vue d'une release unique `v3.2.2` : mode essai SD flexible + liste NOR 8 Mio étendue + rapport enrichi `sd-trial-report.txt` pour les issues #17/#18, `stock-hook.sh` raccourci sous 256 caractères (`AUDIT-1116-FLASHBOOT`), preuve T1 E6 vérifiée sur les deux caméras et câblée en opt-in (`RTSP_QP_SKIP=0`), plus les validations terrain (`recette.sh` 26 PASS / 0 FAIL, `NATIVE-02`, `SECRET-MODES`, `MQTT-ADMIN`, `PRES-01`, Push-to-Talk HTTPS). Le propriétaire a demandé de couper `v3.2.2` le 29/11 sans attendre les retours des issues #17 / #18 (support `anyka8` ajouté en `eed3095`, essai SD seulement) ni l'essai nocturne de `RTSP_QP_SKIP=1` (resté désactivé par défaut) : ces deux points restent à suivre après la release.
+
+## Feuille de route 3.5.0 (plan validé par le propriétaire le 07/12)
+
+Source : [lts-maintenance.md](lts-maintenance.md) § 3. État vérifié dans le code de `DEV` le 07/12. Tout se fait sur
+`DEV`, un chantier à la fois pour ce qui touche la base ou le noyau, carte SD d'abord, une entrée `test-queue.md` par
+changement.
+
+**Ordre :**
+
+- [ ] **R1. Buildroot 2026.02 LTS (commencé le 07/12, en premier : la branche 2025.02 s'est arrêtée à 2025.02.20).**
+  Dernière version de la branche : `2026.02.3`. Mettre à jour `BUILDROOT_TAG` / `BUILDROOT_COMMIT` dans
+  `.github/ci-pins.sh`, porter l'arbre externe `v3/buildroot` (defconfig, paquets `tc100-*`, correctifs, hashes),
+  recompiler la base, comparer avec 2025.02.20 : versions des paquets (BusyBox, dropbear, wpa_supplicant, curl, alsa,
+  hostapd), taille de `stack.sqfs` sous le plafond actuel (2,7 Mio, `STACK_MAX` de la version de migration F6),
+  binaires musl, `test_sbom` / `cve-report`. Puis essai sur carte SD sur une caméra (démarrage, Wi-Fi, web, RTSP, MQTT,
+  ONVIF, WHEP, mise à jour web).
+- [ ] **R2. Mbed TLS 4.x (avant mars 2027, fin de 3.6 LTS), sur la base R1.** Porter `tc100-httpsd`, `tc100-whep`,
+  `tc100-fetch` vers l'API PSA, refaire `MBEDTLS_SLIM_CONFIG` (`v3/buildroot/external.mk`), fuzz, `whep_interop`,
+  `httpsd_interop`, essai long HTTPS + WebRTC + mise à jour sur caméra.
+- [ ] **R3. Fonctions sans noyau (en parallèle de R1-R2, un chantier par fonction) :**
+  - interface en 6 langues (ES, ZH, DE, PT en plus de FR ; sélecteur, `navigator.languages`, tests de couverture) ;
+  - application installable (PWA, `manifest.json` + icônes) ;
+  - jeton d'API en lecture seule, révocable (`state.cgi`, `metrics.cgi`, `snapshot.cgi`) ;
+  - mise à jour en un clic depuis GitHub (aujourd'hui `update-check.sh` ne fait que vérifier) : téléchargement
+    sortant, Ed25519 avant tout, puis le chemin de `update66.sh` ;
+  - clips MP4 de 3 à 5 s dans les notifications (Telegram, ntfy, HA), sans réencodage ;
+  - bascule sur la carte SD quand le Wi-Fi ou le NVR tombe (à partir de `REC_WHEN=offline`) ;
+  - WebDAV : les clips en plus des photos (`NOTIFY_UPLOAD_URL`) ; timelapse : lecteur accéléré et export quotidien ;
+  - générateur Scrypted / HomeKit à côté de go2rtc / Frigate ; webhook et blueprint HA pour l'IA locale (la
+    sélection de la meilleure image existe) ;
+  - configuration Wi-Fi par QR code (`quirc`, ~25 Ko, seulement hors réseau ou sur appui volontaire du bouton).
+  Déjà faits : `metrics.cgi`, pré-enregistrement en RAM (`REC_RING_KB`), capture timelapse, photos en WebDAV.
+- [ ] **R4. Noyau 6.12 ou 6.18 LTS (avant décembre 2027) — décisions du propriétaire d'abord :** (a) la limite de
+  taille 0x1ce000 (≈ 70 Ko de marge en 6.6 ; un noyau plus récent est plus gros) s'applique-t-elle encore à toutes les
+  caméras ? (b) 6.12 ou 6.18 ? Puis report des 32 patches dans `patches/kernel-6.<n>/`, carte SD d'abord, 24 h sans
+  perte d'image sur les deux caméras. WireGuard (~70 Ko de noyau) seulement ici, si la place le permet.
+- [ ] **R5. Sortie :** relever `STACK_MAX` à la taille F6 (3,57 Mio) une fois toutes les caméras passées par 3.4.x ;
+  passer les entrées `to test` de `DEV` ; essai long de 24 h sur les deux caméras ; fusion `DEV` -> `main` (décision
+  du propriétaire) ; tag `v3.5.0`.
 
 ## Audit détaillé du 2026-12-03 (demande du propriétaire)
 
