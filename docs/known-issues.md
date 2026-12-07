@@ -81,8 +81,7 @@ What changes for a tester of a DEV build:
   `rtsp://`, `mqtt://` or `-F` uploads) now fails with exit code 2 and one line in `/tmp/logs/tc100-fetch.log`. The legacy
   curl `mqtt://` subscription of the MQTT bridge falls back to polling.
 - **Six web UI languages** (English, French, Spanish, German, Brazilian Portuguese, Simplified Chinese), chosen with a
-  language selector that replaces the EN/FR toggle. The new translations are machine-made and need review. Time-zone
-  group names are still in English in es, de, pt and zh.
+  language selector that replaces the EN/FR toggle. The new translations are machine-made and need review.
 - **New, off by default or opt-in:** timelapse (SD card only, never flash or RAM), local AI vision for Home Assistant
   (best shot over MQTT, blueprint in [ha/](ha/)), installable web app (PWA), ready-to-paste go2rtc and Scrypted snippets
   in Diagnostics.

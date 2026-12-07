@@ -16,6 +16,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Recordings page shows a warning banner during a failover (six languages). The optional upload to a NAS stays undecided.
 
 ### Changed
+- **Time-zone group names translated (`[i18n-3.5]`, test-queue `I18N-6`):** the group labels of the time-zone list (Europe, America, Asia, Australia and Pacific, Africa) follow all six UI languages, English fallback; `www/scripts/tzlist.js` only.
 - **Mbed TLS 4.1 LTS in the image, curl removed (roadmap 3.5.0 R2, `[mbedtls4]`, test-queue `MBEDTLS4-A`,
   `MBEDTLS4-HTTPS/-WHEP/-FETCH/-RAM`):** the base image builds Mbed TLS 4.1.2 with TF-PSA-Crypto (supported until March
   2029) from our package `v3/buildroot/package/mbedtls4` instead of Buildroot's Mbed TLS 3.6 (end of support March 2027):
