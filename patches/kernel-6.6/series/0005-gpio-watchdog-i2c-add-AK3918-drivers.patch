@@ -3,7 +3,7 @@ From: morgeek <morgeek@users.noreply.github.com>
 Date: Thu, 22 Oct 2026 10:09:15 +0200
 Subject: [PATCH] gpio, watchdog, i2c: add AK3918 drivers
 
-gpio-mmio fix, watchdog and I2C bus.
+gpio-mmio fix, watchdog and I2C bus (poll mode only; the IRQ is not requested).
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_014gtE1qwzw7JFQVcpbdix3V
@@ -11,11 +11,11 @@ Claude-Session: https://claude.ai/code/session_014gtE1qwzw7JFQVcpbdix3V
  drivers/gpio/gpio-mmio.c      |   1 +
  drivers/i2c/busses/Kconfig    |   6 +
  drivers/i2c/busses/Makefile   |   1 +
- drivers/i2c/busses/i2c-ak39.c | 925 ++++++++++++++++++++++++++++++++++
+ drivers/i2c/busses/i2c-ak39.c | 695 ++++++++++++++++++++++++++
  drivers/watchdog/Kconfig      |   7 +
  drivers/watchdog/Makefile     |   1 +
  drivers/watchdog/ak39_wdt.c   | 102 ++++
- 7 files changed, 1043 insertions(+)
+ 7 files changed, 813 insertions(+)
  create mode 100644 drivers/i2c/busses/i2c-ak39.c
  create mode 100644 drivers/watchdog/ak39_wdt.c
 
@@ -59,10 +59,10 @@ index 9be9fdb07f3d..dfbe8ad3e781 100644
 +obj-$(CONFIG_I2C_AK39)	+= i2c-ak39.o
 diff --git a/drivers/i2c/busses/i2c-ak39.c b/drivers/i2c/busses/i2c-ak39.c
 new file mode 100644
-index 000000000000..a5ec798a1876
+index 000000000000..6ab579cbb187
 --- /dev/null
 +++ b/drivers/i2c/busses/i2c-ak39.c
-@@ -0,0 +1,925 @@
+@@ -0,0 +1,695 @@
 +/* linux/drivers/i2c/busses/i2c-ak39.c
 + *
 + * Copyright (C) 2010 Anyka
@@ -102,10 +102,10 @@ index 000000000000..a5ec798a1876
 +/*
 + * Register layout: CMD1..4 at 0x10/0x14/0x18/0x1C, DATA0..3 at
 + * 0x20-0x2C, INTEN 1<<5, TXRXSEL 1<<13, START 1<<14, CMD_EN 1<<18.
++ *
++ * Poll mode only: the vendor interrupt mode (AK39_I2C_INTERRUPT_MODE) never
++ * built and was removed; the IRQ is looked up at probe but never requested.
 + */
-+
-+//#define AK39_I2C_INTERRUPT_MODE
-+#define AK39_I2C_POLL_MODE
 +
 +/* Register offsets, relative to i2c->regs. */
 +#define AK39_I2C_CTRL_OFF	0x00
@@ -183,8 +183,6 @@ index 000000000000..a5ec798a1876
 +static struct semaphore xfer_sem;
 +
 +/* ~~~~~~~~~~~ poll mode ~~~~~~~~~~~~~~~~~~~~~~~~~ */
-+
-+#ifdef AK39_I2C_POLL_MODE
 +
 +/*
 + * Poll the i2c status register until the interrupt pending flag is set.
@@ -355,222 +353,6 @@ index 000000000000..a5ec798a1876
 +	}
 +	return i;
 +}
-+#endif
-+
-+/* ~~~~~~~~~~~ INTER MODE ~~~~~~~~~~~~~~~~~~~ */
-+
-+#ifdef AK39_I2C_INTERRUPT_MODE
-+
-+static void clear_int_flag(void)
-+{
-+	unsigned long tmp;
-+
-+	tmp = readl(i2c->regs + AK39_I2C_CTRL_OFF);
-+	tmp &= ~INT_PEND_FLAG;
-+	writel(tmp, i2c->regs + AK39_I2C_CTRL_OFF);
-+}
-+
-+/* irq disable functions */
-+static void ak39_i2c_disable_irq(struct ak39_i2c *i2c)
-+{
-+	unsigned long tmp;
-+
-+	tmp = readl(i2c->regs + AK39_I2C_CTRL_OFF);
-+	writel(tmp & ~AK39_I2C_INTEN, i2c->regs + AK39_I2C_CTRL_OFF);
-+}
-+
-+static inline void ak39_i2c_master_complete(struct ak39_i2c *i2c, int ret)
-+{
-+	dev_dbg(i2c->dev, "master_complete %d\n", ret);
-+
-+	i2c->msg_ptr = 0;
-+	i2c->msg = NULL;
-+	i2c->msg_num = 0;
-+	if (ret)
-+		i2c->msg_idx = ret;
-+
-+	wake_up(&i2c->wait);
-+}
-+
-+static inline void ak39_i2c_stop(struct ak39_i2c *i2c, int ret)
-+{
-+	dev_dbg(i2c->dev, "STOP\n");
-+
-+	ak39_i2c_master_complete(i2c, ret);
-+	ak39_i2c_disable_irq(i2c);
-+}
-+
-+static int ak39_i2c_irq_transfer(struct ak39_i2c *i2c)
-+{
-+	unsigned int addr = (i2c->msg->addr & 0x7f) << 1;
-+	unsigned int num_char, i, length;
-+	unsigned long stat, regval = 0;
-+	unsigned char *p = i2c->msg->buf;
-+
-+read_next:
-+	if(i2c->msg_idx < i2c->msg_num) {
-+		if (i2c->msg->len == 0) {
-+			ak39_i2c_stop(i2c, 0);
-+			return 0;
-+		}
-+
-+		stat = readl(i2c->regs + AK39_I2C_CTRL_OFF);
-+		stat &= ~(0xf << 9);
-+		if (i2c->msg->flags & I2C_M_RD) {
-+			addr |= AK39_I2C_READ ;
-+			i2c->state = STATE_READ ;
-+			stat |= AK39_I2C_TXRXSEL ;
-+		}
-+		else {
-+			i2c->state = STATE_WRITE ;
-+			stat &= ~AK39_I2C_TXRXSEL ;
-+		}
-+
-+		if (i2c->msg->flags & I2C_M_REV_DIR_ADDR)
-+			addr ^= 1;
-+
-+		writel((AK39_I2C_CMD_EN | AK39_I2C_START_BIT)|addr, i2c->regs + AK39_I2C_CMD1_OFF);
-+
-+		switch(i2c->state) {
-+			case STATE_WRITE:
-+
-+				if (i2c->msg->len > 16) {
-+						printk("Error, needed debug more data transmitted.\n");
-+						return 0;
-+				}
-+				if (i2c->msg_ptr < i2c->msg->len) {
-+
-+					num_char = i2c->msg->len % 16;
-+
-+					if (num_char > 0) {
-+						writel(stat | ((num_char - 1) << 9), i2c->regs + AK39_I2C_CTRL_OFF);
-+						for(i = 0; i < num_char; i+=4) {
-+							regval = *(unsigned long *)p;
-+							p += 4;
-+							writel(regval, i2c->regs + AK39_I2C_DATA0_OFF + i);
-+						}
-+						i2c->msg_ptr += num_char;
-+					}
-+
-+					if(i2c->msg_ptr >= i2c->msg->len){
-+						i2c->msg_ptr = 0;
-+						i2c->msg_idx++;
-+						i2c->msg++;
-+					}
-+
-+					stat = readl(i2c->regs + AK39_I2C_CTRL_OFF);
-+					writel(stat | AK39_I2C_START, i2c->regs + AK39_I2C_CTRL_OFF);
-+				}
-+				break;
-+
-+			case STATE_READ:
-+				length = i2c->msg->len;
-+
-+				if (i2c->msg->len > 16) {
-+					printk("Error, needed debug more data transmitted.\n");
-+					return 0;
-+				}
-+				writel(stat | ((length - 1) << 9), i2c->regs + AK39_I2C_CTRL_OFF);
-+
-+				if(i2c->read_value == READ_ADDR) {
-+					stat = readl(i2c->regs + AK39_I2C_CTRL_OFF);
-+					writel(stat | AK39_I2C_START, i2c->regs + AK39_I2C_CTRL_OFF);
-+					i2c->read_value = READ_DATA;
-+				} else {
-+					if (i2c->msg_ptr < i2c->msg->len) {
-+
-+						num_char = i2c->msg->len % 16;
-+
-+						if (num_char > 0) {
-+							for (i = 0; i < num_char; i+=4) {
-+								regval = readl(i2c->regs + AK39_I2C_DATA0_OFF + i);
-+								*(unsigned long *)p = regval;
-+								p += 4;
-+							}
-+							i2c->msg_ptr += num_char;
-+						}
-+
-+						if (i2c->msg_ptr >= i2c->msg->len) {
-+							/* we need to go to the next i2c message */
-+							dev_dbg(i2c->dev, "READ: Next Message\n");
-+
-+							i2c->msg_ptr = 0;
-+							i2c->msg_idx++;
-+							i2c->msg++;
-+
-+							if(i2c->msg_idx >= i2c->msg_num) {
-+								ak39_i2c_stop(i2c, 0);
-+								return 0;
-+							}
-+						}
-+						i2c->read_value = READ_ADDR;
-+						goto read_next;
-+					}
-+				}
-+				break;
-+		}
-+	}
-+	else {
-+		ak39_i2c_stop(i2c, 0);
-+	}
-+	return 0;
-+}
-+
-+/* ak39_i2c_irq
-+ *
-+ * top level IRQ servicing routine
-+*/
-+static irqreturn_t ak39_i2c_irq(int irqno, void *dev_id)
-+{
-+	struct ak39_i2c *i2c = dev_id;
-+
-+	clear_int_flag();
-+
-+	/* pretty much this leaves us with the fact that we've
-+	 * transmitted or received whatever byte we last sent */
-+
-+	ak39_i2c_irq_transfer(i2c);
-+
-+	return IRQ_HANDLED;
-+}
-+
-+static int ak39_i2c_doxfer(struct ak39_i2c *i2c, struct i2c_msg *msgs, int num)
-+{
-+	unsigned long timeout, stat;
-+	int ret;
-+
-+	if (i2c->suspended)
-+		return -EIO;
-+
-+	spin_lock_irq(&i2c->lock);
-+	i2c->msg     = msgs;
-+	i2c->msg_num = num;
-+	i2c->msg_ptr = 0;
-+	i2c->msg_idx = 0;
-+	i2c->read_value = READ_ADDR;
-+
-+	ak39_i2c_irq_transfer(i2c);
-+	stat = readl(i2c->regs + AK39_I2C_CTRL_OFF);
-+	stat |= AK39_I2C_INTEN | AK39_I2C_ACKEN;
-+	writel(stat, i2c->regs + AK39_I2C_CTRL_OFF);
-+
-+	spin_unlock_irq(&i2c->lock);
-+	timeout = wait_event_timeout(i2c->wait, i2c->msg_num == 0, HZ * 5);
-+
-+	ret = i2c->msg_idx;
-+
-+	/* having these next two as dev_err() makes life very
-+	 * noisy when doing an i2cdetect */
-+
-+	if (timeout == 0)
-+		dev_info(i2c->dev, "timeout\n");
-+	else if (ret != num)
-+		dev_info(i2c->dev, "incomplete xfer (%d)\n", ret);
-+
-+	return ret;
-+}
-+#endif
-+
 +
 +/* ak39_i2c_xfer
 + *
@@ -832,19 +614,11 @@ index 000000000000..a5ec798a1876
 +		goto err_iomap;
 +	}
 +
-+#ifdef AK39_I2C_INTERRUPT_MODE
-+	ret = request_irq(i2c->irq, ak39_i2c_irq, 0, dev_name(&pdev->dev), i2c);
-+	if (ret != 0) {
-+		dev_err(&pdev->dev, "cannot claim IRQ %d\n", i2c->irq);
-+		goto err_iomap;
-+	}
-+#endif
-+
 +	sema_init(&xfer_sem, 1);
 +	ret = ak39_i2c_register_cpufreq(i2c);
 +	if (ret < 0) {
 +		dev_err(&pdev->dev, "failed to register cpufreq notifier\n");
-+		goto err_irq;
++		goto err_iomap;
 +	}
 +
 +	ret = of_alias_get_id(pdev->dev.of_node, "i2c");
@@ -864,9 +638,6 @@ index 000000000000..a5ec798a1876
 +
 + err_cpufreq:
 +	ak39_i2c_deregister_cpufreq(i2c);
-+
-+ err_irq:
-+	free_irq(i2c->irq, i2c);
 +
 + err_iomap:
 +	iounmap(i2c->regs);
@@ -896,7 +667,6 @@ index 000000000000..a5ec798a1876
 +	ak39_i2c_deregister_cpufreq(i2c);
 +
 +	i2c_del_adapter(&i2c->adap);
-+	free_irq(i2c->irq, i2c);
 +
 +	clk_disable_unprepare(i2c->clk);
 +	clk_put(i2c->clk);

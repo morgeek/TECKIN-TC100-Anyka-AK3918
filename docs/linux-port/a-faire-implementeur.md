@@ -284,8 +284,8 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
     `pause_wait`, `reset_on_timeout`, `sensor_reset`.
   - Retirer `0013` (`fifo32`, sans gain mesuré en rc7, déjà décidé « ne pas mettre par défaut »).
   - La garde du venc (`0008`) est inatteignable depuis le passage au CMA de `0015` : la retirer est sans risque.
-  - Le bloc `AK39_I2C_INTERRUPT_MODE` de `0005` ne compile même pas.
-  - Le chemin d'erreur de la sonde I2C appelle `free_irq` sur une IRQ jamais demandée.
+  - ~~Le bloc `AK39_I2C_INTERRUPT_MODE` de `0005` ne compile même pas.~~ Retiré le 07/12 sur `DEV` (`[kernel-clean]`), mode poll seul ; code objet des chemins atteignables inchangé.
+  - ~~Le chemin d'erreur de la sonde I2C appelle `free_irq` sur une IRQ jamais demandée.~~ Retiré le 07/12 (`[kernel-clean]`), dans la sonde et dans `ak39_i2c_remove` ; le champ inutilisé `regs` de `struct ak39_venc` (`0008`) aussi.
   - Candidats à fusionner : `0016`/`0017` dans `0006`, `0015`/`0017`/`0025` dans `0008`, `0013`/`0021`/`0022`/`0024`
     dans `0003`.
   - **Auteurs des patches** : `0001`-`0017` portent `From: Claude <noreply@anthropic.com>`, `0018`-`0024` portent

@@ -10,9 +10,9 @@ Claude-Session: https://claude.ai/code/session_014gtE1qwzw7JFQVcpbdix3V
 ---
  drivers/misc/Kconfig           |   8 +
  drivers/misc/Makefile          |   1 +
- drivers/misc/ak39_venc.c       | 447 +++++++++++++++++++++++++++++++++
+ drivers/misc/ak39_venc.c       | 446 +++++++++++++++++++++++++++++++++
  include/uapi/linux/ak39_venc.h |  37 +++
- 4 files changed, 493 insertions(+)
+ 4 files changed, 492 insertions(+)
  create mode 100644 drivers/misc/ak39_venc.c
  create mode 100644 include/uapi/linux/ak39_venc.h
 
@@ -44,10 +44,10 @@ index f2a4d1ff65d4..0567055c7be9 100644
 +obj-$(CONFIG_AK39_VENC)	+= ak39_venc.o
 diff --git a/drivers/misc/ak39_venc.c b/drivers/misc/ak39_venc.c
 new file mode 100644
-index 000000000000..4daaeeed1949
+index 000000000000..faeb51dfe1c4
 --- /dev/null
 +++ b/drivers/misc/ak39_venc.c
-@@ -0,0 +1,447 @@
+@@ -0,0 +1,446 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Anyka AK3918EV300 video encoder access (Allegro DVT core, H.264/H.265/JPEG)
@@ -89,7 +89,6 @@ index 000000000000..4daaeeed1949
 +struct ak39_venc {
 +	struct miscdevice misc;
 +	struct device *dev;
-+	void __iomem *regs;		/* kept for sanity, not used */
 +	phys_addr_t regs_phys;
 +	size_t regs_size;
 +	int irq;
