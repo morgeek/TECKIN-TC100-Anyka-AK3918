@@ -571,6 +571,7 @@ src/mdnsd/          tc100-mdnsd: answers <hostname>.local (mDNS), optional DNS-S
 src/mqttd/          tc100-mqttd: the MQTT connection and HA discovery in C (default, MQTT_BRIDGE_IMPL=c)
 src/netacl/         libnetacl: local-network-only filter for musl programs (busybox telnetd / ftpd)
 src/onvifd/         tc100-onvifd: free ONVIF daemon (discovery, Device / Media / Media2, backchannel)
+src/qrscan/         tc100-qrscan: QR-code decoder of the Wi-Fi provisioning by QR code (quirc vendored in quirc/, scripts/qr-wifi.sh)
 src/rwconf/         rwconf: reads and writes keys of the INI-like config files (free replacement of the 2.x binary; built in CI)
 src/supervisord/    tc100-supervisord: day/night, reset button and sound detection loops in one process (SUPERVISOR_IMPL=c)
 src/musl.mk         Build flags of the musl programs (HARDEN=1 default: stack protector, full RELRO; HARDEN=0 without)

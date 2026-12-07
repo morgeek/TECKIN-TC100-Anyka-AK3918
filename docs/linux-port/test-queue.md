@@ -58,6 +58,50 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### QR-01 Wi-Fi by QR code (`[qrwifi-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (one camera, SD card first; owner near the camera with a phone; no flash write by the change itself)
+
+- **What:** `scripts/qr-wifi.sh` + `tc100-qrscan` (quirc, `src/qrscan`) + a flag-gated luma dump in `tc100_rtsp`
+  (design: [upgrade-3.5/qr-wifi.md](upgrade-3.5/qr-wifi.md)). A 60 s window opens (a) with the reset button held 3-7 s,
+  together with the rescue access point (`wifi-rescue.sh start-ap`), and (b) at boot when no `ssid=` is configured
+  (`config/wpa_supplicant.conf` and `/etc/wpa_supplicant.conf`), then after ~5 and ~30 min (3 windows at most), never in
+  safe mode or during an update. While it is open `/tmp/qr_scan` exists, `tc100_rtsp` writes `/tmp/qr-luma.y` (0600) once
+  a second, `tc100-qrscan` decodes it as `tc100net` (PRIVDROP) at nice 19. A `WIFI:` code with `T:WPA`/`WPA2` is applied
+  as the web page does (`wifi-txt.sh apply` + `wifi-apply`), then kept if a link with an address comes within 60 s, else
+  the previous `wpa_supplicant.conf` is put back byte for byte (or removed again). Refused: open (`nopass`), WPA3-only
+  (`SAE`), WEP, EAP, a `"` or `\`, sizes. When the code replaced a network that worked: MQTT event `wifi_qr` and a
+  notification (`notify.sh` event `wifi_qr`, ntfy / Telegram / webhook when on, never with a picture).
+  Feedback: one beep = listening, two = code read / joined, a low beep = refused / failed; the blue LED blinks fast while
+  listening, 3 s steady on success, 3 blinks on failure.
+- **Switch to turn it off:** `QR_WIFI=0` in `/mnt/config/boot.conf` (no window at all; the button still opens the rescue
+  access point). The button route also needs `WIFI_RESCUE=1`. Way back from the code: the previous stack.
+- **Test** (a **test** network or the owner's guest network; the password is typed by the owner on the phone, never put in
+  chat or in a log):
+  1. Unconfigured boot (move `config/wpa_supplicant.conf` aside, reboot from the SD): one beep and a fast blink; show an
+     iPhone *Share Wi-Fi* QR and an Android one: two beeps, `ip addr show wlan0` has an address, `logread | grep qr-wifi`
+     shows `QR Wi-Fi applied: network "<ssid>"`; `grep -r '<the password>' /tmp /var/log` finds it only in
+     `/mnt/config/wpa_supplicant.conf` and `/etc/wpa_supplicant.conf`; `ls /tmp/qr-scan /tmp/qr_scan /tmp/qr-luma.y`: absent.
+  2. Same with a wrong password (a QR made with the wrong one): low beep after ~70 s, `logread` says `previous settings
+     restored`; with a previous file, `md5sum` of `config/wpa_supplicant.conf` equal to before; without one, the file is
+     absent again and the next boot listens again; rescue access point and web wizard still reachable.
+  3. Press 3-7 s with a working Wi-Fi: one beep, access point up **and** window up (`sh /mnt/scripts/qr-wifi.sh status`:
+     `window=1`); show a QR of another (test) network: the access point ends, the camera joins it, a notification "Wi-Fi
+     changed by QR code" arrives (ntfy / Telegram if configured) and an MQTT `event` with `"type":"wifi_qr"`; then show the
+     QR of the usual network the same way to come back. A window that ends without a code changes nothing.
+  4. Normal boot with Wi-Fi configured: no beep, `pidof tc100-qrscan` empty, `/tmp/qr_scan` absent, no `qr-wifi.sh`
+     process after the boot (`ps | grep qr-wifi`), `tc100_rtsp` CPU and `MemAvailable` as before.
+  5. During a window with an RTSP client on 1080p H.265: frame rate kept; `tc100_rtsp` CPU with and without the window;
+     per-frame decode time without the script: `touch /tmp/qr_scan; sleep 2; cp /tmp/qr-luma.y /tmp/f.y; rm /tmp/qr_scan;
+     time /mnt/bin/tc100-qrscan < /tmp/f.y; rm -f /tmp/f.y` (with and without a QR in view; the estimate is 0.5-1 s);
+     at which distance / module size the phones stop being read.
+  6. Refusals: an open network, a WPA3-only network, a WEP QR (QR generator site / app with a made-up network): low beep
+     and `QR code refused: <reason>` in `logread`, nothing changed. A hidden SSID, an SSID with `;`, a 63-character
+     password: accepted.
+  7. The button's 8 s reboot and 20 s restore still work (no regression of `button-watch`).
+- **Pass:** the QR network joined within 60 s in at least 9 of 10 tries with phones in a lit room at 20-40 cm; rollback
+  restores the previous settings in every failure; the password in no log, no notification, no `ps` line and no file
+  under `/tmp` after the window; streaming loses no more than 1 frame in 100 during a window; nothing running and no
+  file when idle; then the entry can be closed (`QR_WIFI=1` is already the default).
+
 ### OTA-01 One-click signed update from the web UI (`[ota-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (SD card first, then a flash camera with and without a card; the install step is the usual web update and writes the flash only with the owner's agreement)
 
 - **What:** Settings -> Update & backup -> *Check for update* (`update.cgi` `POST cmd=check` = `scripts/update-check.sh
