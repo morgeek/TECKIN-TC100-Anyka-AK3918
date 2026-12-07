@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **HTTPS certificate refused by OpenSSL and Go clients, 1 time in 256 (`tc100-httpsd`):** the random serial number
+  could start with a zero byte that DER does not allow (non-minimal INTEGER). Mbed TLS accepted it, so the camera kept
+  serving that certificate for 820 days while Python, curl and go2rtc refused it. Serials are now always minimal, and a
+  stored certificate with such a serial is made again at the next start (a new certificate to accept in the browser).
+  Present since 3.2.1-rc1. Test-queue `HTTPSD-SERIAL`.
 
 - Tests on Windows (AU-48): `tests/_platform.py` turns every launch of a POSIX tool (sh, busybox, gcc, QEMU...) into one skip "POSIX tools needed: run sh tests/docker/local-ci.sh tests" (no more WinError 2 errors, no `C:Users...` junk files); text reads in tests use `encoding='utf-8'`; `src/webui/i18n-strings.py` prints UTF-8 safely. Linux runs are unchanged.
 
