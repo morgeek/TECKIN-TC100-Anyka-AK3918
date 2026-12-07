@@ -35,8 +35,10 @@ changement.
   - [x] interface en 6 langues (ES, ZH, DE, PT en plus de FR ; sélecteur, `navigator.languages`, tests de couverture) : fait sur DEV, à tester (`I18N-6`) ; traductions faites par machine (ES, DE, PT-BR, ZH-CN), relecture par des locuteurs bienvenue ;
   - [x] application installable (PWA, `manifest.webmanifest` + icônes), fait sur DEV, à tester (`PWA-01`) ;
   - [x] jeton d'API en lecture seule, révocable (`state.cgi` en lecture, `metrics.cgi`, `currentpic.cgi` = l'instantané) : fait sur DEV, à tester (`APITOKEN-01`) ; vérifié dans `httpfront` (`bearer.h`), httpd lancé sans identifiant (`-c /dev/null`) pour la liste autorisée seulement ;
-  - mise à jour en un clic depuis GitHub (aujourd'hui `update-check.sh` ne fait que vérifier) : téléchargement
-    sortant, Ed25519 avant tout, puis le chemin de `update66.sh` ;
+  - [x] mise à jour en un clic depuis GitHub : fait sur DEV, à tester (`OTA-01`, `[ota-3.5]`) ; « Rechercher une mise à jour »
+    puis « Télécharger et vérifier » (`update.cgi` `check` / `fetch` / `fetchstatus`), même chemin que l'envoi manuel
+    (décompression au fil de l'eau, arrêt des services sans carte, `update66.sh check` avec Ed25519 avant tout), dépôt figé,
+    refusé si `UPDATE_REQUIRE_SIG=0` ou sans clé ; l'installation reste le bouton confirmé habituel ;
   - clips MP4 de 3 à 5 s dans les notifications (Telegram et Home Assistant / webhook, pas ntfy : décision du 07/12), sans réencodage ;
   - [x] bascule sur la carte SD quand le Wi-Fi ou le NVR tombe : l'essentiel est fait par `REC_WHEN=offline` (par défaut) ; la visibilité (entité HA « Recording Failover », capteur de l'heure, bandeau de la page Enregistrements) est faite sur DEV, à tester (`FAILOVER-01`) ; l'envoi optionnel vers un NAS / WebDAV attend la décision du propriétaire ;
   - WebDAV : les clips en plus des photos (`NOTIFY_UPLOAD_URL`) ; [x] timelapse : capture sur la carte SD, lecteur accéléré dans la page Enregistrements, fait sur DEV, à tester (`TIMELAPSE-01`) ; reste l'export quotidien (WebDAV) ;

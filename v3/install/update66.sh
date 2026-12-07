@@ -181,9 +181,12 @@ check() {
 case "$1" in
 check) check "$2"; exit $? ;;
 sigcheck) pkg_auth "$2"; exit $? ;;
+# "REQUIRE KEYS": the signature policy (0|1) and the number of usable public keys, read only. update.cgi cmd=fetch (the
+# one-click update) refuses unless both are set: a download from the internet is never accepted unsigned
+sigpolicy) echo "$(require_sig) $(key_count)"; exit 0 ;;
 apply) ;;
 apply-ram) ;;
-*) echo "usage: update66.sh check|sigcheck|apply DIR"; exit 2 ;;
+*) echo "usage: update66.sh check|sigcheck|apply DIR | sigpolicy"; exit 2 ;;
 esac
 D=$2
 if [ "$1" = apply ]; then

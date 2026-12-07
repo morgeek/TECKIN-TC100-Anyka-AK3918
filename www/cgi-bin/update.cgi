@@ -6,7 +6,17 @@
 #                       is no backup of the flash: refused (error "nobackup") until the page asks again with
 #                       &nobackup=1 after the user confirmed (review 2026-11-06, owner's decision)
 #   POST ?cmd=discard   drop the uploaded package
+#   POST ?cmd=check     scripts/update-check.sh --force, then the answer of status
+#   POST ?cmd=fetch     one-click update (roadmap 3.5.0 R3, docs/linux-port/upgrade-3.5/r3-clips-failover-ota.md (c)): downloads
+#                       the tc100-<version>-update.tar of the latest GitHub release, in the background, into the SAME tail as
+#                       upload (unpacked as it arrives, room made in RAM, size cap, update66.sh check); never installs
+#   GET  ?cmd=fetchstatus  {"ok":true,"state":"idle|running|done","phase":…,"kb":…,"total_kb":…,"result":<answer of upload>}
 # POSTs need the X-CSRF-Token header.
+# fetch (owner's decisions of 2026-12-07): the URL comes only from /tmp/update_status.json (never from the browser) and must
+# be exactly OTA_PREFIX<tag>/tc100-<version>-update.tar of the repository fixed below; refused when UPDATE_REQUIRE_SIG is
+# not 1 or no public key is installed (update66.sh sigpolicy: a download is never accepted unsigned, the manual upload
+# stays as it is), when the release is not newer, when the clock is before the build of this firmware (certificates);
+# the staged package must be "signed" by a key of this camera and carry the VERSION of the tag.
 # Without a card the upload may stop the video, recording and ONVIF services to make room in RAM (/tmp/update66.stopped):
 # they come back with a restart of the camera (restart_stopped) when the upload fails or the package is refused
 # ("restarting":true in the answer), after a discard, and when a staged package is not installed within
@@ -14,6 +24,12 @@
 U=/mnt/v3/install/update66.sh
 if grep -q ' /mnt/sd vfat ' /proc/mounts; then WORK=/mnt/sd/tc100-3/update; else WORK=/tmp/update66; fi
 MAX_BYTES=$((12 * 1024 * 1024))
+# the only source of a one-click update (scripts/update-check.sh has the same constant: keep the two in step)
+OTA_PREFIX="https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/download/"
+CURL=/mnt/bin/curl
+FLOCK=/tmp/update66.fetching	# directory while a download runs: pid, phase, total, rc, err
+FRES=/tmp/update66.fetch	# the answer of the last download (the same JSON as upload's)
+OTA_TAG=
 SIGST=${UPDATE66_SIGST:-/tmp/update66.sig}
 IDLE_S=${UPDATE66_IDLE_S:-900}
 case "$IDLE_S" in ''|*[!0-9]*) IDLE_S=900 ;; esac
@@ -67,6 +83,20 @@ busy_or_failed() {
 	stale_lock
 	[ -e /tmp/update66.failed ] && { echo '{"ok":false,"error":"failed","message":"The last install failed half way: start the camera from the SD card (tc100test/c66.img), then Settings -> Install to flash."}'; exit 0; }
 	[ -e /tmp/update66.running ] && { echo '{"ok":false,"error":"busy","message":"Already installing."}'; exit 0; }
+	fetch_alive && { echo '{"ok":false,"error":"fetching","message":"A download of the firmware is under way."}'; exit 0; }
+	return 0
+}
+# fetch_alive: 0 while a download runs. A lock whose worker is dead (killed, out of memory) is reaped: the partial package
+# is dropped, the services stopped for it come back with a restart, and the result says "interrupted"
+fetch_alive() {
+	[ -d "$FLOCK" ] || return 1
+	_p=$(cat "$FLOCK/pid" 2>/dev/null)
+	if [ -n "$_p" ]; then kill -0 "$_p" 2>/dev/null && return 0
+	else [ $(( $(date +%s) - $(stat -c %Y "$FLOCK" 2>/dev/null || echo 0) )) -lt 30 ] && return 0; fi	# just started
+	rm -rf "$FLOCK" "$WORK"; rm -f "$STAGED_MARK" /tmp/update66.idle
+	_rs=; restart_stopped "web UI update: download interrupted, services restarted" && _rs=',"restarting":true'
+	printf '{"ok":false,"error":"interrupted","message":"The download stopped before the end. Nothing was written to the flash."%s}\n' "$_rs" > "$FRES"
+	return 1
 }
 # restart_stopped WHY: the services stopped for a package in RAM (/tmp/update66.stopped) come back with a restart of the
 # camera, in the background (audit 2026-12-03: a refused package left the camera without video until a manual restart).
@@ -119,14 +149,148 @@ idle_watch() {
 	) </dev/null >/dev/null 2>&1 &
 }
 
-case "${REQUEST_METHOD:-GET}:$_cmd" in
-GET:status|GET:)
+# make_room BYTES: without a card the package is kept in RAM, which holds about 6 MB next to the running services: it is
+# unpacked as it arrives (no copy of the tar), and when the free memory is still short the services that need the most
+# are stopped first (the camera restarts after the install, after a discard, when the package is refused, or when it is
+# not installed within IDLE_S seconds). Without that the kernel ran out of memory and restarted the camera half way
+# through the upload. 1 = still not enough (MR_AVAIL, MR_NEED in KB); shared by upload and fetch.
+make_room() {
+	[ "$WORK" = /tmp/update66 ] || return 0
+	MR_NEED=$(( $1 / 1024 + 3072 )); MR_AVAIL=$(awk '$1 == "MemAvailable:" { print $2 }' /proc/meminfo)
+	[ "${MR_AVAIL:-0}" -lt "$MR_NEED" ] || return 0
+	: > /tmp/update66.stopped
+	for sv in recording motion-detection auto-night-detection; do	# halt: their stop writes a setting for good
+		[ -x /mnt/controlscripts/$sv ] && sh /mnt/controlscripts/$sv halt >/dev/null 2>&1
+	done
+	for sv in rtsp-h26x mqtt-bridge onvif; do
+		[ -x /mnt/controlscripts/$sv ] && sh /mnt/controlscripts/$sv stop >/dev/null 2>&1
+	done
+	killall tc100_rtsp tc100-onvifd 2>/dev/null; sleep 2; sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
+	MR_AVAIL=$(awk '$1 == "MemAvailable:" { print $2 }' /proc/meminfo); MR_AVAIL=${MR_AVAIL:-0}
+	[ "$MR_AVAIL" -ge "$MR_NEED" ]
+}
+# stage_tail ERROR MESSAGE: the end of upload and fetch, once the tar went into $WORK: something unpacked (else ERROR
+# MESSAGE), update66.sh check (signature -> SHA256SUMS -> md5 -> sizes -> images; it writes nothing), then staged. A
+# download (OTA_TAG set) must also be signed by a key of this camera and carry the version of its release tag.
+stage_tail() {
+	t=0; for f in VERSION stack.sqfs c66.img c66rd.gz MD5SUMS; do [ -f "$WORK/$f" ] && t=$((t + $(wc -c < "$WORK/$f"))); done
+	[ "$t" -gt 0 ] || fail_upload "$1" "$2"
+	rm -f "$SIGST"
+	r=$(sh $U check "$WORK" 2>&1)
+	[ "$r" = ok ] || fail_upload invalid "$r" "$(sig_json)"
+	if [ -n "$OTA_TAG" ]; then
+		_s=; [ -f "$SIGST" ] && read -r _s _i < "$SIGST"
+		[ "$_s" = signed ] || fail_upload unsigned "The downloaded package is not signed by a key of this camera: refused." "$(sig_json)"
+		[ "$(awk '{ gsub(/[ \r]/, ""); print; exit }' "$WORK/VERSION")" = "${OTA_TAG#v}" ] ||
+			fail_upload mismatch "The downloaded package does not carry the version of its release ($(js "$OTA_TAG")): refused."
+	fi
+	: > "$WORK/ok"; printf '%s' "$WORK" > "$STAGED_MARK"
+	# services stopped (now or by an earlier upload): the camera restarts by itself if the package is not installed in time
+	ij=; [ -e /tmp/update66.stopped ] && { idle_watch; ij=",\"idle_restart\":$IDLE_S"; }
+	printf '{"ok":true,"kind":"linux66","version":"%s","current":"%s"%s%s}\n' "$(js "$(cat "$WORK/VERSION")")" "$cur" "$(sig_json)" "$ij"
+}
+
+# upst KEY: a member of the one-line /tmp/update_status.json of update-check.sh (string or number), or nothing
+upst() {
+	[ -r /tmp/update_status.json ] || return 0
+	read -r _l < /tmp/update_status.json
+	case "$_l" in *"\"$1\":"*) ;; *) return 0 ;; esac
+	_v="${_l#*\"$1\":}"; _v="${_v#\"}"; _v="${_v%%[\",\}]*}"
+	case "$_v" in *[!0-9A-Za-z._/:-]*) return 0 ;; esac
+	printf '%s' "$_v"
+}
+# ota_check: may the one-click update run now? 0 = yes (OTA_TAG, OTA_URL, OTA_SIZE set); else OTA_ERR and OTA_MSG
+ota_check() {
+	OTA_ERR=; OTA_MSG=; OTA_TAG=; OTA_URL=; OTA_SIZE=0
+	[ -f /tmp/flashmode ] || { OTA_ERR=sd_mode; OTA_MSG="Running from the SD card (trial): copy the new firmware package to the card and restart."; return 1; }
+	set -- $(sh $U sigpolicy 2>/dev/null)
+	[ "$1" = 1 ] || { OTA_ERR=nosig; OTA_MSG="One-click update needs signed packages: turn on Require Ed25519 signature for firmware updates below (UPDATE_REQUIRE_SIG=1), or upload the package by hand."; return 1; }
+	case "$2" in ''|0|*[!0-9]*) OTA_ERR=nokey; OTA_MSG="One-click update needs a public signing key on the camera (update-keys): upload the package by hand."; return 1 ;; esac
+	_t=$(upst latest_version)
+	[ -n "$_t" ] || { OTA_ERR=nocheck; OTA_MSG="Check for an update first (GitHub could not be reached)."; return 1; }
+	{ [ -n "$cur" ] && ver_older "$cur" "${_t#v}"; } || { OTA_ERR=noupdate; OTA_MSG="No newer firmware on GitHub: this camera has the latest release."; return 1; }
+	_u=$(upst asset_url); _z=$(upst asset_size)
+	[ -n "$_u" ] || { OTA_ERR=noasset; OTA_MSG="The latest release has no web update package (tc100-<version>-update.tar): update by hand."; return 1; }
+	# the exact asset of the fixed repository, nothing else (a stale or planted status file cannot redirect the download)
+	[ "$_u" = "$OTA_PREFIX$_t/tc100-${_t#v}-update.tar" ] || { OTA_ERR=url; OTA_MSG="The download address is not the one of the firmware's own GitHub releases: refused."; return 1; }
+	case "$_z" in ''|*[!0-9]*) _z=0 ;; esac
+	[ "$_z" -gt 0 ] && [ "$_z" -le $MAX_BYTES ] || { OTA_ERR=size; OTA_MSG="Not a valid firmware update package (size)."; return 1; }
+	# certificates are checked against the clock: before the build of this firmware it is surely wrong
+	[ "$(date +%s)" -ge "$(stat -c %Y /mnt/VERSION 2>/dev/null || echo 0)" ] || { OTA_ERR=clock; OTA_MSG="The camera's clock is not set: set the time first (Settings -> Time), then try again."; return 1; }
+	OTA_TAG=$_t; OTA_URL=$_u; OTA_SIZE=$_z
+}
+# fetch_run: the background download. Its stdout is the answer (as upload's), kept in $FRES for fetchstatus
+fetch_run() {
+	rm -rf "$WORK"; rm -f /tmp/update66.idle "$STAGED_MARK"
+	mkdir -p "$WORK" || fail_upload space "Cannot store the package."
+	echo room > "$FLOCK/phase"
+	make_room "$OTA_SIZE" || fail_upload memory "Not enough free memory for the package ($MR_AVAIL KB free, $MR_NEED KB needed): put a FAT32 card in the camera and try again."
+	echo download > "$FLOCK/phase"
+	# streamed into the unpack, never a second copy; no pipefail in ash: the exit code of the client goes to a file.
+	# -L follows GitHub's redirect to its CDN (new TLS session, host name checked for that host); head -c caps the size
+	{ "$CURL" -s -S -f -L --max-redirs 5 --connect-timeout 15 --max-time 900 -H "User-Agent: TC100-Updater" \
+		${CURL_CA_BUNDLE:+--cacert "$CURL_CA_BUNDLE"} -o - "$OTA_URL" 2> "$FLOCK/err"; echo $? > "$FLOCK/rc"; } |
+		head -c $MAX_BYTES | ( cd "$WORK" && tar xf - VERSION stack.sqfs c66.img c66rd.gz MD5SUMS SHA256SUMS SHA256SUMS.sig 2>/dev/null )
+	rc=$(cat "$FLOCK/rc" 2>/dev/null)
+	_d=",\"detail\":\"$(js "$(head -c 200 "$FLOCK/err" 2>/dev/null)")\""	# the client's own error text (-S)
+	case "$rc" in
+	0) ;;
+	6|7) fail_upload network "The camera could not reach GitHub (internet connection or name server). Nothing was written to the flash." "$_d" ;;
+	35|51|58|60|77) fail_upload tls "The certificate of github.com was not accepted (check the camera's clock): update by hand or with the SD card. Nothing was written to the flash." "$_d" ;;
+	22) fail_upload http "GitHub refused the download (the release file may have been removed). Nothing was written to the flash." "$_d" ;;
+	28) fail_upload timeout "The download took too long (slow connection). Nothing was written to the flash." "$_d" ;;
+	*) fail_upload download "The download stopped before the end or the file is not a firmware update package. Nothing was written to the flash." "$_d" ;;
+	esac
+	echo check > "$FLOCK/phase"
+	stage_tail download "The download stopped before the end or the file is not a firmware update package. Nothing was written to the flash."
+}
+# status_json: the answer of status (and of check): state of the staged package, and what the latest release offers
+status_json() {
 	stale_lock
 	st=idle; staged=""; msg=$(js "$(cat /tmp/update66.status 2>/dev/null)")
 	if [ -e /tmp/update66.running ]; then st=installing
 	elif staged_ok; then st=staged; staged=$(js "$(cat "$WORK/VERSION")"); fi
 	sj=; [ "$st" = staged ] && sj=$(sig_json)
-	printf '{"ok":true,"current":"%s","state":"%s","staged":"%s","kind":"linux66","message":"%s"%s}\n' "$cur" "$st" "$staged" "$msg" "$sj" ;;
+	oj=
+	if [ "$st" != installing ]; then
+		ota_check; _t=$(upst latest_version); _z=$(upst asset_size); _r=$(upst release_url)
+		oj=",\"latest\":\"$_t\",\"ota\":\"${OTA_ERR:-ok}\",\"ota_message\":\"$(js "$OTA_MSG")\""
+		case "$_z" in ''|*[!0-9]*) ;; *) oj="$oj,\"asset_size\":$_z" ;; esac
+		case "$_r" in https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/*) oj="$oj,\"release_url\":\"$_r\"" ;; esac
+		fetch_alive && oj="$oj,\"fetching\":true"
+	fi
+	printf '{"ok":true,"current":"%s","state":"%s","staged":"%s","kind":"linux66","message":"%s"%s%s%s}\n' "$cur" "$st" "$staged" "$msg" "$sj" "$oj" "$1"
+}
+
+case "${REQUEST_METHOD:-GET}:$_cmd" in
+GET:status|GET:)
+	status_json ;;
+GET:fetchstatus)
+	if fetch_alive; then
+		_ph=$(cat "$FLOCK/phase" 2>/dev/null); case "$_ph" in room|download|check) ;; *) _ph=start ;; esac
+		_tot=$(cat "$FLOCK/total" 2>/dev/null); case "$_tot" in ''|*[!0-9]*) _tot=0 ;; esac
+		_kb=$(du -sk "$WORK" 2>/dev/null | awk '{ print $1 + 0; exit }')
+		printf '{"ok":true,"state":"running","phase":"%s","kb":%s,"total_kb":%s,"version":"%s"}\n' "$_ph" "${_kb:-0}" "$((_tot / 1024))" "$(js "$(cat "$FLOCK/tag" 2>/dev/null)")"
+	elif [ -s "$FRES" ] && _res=$(head -n 1 "$FRES") && case "$_res" in '{"ok":'*'}') true ;; *) false ;; esac; then
+		printf '{"ok":true,"state":"done","result":%s}\n' "$_res"
+	else
+		echo '{"ok":true,"state":"idle"}'
+	fi ;;
+POST:check)
+	_ce=; sh /mnt/scripts/update-check.sh --force >/dev/null 2>&1 || _ce=',"check_error":"GitHub could not be reached (internet connection, clock or certificate)."'
+	status_json "$_ce" ;;
+POST:fetch)
+	busy_or_failed
+	# the answer of the daily check may be a day old: asked again when older than 10 min
+	_age=$(( $(date +%s) - $(stat -c %Y /tmp/update_status.json 2>/dev/null || echo 0) ))
+	[ "$_age" -lt 600 ] || sh /mnt/scripts/update-check.sh --force >/dev/null 2>&1
+	ota_check || { printf '{"ok":false,"error":"%s","message":"%s"}\n' "$OTA_ERR" "$(js "$OTA_MSG")"; exit 0; }
+	mkdir "$FLOCK" 2>/dev/null || { echo '{"ok":false,"error":"fetching","message":"A download of the firmware is under way."}'; exit 0; }
+	rm -f "$FRES"; echo "$OTA_SIZE" > "$FLOCK/total"; printf '%s' "$OTA_TAG" > "$FLOCK/tag"; echo start > "$FLOCK/phase"
+	# the inner subshell is the worker: fail_upload ends it with "exit", the outer one still keeps the answer and drops the lock
+	( trap '' HUP; ( fetch_run ) > "$FRES.new" 2>/dev/null; mv -f "$FRES.new" "$FRES"; rm -rf "$FLOCK" ) </dev/null >/dev/null 2>&1 &
+	echo $! > "$FLOCK/pid" 2>/dev/null
+	printf '{"ok":true,"started":"fetch","version":"%s","size":%s}\n' "$(js "$OTA_TAG")" "$OTA_SIZE" ;;
 POST:upload)
 	# never during an install: it would delete the package being written (review 2026-11-12)
 	busy_or_failed
@@ -134,41 +298,15 @@ POST:upload)
 	n=${CONTENT_LENGTH:-0}
 	case "$n" in ''|*[!0-9]*) n=0 ;; esac
 	[ "$n" -gt 0 ] && [ "$n" -le $MAX_BYTES ] || { echo '{"ok":false,"error":"size","message":"Not a valid firmware update package (size)."}'; exit 0; }
-	rm -rf "$WORK"; rm -f /tmp/update66.idle
+	rm -rf "$WORK"; rm -f /tmp/update66.idle "$FRES"
 	mkdir -p "$WORK" || fail_upload space "Cannot store the package."
-	# Without a card the package is kept in RAM, which holds about 6 MB next to the running services: it is unpacked
-	# as it arrives (no copy of the tar), and when the free memory is still short the services that need the most
-	# are stopped first (the camera restarts after the install, after a discard, when the package is refused, or when
-	# it is not installed within IDLE_S seconds). Without that the kernel ran out of memory and restarted the camera half
-	# way through the upload.
-	if [ "$WORK" = /tmp/update66 ]; then
-		need=$(( n / 1024 + 3072 )); avail=$(awk '$1 == "MemAvailable:" { print $2 }' /proc/meminfo)
-		if [ "${avail:-0}" -lt "$need" ]; then
-			: > /tmp/update66.stopped
-			for sv in recording motion-detection auto-night-detection; do	# halt: their stop writes a setting for good
-				[ -x /mnt/controlscripts/$sv ] && sh /mnt/controlscripts/$sv halt >/dev/null 2>&1
-			done
-			for sv in rtsp-h26x mqtt-bridge onvif; do
-				[ -x /mnt/controlscripts/$sv ] && sh /mnt/controlscripts/$sv stop >/dev/null 2>&1
-			done
-			killall tc100_rtsp tc100-onvifd 2>/dev/null; sleep 2; sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
-			avail=$(awk '$1 == "MemAvailable:" { print $2 }' /proc/meminfo)
-			[ "${avail:-0}" -ge "$need" ] || {
-				head -c "$n" > /dev/null
-				fail_upload memory "Not enough free memory for the package (${avail:-0} KB free, $need KB needed): put a FAT32 card in the camera and upload again."
-			}
-		fi
-	fi
+	# without a card: room made in RAM, services stopped if needed (make_room)
+	make_room "$n" || {
+		head -c "$n" > /dev/null
+		fail_upload memory "Not enough free memory for the package ($MR_AVAIL KB free, $MR_NEED KB needed): put a FAT32 card in the camera and upload again."
+	}
 	head -c "$n" | ( cd "$WORK" && tar xf - VERSION stack.sqfs c66.img c66rd.gz MD5SUMS SHA256SUMS SHA256SUMS.sig 2>/dev/null )
-	t=0; for f in VERSION stack.sqfs c66.img c66rd.gz MD5SUMS; do [ -f "$WORK/$f" ] && t=$((t + $(wc -c < "$WORK/$f"))); done
-	[ "$t" -gt 0 ] || fail_upload upload "Upload incomplete or not a valid firmware update package."
-	rm -f "$SIGST"
-	r=$(sh $U check "$WORK" 2>&1)
-	[ "$r" = ok ] || fail_upload invalid "$r" "$(sig_json)"
-	: > "$WORK/ok"; printf '%s' "$WORK" > "$STAGED_MARK"
-	# services stopped (now or by an earlier upload): the camera restarts by itself if the package is not installed in time
-	ij=; [ -e /tmp/update66.stopped ] && { idle_watch; ij=",\"idle_restart\":$IDLE_S"; }
-	printf '{"ok":true,"kind":"linux66","version":"%s","current":"%s"%s%s}\n' "$(js "$(cat "$WORK/VERSION")")" "$cur" "$(sig_json)" "$ij" ;;
+	stage_tail upload "Upload incomplete or not a valid firmware update package." ;;
 POST:install)
 	staged_ok || { echo '{"ok":false,"error":"state","message":"Upload a package first."}'; exit 0; }
 	new=$(js "$(cat "$WORK/VERSION")")
@@ -192,7 +330,7 @@ POST:install)
 POST:discard)
 	# never during an install: it would delete the package being written, and the restart below would cut a flash erase
 	busy_or_failed
-	rm -rf "$WORK"; rm -f "$STAGED_MARK" /tmp/update66.idle
+	rm -rf "$WORK"; rm -f "$STAGED_MARK" /tmp/update66.idle "$FRES"
 	# services stopped to make room for the package: back to normal with a restart
 	if restart_stopped "web UI update discarded, services restarted"; then echo '{"ok":true,"restarting":true}'; else echo '{"ok":true}'; fi ;;
 POST:rollback)

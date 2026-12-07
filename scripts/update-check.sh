@@ -1,5 +1,13 @@
 #!/bin/sh
 # update-check.sh — Secure HTTPS check for new releases on GitHub.
+#   update-check.sh [--force]   at most once a day (UPDATE_CHECK=1, v3/autorun-linux66.sh), or now (Settings -> Check for update)
+# Writes /tmp/update_status.json, one line (statelib.cgi reads it with a case match):
+#   {"update_available":0|1,"latest_version":TAG,"current_version":…,"last_check":EPOCH
+#    [,"asset_url":URL,"asset_size":BYTES][,"release_url":URL]}
+# asset_url (roadmap 3.5.0 R3, one-click update): the web update package tc100-<version>-update.tar of THAT release, kept
+# only when it is exactly https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/download/<tag>/tc100-<version>-update.tar
+# (the repository is fixed in the firmware, owner's decision of 2026-12-07; a fork needs an SD or manual update).
+# update.cgi cmd=fetch checks the same again before it downloads anything, and the package signature decides in the end.
 
 VERSION_FILE="/mnt/VERSION"
 CACHE_FILE="/tmp/update_status.json"
@@ -8,6 +16,8 @@ CACHE_TTL=86400 # 24 hours
 CACERT="${CURL_CA_BUNDLE:-}"
 REPO="morgeek/TECKIN-TC100-Anyka-AK3918"
 GITHUB_API="https://api.github.com/repos/$REPO/releases/latest"
+# the only place a one-click update may come from (update.cgi has the same constant: keep the two in step)
+OTA_PREFIX="https://github.com/$REPO/releases/download/"
 
 CURL="/mnt/bin/curl"
 # the GitHub answer is read with scripts/jsonflat.awk (audit 2026-11-06 S1: no jq in the flash image any more)
@@ -45,6 +55,7 @@ else
     # Fallback if VERSION file is missing
     CURRENT_VERSION="v0.0.0"
 fi
+case "$CURRENT_VERSION" in *[!0-9A-Za-z._-]*) CURRENT_VERSION="v0.0.0" ;; esac
 
 # 3. Fetch latest release from GitHub
 # We use a custom User-Agent as required by GitHub API.
@@ -64,6 +75,8 @@ LATEST_TAG=$(printf '%s' "$_response" | LC_ALL=C awk -f "$JSONFLAT" 2>/dev/null 
 if [ -z "$LATEST_TAG" ] || [ "$LATEST_TAG" = "null" ]; then
     exit 1
 fi
+# a tag goes into JSON and into a URL: letters, digits, dot, dash and underscore only
+case "$LATEST_TAG" in *[!0-9A-Za-z._-]*) exit 1 ;; esac
 
 # 5. Compare and Save Status
 UPDATE_AVAILABLE=0
@@ -71,8 +84,30 @@ if is_newer "$CURRENT_VERSION" "$LATEST_TAG"; then
     UPDATE_AVAILABLE=1
 fi
 
-# Output JSON to cache file
-printf '{"update_available":%s,"latest_version":"%s","current_version":"%s","last_check":%s}\n' \
-    "$UPDATE_AVAILABLE" "$LATEST_TAG" "$CURRENT_VERSION" "$(date +%s)" > "$CACHE_FILE"
+# 6. The web update package of this release (one-click update): name, URL and size of the asset whose name is
+# tc100-<tag without its v>-update.tar; the URL must be the one GitHub gives for this repository and tag, nothing else
+_ver=${LATEST_TAG#v}
+_name="tc100-$_ver-update.tar"
+_want="$OTA_PREFIX$LATEST_TAG/$_name"
+_extra=""
+_asset=$(printf '%s' "$_response" | LC_ALL=C awk -f "$JSONFLAT" 2>/dev/null | awk -F '\t' -v name="$_name" '
+    $1 ~ /^\.assets\[[0-9]+\]\.(name|browser_download_url|size)$/ {
+        i = $1; sub(/^\.assets\[/, "", i); sub(/\].*/, "", i); k = $1; sub(/^.*\]\./, "", k); v[i, k] = $3; seen[i] = 1 }
+    $1 == ".html_url" { rel = $3 }
+    END { for (i in seen) if (v[i, "name"] == name) { print v[i, "browser_download_url"] "\t" v[i, "size"]; break }
+          print "REL\t" rel }')
+_url=$(printf '%s\n' "$_asset" | awk -F '\t' '$1 != "REL" { print $1; exit }')
+_size=$(printf '%s\n' "$_asset" | awk -F '\t' '$1 != "REL" { print $2; exit }')
+_rel=$(printf '%s\n' "$_asset" | awk -F '\t' '$1 == "REL" { print $2; exit }')
+case "$_size" in ''|*[!0-9]*) _size=0 ;; esac
+if [ "$_url" = "$_want" ] && [ "$_size" -gt 0 ]; then
+    _extra=",\"asset_url\":\"$_url\",\"asset_size\":$_size"
+fi
+case "$_rel" in "https://github.com/$REPO/releases/"*) case "$_rel" in *[!0-9A-Za-z._/:-]*) ;; *) _extra="$_extra,\"release_url\":\"$_rel\"" ;; esac ;; esac
+
+# Output JSON to cache file (whole, then renamed: a reader never sees half a line)
+printf '{"update_available":%s,"latest_version":"%s","current_version":"%s","last_check":%s%s}\n' \
+    "$UPDATE_AVAILABLE" "$LATEST_TAG" "$CURRENT_VERSION" "$(date +%s)" "$_extra" > "$CACHE_FILE.$$" &&
+    mv -f "$CACHE_FILE.$$" "$CACHE_FILE"
 
 exit 0

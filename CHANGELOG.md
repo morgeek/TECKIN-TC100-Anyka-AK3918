@@ -8,6 +8,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **One-click signed update from the web UI (roadmap 3.5.0 R3, `[ota-3.5]`, test-queue `OTA-01`):** Settings -> Update &
+  backup -> *Check for update* shows the latest GitHub release, and *Download and verify* lets the camera download its
+  `tc100-<version>-update.tar` (`update.cgi` `check`, `fetch`, `fetchstatus`) into the same path as a manual upload:
+  unpacked as it arrives, services stopped to make room when there is no SD card (camera restarts if refused or not
+  installed within 15 min), `update66.sh check` (Ed25519 signature first). The repository is fixed in the firmware (only
+  the exact release download address of `morgeek/TECKIN-TC100-Anyka-AK3918`), the button is refused when
+  `UPDATE_REQUIRE_SIG` is not 1 or no public key is installed, the package must be signed by a key of the camera and carry
+  the version of its tag, and the install stays the existing confirmed button (the download never installs). Six
+  languages. `update66.sh sigpolicy` (read only) gives the policy and key count.
 - **"Recording Failover" entity for Home Assistant (roadmap 3.5.0 R3 remainder, `[failover-3.5]`, test-queue `FAILOVER-01`):** a
   binary sensor (device class `problem`) is On while the camera records to its SD card because the recorder (Frigate / NVR)
   is not receiving the stream (`REC_WHEN=offline`), plus a "Last Change" timestamp sensor. `/var/run/tc100rec` gains
