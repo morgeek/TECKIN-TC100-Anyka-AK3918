@@ -17,7 +17,16 @@ The layout is described in [internals.md](internals.md) ("Flash layout of 3.0") 
 | `vendor` | 0x7ce000 | 128 KiB (F6; 1 MiB at 0x6ee000 before) | install, made on the camera (sensor tuning `isp.conf`, about 12 KB); moved by the first web update from F6 |
 | `cfga`, `cfgb` | 0x7ee000, 0x7f7000 | 36 KiB each | settings slots |
 
-## Measured on 3.2.3-rc2 (2026-11-30)
+## Current image on `DEV` (3.5.0-dev, 2026-12-07)
+
+Since roadmap R2 the image carries our own `mbedtls4` package (Mbed TLS 4.1.2: `libmbedtls.so.23`, `libmbedx509.so.9`,
+`libtfpsacrypto.so.2`; 695,800 bytes stripped, 272,184 after `xz -9`). `curl`, `libcurl` and `libz` are removed from
+`stack.sqfs`. Measured `stack.sqfs`: **1,482,752 bytes** against `STACK_MAX` 2,830,336 (52 % used; the F6 partition is
+3,747,840). Details: [upgrade-3.5/mbedtls4.md](upgrade-3.5/mbedtls4.md) sections 8-9. Kernel and initrd sizes of this
+image: not measured here. The sections below that name Mbed TLS 3.6, `libcurl` or `curl` describe the 3.2.3-rc2 image
+and are history.
+
+## Measured on 3.2.3-rc2 (2026-11-30, history)
 
 From the files of `tc100-3.2.3-rc2-update.tar` (the release asset):
 
@@ -28,7 +37,7 @@ From the files of `tc100-3.2.3-rc2-update.tar` (the release asset):
 | `stack` | 2,830,336 | 2,379,776 (`stack.sqfs`) | 450,560; 520,192 without `liblzma.so.5` (3.2.3, item F1) |
 | `vendor` | 1,048,576 | under 100 KB (squashfs of one `isp.conf`, 68-70 KB before compression) | about 950 KB |
 
-Largest entries of `stack.sqfs` (bytes compressed alone with `xz -9`, close to their share of the image): `hostapd`
+Largest entries of the 3.2.3-rc2 `stack.sqfs` (Mbed TLS 3.6 and curl, since removed; bytes compressed alone with `xz -9`, close to their share of the image): `hostapd`
 245,168; `libcurl` 212,884; `libmbedcrypto` 199,284; `libasound` 174,672; `dropbear` 117,372; `libmbedtls` 107,156; CA
 bundle 102,740; `iw` 81,016; `liblzma` 68,520 (left out since 3.2.3); `curl` 63,364; `libz` 33,556;
 `mqtt-bridge.sh` 30,556. The free programs of `src/` total about 160 KB (table below). The plan to make room (F1 to
