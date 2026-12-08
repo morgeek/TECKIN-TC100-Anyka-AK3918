@@ -111,6 +111,30 @@ changement.
   - **Essai après correctif :** refaire `SD-BOOT-RC1` sur la .24 (carte déjà prête : remplacer les fichiers du paquet,
     garder `config/`), avec MQTT / Home Assistant, Telegram, l'heure (*Système* -> synchroniser), une tâche périodique.
 
+- [ ] **R4c. Signature des releases en une commande (demande du propriétaire du 08/12 : « il faut que cela soit simple
+  sinon c'est trop lourd comme process »).** Aujourd'hui la CI publie `tc100-<version>-update.tar` **non signé** (elle ne
+  signe jamais : la clé privée ne quitte pas le Mac du propriétaire, à garder). Or la mise à jour en un clic (`OTA-01`)
+  télécharge exactement cet asset et **refuse un paquet non signé** ; l'envoi manuel aussi quand `UPDATE_REQUIRE_SIG=1`
+  (défaut actuel). Constaté le 08/12 : le paquet rc1 de la CI refusé par la .24 avant toute écriture.
+  - **Une commande sur le Mac, après la publication par la CI :** `scripts/sign-release.sh v3.5.0` (ou
+    `sign_update.py release v3.5.0`) qui : télécharge l'asset et `SHA256SUMS.txt` de la release (`gh release download`) ;
+    vérifie le SHA-256 du tar contre celui publié par la CI ; signe avec la clé (chemin par défaut `~/.tc100-keys/`,
+    surchargeable, jamais affichée ni copiée) ; vérifie la signature comme la caméra (`verify` avec la clé publique du
+    dépôt `v3/install/update-keys/`) ; remplace l'asset **sous le même nom** (`gh release upload --clobber`) et met à
+    jour `SHA256SUMS.txt` de la release ; affiche « signé, clé b0b2065e, prêt ». Idempotent (un asset déjà signé par
+    la même clé : rien à faire), aucune autre question posée. Prérequis : `gh` connecté sur le Mac (déjà le cas).
+  - **Pas de mise à jour proposée avant la signature :** la CI publie le paquet sous le nom
+    `tc100-<version>-update-unsigned.tar` ; le nom canonique `tc100-<version>-update.tar` n'existe qu'une fois signé.
+    `update-check.sh` ne propose la version que si l'asset canonique existe ; tant que le propriétaire n'a pas signé,
+    les caméras ne voient rien (pas d'erreur « paquet refusé » chez les utilisateurs). Adapter
+    `.github/workflows/build-kernel-linux66.yml` (étape `gh release create`, lignes ~368-420), `update-check.sh`, la
+    page *Mise à jour*, `docs/linux-port/upgrade-3.2/sign.md` (étape 3 remplacée par la commande) et les notes de release.
+  - **Refusé :** mettre la clé privée dans un secret GitHub (la CI signerait seule, mais un accès au dépôt suffirait à
+    publier une mise à jour acceptée par toutes les caméras : c'est ce que la signature doit empêcher).
+  - **Tests :** test hôte du script avec un faux `gh` (asset absent, SHA-256 différent, déjà signé, clé absente) ;
+    `update-check.sh` avec et sans l'asset canonique ; `test-queue.md` entrée `SIGN-RELEASE` (essai réel sur la
+    rc2 : une commande, puis la .24 accepte le paquet par la page web et par le bouton en un clic).
+
 - [ ] **R5. Sortie :** trier `test-queue.md` (79 entrées « to test » le 07/12, dont une partie déjà validée en 3.3.0 /
   3.4.0 : à confirmer) ; vérifier le premier passage de la CI GitHub (cache du noyau, étape CVE, artefact réduit) ;
   dernières versions correctives au moment de la sortie (Buildroot 2025.02.x, Mbed TLS 4.1.x, noyau) ; relecture des
