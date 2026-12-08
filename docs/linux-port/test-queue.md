@@ -82,6 +82,29 @@ Rules that apply to every entry:
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
 
+### FLASH-RC2 3.4.0 -> 3.5.0-rc2 by the camera's own web-update path, signed package, settings kept — passed on IPCAM1, 2026-12-08
+
+- **Package:** CI artifact of `DEV` `4ef41ba7` (run `48042342976`, SHA256SUMS checked), signed on the owner's Mac with
+  `scripts/sign_update.py sign` (key `b0b2065e`, the public key shipped in `v3/install/update-keys/`; the private key
+  was neither printed nor copied), `verify` on the Mac: `signed b0b2065e`, every file matches `SHA256SUMS`.
+- **Path:** IPCAM1 restarted from its 3.4.0 flash (the rc1 card's `tc100test/c66.img` renamed `c66.img.rc1-trial`);
+  the install card is not mounted in flash mode by design (`sd-diag`: "Boot or install card ... not used for
+  recordings"), so it was mounted by hand at `/mnt/sd` for the backups. `update66.sh check DIR` of 3.4.0: `ok`,
+  `signed b0b2065e` (policy `UPDATE_REQUIRE_SIG=1`); `apply DIR`: stop services, backups of stack / kernel / initrd
+  to `tc100-3/backup`, write stack (1,691,648), kernel (1,805,452), initrd (2,012,654), read-back, `DONE` at 11:15:59,
+  restart. Up again within about 60 s.
+- **After:** `VERSION` 3.5.0-rc2, kernel `6.6.164+`, from the flash; `/mnt/bin/busybox -> /bin/busybox`. Running:
+  `tc100_rtsp` (25 fps by day, 2 clients back, `dropped 0`), `httpfront`, `tc100-httpsd`, `tc100-onvifd`,
+  `tc100-mdnsd`, `dropbear`, `wpa_supplicant`, `cfg-persist` and **`tc100-mqttd`: connected to the broker
+  (`ESTABLISHED` :1883, `mqtt_last_pub.status` ok)**. Settings byte-identical to the 3.4.0 copy of the morning:
+  `user.pwd`, `wpa_supplicant.conf`, `mqtt.conf`, `boot.conf`, `timezone.conf`, `hostname.conf`; `autostart/` the
+  same nine services.
+- **Flash md5 before -> after:** `boot`, `mac`, `env`, `vendor` unchanged; `kernel`, `initrd`, `stack` changed (the
+  update); `cfga` / `cfgb` changed (`cfg-persist` saves after the restarts, as usual).
+- **Still to do on this build:** SD-BUSYBOX re-check in SD mode (the card still holds the rc1 package, not rc2), the
+  R3 features one by one (CLIP-01, QR-01, OTA-01 with a signed release, I18N-6, PWA-01, APITOKEN-01, TIMELAPSE-01,
+  FAILOVER-01, AIVISION-01, SCRYPTED-01), `MBEDTLS4-*`, a night.
+
 ### SD-BOOT-RC1 3.5.0-rc1 starts from the SD card with the settings of a 3.4.0 flash camera — passed (boot, settings, no flash write) on IPCAM1, 2026-12-08; MQTT failed: see SD-BUSYBOX
 
 - **What:** the CI SD package `tc100-3.5.0-rc1-sd.zip` (run `48014356638`, commit `1c505add`, SHA256SUMS checked) on the
