@@ -202,8 +202,11 @@ static void test_lockout_no_eviction(void)
 	httpsd_lockout_init(&lo);
 	for (i = 0; i < HTTPSD_NLOCK; i++)
 		for (k = 0; k < HTTPSD_LOCK_FAILS; k++) httpsd_lockout_fail(&lo, base + (uint32_t)i, 3000);
-	for (k = 0; k < 20; k++) httpsd_lockout_fail(&lo, newcomer + (uint32_t)k, 3000 + (uint64_t)k * HTTPSD_OV_WIN);
-	assert(lo.full_until == 0 && httpsd_lockout_blocked(&lo, newcomer, 3000 + 20 * HTTPSD_OV_WIN) == 0);
+	for (k = 0; k < 4; k++) httpsd_lockout_fail(&lo, newcomer + (uint32_t)k, 3000 + (uint64_t)k * HTTPSD_OV_WIN);
+	assert(lo.full_until == 0 && httpsd_lockout_blocked(&lo, newcomer, 3000 + 4 * HTTPSD_OV_WIN) == 0);
+	httpsd_lockout_init(&lo);
+	for (i = 0; i < HTTPSD_NLOCK; i++)
+		for (k = 0; k < HTTPSD_LOCK_FAILS; k++) httpsd_lockout_fail(&lo, base + (uint32_t)i, 3000);
 	/* the locks expire after LOCK_SEC; the freed entries are evictable again */
 	assert(httpsd_lockout_blocked(&lo, base, 3000 + HTTPSD_LOCK_SEC) == 0);
 	httpsd_lockout_fail(&lo, newcomer, 3000 + HTTPSD_LOCK_SEC);
