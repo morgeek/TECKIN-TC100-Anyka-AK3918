@@ -90,10 +90,21 @@ busy_or_failed() {
 }
 # fetch_alive: 0 while a download runs. A lock whose worker is dead (killed, out of memory) is reaped: the partial package
 # is dropped, the services stopped for it come back with a restart, and the result says "interrupted"
+# A live pid is trusted for FLOCK_MAX_S (30 min, the age update-locked.sh gives the install lock; a download is cut at 15 min by
+# curl): a lock older than that is taken over and its worker stopped (a hung one must not block every later update).
+FLOCK_MAX_S=${UPDATE66_FLOCK_MAX_S:-1800}
+case "$FLOCK_MAX_S" in ''|*[!0-9]*) FLOCK_MAX_S=1800 ;; esac
 fetch_alive() {
 	[ -d "$FLOCK" ] || return 1
 	_p=$(cat "$FLOCK/pid" 2>/dev/null)
-	if [ -n "$_p" ]; then kill -0 "$_p" 2>/dev/null && return 0
+	if [ -n "$_p" ]; then
+		kill -0 "$_p" 2>/dev/null || _p=
+		if [ -n "$_p" ]; then
+			_t0=; read -r _t0 2>/dev/null < "$FLOCK/ts"; read -r _up _r < /proc/uptime
+			case "$_t0" in ''|*[!0-9]*) return 0 ;; esac
+			[ $(( ${_up%.*} - _t0 )) -le "$FLOCK_MAX_S" ] && return 0
+			kill "$_p" 2>/dev/null	# older than the limit: stopped and taken over
+		fi
 	else [ $(( $(date +%s) - $(stat -c %Y "$FLOCK" 2>/dev/null || echo 0) )) -lt 30 ] && return 0; fi	# just started
 	rm -rf "$FLOCK" "$WORK"; rm -f "$STAGED_MARK" /tmp/update66.idle
 	_rs=; restart_stopped "web UI update: download interrupted, services restarted" && _rs=',"restarting":true'
@@ -273,9 +284,12 @@ status_json() {
 # (/tmp/update66.running), then looks for FLOCK. Whichever comes second sees the other: an install never starts while a
 # package is being written, and nothing writes the folder an install reads (review of c903a4cf). Released on exit,
 # except by fetch, whose worker keeps it.
+# The pid file is replaced atomically (flock_pid): a reader sees the whole old or the whole new pid, never an empty file.
+flock_pid() { echo "$1" > "$FLOCK/pid.new" 2>/dev/null && mv -f "$FLOCK/pid.new" "$FLOCK/pid" 2>/dev/null; }
 take_flock() {
 	mkdir "$FLOCK" 2>/dev/null || { echo '{"ok":false,"error":"fetching","message":"A download of the firmware is under way."}'; exit 0; }
-	echo $$ > "$FLOCK/pid"
+	read -r _up _r < /proc/uptime; echo "${_up%.*}" > "$FLOCK/ts"
+	flock_pid $$
 	[ "$1" = keep ] || trap 'rm -rf "$FLOCK"' EXIT
 	if [ -e /tmp/update66.running ] || [ -e /tmp/update66.failed ]; then
 		rm -rf "$FLOCK"; trap - EXIT
@@ -311,7 +325,7 @@ POST:fetch)
 	rm -f "$FRES"; echo "$OTA_SIZE" > "$FLOCK/total"; printf '%s' "$OTA_TAG" > "$FLOCK/tag"; echo start > "$FLOCK/phase"
 	# the inner subshell is the worker: fail_upload ends it with "exit", the outer one still keeps the answer and drops the lock
 	( trap '' HUP; ( fetch_run ) > "$FRES.new" 2>/dev/null; mv -f "$FRES.new" "$FRES"; rm -rf "$FLOCK" ) </dev/null >/dev/null 2>&1 &
-	echo $! > "$FLOCK/pid" 2>/dev/null
+	flock_pid $!		# the worker takes over from this CGI; its pid is in place before the answer, so the lock never looks dead
 	printf '{"ok":true,"started":"fetch","version":"%s","size":%s}\n' "$(js "$OTA_TAG")" "$OTA_SIZE" ;;
 POST:upload)
 	# never during an install: it would delete the package being written (review 2026-11-12)

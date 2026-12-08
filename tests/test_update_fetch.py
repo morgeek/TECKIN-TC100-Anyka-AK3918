@@ -425,6 +425,54 @@ class OneClickUpdate(unittest.TestCase):
         self.assertFalse((self.t / "tmp/update66").exists())
         self.assertTrue(wait_for(self.t / "rebooted", 8))
 
+    def uptime(self):
+        return int(float(Path("/proc/uptime").read_text().split()[0]))
+
+    def test_live_but_hung_lock_is_taken_over_when_old(self):
+        """[followups-3.5] a worker that hangs (live pid) no longer blocks later updates for ever: after
+        UPDATE66_FLOCK_MAX_S the lock is reaped and the worker stopped; a young live lock is respected"""
+        sleeper = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(sleeper.kill)
+        lock = self.t / "tmp/update66.fetching"
+        lock.mkdir()
+        (lock / "pid").write_text("%d\n" % sleeper.pid)
+        (lock / "ts").write_text("%d\n" % self.uptime())
+        self.assertEqual(self.cgi("GET", "fetchstatus")["state"], "running")
+        self.assertEqual(self.cgi("POST", "discard")["error"], "fetching")
+        (lock / "ts").write_text("%d\n" % (self.uptime() - 4000))
+        r = self.cgi("GET", "fetchstatus")
+        self.assertEqual((r["state"], r["result"]["error"]), ("done", "interrupted"), r)
+        self.assertFalse(lock.exists())
+        self.assertTrue(self.cgi("POST", "discard")["ok"])
+        time.sleep(0.3)
+        self.assertIsNotNone(sleeper.poll())                      # stopped
+
+    def test_dead_cgi_pid_of_a_killed_upload_is_taken_over(self):
+        lock = self.t / "tmp/update66.fetching"
+        lock.mkdir()
+        (lock / "pid").write_text("999999\n")
+        (lock / "ts").write_text("%d\n" % self.uptime())
+        self.assertTrue(self.cgi("POST", "discard")["ok"])
+        self.assertFalse(lock.exists())
+
+    def test_pid_file_is_replaced_atomically(self):
+        cgi = (ROOT / "www/cgi-bin/update.cgi").read_text(encoding="utf-8")
+        fp = cgi[cgi.index("flock_pid() {"):cgi.index("\n", cgi.index("flock_pid() {"))]
+        self.assertIn("pid.new", fp)
+        self.assertIn('mv -f "$FLOCK/pid.new" "$FLOCK/pid"', fp)
+        self.assertNotIn('> "$FLOCK/pid"', cgi.replace('mv -f "$FLOCK/pid.new" "$FLOCK/pid"', ""))
+        # while a download runs, the pid file is always a whole live pid
+        (self.t / "hold").write_text("")
+        self.assertTrue(self.cgi("POST", "fetch")["ok"])
+        lock = self.t / "tmp/update66.fetching"
+        for _ in range(50):
+            p = (lock / "pid").read_text().strip()
+            self.assertTrue(p.isdigit(), repr(p))
+            time.sleep(0.02)
+        self.assertEqual(self.cgi("GET", "fetchstatus")["state"], "running")
+        (self.t / "hold").unlink()
+        self.assertTrue(self.fetch_done()["ok"])
+
 
 class Wiring(unittest.TestCase):
     def text(self, rel):
