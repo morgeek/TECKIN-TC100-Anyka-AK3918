@@ -82,6 +82,44 @@ Rules that apply to every entry:
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
 
+### FLASH-RC2 3.4.0 -> 3.5.0-rc2 by the camera's own web-update path, signed package, settings kept — passed on IPCAM1, 2026-12-08
+
+- **Package:** CI artifact of `DEV` `4ef41ba7` (run `48042342976`, SHA256SUMS checked), signed on the owner's Mac with
+  `scripts/sign_update.py sign` (key `b0b2065e`, the public key shipped in `v3/install/update-keys/`; the private key
+  was neither printed nor copied), `verify` on the Mac: `signed b0b2065e`, every file matches `SHA256SUMS`.
+- **Path:** IPCAM1 restarted from its 3.4.0 flash (the rc1 card's `tc100test/c66.img` renamed `c66.img.rc1-trial`);
+  the install card is not mounted in flash mode by design (`sd-diag`: "Boot or install card ... not used for
+  recordings"), so it was mounted by hand at `/mnt/sd` for the backups. `update66.sh check DIR` of 3.4.0: `ok`,
+  `signed b0b2065e` (policy `UPDATE_REQUIRE_SIG=1`); `apply DIR`: stop services, backups of stack / kernel / initrd
+  to `tc100-3/backup`, write stack (1,691,648), kernel (1,805,452), initrd (2,012,654), read-back, `DONE` at 11:15:59,
+  restart. Up again within about 60 s.
+- **After:** `VERSION` 3.5.0-rc2, kernel `6.6.164+`, from the flash; `/mnt/bin/busybox -> /bin/busybox`. Running:
+  `tc100_rtsp` (25 fps by day, 2 clients back, `dropped 0`), `httpfront`, `tc100-httpsd`, `tc100-onvifd`,
+  `tc100-mdnsd`, `dropbear`, `wpa_supplicant`, `cfg-persist` and **`tc100-mqttd`: connected to the broker
+  (`ESTABLISHED` :1883, `mqtt_last_pub.status` ok)**. Settings byte-identical to the 3.4.0 copy of the morning:
+  `user.pwd`, `wpa_supplicant.conf`, `mqtt.conf`, `boot.conf`, `timezone.conf`, `hostname.conf`; `autostart/` the
+  same nine services.
+- **Flash md5 before -> after:** `boot`, `mac`, `env`, `vendor` unchanged; `kernel`, `initrd`, `stack` changed (the
+  update); `cfga` / `cfgb` changed (`cfg-persist` saves after the restarts, as usual).
+- **`recette.sh` on the camera, 2026-12-08 11:28-11:54 (`--disruptive`, no `--wifi`, no `RECETTE_PASS`): 27 PASS,
+  0 FAIL, 49 SKIP** (manual, password or Wi-Fi checks). PASS: preflight, `dmesg-errors` (166 lines, nothing bad),
+  `kill-loop` 50/50, `stream-cycles` 20/20, `irq-switch` (`irq_unlazy=Y`), `irq-follows-kills` 50/50, `irq-sample`
+  (+1728 irq for 1474 pictures, none failed), `no-spurious-exit`, `ssh-netacl-maps`, `no-unfiltered-log`,
+  `console-larger`, `pwd-file`, `status-hue`, `night-cycles` (2, HUE stays 0), `pp-privacy` (no frame lost, pp_ms 2),
+  `open-log`, `stat-fields`, `start-lines`, `daynight-lines`, `config-tmp`, `ssh-pidfile`, `wifiq-files`,
+  `counters-stat` (starts 73, pic_fail 0, exit3 0), `counters-term` 50/50, `smash-illegal`, `top-snapshot`
+  (`tc100_rtsp` 12 % CPU, idle 76 %), **GLOBAL `config-unchanged`**. Notable SKIPs: `fork-rate` 41 per minute measured
+  (no `RECETTE_FORK_MAX` set), `memory-hourly` (uptime < 1 h), `arecord-kill` (microphone read by `tc100_rtsp`).
+  After the run: video 25 fps, 2 clients, `dropped 0`; MQTT connected; `MemAvailable` 16.7 MB. Bench files removed.
+- **Bench defect (minor, `tests/camera/recette.sh` preflight):** it printed `card: mounted on /mnt/sd` while `/mnt/sd`
+  was the 16 KB tmpfs placeholder (the card unmounted): the test must match the vfat line (`' /mnt/sd vfat '`), as
+  `flashmode-prep.sh` does.
+- **Card after the cleanup:** stays unmounted until the next restart (`flashmode-prep.sh` decides at boot), so no
+  recording on the card for now; expected, the owner was told.
+- **Still to do on this build:** SD-BUSYBOX re-check in SD mode (the card still holds the rc1 package, not rc2), the
+  R3 features one by one (CLIP-01, QR-01, OTA-01 with a signed release, I18N-6, PWA-01, APITOKEN-01, TIMELAPSE-01,
+  FAILOVER-01, AIVISION-01, SCRYPTED-01), `MBEDTLS4-*`, a night.
+
 ### SD-BOOT-RC1 3.5.0-rc1 starts from the SD card with the settings of a 3.4.0 flash camera — passed (boot, settings, no flash write) on IPCAM1, 2026-12-08; MQTT failed: see SD-BUSYBOX
 
 - **What:** the CI SD package `tc100-3.5.0-rc1-sd.zip` (run `48014356638`, commit `1c505add`, SHA256SUMS checked) on the
@@ -407,6 +445,13 @@ Rules that apply to every entry:
 - What: `manifest.webmanifest` + `icons/icon-192.png`/`icon-512.png`, linked from `index.html`; `web-auth` adds the `.webmanifest` media type. No service worker. Off switch: none (inert unless the browser installs it).
 - Test: (1) Chrome/Edge desktop on the HTTPS front with a trusted certificate: address-bar Install, the app opens standalone on the dashboard. (2) Android Chrome: menu "Install app". (3) Safari iOS over HTTP: Share, Add to Home Screen, icon shown, opens full screen. (4) `curl -sI http://CAM/manifest.webmanifest` gives `application/manifest+json`, icons `image/png`.
 - Pass: installs and starts on (1)-(3) with the camera icon and name "TC100"; with the self-signed certificate Chrome may refuse (documented limit, not a failure); login still asked when a password is set.
+- **Found 2026-12-08 (IPCAM1, 3.5.0-rc2, before any browser test): the install will fail when a password is set.**
+  The files are there (`manifest.webmanifest` 461 B, name `TC100`, standalone, `icons/icon-192.png` and
+  `icon-512.png`, media type in `/etc/httpd.conf`), but the whole site is behind the HTTP login of busybox httpd
+  (`/:root:<hash>`): without credentials `/manifest.webmanifest` and the icons answer 401. Browsers fetch the manifest
+  **without credentials** unless the link says `crossorigin="use-credentials"` (MDN, Web app manifest; Chromium
+  discussion "manifest.json can't be retrieved ... from behind http auth"); `www/index.html` line 9 has a plain
+  `<link rel="manifest" href="manifest.webmanifest">`. Fix: implementer item `PWA-AUTH` in `a-faire-implementeur.md`.
 
 ### FAILOVER-01 "Recording failover" entity: the card records because the recorder is away (`[failover-3.5]`, roadmap 3.5.0 R3 remainder (b1), branch `DEV`) — `to test` (one camera with an SD card, Frigate or any RTSP recorder, Home Assistant; no flash write)
 - What: `REC_WHEN=offline` already records to the card when `REC_CLIENT` (else the Frigate host) stops receiving the stream. New: the recorder status file `/var/run/tc100rec` gains `failover=0|1`, `failover_since=<epoch>`, `failover_count=`; on each change tc100_rtsp runs `scripts/rec-failover-event.sh on|off`, which publishes retained `<root>/rec_failover/state` (ON/OFF) and `<root>/rec_failover/last` (UTC time). HA discovery: binary_sensor "Recording Failover" (device class `problem`: ON = the recorder is away, something is wrong elsewhere; the camera itself is fine) and sensor "Recording Failover Last Change" (timestamp), both diagnostic. The Recordings page shows a warning banner while it is on. Off switch: `REC_WHEN` other than `offline`, or MQTT off (the entities then do not exist; the banner still works).
@@ -458,6 +503,21 @@ is covered by the same trial.
   connections and 2 WebRTC viewers, and the time of one full HTTPS handshake (`time openssl s_client ... </dev/null`),
   against the same figures on the 3.4.0-dev1 package. Pass: within 10 % (PSA keeps the private key in its key store and
   runs the TLS 1.2 handshake: a small change is expected) and `MemAvailable` not lower by more than 300 KB.
+- **Result 2026-12-08, IPCAM1, 3.5.0-rc2 from the flash (not the SD trial planned: the owner chose the flash):**
+  - **HTTPS: PASS (from a computer; browsers not tried).** `openssl s_client -tls1_2`: `ECDHE-ECDSA-CHACHA20-POLY1305`,
+    `Server Temp Key: X25519`, ECDSA; `-sess_in` gives `Reused`; full handshake 0.34 s; TLS 1.3 refused (alert 40: TLS
+    1.2 only, as configured); `curl -k https://<cam>/` 302 in 0.29 s; certificate kept across the update (same SHA-256
+    fingerprint as with 3.4.0, `CA:FALSE`, EKU serverAuth); `tc100-httpsd` runs as `tc100net` (uid 1002), its log has
+    the start line only. Browsers, settings save and Home Assistant over HTTPS: to do by the owner.
+  - **FETCH: PASS (part).** `CURL_CA_BUNDLE=/mnt/ext/etc/ssl/certs/ca-certificates.crt` in the daemons' environment;
+    `update-check.sh --force` reached the GitHub API in 10 s and wrote `update_available 0, latest v3.4.0, current
+    3.5.0-rc2` (the -rc compare is right); `self-signed.badssl.com` and `expired.badssl.com` refused with exit 60;
+    `api.github.com/zen` 200; `/mnt/ext/bin/curl` absent, `/mnt/bin/curl --version` exit 2 and logged once in
+    `tc100-fetch.log` (the only line). Not done: ntfy, webhook, Telegram `/shot` (they would send notifications),
+    the clock fallback, the configuration copy.
+  - **RAM: part.** `tc100-httpsd` PSS 910 KB idle; `MemAvailable` about 16.8 MB. No 3.4.0 figure taken on this camera
+    to compare, no load measure (4 HTTPS + 2 WebRTC).
+  - **WHEP: not done** (needs a browser viewer).
 - **Overnight soak (after the four pass):** `nq` or by hand, 8 h with RTSP H.265, one WebRTC viewer reconnecting every
   15 min (script), HTTPS polling of `statusline.cgi` every 10 s and `update-check.sh` every hour: no daemon restart in
   `tc100-supervisord` logs, PSS of httpsd/whep flat (less than 5 % growth), no kernel error. Then the flash write of the
