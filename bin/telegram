@@ -1,9 +1,11 @@
 #!/bin/sh
-# bin/telegram m|f|p <data>: Telegram Bot API (m: message, f: file, p: picture) through /mnt/bin/curl.
+# bin/telegram m|f|p|v <data>: Telegram Bot API (m: message, f: file, p: picture, v: video) through /mnt/bin/curl.
 # Only options that tc100-fetch (the client of the flash image) handles itself: -s -X -H -d and --data-binary @file.
 # Since 3.4.0 the real curl is no longer in the flash; -F and --data-urlencode made tc100-fetch hand the request over
 # to it, so every message, picture and file failed on a camera without a card (fixed 2026-12-07). The message goes as
-# JSON, the picture and the file as a multipart/form-data body built here.
+# JSON, the picture, the video and the file as a multipart/form-data body built here.
+# v FILE [SECONDS [WIDTH HEIGHT]]: an MP4 clip (sendVideo, field "video", video/mp4, supports_streaming); the numbers,
+# when given, are sent as duration / width / height (notify.sh passes those of the clip, roadmap 3.5.0 R3).
 what="$1"
 shift
 data="$*"
@@ -33,8 +35,9 @@ sendMessage() {
   "$CURL" -s -X POST -H "Content-Type: application/json" -d "$body" "$API/sendMessage"
 }
 
-# multipart_send METHOD FIELD FILE CONTENT_TYPE [CAPTION]: the body is written to a temporary file and sent with
-# --data-binary @file (tc100-fetch streams it); the temporary file is removed on every path
+# multipart_send METHOD FIELD FILE CONTENT_TYPE [CAPTION [NAME=VALUE...]]: the body is written to a temporary file and
+# sent with --data-binary @file (tc100-fetch streams it); the temporary file is removed on every path. The NAME=VALUE
+# pairs are more text fields (digits and letters only: they come from this script).
 multipart_send() {
   [ -s "$3" ] || { echo "telegram: no file $3" >&2; return 1; }
   b="tc100$(tr -d '-' < /proc/sys/kernel/random/uuid 2>/dev/null)$$"
@@ -43,6 +46,10 @@ multipart_send() {
   {
     printf -- '--%s\r\nContent-Disposition: form-data; name="chat_id"\r\n\r\n%s\r\n' "$b" "$userChatId"
     [ -n "$5" ] && printf -- '--%s\r\nContent-Disposition: form-data; name="caption"\r\n\r\n%s\r\n' "$b" "$5"
+    [ $# -gt 5 ] && ( shift 5
+      for kv; do
+        case "$kv" in [a-z]*=[0-9a-z]*) printf -- '--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' "$b" "${kv%%=*}" "${kv#*=}" ;; esac
+      done )
     printf -- '--%s\r\nContent-Disposition: form-data; name="%s"; filename="%s"\r\nContent-Type: %s\r\n\r\n' \
       "$b" "$2" "$fn" "$4"
     cat "$3"
@@ -65,10 +72,19 @@ sendPhoto() {
   multipart_send sendPhoto photo "$1" image/jpeg "$caption"
 }
 
+sendVideo() {
+  caption="$(hostname)-$(date +"%d%m%Y_%H%M%S")"
+  echo "Sending video: $1 $caption" >> "$TMPD/telegram.log"
+  set -- "$1" "$(printf '%s' "$2" | tr -cd 0-9)" "$(printf '%s' "$3" | tr -cd 0-9)" "$(printf '%s' "$4" | tr -cd 0-9)"
+  multipart_send sendVideo video "$1" video/mp4 "$caption" supports_streaming=true ${2:+duration=$2} \
+    ${3:+width=$3} ${4:+height=$4}
+}
+
 # the exit status is the one of the request (it was always 1 before: the last test of a list)
 case "$what" in
   m) sendMessage $data ;;
   f) sendFile $data ;;
   p) sendPhoto $data ;;
-  *) printf '%s <m|f|p> <data>\n m: message\n f: file\n p: picture\n' "$0"; exit 2 ;;
+  v) sendVideo $data ;;
+  *) printf '%s <m|f|p|v> <data>\n m: message\n f: file\n p: picture\n v: video (MP4) [seconds [width height]]\n' "$0"; exit 2 ;;
 esac

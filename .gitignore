@@ -39,6 +39,7 @@ dist/
 
 # tc100_rtsp link stand-ins, made by its Makefile
 /src/tc100rtsp/test_livemp4
+/src/tc100rtsp/test_clip
 /src/tc100rtsp/test_rtsp
 /src/tc100rtsp/test_rec
 /src/tc100rtsp/test_aacenc

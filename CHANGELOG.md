@@ -8,6 +8,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Short video clips in the motion alerts (roadmap 3.5.0 R3, `[clips-3.5]`, test-queue `CLIP-01`, off by default):**
+  `notify.conf` `NOTIFY_CLIP=1` (Settings -> Alerts) sends, about 5 s after the picture of a motion alert, a 4 s MP4 of the
+  H.264 sub stream (640x360) cut by `tc100_rtsp` from its GOP cache and the live frames without re-encoding
+  (`src/tc100rtsp/clip.c`, the live view's muxer; `/tmp/clips`, 2 MB cap, refused below 8 MB of `MemAvailable`, removed
+  after the send). To Telegram (`bin/telegram v` = `sendVideo`, multipart built by the script) and to the webhook when
+  `WEBHOOK_ATTACH_IMAGE=1` (part `clip`, `video/mp4`); not to Ntfy. At most one clip every `NOTIFY_CLIP_MIN_S` seconds
+  (60-3600, default 60). Six languages.
 - **One-click signed update from the web UI (roadmap 3.5.0 R3, `[ota-3.5]`, test-queue `OTA-01`):** Settings -> Update &
   backup -> *Check for update* shows the latest GitHub release, and *Download and verify* lets the camera download its
   `tc100-<version>-update.tar` (`update.cgi` `check`, `fetch`, `fetchstatus`) into the same path as a manual upload:

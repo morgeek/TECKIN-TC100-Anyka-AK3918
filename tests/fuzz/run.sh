@@ -19,7 +19,7 @@ CC=${CC:-clang}
 SAN="-fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined -fno-sanitize=alignment"
 CF="-g -O1 -fno-stack-protector -fno-omit-frame-pointer -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-format-truncation -Wno-pointer-sign -Wno-macro-redefined"
 RT=src/tc100rtsp
-RTSRC="$RT/rec.c $RT/mp4box.c $RT/aacenc.c $RT/livemp4.c $RT/talk.c $RT/alisten.c $RT/acap.c $RT/adsp.c $RT/aec.c $RT/apb.c"
+RTSRC="$RT/rec.c $RT/mp4box.c $RT/aacenc.c $RT/livemp4.c $RT/clip.c $RT/talk.c $RT/alisten.c $RT/acap.c $RT/adsp.c $RT/aec.c $RT/apb.c"
 RTF="-DTC100_HOST_TEST -I$RT/../jpegenc -I$RT/../h265enc -std=gnu11 -U_FORTIFY_SOURCE"
 
 # name | sources | flags | dictionary

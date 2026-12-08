@@ -58,6 +58,37 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### CLIP-01 Short video clips in the motion alerts (`[clips-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (SD card first; nothing touches the flash)
+
+- **What:** `notify.conf` `NOTIFY_CLIP=1` (Settings -> Alerts, *Send a short video after a motion alert*; default 0) makes
+  `scripts/notify.sh` ask `tc100_rtsp` for a clip after a motion alert (`/tmp/clip_request`). `src/tc100rtsp/clip.c` cuts
+  4 s of the **H.264 sub stream** (640x360) without re-encoding: from the last IDR of the GOP cache when it is less than 3 s
+  old (pre-roll), else from the next IDR (asked from the encoder; the sub encoder is started for the clip when nobody
+  watches it), then live frames, into `/tmp/clips/last.mp4` (fragmented MP4 of `mp4box.c`, the live view's muxer; written
+  frame by frame, no heap copy). Hard cap 2 MB (the clip ends there), refused when `MemAvailable` < 8 MB, one clip at a
+  time, the file removed after the send or 120 s after it was made. The picture alert goes first as before; the clip
+  follows as a second message about 5 s later to **Telegram** (`bin/telegram v` = `sendVideo`, shell-built multipart,
+  `supports_streaming`, duration / width / height) and to the **webhook** when `WEBHOOK_ATTACH_IMAGE=1` (Home Assistant,
+  Node-RED: a second `multipart/form-data` POST with the part `clip`, `video/mp4`). **Not to Ntfy** (owner, 2026-12-07). At
+  most one clip every `NOTIFY_CLIP_MIN_S` seconds (60-3600, default 60; the page field). A refused clip leaves the log line
+  `notify: clip not sent: fail <reason>` (`no-h264-sub`, `low-memory`, `no-keyframe`, `no-frames`, `write`).
+- **Switch to turn it off:** `NOTIFY_CLIP=0` (default) in `notify.conf` or the page switch; nothing else changes: with it off
+  `tc100_rtsp` only checks for the request file twice a second (no memory, no encoder time).
+- **Test:** (1) Telegram alerts on, `NOTIFY_CLIP=1`: walk in front of the camera; the picture arrives, then the clip about
+  5 s later; it plays inline on Android and iOS and shows the motion (starts at most 3 s before the alert). (2) Home
+  Assistant webhook with `WEBHOOK_ATTACH_IMAGE=1`: the second POST carries `clip` (save it with a Node-RED/HA automation and
+  play it). (3) Ntfy on at the same time: only the picture arrives there. (4) Walk again within 60 s: no second clip; after
+  60 s: a clip. (5) RAM/CPU: `while :; do grep MemAvailable /proc/meminfo; sleep 1; done` and `top -b -n 1 | grep tc100_rtsp`
+  during 20 clips (lower `NOTIFY_CLIP_MIN_S` cannot go below 60: trigger them over 20 min, or with one RTSP client on the
+  sub stream and one without). (6) With Frigate on the sub stream (pre-roll present) and without any client (the sub
+  encoder starts for the clip). (7) Wi-Fi cut during a send: the picture and the next alert still work, `/tmp/clips` is
+  empty 2 min later.
+- **Pass criteria:** the clip arrives on Telegram and through the webhook for every motion alert outside the 60 s window,
+  plays on a phone, 3-5 s long, under 2 MB (expected about 0.2 MB at the default 400 kbit/s); never on Ntfy;
+  `MemAvailable` back to its start value after each clip (no growth over 20 clips) and never below 8 MB because of a clip;
+  no RTSP client drop, no `tc100_rtsp` restart, `tc100_rtsp` CPU during a clip not above its usual level by more than a few
+  percent; `/tmp/clips` empty after each send.
+
 ### OTA-01 One-click signed update from the web UI (`[ota-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (SD card first, then a flash camera with and without a card; the install step is the usual web update and writes the flash only with the owner's agreement)
 
 - **What:** Settings -> Update & backup -> *Check for update* (`update.cgi` `POST cmd=check` = `scripts/update-check.sh

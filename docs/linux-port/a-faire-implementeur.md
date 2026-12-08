@@ -39,7 +39,7 @@ changement.
     puis « Télécharger et vérifier » (`update.cgi` `check` / `fetch` / `fetchstatus`), même chemin que l'envoi manuel
     (décompression au fil de l'eau, arrêt des services sans carte, `update66.sh check` avec Ed25519 avant tout), dépôt figé,
     refusé si `UPDATE_REQUIRE_SIG=0` ou sans clé ; l'installation reste le bouton confirmé habituel ;
-  - clips MP4 de 3 à 5 s dans les notifications (Telegram et Home Assistant / webhook, pas ntfy : décision du 07/12), sans réencodage ;
+  - [x] clips MP4 de 3 à 5 s dans les notifications (Telegram et Home Assistant / webhook, pas ntfy : décision du 07/12), sans réencodage : fait sur DEV, à tester (`CLIP-01`, `[clips-3.5]`) ; `NOTIFY_CLIP=1` dans `notify.conf` (page Alertes), clip de 4 s du sous-flux H.264 coupé par `tc100_rtsp` (`src/tc100rtsp/clip.c`), un par `NOTIFY_CLIP_MIN_S` (60 s au moins) ;
   - [x] bascule sur la carte SD quand le Wi-Fi ou le NVR tombe : l'essentiel est fait par `REC_WHEN=offline` (par défaut) ; la visibilité (entité HA « Recording Failover », capteur de l'heure, bandeau de la page Enregistrements) est faite sur DEV, à tester (`FAILOVER-01`) ; l'envoi optionnel vers un NAS / WebDAV attend la décision du propriétaire ;
   - WebDAV : les clips en plus des photos (`NOTIFY_UPLOAD_URL`) ; [x] timelapse : capture sur la carte SD, lecteur accéléré dans la page Enregistrements, fait sur DEV, à tester (`TIMELAPSE-01`) ; reste l'export quotidien (WebDAV) ;
   - [x] générateur Scrypted / HomeKit et go2rtc autonome à côté de Frigate (Diagnostics), fait sur DEV, à tester (`SCRYPTED-01`) ;
