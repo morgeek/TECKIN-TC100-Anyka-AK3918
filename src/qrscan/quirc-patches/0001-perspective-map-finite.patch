@@ -1,0 +1,30 @@
+--- a/lib/identify.c
++++ b/lib/identify.c
+@@ -97,6 +97,16 @@
+ 		hden;
+ }
+ 
++/* TC100 local patch (src/qrscan/quirc-patches/0001-perspective-map-finite.patch): a degenerate transform gives NaN or a
++ * value past the int range, and converting that to int is undefined in C (found by tests/fuzz/fuzz_quirc.c). Such a
++ * point is off any image, so it becomes -1, which every caller already treats as off the image. */
++static int map_coord(quirc_float_t f)
++{
++	if (!(f > (quirc_float_t)-1e6 && f < (quirc_float_t)1e6))
++		return -1;
++	return (int) rint(f);
++}
++
+ static void perspective_map(const quirc_float_t *c,
+ 			    quirc_float_t u, quirc_float_t v, struct quirc_point *ret)
+ {
+@@ -104,8 +114,8 @@
+ 	quirc_float_t x = (c[0]*u + c[1]*v + c[2]) * den;
+ 	quirc_float_t y = (c[3]*u + c[4]*v + c[5]) * den;
+ 
+-	ret->x = (int) rint(x);
+-	ret->y = (int) rint(y);
++	ret->x = map_coord(x);
++	ret->y = map_coord(y);
+ }
+ 
+ static void perspective_unmap(const quirc_float_t *c,

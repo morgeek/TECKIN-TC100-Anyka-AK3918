@@ -197,6 +197,7 @@ STUB = """#!/bin/sh
 # stub of tc100-fetch: logs "METHOD URL [FILE]" and the whole argv, answers from $STUB_DIR/rules ("code pattern")
 m=GET; f=; u=
 echo "$*" >> "$STUB_DIR/argv"
+echo "${TC100_FETCH_USER-}" >> "$STUB_DIR/envuser"
 while [ $# -gt 0 ]; do
   case "$1" in -X) m=$2; shift ;; -T) m=PUT; f=$2; shift ;; -u|-m|-o|-w) shift ;; esac
   u=$1; shift
@@ -313,15 +314,32 @@ class Export(unittest.TestCase):
         r = self.export()
         self.assertNotIn('s3cret', r.stdout + r.stderr)
         argv = (self.d / 'stubd/argv').read_text()
-        self.assertIn('-u alice:s3cret', argv)             # the one place: the fetch program's -u
+        self.assertNotIn('s3cret', argv)                    # DA-11: not in the process list
+        self.assertEqual(set((self.d / 'stubd/envuser').read_text().split()), {'alice:s3cret'})   # the one place
         self.assertNotIn('s3cret', ' '.join(self.calls()))   # never in a URL
         self.assertNotIn('s3cret', json.dumps([p.read_text(errors='ignore') for p in self.root.rglob('.*') if p.is_file()]))
         self.set_conf(self.URL, '')                         # no login: no -u
         (self.d / 'stubd/argv').unlink()
         for day in ('2026-12-05', '2026-12-06'):
             (self.root / day / '.exported').unlink()
+        (self.d / 'stubd/envuser').unlink()
         self.export()
         self.assertNotIn('-u', (self.d / 'stubd/argv').read_text())
+        self.assertEqual((self.d / 'stubd/envuser').read_text().split(), [])
+
+    def test_a_system_curl_gets_the_credential_as_u(self):
+        """[DA-11] no /mnt/bin/curl (a host): the system curl knows no TC100_FETCH_USER, so it gets -u as before"""
+        (self.d / 'bin').mkdir()
+        os.symlink(self.stub, self.d / 'bin/curl')
+        r = self.export(TL_FETCH=str(self.d / 'none'), PATH='%s:%s' % (self.d / 'bin', os.environ.get('PATH', '')))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('-u alice:s3cret', (self.d / 'stubd/argv').read_text())
+
+    def test_old_day_removal_is_guarded_against_an_empty_root(self):
+        """[DA-12] the removal of the oldest day names its root with ${TL_ROOT:?}"""
+        t = (ROOT / 'scripts/timelapse.sh').read_text()
+        self.assertIn('rm -rf "${TL_ROOT:?}/$_victim"', t)
+        self.assertNotIn('rm -rf "$TL_ROOT/', t)
 
     def test_over_long_credential_is_refused_once(self):
         self.set_conf(self.URL, 'u:' + 'p' * 260)

@@ -222,6 +222,21 @@ class BearerQemu(unittest.TestCase):
         cls.httpd = os.path.join(cls.tmp, 'httpd')
         subprocess.run([CC] + FLAGS + ['-fno-stack-protector', os.path.join(cls.tmp, 'fake.c'), '-o', cls.httpd],
                        check=True)
+        # [DA-13] httpfront (under qemu-arm) execs the fake httpd, an ARM program too: the host kernel must run ARM
+        # programs itself (binfmt_misc with qemu-user-static, as on the CI runner). Without it every answer is empty:
+        # a skip with the reason here, a failure on CI (where it must work).
+        Path(cls.tmp, 'probe.c').write_text('__attribute__((naked, noreturn)) void _start(void)\n'
+                                            '{ __asm__ volatile ("mov r0, #0\\n" "mov r7, #1\\n" "svc 0\\n"); }\n')
+        probe = os.path.join(cls.tmp, 'probe')
+        subprocess.run([CC] + FLAGS + ['-fno-stack-protector', os.path.join(cls.tmp, 'probe.c'), '-o', probe], check=True)
+        try:
+            subprocess.run([probe], check=True, timeout=30)
+        except (OSError, subprocess.CalledProcessError):
+            shutil.rmtree(cls.tmp, ignore_errors=True)
+            if os.environ.get('CI'):
+                raise
+            raise unittest.SkipTest('the host cannot run an ARM program directly (binfmt_misc for qemu-arm, '
+                                    'e.g. apt install qemu-user-static binfmt-support)')
         cls.conf = os.path.join(cls.tmp, 'httpd.conf')
         Path(cls.conf).write_text(CONF)
         cls.hash = os.path.join(cls.tmp, 'api-token.hash')

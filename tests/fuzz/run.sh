@@ -20,6 +20,8 @@ SAN="-fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined -fno-sa
 CF="-g -O1 -fno-stack-protector -fno-omit-frame-pointer -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-format-truncation -Wno-pointer-sign -Wno-macro-redefined"
 RT=src/tc100rtsp
 RTSRC="$RT/rec.c $RT/mp4box.c $RT/aacenc.c $RT/livemp4.c $RT/clip.c $RT/talk.c $RT/alisten.c $RT/acap.c $RT/adsp.c $RT/aec.c $RT/apb.c"
+# quirc as src/qrscan/Makefile builds it (audit DA-08): the same region limit and float type
+QF="-DQUIRC_FLOAT_TYPE=float -DQUIRC_MAX_REGIONS=65534 -Wno-sign-compare"
 RTF="-DTC100_HOST_TEST -I$RT/../jpegenc -I$RT/../h265enc -std=gnu11 -U_FORTIFY_SOURCE"
 
 # name | sources | flags | dictionary
@@ -40,7 +42,9 @@ httpsd|tests/fuzz/fuzz_httpsd.c|-Isrc/httpsd|http
 fetch_resp|tests/fuzz/fuzz_fetch.c|-DMODE_RESP|fetch
 fetch_url|tests/fuzz/fuzz_fetch.c|-DMODE_URL|fetch
 fetch_args|tests/fuzz/fuzz_fetch.c|-DMODE_ARGS|fetch
-qrwifi|tests/fuzz/fuzz_qrwifi.c||qrwifi"
+qrwifi|tests/fuzz/fuzz_qrwifi.c||qrwifi
+quirc_code|tests/fuzz/fuzz_quirc.c|-DMODE_CODE $QF -lm|
+quirc_image|tests/fuzz/fuzz_quirc.c|-DMODE_IMAGE $QF -lm|"
 
 want() { [ $# -eq 0 ] && return 0; for w in $WANT; do [ "$w" = "$1" ] && return 0; done; return 1; }
 WANT="$*"

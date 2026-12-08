@@ -119,6 +119,21 @@ Rules that apply to every entry:
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
 
+### AUDIT-DEV-FIXES Fixes of the DEV audit DA-07 to DA-13 (`[audit-dev]`, branch `DEV`) — `to test` (IPCAM1, with the rc4)
+
+- **What:** [audit-dev-2026-12-08.md](audit-dev-2026-12-08.md), "Should fix". On the camera: `tc100-fetch` takes the
+  credential from `TC100_FETCH_USER` (timelapse WebDAV export and the off-site copy of `notify.sh`, no `-u` in the
+  process list any more); the webhook JSON escapes control bytes; `scripts.cgi` lost two dead branches; `quirc`
+  `perspective_map()` turns a NaN / out-of-range coordinate into -1. The rest is host-side (fuzz, tests, README).
+- **Switch / way back:** no switch: the same credential reaches the same server in the same `Authorization` header,
+  and every real picture decodes as before (`tests/test_qrscan.py`). Way back: the rc3 package (flash backup of the
+  update).
+- **Test:** (1) timelapse export to the WebDAV server: `MKCOL` and `PUT` answered 201 / 405, `.exported` written, and
+  `ps w` during an upload shows no password; (2) with `NOTIFY_UPLOAD_URL` set, an alert's picture reaches the server;
+  (3) a webhook to Home Assistant with a message that has a newline (e.g. a sound alert): HA accepts it; (4) the
+  *Scripts* page shows every status; (5) Wi-Fi by QR code (QR-WIFI entry): the phone's code is still read.
+- **Pass:** (1)-(5).
+
 ### CMA-FRAG-FIX REQBUFS retried after memory compaction; JPEG counted in STAT (`[cma-irq]`, branch `DEV`) — `to test` (IPCAM1, SD mode first)
 
 - **What:** `src/tc100rtsp/tc100_rtsp.c`: `reqbufs_retry()` replaces the single `VIDIOC_REQBUFS`: on `ENOMEM` it writes

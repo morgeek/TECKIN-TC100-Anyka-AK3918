@@ -445,6 +445,19 @@ class Http(Same):
             run(CURL, ['-s', '-u', 'user', SRV.url('/get')], env={})
             self.assertEqual(LOG[-1]['h']['authorization'], LOG[-2]['h']['authorization'])
 
+    def test_user_from_the_environment_and_u_wins(self):
+        """[DA-11] TC100_FETCH_USER stands for -u (the scripts keep the password out of the process list); -u wins;
+        empty is no credential; it is dropped on a redirect to another host like -u."""
+        import base64
+        fetch('-s', SRV.url('/get'), env={'TC100_FETCH_USER': 'me:pw'})
+        self.assertEqual(LOG[-1]['h']['authorization'], 'Basic ' + base64.b64encode(b'me:pw').decode())
+        fetch('-s', '-u', 'other:x', SRV.url('/get'), env={'TC100_FETCH_USER': 'me:pw'})
+        self.assertEqual(LOG[-1]['h']['authorization'], 'Basic ' + base64.b64encode(b'other:x').decode())
+        fetch('-s', SRV.url('/get'), env={'TC100_FETCH_USER': ''})
+        self.assertNotIn('authorization', LOG[-1]['h'])
+        r = fetch('-s', '-w', '%{http_code}', SRV.url('/get'), env={'TC100_FETCH_USER': 'u' * 300})
+        self.assertNotEqual(r.stdout, b'200', 'too long: refused as with -u')
+
     def test_timeout_prints_the_write_out_and_the_handler_is_signal_safe(self):
         a = fetch('-s', '-m', '1', '-w', 'code=%{http_code}' + chr(92) + 'n', SRV.url('/slow'))
         self.assertEqual((a.returncode, a.stdout), (28, b'code=000\n'))

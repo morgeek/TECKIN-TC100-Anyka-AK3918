@@ -3,7 +3,8 @@
  *
  * It implements exactly the curl options the camera's scripts use (docs/linux-port/a-faire-implementeur.md F3):
  *   -s -S -f -m -o -w '%{http_code}' -D -I -X -H -d --data-binary -T -u -k -L
- *   --connect-timeout --cacert --max-redirs (and -4, --http1.1, -N, which change nothing here)
+ *   --connect-timeout --cacert --max-redirs (and -4, --http1.1, -N, which change nothing here);
+ *   TC100_FETCH_USER in the environment stands for -u (out of the process list, audit DA-11)
  * IPv4 only (the kernel has no IPv6), HTTP/1.1 with "Connection: close", HTTPS through Mbed TLS with the
  * certificate chain and the host name verified, SNI sent.
  *
@@ -1151,6 +1152,14 @@ int main(int argc, char **argv)
 
 	O.maxredir = DEF_REDIR;
 	parse_args(argc, argv);
+	/* audit DA-11: the scripts pass a stored "user:password" in TC100_FETCH_USER instead of -u, so that it is not in the
+	 * process list (argv is world-readable in /proc, the environment only to the owner). -u, when given, wins. Read
+	 * only here: an empty value is no credential. Only for the run it is set on (scripts prefix the one command). */
+	if (!O.user) {
+		const char *eu = getenv("TC100_FETCH_USER");
+		if (eu && *eu)
+			O.user = eu;
+	}
 	if (!O.url)
 		unsupported("no URL");
 	if (O.head && (O.data || O.datafile || O.upfile))

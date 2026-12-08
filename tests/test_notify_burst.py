@@ -18,7 +18,8 @@ class NotifyBurst(unittest.TestCase):
             (t / 'notify.conf').write_text(conf)
             calls = t / 'calls'
             # one write per call: the channels run in parallel and their lines must not interleave
-            (t / 'curl').write_text('#!/bin/sh\nl=\nfor a; do l="$l[$a]"; done\necho "$l" >> %s\n' % calls)
+            (t / 'curl').write_text('#!/bin/sh\nl=\nfor a; do l="$l[$a]"; done\n[ -n "$TC100_FETCH_USER" ] && l="$l{env:$TC100_FETCH_USER}"\n'
+                                    'printf "%%s\\n" "$l" >> %s\n' % calls)   # printf: dash's echo would expand \\n
             (t / 'telegram').write_text('#!/bin/sh\necho "telegram $*" >> %s\n' % calls)
             (t / 'snap').write_text('#!/bin/sh\necho JPEG > "$1"\necho "snap $1" >> %s\n' % calls)
             for f in ('curl', 'telegram', 'snap'):
@@ -38,9 +39,21 @@ class NotifyBurst(unittest.TestCase):
         self.assertEqual(len(ntfy), 3)
         self.assertTrue(all('[X-Message: it\'s tampered' in l for l in ntfy))              # one argument, quote kept
         self.assertEqual(sum(1 for l in c if l.startswith('telegram p ')), 3)
-        up = [l for l in c if '[-u][u:p]' in l]
+        up = [l for l in c if l.endswith('{env:u:p}')]                                  # DA-11: not in argv
         self.assertEqual(len(up), 3)
+        self.assertFalse(any('[-u]' in l or '[u:p]' in l for l in c))
+        self.assertFalse(any('{env:' in l for l in ntfy), 'the credential goes to the upload only')
         self.assertTrue(any('_tamper_0.jpg]' in l for l in up) and any('_tamper_2.jpg]' in l for l in up))
+
+    def test_webhook_json_escapes_control_bytes(self):
+        """[DA-09] a message with a tab, CR, newline, quote, backslash and other control bytes is valid JSON"""
+        import json, re
+        c = self.run_notify('WEBHOOK_ENABLE=1\nWEBHOOK_URL="http://ha/hook"\nNOTIFY_ATTACH_SNAPSHOT=0\n',
+                            event='motion', message='a\tb\r"q" \\x\x01y\nline2')
+        body = [l for l in c if '[http://ha/hook]' in l]
+        self.assertEqual(len(body), 1, c)
+        d = re.search(r'\[(\{"hostname".*\})\]', body[0]).group(1)
+        self.assertEqual(json.loads(d)['message'], 'a b "q" \\xy\nline2')
 
     def test_motion_no_burst_and_nothing_when_all_off(self):
         c = self.run_notify('NTFY_ENABLE=1\nNTFY_TOPIC=cam\nNOTIFY_BURST=3\n', event='motion', message='m')

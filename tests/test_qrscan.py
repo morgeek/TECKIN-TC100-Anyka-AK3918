@@ -196,6 +196,21 @@ class QrScanSource(unittest.TestCase):
         self.assertIn('ISC License', (SRC / 'quirc/LICENSE').read_text(encoding='utf-8'))
         self.assertIn('quirc', (ROOT / 'CREDITS.md').read_text(encoding='utf-8'))
 
+    def test_local_quirc_patch_is_applied(self):
+        """[DA-08] the one local patch of quirc (quirc-patches/) is in identify.c: every added line is there, no removed
+        line is left, and the plain (int) rint() conversion of perspective_map() is gone."""
+        patch = (SRC / 'quirc-patches/0001-perspective-map-finite.patch').read_text(encoding='utf-8')
+        c = (SRC / 'quirc/identify.c').read_text(encoding='utf-8')
+        added = [l[1:] for l in patch.splitlines() if l.startswith('+') and not l.startswith('+++') and l[1:].strip()]
+        removed = [l[1:] for l in patch.splitlines() if l.startswith('-') and not l.startswith('---') and l[1:].strip()]
+        self.assertTrue(added and removed)
+        for line in added:
+            self.assertIn(line, c)
+        for line in removed:
+            self.assertNotIn(line, c)
+        self.assertIn('adf6675f19dccbab1b247af8c873ca5c4a9ad6fcd6e7085a1f1f41f5509c5822',
+                      (SRC / 'quirc/README.md').read_text(encoding='utf-8'))
+
     def test_drops_root_before_reading_and_prints_no_secret(self):
         c = (SRC / 'qrscan.c').read_text(encoding='utf-8')
         self.assertIn('#include "../common/priv_drop.h"', c)

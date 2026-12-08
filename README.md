@@ -23,8 +23,8 @@ rebinding) and many web UI improvements. A camera on 3.0.x, 3.2.x or 3.3.0 updat
 its settings. What changed:
 [release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
 
-**Next release: 3.5.0 (pre-release, testing).** Release candidates (`3.5.0-rcN`) are published as pre-releases for people
-who want to help test. They are **not for production yet**: the 3.4.0 line stays the one to run. What 3.5.0 brings:
+**Next release: 3.5.0 (pre-release, testing).** Release candidates (`3.5.0-rcN`) will be published as signed pre-releases for
+people who want to help test; none is published yet, they are tried on the project's own cameras first. They are **not for production yet**: the 3.4.0 line stays the one to run. What 3.5.0 brings:
 
 - **Short video clips** (4 s) in the motion alerts to Telegram and the webhook (off by default).
 - **Wi-Fi by QR code:** show your phone's *Share Wi-Fi* code to the camera, no typing.

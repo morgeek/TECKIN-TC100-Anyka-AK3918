@@ -483,6 +483,37 @@ def qrwifi_seeds():
         put('qrwifi', name, s)
 
 
+def quirc_seeds():
+    """[DA-08] the QR decoder (src/qrscan/quirc): the committed module matrices of tests/fixtures/qr (made-up networks).
+    quirc_code: byte 0 the grid size, then the cell bitmap (bit i = row * size + column, as in struct quirc_code).
+    quirc_image: bytes 0-1 the width and height minus 16, then a grey picture (2 px per module, 4-module quiet zone),
+    only the codes that fit 160 px."""
+    fx = os.path.join(ROOT, 'tests', 'fixtures', 'qr')
+    for fn in sorted(f for f in os.listdir(fx) if f.endswith('.txt')):
+        with open(os.path.join(fx, fn), encoding='ascii') as f:
+            rows = [r.strip() for r in f if r.strip()]
+        size, name = len(rows), fn[:-4]
+        bits = bytearray((size * size + 7) // 8)
+        for y, r in enumerate(rows):
+            for x, c in enumerate(r):
+                if c == '1':
+                    i = y * size + x
+                    bits[i >> 3] |= 1 << (i & 7)
+        put('quirc_code', name + '.bin', bytes([size]) + bytes(bits))
+        sc, qz = 2, 4
+        dim = (size + 2 * qz) * sc
+        if dim > 160:
+            continue
+        img = bytearray([255]) * (dim * dim)
+        for y, r in enumerate(rows):
+            for x, c in enumerate(r):
+                if c == '1':
+                    for dy in range(sc):
+                        for dx in range(sc):
+                            img[((y + qz) * sc + dy) * dim + (x + qz) * sc + dx] = 0
+        put('quirc_image', name + '.bin', bytes([dim - 16, dim - 16]) + bytes(img))
+
+
 # ---------------------------------------------------------------------------------------------------------- main
 if __name__ == '__main__':
     rtsp_seeds()
@@ -494,5 +525,6 @@ if __name__ == '__main__':
     httpsd_seeds()
     fetch_seeds()
     qrwifi_seeds()
+    quirc_seeds()
     n = sum(len(f) for _, _, f in os.walk(CORPUS))
     print('seeds written:', n)

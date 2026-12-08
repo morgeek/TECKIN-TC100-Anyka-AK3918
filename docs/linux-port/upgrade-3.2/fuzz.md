@@ -35,6 +35,8 @@ because the input is copied into a heap block of exactly its size.
 | `whep_hello` | `wh_chello_feed()` :388 | the first DTLS datagrams: a ClientHello in several fragments (Chrome's post-quantum key share), reassembled |
 | `whep_misc` | `wh_b64()`, `wh_nets_parse()`, `wh_nets_ok()` | the `sprop-parameter-sets` base64 and the `TC100_NET_ALLOW` list |
 | `mdns` | `mdns_answer()` `src/mdnsd/mdns_pkt.h:101`, `mdns_sd_answer_lazy()` :311, the rate limiter | an mDNS query: name compression, up to 16 questions, A / AAAA / ANY / PTR / SRV / TXT, legacy unicast; answers written into exact-size buffers |
+| `quirc_code` | `quirc_decode()` `src/qrscan/quirc/decode.c`, then `quirc_flip()` and the `WIFI:` parser (audit DA-08, 2026-12-08) | a QR grid as quirc hands it to the decoder: any size byte up to 177, any cell bitmap (format and version bits, data blocks, Reed-Solomon), decoded both ways as `tc100-qrscan` does |
+| `quirc_image` | `quirc_end()` `src/qrscan/quirc/identify.c` (finders, regions, perspective, alignment), `quirc_extract()`, then as `quirc_code` | a grey picture of 16-160 pixels a side: what the lens sees while a QR window is open; built with the flags of `src/qrscan/Makefile` |
 
 `whep_*` includes `whep_proto.h` only. It never includes `tc100_whep.c` (Mbed TLS, being ported to 3.6 by `[up-base]`), so the
 harness does not move when the TLS code does.
@@ -161,6 +163,20 @@ listed under "What the harnesses do not reach".
   and the sum is clamped to 1 000 000 before it is stored.
 - **Test**: `tests/test_onvifd.py` `test_duration_overflow_is_clamped` (a Renew with `PT999999H`, `PT999999H999999H`,
   `PT99999999999H` ends 3500 s or more ahead; `PT1H30M15S` still gets the ceiling), and the two regression inputs above.
+
+### F2. `perspective_map()` of quirc: NaN or out-of-range float converted to int (fixed by a local patch)
+
+- **Input**: a grey picture whose finder patterns give a degenerate perspective transform. Found by `quirc_image` in under
+  a minute (2026-12-08, audit DA-08); kept as `tests/fuzz/corpus/quirc_image/regress-nan-cast.bin`.
+- **Cause**: `src/qrscan/quirc/identify.c` `perspective_map()` did `(int) rint(x)` on a value that can be NaN or past the int
+  range (undefined in C); the garbage int then overflowed in the alignment size estimate (`identify.c` :602).
+- **Effect**: no memory error. Every pixel read after it checks the bounds, and the search is capped at the image size
+  (upstream hardening). On the ARM926 the soft-float conversion gives 0. Undefined behaviour all the same.
+- **Fix**: one local patch, `src/qrscan/quirc-patches/0001-perspective-map-finite.patch`: such a coordinate becomes -1 (off
+  the image, which every caller already handles). Every finite coordinate within +/- 10^6 is converted as before, so every
+  real picture decodes the same (`tests/test_qrscan.py`). `src/qrscan/quirc/README.md` keeps the upstream SHA-256.
+- **Test**: `tests/test_qrscan.py` `test_local_quirc_patch_is_applied`, and the regression input above. After the patch,
+  4 minutes of each quirc target with ASan + UBSan: clean (`quirc_code` 166 867 runs, `quirc_image` 43 732 runs).
 
 ### Open
 

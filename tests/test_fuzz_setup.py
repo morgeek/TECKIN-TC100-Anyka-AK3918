@@ -39,7 +39,8 @@ class Targets(unittest.TestCase):
         t = targets()
         self.assertGreaterEqual(len(t), 13)
         for want in ('rtsp_req', 'rtsp_auth', 'rtsp_talk', 'httpfront', 'onvif_soap', 'onvif_http', 'onvif_wsd', 'mqttd',
-                     'whep_stun', 'whep_sdp', 'whep_hello', 'mdns', 'fetch_resp', 'fetch_url', 'fetch_args', 'qrwifi'):
+                     'whep_stun', 'whep_sdp', 'whep_hello', 'mdns', 'fetch_resp', 'fetch_url', 'fetch_args', 'qrwifi',
+                     'quirc_code', 'quirc_image'):
             self.assertIn(want, t)
 
     def test_each_target_has_a_harness_seeds_and_its_dictionary(self):
@@ -77,7 +78,7 @@ class Seeds(unittest.TestCase):
         spec.loader.exec_module(gen)
         with tempfile.TemporaryDirectory() as d:
             gen.CORPUS = d
-            for fn in (gen.rtsp_seeds, gen.http_seeds, gen.onvif_seeds, gen.mqtt_seeds, gen.mdns_seeds, gen.whep_seeds, gen.httpsd_seeds, gen.fetch_seeds, gen.qrwifi_seeds):
+            for fn in (gen.rtsp_seeds, gen.http_seeds, gen.onvif_seeds, gen.mqtt_seeds, gen.mdns_seeds, gen.whep_seeds, gen.httpsd_seeds, gen.fetch_seeds, gen.qrwifi_seeds, gen.quirc_seeds):
                 fn()
             made = {}
             for dp, _, files in os.walk(d):

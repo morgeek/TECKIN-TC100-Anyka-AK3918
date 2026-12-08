@@ -98,7 +98,8 @@ echo "$now_s" > "$cooldown_file" 2>/dev/null || true
 
 # Determine curl binary
 CURL_BIN="${NOTIFY_CURL:-/mnt/bin/curl}"
-[ -x "$CURL_BIN" ] || CURL_BIN="$(command -v curl 2>/dev/null)"
+_argv_auth=0	# DA-11: tc100-fetch (/mnt/bin/curl) takes a credential from TC100_FETCH_USER; a system curl only from -u
+[ -x "$CURL_BIN" ] || { CURL_BIN="$(command -v curl 2>/dev/null)"; _argv_auth=1; }
 TELEGRAM_BIN="${NOTIFY_TELEGRAM:-/mnt/bin/telegram}"
 TMPD="${NOTIFY_STATE_DIR:-/tmp}"
 
@@ -190,7 +191,8 @@ _upload() {
   case "$NOTIFY_UPLOAD_URL" in http://*|https://*) ;; *) return 0 ;; esac
   [ -n "$CURL_BIN" ] && [ -s "$1" ] || return 0
   _long_cred 250 "$NOTIFY_UPLOAD_AUTH" NOTIFY_UPLOAD_AUTH && return 0
-  "$CURL_BIN" -s -m 30 ${NOTIFY_UPLOAD_AUTH:+-u "$NOTIFY_UPLOAD_AUTH"} -T "$1" \
+  _up_u=; [ "$_argv_auth" = 1 ] && _up_u=$NOTIFY_UPLOAD_AUTH	# out of the process list (DA-11)
+  TC100_FETCH_USER="$NOTIFY_UPLOAD_AUTH" "$CURL_BIN" -s -m 30 ${_up_u:+-u "$_up_u"} -T "$1" \
     "${NOTIFY_UPLOAD_URL%/}/${cam_name}_${_stamp}_${event_type}_$2.jpg" >/dev/null 2>&1
 }
 
@@ -240,7 +242,8 @@ if [ "${WEBHOOK_ENABLE:-0}" = "1" ] && [ -n "$WEBHOOK_URL" ] && [ -n "$CURL_BIN"
   if [ "${WEBHOOK_ATTACH_IMAGE:-0}" = "1" ] && [ "$has_snap" -eq 1 ] && [ -s "$snapshot_path" ]; then
     _webhook_multipart "$snapshot_path" image jpg image/jpeg 20 &
   else
-    _json_msg="$(printf '%s' "$message" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+    # DA-09: JSON strings cannot hold a raw control byte: a tab or CR is a space, a newline "\n", the rest dropped
+    _json_msg="$(printf '%s' "$message" | tr '\t\r' '  ' | tr -d '\000-\010\013-\037' | sed 's/\\/\\\\/g; s/"/\\"/g' | sed ':a;N;$!ba;s/\n/\\n/g')"
     _json_payload="{\"hostname\":\"$cam_name\",\"event\":\"$event_type\",\"message\":\"$_json_msg\",\"timestamp\":$now_s}"
     "$CURL_BIN" -s -m 10 -X "${WEBHOOK_METHOD:-POST}" -H "Content-Type: application/json" \
       -d "$_json_payload" "$WEBHOOK_URL" >/dev/null 2>&1 &

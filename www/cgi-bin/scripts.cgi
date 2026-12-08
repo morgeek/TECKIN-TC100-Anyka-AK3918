@@ -161,17 +161,11 @@ run_status_probe() {
       status_timeout_cmd="/bin/busybox timeout"
     elif command -v timeout >/dev/null 2>&1; then
       status_timeout_cmd="timeout"
-    elif [ -x /bin/busybox ] && /bin/busybox timeout 1 sh -c ':' >/dev/null 2>&1; then
-      status_timeout_cmd="/bin/busybox timeout"
     fi
   fi
 
   if [ -n "$status_timeout_cmd" ]; then
     case "$status_timeout_cmd" in
-      "/bin/busybox timeout")
-        /bin/busybox timeout "$timeout_seconds" sh "$script_path" status </dev/null >"$probe_output" 2>/dev/null
-        probe_rc=$?
-        ;;
       "/bin/busybox timeout")
         /bin/busybox timeout "$timeout_seconds" sh "$script_path" status </dev/null >"$probe_output" 2>/dev/null
         probe_rc=$?

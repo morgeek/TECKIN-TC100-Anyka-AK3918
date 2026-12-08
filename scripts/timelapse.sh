@@ -118,20 +118,23 @@ tl_prune() {
       case "$1" in ''|*[!0-9]*) ;; *) [ "$1" -gt $((TIMELAPSE_MAX_MB * 1024)) ] && _drop=1 ;; esac
     fi
     [ "$_drop" = 1 ] || return 0
-    rm -rf "$TL_ROOT/$_victim"
+    rm -rf "${TL_ROOT:?}/$_victim"	# DA-12: never "/<day>" if the root were empty
   done
 }
 
 # tl_log TEXT: syslog and stderr, never a credential
 tl_log() { echo "timelapse: $1" >&2; logger -t timelapse "$1" 2>/dev/null; }
 
-# tl_http METHOD URL [FILE]: the HTTP status in _hc ("000" when the transfer failed). The password is an argument of the
-# fetch program only (as notify.sh does for NOTIFY_UPLOAD_AUTH); nothing it prints is kept.
+# tl_http METHOD URL [FILE]: the HTTP status in _hc ("000" when the transfer failed). The password goes to the fetch program
+# only, in its environment (TC100_FETCH_USER, audit DA-11: not in the process list, as notify.sh does for
+# NOTIFY_UPLOAD_AUTH); with a system curl (no /mnt/bin/curl) as -u, the one way it takes it. Nothing it prints is kept.
 tl_http() {
+  _tl_u=
+  [ "${_tl_argv_auth:-0}" = 1 ] && _tl_u=$TIMELAPSE_EXPORT_AUTH
   if [ -n "$3" ]; then
-    _hc=$("$TL_FETCH" -s -m 60 -o /dev/null -w '%{http_code}' ${TIMELAPSE_EXPORT_AUTH:+-u "$TIMELAPSE_EXPORT_AUTH"} -T "$3" "$2" 2>/dev/null)
+    _hc=$(TC100_FETCH_USER="$TIMELAPSE_EXPORT_AUTH" "$TL_FETCH" -s -m 60 -o /dev/null -w '%{http_code}' ${_tl_u:+-u "$_tl_u"} -T "$3" "$2" 2>/dev/null)
   else
-    _hc=$("$TL_FETCH" -s -m 30 -o /dev/null -w '%{http_code}' ${TIMELAPSE_EXPORT_AUTH:+-u "$TIMELAPSE_EXPORT_AUTH"} -X "$1" "$2" 2>/dev/null)
+    _hc=$(TC100_FETCH_USER="$TIMELAPSE_EXPORT_AUTH" "$TL_FETCH" -s -m 30 -o /dev/null -w '%{http_code}' ${_tl_u:+-u "$_tl_u"} -X "$1" "$2" 2>/dev/null)
   fi
   case "$_hc" in [0-9][0-9][0-9]) ;; *) _hc=000 ;; esac
 }
@@ -175,7 +178,8 @@ tl_export_run() {
   tl_conf
   [ -n "$TIMELAPSE_EXPORT_URL" ] || return 0
   [ -d "$TL_ROOT" ] || return 0
-  [ -x "$TL_FETCH" ] || { _ef=$(command -v curl 2>/dev/null); [ -n "$_ef" ] && TL_FETCH=$_ef || return 0; }
+  _tl_argv_auth=0	# DA-11: tc100-fetch takes the credential from TC100_FETCH_USER; a system curl only from -u
+  [ -x "$TL_FETCH" ] || { _ef=$(command -v curl 2>/dev/null); [ -n "$_ef" ] && TL_FETCH=$_ef && _tl_argv_auth=1 || return 0; }
   _cl=$(printf '%s' "$TIMELAPSE_EXPORT_AUTH" | LC_ALL=C awk '{ print length($0) }')
   if [ "${_cl:-0}" -gt 250 ]; then
     if [ ! -e "$TL_ROOT/.export-credlong" ]; then

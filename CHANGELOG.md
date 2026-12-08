@@ -21,6 +21,15 @@ Release candidate for testing; the stable release is still 3.4.0 (see the [relea
 - Newer base: Mbed TLS 4.1 LTS, `curl` removed from the image, Linux 6.6.164.
 - Many fixes: SD-card mode, Telegram without an SD card, HTTPS certificates, login lockout, Home Assistant switches.
 
+### Fixed (DEV audit DA-07 to DA-13, 2026-12-08)
+- **QR decoder:** a new fuzz target for `quirc` found that a degenerate perspective turned a NaN into an integer
+  (undefined in C, no memory error); fixed by a small documented local patch (`src/qrscan/quirc-patches/`).
+- **Passwords out of the process list:** the WebDAV password of the timelapse export and of the off-site copy of
+  alerts is handed to the download program in its environment instead of on its command line.
+- **Webhook:** a message with a newline or another control character no longer produces invalid JSON.
+- Cleanups: dead branches in the *Scripts* page, a guard on the timelapse clean-up path, a host test that skips
+  with its reason when the machine cannot run ARM programs, and the README no longer says rcs are already published.
+
 ### Fixed (CMA-FRAG / IRQ-SAMPLE, 2026-12-08)
 - **Video server restart, SD mode:** when the kernel could not place the 3.4 MB capture buffers (`cma_alloc` -12 / -16,
   seen 4 times in 20 restarts on a camera running from its card), `tc100_rtsp` left and video came back only at the
