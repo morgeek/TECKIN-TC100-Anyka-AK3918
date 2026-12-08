@@ -137,6 +137,32 @@ changement.
     `update-check.sh` avec et sans l'asset canonique ; `test-queue.md` entrée `SIGN-RELEASE` (essai réel sur la
     rc2 : une commande, puis la .24 accepte le paquet par la page web et par le bouton en un clic).
 
+- [ ] **Suites des essais du 08/12 sur la .24 (session de test ; détail : test-queue.md `SD-BOOT-RC1`, `SD-BUSYBOX`,
+  `FLASH-RC2`).** État : la .24 tourne en **3.5.0-rc2 depuis la flash** depuis le 08/12 12:16 (mise à jour web,
+  paquet signé `b0b2065e`, réglages gardés, MQTT connecté) ; le propriétaire veut la laisser tourner (essai long).
+  - [x] SD-BUSYBOX corrigé (R4b, `ee90511f`) et R4c fait (`549664bd`) : merci. **Reste :** refaire `SD-BOOT` en mode
+    carte avec le paquet SD de la rc2 (MQTT, Telegram, synchronisation de l'heure, une tâche cron) sur une caméra libre
+    (.11 de préférence, la .24 étant en essai long).
+  - [ ] **Mise à jour web avec la carte d'installation en place : pas de sauvegarde possible.** En flash, une carte qui
+    porte `wifitest/` à sa racine n'est pas montée (`sd-diag` : « Boot or install card ... not used for
+    recordings ») ; or `update66.sh apply` ne sauvegarde les partitions que sur `/mnt/sd` monté : sans action manuelle
+    (le 08/12, montage à la main pour les sauvegardes), l'utilisateur qui a gardé sa carte d'essai se voit demander une
+    mise à jour **sans** sauvegarde. Proposition : `update.cgi` / `update66.sh` montent la carte d'installation en
+    lecture-écriture le temps des sauvegardes (`tc100-3/backup`), puis la démontent ; ou la page *Mise à jour* dit
+    « retirez `wifitest/` de la carte » avec un bouton. Test hôte + entrée test-queue.
+  - [ ] **Après une réécriture de l'historique, le workflow du tag `v3.4.0` relancé échoue** à l'étape « Publish the
+    GitHub release » (la release existe : run `48035338475`, 08/12). Sans conséquence (la release du 06/12 est
+    intacte), mais rendre l'étape idempotente (release existante : ne rien publier, ou mettre à jour les assets avec
+    `--clobber` sauf le `update.tar` signé) évite une CI rouge à chaque push forcé des tags.
+  - [ ] **Signature :** la clé du propriétaire est `~/.tc100-keys/tc100-release.key` (publique = `b0b2065e`, dans
+    `v3/install/update-keys/`) : le dossier par défaut de `sign-release.sh` est le bon. Sur le Mac il faut `python3`
+    et un compilateur C (présents). Le clone du propriétaire sur le Mac date d'avant la réécriture de l'historique : à
+    recloner (pas de `git pull`). Pour un paquet de test qui n'est pas une release (artefact de `DEV`) :
+    `sign_update.py sign KEY PACKAGE.tar -o ...-signed.tar` (fait ainsi le 08/12 pour la rc2).
+  - [ ] **Carte de la .24 :** nettoyée le 08/12 à la demande du propriétaire (voir `FLASH-RC2`) ; elle ne sert plus
+    que d'enregistrement, avec les sauvegardes de la flash (`tc100-3/backup`, dont la 3.4.0 d'avant la mise à jour,
+    et `backup-legacy`).
+
 - [ ] **R5. Sortie :** trier `test-queue.md` (79 entrées « to test » le 07/12, dont une partie déjà validée en 3.3.0 /
   3.4.0 : à confirmer) ; vérifier le premier passage de la CI GitHub (cache du noyau, étape CVE, artefact réduit) ;
   dernières versions correctives au moment de la sortie (Buildroot 2025.02.x, Mbed TLS 4.1.x, noyau) ; relecture des
