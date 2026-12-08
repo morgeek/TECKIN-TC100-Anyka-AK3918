@@ -1442,6 +1442,10 @@ window.tc100I18nZh = {
     "Camera 4 name": "摄像头 4 的名称"
   },
   "rules": [
+    [
+      "^refused by the broker \\(code (\\d+)\\)$",
+      "被代理拒绝（代码 $1）"
+    ],
     ["^Signed \\(key (\\S+)\\)$", "已签名（密钥 $1）"],
     ["^Refused: the signature of the package is not valid .+$", "已拒绝：软件包签名无效（签名后软件包被修改或损坏）。"],
     ["^Refused: the package is not signed and .+$", "已拒绝：软件包未签名，而此摄像头只接受已签名的软件包 (UPDATE_REQUIRE_SIG=1)。"],

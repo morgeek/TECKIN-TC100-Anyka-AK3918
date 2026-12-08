@@ -90,8 +90,8 @@ class Broker:
     """Just enough of a broker: records what the client does. Speaks MQTT 3.1.1 and 5 (per connection, as the client
     asks); levels = the protocol levels it accepts: a CONNECT at another level gets the refusal of a broker of that
     kind (3.1.1-only: 3.1.1 CONNACK code 1; MQTT 5-only: MQTT 5 CONNACK reason 0x84), then the connection is closed.
-    script = what to do at the next CONNECTs instead of answering: 'close' (close before any CONNACK) or raw bytes
-    (sent, then close)."""
+    script = what to do at the next CONNECTs instead of answering: 'close' (close before any CONNACK), 'silent'
+    (no answer, connection left open), None (answer as usual) or raw bytes (sent, then close)."""
 
     def __init__(self, connack=None, levels=(4, 5), script=None, connack_props=b'', suback_code=0):
         self.connack = list(connack or [])   # CONNACK codes of the next connections; then 0
@@ -173,6 +173,8 @@ class Broker:
                 action = self.script.pop(0) if self.script else None
             if action == 'close':
                 c.close()
+                return
+            if action == 'silent':
                 return
             if action is not None:
                 c.sendall(action)
@@ -615,11 +617,41 @@ class Proto5(Daemon):
         self.assertIn('first try MQTT 3.1.1', self.log())
 
     def test_auto_falls_back_when_the_broker_closes_before_any_connack(self):
+        # a guess (a broker restarting, a forged reset...): 3.1.1 for that connection, not remembered, MQTT 5 again next
         b = self.start(broker=Broker(script=['close']))
         self.assertTrue(b.wait(lambda b: b.subs))
         self.assertEqual(self.levels(b), [5, 4])
         self.assertIn('closed the connection before any CONNACK', self.log())
+        self.assertIn('MQTT 3.1.1 used for this connection only', self.log())
+        self.assertIsNone(self.hint())
+        b.drop()
+        self.assertTrue(b.wait(lambda b: len(b.subs) == 2))
+        self.assertEqual(self.levels(b), [5, 4, 5])
+        self.assertEqual(self.hint(), '5')
+
+    def test_a_broker_that_keeps_closing_at_mqtt5_is_taken_for_3_1_1_after_three_connections(self):
+        b = self.start(broker=Broker(script=['close', None, 'close', None, 'close', None]))
+        for n in (1, 2, 3):
+            self.assertTrue(b.wait(lambda b: len(b.subs) == n))
+            if n == 3:
+                break
+            self.assertIsNone(self.hint())
+            time.sleep(0.2)
+            b.drop()
         self.assertEqual(self.hint(), '3.1.1')
+        b.drop()
+        self.assertTrue(b.wait(lambda b: len(b.subs) == 4))
+        self.assertEqual(self.levels(b), [5, 4, 5, 4, 5, 4, 4])
+
+    def test_a_silent_broker_at_mqtt5_gets_one_3_1_1_try(self):
+        # TCP open, no CONNACK to the MQTT 5 CONNECT (a proxy, a broker that ignores unknown versions): after the
+        # CONNACK time limit (10 s), 3.1.1 at once, as a guess
+        b = self.start(broker=Broker(script=['silent']))
+        self.assertTrue(b.wait(lambda b: b.subs, 25))
+        self.assertEqual(self.levels(b), [5, 4])
+        self.assertIn('did not answer the MQTT 5 CONNECT in time', self.log())
+        self.assertEqual(self.status(), ['ok'])
+        self.assertIsNone(self.hint())
 
     def test_an_early_close_at_both_levels_starts_the_next_round_at_mqtt_5(self):
         b = self.start(broker=Broker(script=['close', 'close']))                  # e.g. a broker still starting
@@ -669,17 +701,24 @@ class Proto5(Daemon):
         self.assertTrue(b.wait(lambda b: b.subs and b.pub('cam1/availability')))
         self.assertEqual(b.pub('cam1/availability')[0][1:], (b'online', False))   # Retain Available 0: no RETAIN
         fd = os.open(self.d / 'fifo', os.O_WRONLY | os.O_NONBLOCK)
-        os.write(fd, b'P0cam1/big\x00' + b'x' * 400 + b'\x00')
+        for _ in range(3):
+            os.write(fd, b'P0cam1/big\x00' + b'x' * 400 + b'\x00')
         os.write(fd, b'P0cam1/small\x00ok\x00')
         os.close(fd)
         self.assertTrue(b.wait(lambda b: b.pub('cam1/small')))
         self.assertFalse(b.pub('cam1/big'))                                         # over the Maximum Packet Size of 300
-        self.assertIn("over the broker's maximum packet size 300", self.log())
+        self.assertEqual(self.log().count("over the broker's maximum packet size 300"), 1)   # one line, not one per publish
         self.assertTrue(b.wait(lambda b: 'ping' in b.log, 5))                       # Server Keep Alive 4 s: a ping every 2 s
         self.assertIn('keep alive of 4s', self.log())
+        with b.lock:
+            b.levels = (4,)                                                         # the broker is now a 3.1.1 one
         b.drop()
-        self.assertTrue(b.wait(lambda b: len(b.connects) == 2))
-        self.assertEqual(b.connects[1]['flags'] & 0x20, 0)                          # the next Will without RETAIN
+        self.assertTrue(b.wait(lambda b: len(b.connects) == 3 and len(b.pub('cam1/availability')) == 2))
+        self.assertIn('3 publishes dropped on this connection', self.log())
+        self.assertEqual([c['level'] for c in b.connects], [5, 5, 4])
+        self.assertEqual(b.connects[1]['flags'] & 0x20, 0x20)                       # Retain Available held for one connection
+        self.assertEqual(b.connects[2]['flags'] & 0x20, 0x20)                       # and never at 3.1.1
+        self.assertEqual(b.pub('cam1/availability')[1][1:], (b'online', True))
 
     def test_retain_not_supported_connects_again_without_a_retained_will(self):
         b = self.start(broker=Broker(connack=[0x9A]))

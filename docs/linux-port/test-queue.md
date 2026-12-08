@@ -62,7 +62,11 @@ Rules that apply to every entry:
 
 - **What:** the C MQTT bridge connects with MQTT 5 and falls back to 3.1.1 at once when the broker speaks only 3.1.1
   (`MQTT_PROTOCOL=auto`, new in `config/mqtt.conf.dist`; the level that worked is kept in `/tmp/tc100-mqttd.proto`
-  until the next reboot). MQTT 5: Maximum Packet Size 4099 announced, no topic alias, SUBSCRIBE with No Local and
+  until the next reboot; a close or no CONNACK at MQTT 5 only gives 3.1.1 for that one connection, remembered after 3
+  such connections). Review fixes: Retain Available / CONNACK 0x9A hold for one MQTT 5 connection only, one log line
+  per connection for publishes over the broker's Maximum Packet Size, hint / status / pid / log opened with
+  O_NOFOLLOW; the main page status line says "refused by the broker (code N)" for refusals other than 4/5/134/135.
+  MQTT 5: Maximum Packet Size 4099 announced, no topic alias, SUBSCRIBE with No Local and
   Retain Handling 2, the broker's Server Keep Alive / Maximum Packet Size / Retain Available honoured, DISCONNECT from
   the broker logged with its reason, AUTH refused. Status file: `<time> fail <code>` with the MQTT 5 reason in decimal
   (134 bad user name or password, 135 not authorized); Settings -> Integrations explains 4/5 and 134/135, other codes

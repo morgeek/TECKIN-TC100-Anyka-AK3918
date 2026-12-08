@@ -40,7 +40,8 @@ static void reset(void)
 	bfree(&g_in); bfree(&g_out); bfree(&g_pend);
 	g_started = 1;		/* no discovery, no startup job */
 	g_pmode = 0; g_lvl = g_lvl0 = 5; g_lvl_known = 0; g_switched = 0; g_noretain = 0; g_srv_maxpkt = 0;
-	g_ping_ms = 30000; g_sub_warned = 0; g_hint_lvl = 0;
+	g_ping_ms = 30000; g_sub_warned = 0; g_hint_lvl = 0; g_noretain_next = 0; g_tentative = 0; g_guessed = 0;
+	g_big_drops = 0;
 }
 
 static int out_is(const char *s, size_t n)
@@ -84,11 +85,18 @@ static void test_encoding(void)
 	CHECK(OUT_IS("\x10\x32" "\x00\x04" "MQTT" "\x04\xe6\x00\x3c" "\x00\x07" "cam-sub" "\x00\x0e" "r/availability"
 		     "\x00\x07" "offline" "\x00\x01" "u" "\x00\x01" "p"));
 	C.user[0] = C.pass[0] = 0;
-	g_noretain = 1;	/* a broker without retained messages: no retained Will */
+	g_noretain = 1;	/* never applied at 3.1.1 */
+	pkt_connect(&g_out);
+	CHECK(g_out.len > 9 && g_out.p[9] == 0x26);
+	g_out.len = 0;
+	CHECK(pkt_publish(&g_out, 1, "t", "ab", 2, MAX_OUT) == 0 && g_out.p[0] == 0x31);
+	g_out.len = 0;
+	g_lvl = 5;	/* an MQTT 5 broker without retained messages: no retained Will */
 	pkt_connect(&g_out);
 	CHECK(g_out.len > 9 && g_out.p[9] == 0x06);
 	g_out.len = 0;
 	g_noretain = 0;
+	g_lvl = 4;
 
 	pkt_subscribe(&g_out, "r/c");
 	CHECK(OUT_IS("\x82\x08\x00\x01" "\x00\x03" "r/c" "\x00"));
@@ -111,6 +119,12 @@ static void test_encoding(void)
 	g_srv_maxpkt = 8;
 	CHECK(pkt_publish(&g_out, 0, "t", "ab", 2, MAX_OUT) == 0 && g_out.len == 8);
 	g_out.len = 0;
+	g_state = UP;	/* over the limit: the first one logged, the others only counted, the count reset per connection */
+	g_srv_maxpkt = 7;
+	send_publish(0, "t", "ab", 2); send_publish(0, "t", "ab", 2); send_publish(0, "t", "abc", 3);
+	CHECK(g_big_drops == 3 && g_out.len == 0);
+	conn_close();
+	CHECK(g_big_drops == 0);
 	g_srv_maxpkt = 0;
 
 	/* kept while disconnected (level unknown), encoded at the level of the connection that comes */
@@ -245,10 +259,36 @@ static void test_connack(void)
 	CHECK(pkt(CONNACKWAIT, 2, 0, "\x00\x84\x00", 3) == PK_REFUSED && g_lvl == 4 && status_is(" fail 132"));
 	CHECK(pkt(CONNACKWAIT, 2, 0, "\x00\x00", 2) == PK_OK && g_state == UP && g_hint_lvl == 0);	/* forced: no hint */
 	reset();	/* Retain not supported: once again without a retained Will, then a plain refusal */
-	CHECK(pkt(CONNACKWAIT, 2, 0, "\x00\x9a\x00", 3) == PK_NOW && g_noretain && g_lvl == 5);
+	CHECK(pkt(CONNACKWAIT, 2, 0, "\x00\x9a\x00", 3) == PK_NOW && g_noretain_next && !g_noretain && g_lvl == 5);
+	conn_limits_reset();	/* the retry: this connection only */
+	CHECK(g_noretain && !g_noretain_next);
 	CHECK(pkt(CONNACKWAIT, 2, 0, "\x00\x9a\x00", 3) == PK_REFUSED);
+	conn_limits_reset();	/* the next connection has RETAIN again */
+	CHECK(!g_noretain);
+	g_noretain_next = 1;	/* never at 3.1.1 */
+	g_lvl = 4;
+	conn_limits_reset();
+	CHECK(!g_noretain);
 	reset();	/* Retain Available 0 in an accepting CONNACK */
 	CHECK(pkt(CONNACKWAIT, 2, 0, "\x00\x00\x02\x25\x00", 5) == PK_OK && g_noretain);
+	conn_limits_reset();
+	CHECK(!g_noretain);
+	/* a guess (close / silence at MQTT 5): 3.1.1 for that connection only, no hint, until it worked 3 times */
+	reset();
+	for (int i = 1; i <= 3; i++) {
+		g_lvl = 5; g_switched = 0;
+		CHECK(proto_guess("x") && g_lvl == 4 && g_tentative);
+		CHECK(pkt(CONNACKWAIT, 2, 0, "\x00\x00", 2) == PK_OK && g_guessed == i);
+		CHECK(g_lvl_known == (i == 3) && g_hint_lvl == (i == 3 ? 4 : 0));
+	}
+	g_lvl = 5; g_switched = 0;
+	CHECK(!proto_guess("x") && g_lvl == 5);	/* bounded */
+	reset();
+	g_lvl = 4;
+	CHECK(!proto_guess("x"));	/* only from MQTT 5 */
+	reset();
+	g_pmode = 5;
+	CHECK(!proto_guess("x"));	/* never when forced */
 }
 
 static void test_up(void)

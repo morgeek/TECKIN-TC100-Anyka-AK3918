@@ -296,7 +296,9 @@
       var age = st.mqtt_last_pub_ts > 0 ? Math.floor(Date.now() / 1000) - st.mqtt_last_pub_ts : -1;
       var mqRefused = st.mqtt_last_pub_ok === 0 && st.mqtt_refused > 0;
       put("rd_mqtt", st.mqtt_last_pub_ok === 1 && age >= 0 && age < 900 ? "connected" :
-        (mqRefused ? (st.mqtt_refused >= 4 ? "login refused by the broker" : "refused by the broker") : "no recent publish"),
+        // login problems: MQTT 3.1.1 codes 4 / 5, MQTT 5 reason codes 134 / 135; other refusals keep their code
+        (mqRefused ? ([4, 5, 134, 135].indexOf(st.mqtt_refused) >= 0 ? "login refused by the broker" :
+          "refused by the broker (code " + st.mqtt_refused + ")") : "no recent publish"),
         st.mqtt_last_pub_ok !== 1);
     }
     var prof = byId("osd_profile");

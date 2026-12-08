@@ -1442,6 +1442,10 @@ window.tc100I18nPt = {
     "Camera 4 name": "Nome da câmera 4"
   },
   "rules": [
+    [
+      "^refused by the broker \\(code (\\d+)\\)$",
+      "recusado pelo broker (código $1)"
+    ],
     ["^Signed \\(key (\\S+)\\)$", "Assinado (chave $1)"],
     ["^Refused: the signature of the package is not valid .+$", "Recusado: a assinatura do pacote não é válida (pacote modificado ou danificado após a assinatura)."],
     ["^Refused: the package is not signed and .+$", "Recusado: o pacote não está assinado e esta câmera só aceita pacotes assinados (UPDATE_REQUIRE_SIG=1)."],

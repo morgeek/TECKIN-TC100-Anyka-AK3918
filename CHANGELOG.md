@@ -11,7 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **MQTT 5 (`[mqtt5]`, test-queue `MQTT5-01`, branch `DEV`):** the C MQTT bridge (`tc100-mqttd`) speaks MQTT 5 as
   well as 3.1.1. New setting `MQTT_PROTOCOL` in `mqtt.conf` (and `mqtt_protocol` of `set_mqtt_config`): `auto`
   (default) connects with MQTT 5 and falls back to 3.1.1 at once when the broker speaks only 3.1.1 (CONNACK code 1,
-  MQTT 5 reason 0x84, or a close before any CONNACK); the version that worked is kept until the next reboot. `5` and
+  MQTT 5 reason 0x84; a close or no answer before any CONNACK is only a guess: 3.1.1 for that connection, MQTT 5 again
+  at the next, remembered after 3 such connections); the version that worked is kept until the next reboot. `5` and
   `3.1.1` force one. A refused login never switches the version and is reported as before, with the MQTT 5 reason
   codes in the status (Settings -> Integrations: 134 bad user name or password, 135 not authorized, next to 4 / 5 of
   3.1.1; other refusals show their code). MQTT 5 details: Maximum Packet Size announced (the broker drops a command

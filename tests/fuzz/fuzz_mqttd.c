@@ -50,7 +50,7 @@ static void reset(void)
 	bfree(&g_in); bfree(&g_out); bfree(&g_pend);
 	g_started = 0;
 	g_pmode = 0; g_lvl_known = 0; g_switched = 0; g_noretain = 0; g_srv_maxpkt = 0; g_ping_ms = 30000;
-	g_sub_warned = 0; g_hint_lvl = 0;
+	g_sub_warned = 0; g_hint_lvl = 0; g_noretain_next = 0; g_tentative = 0; g_guessed = 0; g_big_drops = 0;
 }
 
 int LLVMFuzzerTestOneInput(const uint8_t *d, size_t n)
