@@ -83,6 +83,26 @@ The full list is in [docs/linux-port/internals.md](docs/linux-port/internals.md#
 
 More screenshots: [gallery](docs/linux-port/internals.md#screenshots).
 
+### Vendor firmware or this firmware
+
+| | Vendor firmware (TECKIN V1.1.41) | This firmware (3.4.0) |
+|---|---|---|
+| **Operating system** | Linux 3.4.35 (2012, no longer maintained since 2016), uClibc 0.9.33.2 | Linux 6.6 LTS, musl, current BusyBox |
+| **Video encoding** | closed vendor libraries | free code on the hardware encoder: H.265, H.264 and JPEG, no vendor library |
+| **Watching the camera** | the TECKIN phone app, through the vendor's cloud | RTSP (main stream + sub-stream), live view in any browser (WebRTC), ONVIF Profile T |
+| **Account and internet** | vendor account and cloud needed | no account, no cloud; by default only the clock (NTP) goes out |
+| **Home Assistant** | no | MQTT with automatic discovery (about 50 entities), commands, chime and siren |
+| **Frigate or another recorder** | no local stream | RTSP streams, and a Frigate configuration made by the camera |
+| **Recording on the microSD card** | through the app | MP4 with sound: when the recorder is away, all the time or on motion |
+| **Notifications** | app push, through the cloud | Telegram, ntfy, webhooks, Home Assistant |
+| **Web interface** | none | full web interface: setup wizard, settings, diagnostics, 4-camera view, phone layout, English and French |
+| **Firmware updates** | through the app, when the vendor publishes one | from the web page; signed packages checked before anything is written; settings kept |
+| **Security** | closed, not auditable | open source; HTTPS by default, services without root, SSH with keys, components and known CVEs listed for each release |
+| **Installation and way back** | factory | from a microSD card, without opening the camera; flash backup kept on the card for the way back |
+
+<sub>The vendor column describes the firmware found on the project's test cameras (V1.1.41); the TECKIN app may differ
+between versions.</sub>
+
 ---
 
 ## Quick start
