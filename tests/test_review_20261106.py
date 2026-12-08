@@ -29,7 +29,9 @@ class UpdateWithoutBackup(unittest.TestCase):
         guard = s.index('[ -z "$LOG" ] && [ "${UPDATE66_NOBACKUP:-0}" != 1 ]')
         self.assertLess(guard, s.index('exec /bin/sh $R/update66.sh apply-ram'))
         self.assertLess(guard, s.index('stopping the services'))
-        self.assertIn('BK=; [ -n "$LOG" ] && BK="-b /mnt/sd/tc100-3/backup"', s)   # with a card: backup on every write
+        # with a card (/mnt/sd, or the install card since UPDATE-INSTALLCARD): backup on every write
+        self.assertIn('BK=; [ -n "$CARD" ] && BK="-b $CARD/tc100-3/backup"', s)
+        self.assertIn('CARD=/mnt/sd && LOG=$CARD/tc100-3/update66.log', s)
 
     def test_flashw_backup_failure_writes_nothing(self):
         f = text('v3/linux66-sd/flashw')

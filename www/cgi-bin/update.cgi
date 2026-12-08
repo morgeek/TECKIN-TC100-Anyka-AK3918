@@ -4,7 +4,9 @@
 #   POST ?cmd=upload    raw body = tc100-<version>-update.tar; unpacked as it arrives (card if present, else RAM) and checked
 #   POST ?cmd=install   v3/install/update66.sh apply in the background (the camera restarts). Without an SD card there
 #                       is no backup of the flash: refused (error "nobackup") until the page asks again with
-#                       &nobackup=1 after the user confirmed (review 2026-11-06, owner's decision)
+#                       &nobackup=1 after the user confirmed (review 2026-11-06, owner's decision). An install card
+#                       (wifitest/, not mounted for recordings) counts as a card: update66.sh mounts it for the backups
+#                       only ("backup":"installcard" in the answers of upload and install, UPDATE-INSTALLCARD)
 #   POST ?cmd=discard   drop the uploaded package
 # POSTs need the X-CSRF-Token header.
 # Without a card the upload may stop the video, recording and ONVIF services to make room in RAM (/tmp/update66.stopped):
@@ -168,7 +170,12 @@ POST:upload)
 	: > "$WORK/ok"; printf '%s' "$WORK" > "$STAGED_MARK"
 	# services stopped (now or by an earlier upload): the camera restarts by itself if the package is not installed in time
 	ij=; [ -e /tmp/update66.stopped ] && { idle_watch; ij=",\"idle_restart\":$IDLE_S"; }
-	printf '{"ok":true,"kind":"linux66","version":"%s","current":"%s"%s%s}\n' "$(js "$(cat "$WORK/VERSION")")" "$cur" "$(sig_json)" "$ij" ;;
+	# where the install will save the flash first: "card" (/mnt/sd), "installcard" (UPDATE-INSTALLCARD: a boot / install
+	# card, not mounted for recordings, mounted by update66.sh for the backups only; probed read-only here) or "none"
+	bk=none
+	if grep -q ' /mnt/sd vfat ' /proc/mounts; then bk=card
+	elif [ "$(sh $U cardprobe 2>/dev/null)" = installcard ]; then bk=installcard; fi
+	printf '{"ok":true,"kind":"linux66","version":"%s","current":"%s"%s%s,"backup":"%s"}\n' "$(js "$(cat "$WORK/VERSION")")" "$cur" "$(sig_json)" "$ij" "$bk" ;;
 POST:install)
 	staged_ok || { echo '{"ok":false,"error":"state","message":"Upload a package first."}'; exit 0; }
 	new=$(js "$(cat "$WORK/VERSION")")
@@ -179,7 +186,11 @@ POST:install)
 	esac
 	busy_or_failed
 	_nb=0; case "$_qs" in *"&nobackup=1&"*) _nb=1 ;; esac
-	if ! grep -q ' /mnt/sd vfat ' /proc/mounts && [ "$_nb" != 1 ]; then
+	# UPDATE-INSTALLCARD: an install card (wifitest/ at its root, not mounted for recordings) takes the backups when it
+	# mounts read-write (update66.sh cardprobe rw: mounted, tc100-3/backup created, unmounted); otherwise the confirmation
+	_bk=; grep -q ' /mnt/sd vfat ' /proc/mounts && _bk=card
+	[ -z "$_bk" ] && [ "$(sh $U cardprobe rw 2>/dev/null)" = installcard ] && _bk=installcard
+	if [ -z "$_bk" ] && [ "$_nb" != 1 ]; then
 		echo '{"ok":false,"error":"nobackup","message":"No SD card: the firmware now in the flash cannot be saved before it is overwritten, so the only way back is the 3.0 SD card. Install without a backup? (Or cancel, put a FAT32 card in the camera and install again.)"}'; exit 0
 	fi
 	# atomic lock: mkdir fails for the second of two simultaneous POSTs (a test-then-create let both start an apply run).
@@ -188,7 +199,7 @@ POST:install)
 	{ echo '{"ok":false,"error":"busy","message":"Already installing."}'; exit 0; }
 	( trap '' HUP; UPDATE66_NOBACKUP=$_nb sh $U apply "$WORK"; rm -rf /tmp/update66.running ) </dev/null >/dev/null 2>&1 &
 	echo $! > /tmp/update66.running/pid		# the subshell lives as long as the apply run
-	echo '{"ok":true,"started":"install"}' ;;
+	printf '{"ok":true,"started":"install","backup":"%s"}\n' "${_bk:-none}" ;;
 POST:discard)
 	# never during an install: it would delete the package being written, and the restart below would cut a flash erase
 	busy_or_failed
