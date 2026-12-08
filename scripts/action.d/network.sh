@@ -349,11 +349,24 @@
             # the credentials file is private (umask 077, in a subshell: the caller's umask is unchanged)
             _wd="/tmp/wifi-set.$$"
             ( umask 077; mkdir -p "$_wd" && printf 'SSID=%s\nPASSWORD=%s\n' "$_ssid" "$_psk" > "$_wd/wifi.txt" )
+            # the same lock on wpa_supplicant.conf as the QR apply and its rollback (scripts/qr-wifi.sh) take: the two
+            # never interleave. Busy after the bounded wait = nothing written, and the page is told (never a silent drop).
+            _wlk=0
+            if command -v cfg_lock >/dev/null 2>&1; then
+                if ! cfg_lock "$_wpa_conf"; then
+                    rm -rf "$_wd"
+                    json_body_err "CONFIG_BUSY" "The Wi-Fi settings are being changed by another action (a QR code, for example). Nothing was written; try again in a few seconds."
+                    exit 0
+                fi
+                _wlk=1
+            fi
             if ! sh /mnt/scripts/wifi-txt.sh apply "$_wd/wifi.txt" "$_wpa_conf" /etc/jffs2/anyka_cfg.ini >/dev/null 2>&1; then
+                [ "$_wlk" = 1 ] && cfg_unlock "$_wpa_conf"
                 rm -rf "$_wd"
                 json_body_err "WRITE_ERROR" "Failed to write WiFi configuration"
                 exit 0
             fi
+            [ "$_wlk" = 1 ] && cfg_unlock "$_wpa_conf"
             rm -rf "$_wd"
             if [ "$_wifi66" = 1 ]; then
                 ( sh /mnt/v3/linux66-sd/wifi-apply 2 </dev/null >/dev/null 2>&1 & )
