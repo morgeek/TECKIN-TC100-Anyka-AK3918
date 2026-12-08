@@ -1,4 +1,4 @@
-# Liste de l'implémenteur — état courant au 2026-12-08 (`main` : `3.4.0` ; `DEV` : `3.5.0-rc2`, feuille de route 3.5.0 ci-dessous)
+# Liste de l'implémenteur — état courant au 2026-12-08 (`main` : `3.4.0` ; `DEV` : `3.5.0-rc3`, feuille de route 3.5.0 ci-dessous)
 
 **État 29/11 :** `main` porte 3.2.1 ainsi que les consolidations en vue d'une release unique `v3.2.2` : mode essai SD flexible + liste NOR 8 Mio étendue + rapport enrichi `sd-trial-report.txt` pour les issues #17/#18, `stock-hook.sh` raccourci sous 256 caractères (`AUDIT-1116-FLASHBOOT`), preuve T1 E6 vérifiée sur les deux caméras et câblée en opt-in (`RTSP_QP_SKIP=0`), plus les validations terrain (`recette.sh` 26 PASS / 0 FAIL, `NATIVE-02`, `SECRET-MODES`, `MQTT-ADMIN`, `PRES-01`, Push-to-Talk HTTPS). Le propriétaire a demandé de couper `v3.2.2` le 29/11 sans attendre les retours des issues #17 / #18 (support `anyka8` ajouté en `eed3095`, essai SD seulement) ni l'essai nocturne de `RTSP_QP_SKIP=1` (resté désactivé par défaut) : ces deux points restent à suivre après la release.
 
