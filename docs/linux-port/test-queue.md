@@ -66,7 +66,10 @@ Rules that apply to every entry:
   old (pre-roll), else from the next IDR (asked from the encoder; the sub encoder is started for the clip when nobody
   watches it), then live frames, into `/tmp/clips/last.mp4` (fragmented MP4 of `mp4box.c`, the live view's muxer; written
   frame by frame, no heap copy). Hard cap 2 MB (the clip ends there), refused when `MemAvailable` < 8 MB, one clip at a
-  time, the file removed after the send or 120 s after it was made. The picture alert goes first as before; the clip
+  time; `notify.sh` claims it (`/tmp/clips/send-<pid>.mp4`) and removes it after the send (an unclaimed clip goes after
+  120 s, a claimed one left by a killed sender after 10 min); each request body is built only while 8 MB + the clip stay
+  free, the Telegram video send is bounded to 120 s (photos 60 s, messages 30 s); `/tmp/clips` must be a private
+  directory of root (not a symlink). The picture alert goes first as before; the clip
   follows as a second message about 5 s later to **Telegram** (`bin/telegram v` = `sendVideo`, shell-built multipart,
   `supports_streaming`, duration / width / height) and to the **webhook** when `WEBHOOK_ATTACH_IMAGE=1` (Home Assistant,
   Node-RED: a second `multipart/form-data` POST with the part `clip`, `video/mp4`). **Not to Ntfy** (owner, 2026-12-07). At

@@ -197,18 +197,29 @@ _webhook_multipart() {
   _wb="tc100$(tr -d '-' < /proc/sys/kernel/random/uuid 2>/dev/null)$now_s$$"
   _wf="$TMPD/.notify-webhook-$$-$2.body"
   _wm="$(printf '%s' "$message" | tr '\r\n' '  ')"
-  {
+  _wok=0
+  # every step checked: a file gone meanwhile, a read error or a full /tmp leaves a broken body, which is not sent
+  [ -s "$1" ] && {
     for _kv in "hostname=$cam_name" "event=$event_type" "message=$_wm" "timestamp=$now_s"; do
       printf -- '--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' "$_wb" "${_kv%%=*}" "${_kv#*=}"
-    done
+    done &&
     printf -- '--%s\r\nContent-Disposition: form-data; name="%s"; filename="%s_%s.%s"\r\nContent-Type: %s\r\n\r\n' \
-      "$_wb" "$2" "$cam_name" "$event_type" "$3" "$4"
-    cat "$1"
+      "$_wb" "$2" "$cam_name" "$event_type" "$3" "$4" &&
+    cat "$1" &&
     printf '\r\n--%s--\r\n' "$_wb"
-  } > "$_wf" 2>/dev/null
-  [ -s "$_wf" ] && "$CURL_BIN" -s -m "$5" -X POST -H "Content-Type: multipart/form-data; boundary=$_wb" \
+  } > "$_wf" 2>/dev/null && _wok=1
+  [ "$_wok" = 1 ] && "$CURL_BIN" -s -m "$5" -X POST -H "Content-Type: multipart/form-data; boundary=$_wb" \
     --data-binary "@$_wf" "$WEBHOOK_URL" >/dev/null 2>&1
+  [ "$_wok" = 1 ] || logger -t notify "webhook $2 not sent: the request body could not be built" 2>/dev/null
   rm -f "$_wf"
+}
+
+# _mem_ok BYTES: MemAvailable leaves 8 MB once a request body of BYTES is built (NOTIFY_MEMINFO replaces /proc/meminfo
+# in the tests); no MemAvailable line = yes
+_mem_ok() {
+  _ma=$(awk '/^MemAvailable:/ { print $2; exit }' "${NOTIFY_MEMINFO:-/proc/meminfo}" 2>/dev/null)
+  case "$_ma" in ''|*[!0-9]*) return 0 ;; esac
+  [ "$_ma" -ge $((8192 + $1 / 1024 + 1)) ]
 }
 
 # 1. Ntfy, 2. Telegram (the picture when there is one)
@@ -240,25 +251,47 @@ fi
 _clip_tg=0; _clip_wh=0
 [ "${TELEGRAM_NOTIFY_ENABLE:-0}" = "1" ] && [ -x "$TELEGRAM_BIN" ] && _clip_tg=1
 [ "${WEBHOOK_ENABLE:-0}" = "1" ] && [ -n "$WEBHOOK_URL" ] && [ "${WEBHOOK_ATTACH_IMAGE:-0}" = "1" ] && [ -n "$CURL_BIN" ] && _clip_wh=1
+_clip_lock="$TMPD/.notify_clip.lock"
+_clip_tok="$$-$now_s"
+# the job owns the lock while its token is in it: a job whose lock was taken over (stale) touches nothing shared
+_clip_owner() { _co=""; [ -r "$_clip_lock/owner" ] && read -r _co < "$_clip_lock/owner"; [ "$_co" = "$_clip_tok" ]; }
 _clip_job() {
   _cd="${NOTIFY_CLIP_DIR:-/tmp/clips}"; _cr="${NOTIFY_CLIP_REQ:-/tmp/clip_request}"
+  _cmine="$_cd/send-$$.mp4"	# claimed copy: tc100_rtsp's cleanup only removes last.mp4 (unclaimed, 120 s) and send-*.mp4 older than 10 min
   rm -f "$_cd/last.mp4" "$_cd/last.done"
   printf '4\n' > "$_cr.tmp" 2>/dev/null && mv -f "$_cr.tmp" "$_cr"
   _cw=0; _cst=""
   while [ "$_cw" -lt "${NOTIFY_CLIP_WAIT:-15}" ]; do
     sleep 1; _cw=$((_cw + 1))
-    if [ -r "$_cd/last.done" ]; then read -r _cst _cb _cms _cvw _cvh _ < "$_cd/last.done"; break; fi
+    if [ -r "$_cd/last.done" ]; then
+      read -r _cst _cb _cms _cvw _cvh _ < "$_cd/last.done"
+      if _clip_owner; then
+        [ "$_cst" = ok ] && mv -f "$_cd/last.mp4" "$_cmine" 2>/dev/null
+        rm -f "$_cd/last.done"
+      else _cst="lock-lost"; fi
+      break
+    fi
   done
   case "$_cb" in ''|*[!0-9]*) _cb=0 ;; esac
   case "$_cms" in ''|*[!0-9]*) _cms=0 ;; esac
-  if [ "$_cst" = ok ] && [ -s "$_cd/last.mp4" ] && [ "$_cb" -le 2097152 ]; then
-    [ "$_clip_tg" = 1 ] && "$TELEGRAM_BIN" v "$_cd/last.mp4" "$(( (_cms + 500) / 1000 ))" "$_cvw" "$_cvh" >/dev/null 2>&1
-    [ "$_clip_wh" = 1 ] && _webhook_multipart "$_cd/last.mp4" clip mp4 video/mp4 30
+  if [ "$_cst" = ok ] && [ -s "$_cmine" ] && [ "$_cb" -le 2097152 ]; then
+    # each request body is one more copy of the clip in RAM: built only while 8 MB stay free
+    if [ "$_clip_tg" = 1 ]; then
+      if _mem_ok "$_cb"; then "$TELEGRAM_BIN" v "$_cmine" "$(( (_cms + 500) / 1000 ))" "$_cvw" "$_cvh" >/dev/null 2>&1
+      else logger -t notify "clip not sent to Telegram: less than 8 MB free" 2>/dev/null; fi
+    fi
+    if [ "$_clip_wh" = 1 ]; then
+      if _mem_ok "$_cb"; then _webhook_multipart "$_cmine" clip mp4 video/mp4 30
+      else logger -t notify "clip not sent to the webhook: less than 8 MB free" 2>/dev/null; fi
+    fi
   else
     logger -t notify "clip not sent: ${_cst:-no answer from tc100_rtsp} ${_cb}" 2>/dev/null
   fi
-  rm -f "$_cr" "$_cr.tmp" "$_cd/last.mp4" "$_cd/last.done"
-  rmdir "$TMPD/.notify_clip.lock" 2>/dev/null
+  rm -f "$_cmine"
+  if _clip_owner; then
+    rm -f "$_cr" "$_cr.tmp" "$_clip_lock/owner"
+    rmdir "$_clip_lock" 2>/dev/null
+  fi
 }
 if [ "${NOTIFY_CLIP:-0}" = "1" ] && [ "$event_type" = motion ] && [ $((_clip_tg + _clip_wh)) -gt 0 ]; then
   _clip_min="${NOTIFY_CLIP_MIN_S:-60}"
@@ -268,8 +301,11 @@ if [ "${NOTIFY_CLIP:-0}" = "1" ] && [ "$event_type" = motion ] && [ $((_clip_tg 
   [ -r "$TMPD/.notify_clip.last" ] && read -r _clip_last < "$TMPD/.notify_clip.last"
   case "$_clip_last" in ''|*[!0-9]*) _clip_last=0 ;; esac
   # a lock left by a killed job (older than the interval + 5 min) does not block the clips for ever
-  [ -d "$TMPD/.notify_clip.lock" ] && [ $((now_s - _clip_last)) -ge $((_clip_min + 300)) ] && rmdir "$TMPD/.notify_clip.lock" 2>/dev/null
-  if { [ "$_clip_last" -eq 0 ] || [ $((now_s - _clip_last)) -ge "$_clip_min" ]; } && mkdir "$TMPD/.notify_clip.lock" 2>/dev/null; then
+  if [ -d "$_clip_lock" ] && [ $((now_s - _clip_last)) -ge $((_clip_min + 300)) ]; then
+    rm -f "$_clip_lock/owner"; rmdir "$_clip_lock" 2>/dev/null
+  fi
+  if { [ "$_clip_last" -eq 0 ] || [ $((now_s - _clip_last)) -ge "$_clip_min" ]; } && mkdir "$_clip_lock" 2>/dev/null; then
+    echo "$_clip_tok" > "$_clip_lock/owner"
     echo "$now_s" > "$TMPD/.notify_clip.last"
     _clip_job &
   fi

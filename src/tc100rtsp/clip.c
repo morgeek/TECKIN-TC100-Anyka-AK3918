@@ -6,8 +6,11 @@
  * notify.conf NOTIFY_CLIP=1 and a motion alert went out. tc100_rtsp finds it (clip_scan, twice a second), removes it and
  * answers in /tmp/clips/: last.mp4 (written as .last.mp4.tmp, renamed when complete) and last.done, one line
  * "ok <bytes> <ms> <width> <height> <frames>" or "fail <reason>" (no-h264-sub, low-memory, no-keyframe, no-frames,
- * write). The clip and its mark are removed by notify.sh after the send, and here CLIP_KEEP_MS after they were made
- * whatever happens to notify.sh. Off (no request) the module holds no memory and does one access() per scan.
+ * write). notify.sh claims the clip (renames it send-<pid>.mp4) before it sends it and removes it after; an unclaimed
+ * last.mp4 / last.done goes here CLIP_KEEP_MS after it was made, a claimed one left by a killed sender after
+ * CLIP_SEND_MAX_S (at start and at each request), with a stale .last.mp4.tmp. The directory must be a private directory
+ * of this user (not a symlink, lstat), the clip file is opened O_NOFOLLOW. Off (no request) the module holds no memory
+ * and does one access() per scan.
  *
  * Limits: one clip at a time (a request during a clip is dropped); refused when MemAvailable is below CLIP_MEM_MIN_KB
  * (8 MB); the file never grows past CLIP_MAX_BYTES (2 MB: the frame that would pass it ends the clip, which stays a
@@ -20,12 +23,14 @@
  * Environment (tests): TC100_CLIP_DIR, TC100_CLIP_REQ, TC100_CLIP_MEMINFO, TC100_CLIP_MAX_KB. */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "clip.h"
@@ -38,6 +43,7 @@
 #define CLIP_STALL_MS	3000		/* no frame for this long: the clip ends with what it has */
 #define CLIP_SCAN_MS	500
 #define CLIP_SEC_DEF	4
+#define CLIP_SEND_MAX_S	600		/* notify.sh sends a claimed clip within 15 + 120 + 30 s: older = left over */
 #define FIRST_DUR	6000		/* 90 kHz ticks: one frame at 15 fps */
 /* the log line goes to fd 2 with write(): no stderr (a libc variable: the stand-in libc of the Makefile cannot import it) */
 #define LOGC(...) do { char _b[160]; int _n = snprintf(_b, sizeof _b, "clip: " __VA_ARGS__); \
@@ -74,6 +80,34 @@ static void init(void)
 	if ((e = getenv("TC100_CLIP_REQ")) && *e) req = e;
 	if ((e = getenv("TC100_CLIP_MEMINFO")) && *e) meminfo = e;
 	if ((e = getenv("TC100_CLIP_MAX_KB")) && *e) { long k = pnum(e); if (k >= 16 && k <= 2048) cap = k * 1024; }
+}
+
+/* the clip directory must be ours: a real directory (not a symlink), owned by this user, writable by it only */
+static int dir_safe(void)
+{
+	struct stat sb;
+
+	return lstat(dir, &sb) == 0 && S_ISDIR(sb.st_mode) && sb.st_uid == geteuid() && !(sb.st_mode & 022);
+}
+
+/* clips claimed by notify.sh (send-<pid>.mp4) that are older than CLIP_SEND_MAX_S were left by a killed sender; a
+ * younger one may still be on its way out and stays. The mtime is the one of the clip (rename keeps it). */
+static void sweep(void)
+{
+	DIR *dp = opendir(dir);
+	struct dirent *de;
+	time_t now = time(NULL);
+
+	while (dp && (de = readdir(dp))) {
+		size_t n = strlen(de->d_name);
+		char p[160];
+		struct stat sb;
+
+		if (n < 10 || n > 40 || strncmp(de->d_name, "send-", 5) || strcmp(de->d_name + n - 4, ".mp4")) continue;
+		path(p, sizeof p, de->d_name);
+		if (lstat(p, &sb) == 0 && S_ISREG(sb.st_mode) && now - sb.st_mtime > CLIP_SEND_MAX_S) unlink(p);
+	}
+	if (dp) closedir(dp);
 }
 
 static long mem_avail_kb(void)
@@ -164,7 +198,10 @@ uint32_t clip_scan(uint64_t now_ms, int usable)
 	char p1[128], p2[128], buf[16];
 	int sec = CLIP_SEC_DEF, rfd;
 
-	if (!inited) init();
+	if (!inited) {	/* tc100_rtsp starts: what a killed run left behind goes */
+		init();
+		if (dir_safe()) { path(p1, sizeof p1, ".last.mp4.tmp"); unlink(p1); sweep(); }
+	}
 	if (now_ms - last_scan < CLIP_SCAN_MS && last_scan) return 0;
 	last_scan = now_ms;
 	if (state) {
@@ -180,7 +217,7 @@ uint32_t clip_scan(uint64_t now_ms, int usable)
 		have_file = 0;
 	}
 	if (access(req, F_OK)) return 0;
-	if ((rfd = open(req, O_RDONLY)) >= 0) {
+	if ((rfd = open(req, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)) >= 0) {
 		ssize_t n = read(rfd, buf, sizeof buf - 1);
 
 		close(rfd);
@@ -188,6 +225,8 @@ uint32_t clip_scan(uint64_t now_ms, int usable)
 	}
 	unlink(req);
 	if (mkdir(dir, 0700) != 0 && errno != EEXIST) return 0;
+	if (!dir_safe()) { LOGC("%s is not a private directory of this user: no clip\n", dir); return 0; }
+	sweep();
 	path(p1, sizeof p1, "last.mp4"); unlink(p1);			/* a new clip replaces the last one */
 	path(p2, sizeof p2, "last.done"); unlink(p2);
 	if (!usable) { fail("no-h264-sub", now_ms); return 0; }
@@ -230,7 +269,7 @@ void clip_frame(const unsigned char *d, uint32_t len, uint32_t ts)
 		memset(&vi, 0, sizeof vi);
 		if (mp4_parse_sps264(sps, &vi) != 0) return;
 		path(tmp, sizeof tmp, ".last.mp4.tmp");
-		fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+		fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
 		if (fd < 0) { fail("write", t_progress); return; }
 		mp4_init_segment(&fb, C_H264, &vi, NULL, sps, pps, 0);
 		if (fb.err || put(fb.p, fb.n) != 0) { fail("write", t_progress); return; }

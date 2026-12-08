@@ -107,6 +107,29 @@ class ClipCut(unittest.TestCase):
             T.Mp4(self.clip(Path(d) / 'c'))
             self.run_clip('busy', Path(d) / 'e')                        # second request dropped, removal after 120 s
 
+    def test_clip_dir_must_be_private_and_not_a_symlink(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / 'w').mkdir()
+            (d / 'target').mkdir(mode=0o700)
+            (d / 'w' / 'clips').symlink_to(d / 'target')
+            self.assertEqual(self.run_clip('run', d / 'w'), 'OK refused pre=0')
+            self.assertEqual(list((d / 'target').iterdir()), [], 'nothing written through the symlink')
+            (d / 'v' / 'clips').mkdir(parents=True)
+            os.chmod(d / 'v' / 'clips', 0o777)                              # writable by others: refused too
+            self.assertEqual(self.run_clip('run', d / 'v'), 'OK refused pre=0')
+
+    def test_start_removes_leftovers_but_not_a_clip_being_sent(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = Path(d) / 'clips'
+            c.mkdir(mode=0o700)
+            for n in ('.last.mp4.tmp', 'send-11.mp4', 'send-22.mp4'):
+                (c / n).write_bytes(b'x')
+            old = time.time() - 700
+            os.utime(c / 'send-11.mp4', (old, old))                        # a sender killed 11 min ago
+            self.assertEqual(self.run_clip('nosub', d), 'fail no-h264-sub')
+            self.assertEqual(sorted(p.name for p in c.iterdir()), ['last.done', 'send-22.mp4'])
+
     def test_the_cap_ends_the_clip_early_and_it_stays_valid(self):
         with tempfile.TemporaryDirectory() as d:
             done = self.run_clip('big', d, env={'TC100_CLIP_MAX_KB': '96'}).split()
@@ -180,8 +203,9 @@ class NotifyClip(unittest.TestCase):
                 return
             time.sleep(0.05)
 
-    def run_notify(self, conf, event='motion', answer='ok 316 4000 640 360 60'):
+    def run_notify(self, conf, event='motion', answer='ok 316 4000 640 360 60', mem_kb=60000):
         (self.t / 'notify.conf').write_text(conf, newline='\n')
+        (self.t / 'meminfo').write_text('MemTotal: 57000 kB\nMemAvailable: %d kB\n' % mem_kb)
         seen, stop = [], threading.Event()
         th = threading.Thread(target=self.responder, args=(answer, seen, stop))
         th.start()
@@ -189,7 +213,7 @@ class NotifyClip(unittest.TestCase):
                    NOTIFY_TELEGRAM=str(self.t / 'telegram'), NOTIFY_SNAPSHOT_CMD=str(self.t / 'snap'),
                    NOTIFY_STATE_DIR=str(self.t), NOTIFY_CLIP_DIR=str(self.t / 'clips'),
                    NOTIFY_CLIP_REQ=str(self.t / 'clip_request'), NOTIFY_CLIP_WAIT='5', CAP=str(self.t / 'cap'),
-                   CALLS=str(self.calls))
+                   CALLS=str(self.calls), NOTIFY_MEMINFO=str(self.t / 'meminfo'))
         r = subprocess.run(SH + [str(ROOT / 'scripts/notify.sh'), event, 'Motion detected', str(self.t / 'shot.jpg')],
                            env=env, capture_output=True, text=True, timeout=40)
         stop.set()
@@ -205,7 +229,9 @@ class NotifyClip(unittest.TestCase):
         calls, seen = self.run_notify(self.ALL)
         self.assertEqual(seen, ['4\n'])                                   # one request, 4 s
         tg = [c for c in calls if c.startswith('telegram ')]
-        self.assertEqual(tg, ['telegram p %s' % (self.t / 'shot.jpg'), 'telegram v %s 4 640 360' % (self.t / 'clips/last.mp4')])
+        self.assertEqual(tg[0], 'telegram p %s' % (self.t / 'shot.jpg'))
+        self.assertEqual(len(tg), 2)
+        self.assertRegex(tg[1], r'^telegram v %s/send-\d+\.mp4 4 640 360$' % re.escape(str(self.t / 'clips')))  # claimed copy
         self.assertTrue((self.t / 'tg.mp4').read_bytes().startswith(b'\x00\x00\x00\x18ftyp'))
         ntfy = [c for c in calls if 'ntfy.sh/cam' in c]
         self.assertEqual(len(ntfy), 1)                                    # the picture only
@@ -240,6 +266,36 @@ class NotifyClip(unittest.TestCase):
         calls, seen = self.run_notify('NOTIFY_CLIP=1\nNOTIFY_COOLDOWN_SECONDS=0\nNTFY_ENABLE=1\nNTFY_TOPIC=cam\n'
                                       'WEBHOOK_ENABLE=1\nWEBHOOK_URL="http://ha/hook"\n')   # Ntfy + JSON webhook: no clip
         self.assertEqual(seen, [])
+
+    def test_no_request_body_below_8_mb_plus_the_clip(self):
+        calls, seen = self.run_notify(self.ALL, mem_kb=8192)            # 8 MB + 316 bytes not left
+        self.assertEqual(len(seen), 1)
+        self.assertFalse(any(c.startswith('telegram v') for c in calls))
+        self.assertFalse(any(b'name="clip"' in b.read_bytes() for b in (self.t / 'cap').iterdir()))
+        self.assertEqual(list((self.t / 'clips').glob('send-*')), [], 'claimed clip removed')
+
+    def test_a_clip_gone_before_the_webhook_is_not_posted_broken(self):
+        (self.t / 'telegram').write_text('#!/bin/sh\necho "telegram $*" >> %s\n[ "$1" = v ] && rm -f "$2"\n:\n' % self.calls,
+                                         newline='\n')
+        calls, seen = self.run_notify(self.ALL)
+        self.assertTrue(any(c.startswith('telegram v') for c in calls))
+        self.assertFalse(any(b'name="clip"' in b.read_bytes() for b in (self.t / 'cap').iterdir()))
+        self.assertEqual(list(self.t.glob('.notify-webhook-*')), [], 'no body left')
+
+    def test_a_stale_lock_of_another_job_is_taken_over_and_released(self):
+        (self.t / '.notify_clip.lock').mkdir()
+        (self.t / '.notify_clip.lock' / 'owner').write_text('999-1\n')
+        (self.t / '.notify_clip.last').write_text('1\n')                  # uptime 1 s: older than 60 + 300 s
+        calls, seen = self.run_notify(self.ALL)
+        self.assertEqual(len(seen), 1)
+        self.assertTrue(any(c.startswith('telegram v') for c in calls))
+        self.assertFalse((self.t / '.notify_clip.lock').exists())
+        (self.t / '.notify_clip.lock').mkdir()                            # a young lock of another job: no clip, kept
+        (self.t / '.notify_clip.lock' / 'owner').write_text('999-2\n')
+        (self.t / '.notify_clip.last').write_text('%d\n' % int(float(Path('/proc/uptime').read_text().split()[0]) - 100))
+        calls, seen = self.run_notify(self.ALL)
+        self.assertEqual(seen, [])
+        self.assertEqual((self.t / '.notify_clip.lock' / 'owner').read_text(), '999-2\n')
 
     def test_a_refused_clip_sends_nothing_more(self):
         calls, seen = self.run_notify(self.ALL, answer='fail low-memory')
@@ -277,6 +333,25 @@ class TelegramVideo(unittest.TestCase):
                          (b'width', b'640'), (b'height', b'360')):
                 self.assertIn(b'name="' + k + b'"\r\n\r\n' + v + b'\r\n', body)
             self.assertEqual(list((d / 'tmp').glob('.telegram-*')), [], 'body file removed')
+            self.assertEqual(args[args.index('-m') + 1], '120', 'bounded send time for a video')
+
+    def test_photo_send_time_is_bounded_and_a_vanished_file_is_not_sent(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / 'curl').write_text('#!/bin/sh\nfor a; do echo "$a" >> %s/args; done\n' % d, newline='\n')
+            (d / 'curl').chmod(0o755)
+            (d / 'telegram.conf').write_text('apiToken=123:abc\nuserChatId=-1001234\n', newline='\n')
+            (d / 'tmp').mkdir()
+            (d / 'p.jpg').write_bytes(b'\xff\xd8JPEG')
+            env = dict(os.environ, TELEGRAM_CURL=str(d / 'curl'), TELEGRAM_CONF=str(d / 'telegram.conf'), TELEGRAM_TMPD=str(d / 'tmp'))
+            subprocess.run([BB, 'ash', str(ROOT / 'bin/telegram'), 'p', str(d / 'p.jpg')], env=env, capture_output=True, timeout=30)
+            args = (d / 'args').read_text().splitlines()
+            self.assertEqual(args[args.index('-m') + 1], '60')
+            (d / 'args').unlink()
+            r = subprocess.run([BB, 'ash', str(ROOT / 'bin/telegram'), 'v', str(d / 'gone.mp4')], env=env, capture_output=True,
+                               timeout=30)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertFalse((d / 'args').exists(), 'nothing sent')
 
 
 class ClipSettings(unittest.TestCase):
