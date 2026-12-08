@@ -14,6 +14,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`tc100-3/backup`, read back by `flashw`), unmounts it on every exit, and the *Update* page says so; when the card
   cannot be mounted read-write, the usual "install without a backup?" question comes back. Found on 2026-12-08
   (FLASH-RC2). Test-queue `UPDATE-INSTALLCARD`.
+- **Release workflow failed when a tag was pushed again (`build-kernel-linux66.yml`):** after the history rewrite the
+  rerun of the `v3.4.0` tag failed at "Publish the GitHub release" because the release existed. The step now publishes
+  nothing when the release exists (no asset replaced, the signed update package included) and passes; the VERSION /
+  tag check and the wait for a passed CI run still come first.
 - **SD mode: MQTT, Telegram, FTP, syslog forward, memory guard, NTP sync and periodic jobs failed (`/mnt/bin/busybox`):**
   on the SD card that file is the uClibc busybox of the 2.x era (the stock firmware's helper), which 3.x cannot run
   (`not found`); in flash it is a link to `/bin/busybox`, so the flash was never affected. Present in the SD mode of every
