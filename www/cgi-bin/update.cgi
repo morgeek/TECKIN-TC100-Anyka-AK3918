@@ -225,6 +225,8 @@ ota_check() {
 	[ -n "$_t" ] || { OTA_ERR=nocheck; OTA_MSG="Check for an update first (GitHub could not be reached)."; return 1; }
 	{ [ -n "$cur" ] && ver_older "$cur" "${_t#v}"; } || { OTA_ERR=noupdate; OTA_MSG="No newer firmware on GitHub: this camera has the latest release."; return 1; }
 	_u=$(upst asset_url); _z=$(upst asset_size)
+	# Since R4c update-check.sh writes no asset_url (and latest = current) when the signed asset is missing, so this is
+	# normally unreachable; kept as a guard: a status file of another format or a planted one must not fall through.
 	[ -n "$_u" ] || { OTA_ERR=noasset; OTA_MSG="The latest release has no web update package (tc100-<version>-update.tar): update by hand."; return 1; }
 	# the exact asset of the fixed repository, nothing else (a stale or planted status file cannot redirect the download)
 	[ "$_u" = "$OTA_PREFIX$_t/tc100-${_t#v}-update.tar" ] || { OTA_ERR=url; OTA_MSG="The download address is not the one of the firmware's own GitHub releases: refused."; return 1; }
@@ -324,8 +326,12 @@ POST:fetch)
 	ota_check || { rm -rf "$FLOCK"; printf '{"ok":false,"error":"%s","message":"%s"}\n' "$OTA_ERR" "$(js "$OTA_MSG")"; exit 0; }
 	rm -f "$FRES"; echo "$OTA_SIZE" > "$FLOCK/total"; printf '%s' "$OTA_TAG" > "$FLOCK/tag"; echo start > "$FLOCK/phase"
 	# the inner subshell is the worker: fail_upload ends it with "exit", the outer one still keeps the answer and drops the lock
-	( trap '' HUP; ( fetch_run ) > "$FRES.new" 2>/dev/null; mv -f "$FRES.new" "$FRES"; rm -rf "$FLOCK" ) </dev/null >/dev/null 2>&1 &
-	flock_pid $!		# the worker takes over from this CGI; its pid is in place before the answer, so the lock never looks dead
+	# The worker writes its own pid into the lock first thing (/proc/self/stat read by the subshell itself): a CGI killed
+	# between the fork and the line below left its dead pid in the lock, and fetch_alive could reap it under a live
+	# worker. A worker that finds the lock already reaped (flock_pid fails) stops before touching anything.
+	( trap '' HUP; read -r _wp _ < /proc/self/stat; flock_pid "$_wp" || exit 0
+	  ( fetch_run ) > "$FRES.new" 2>/dev/null; mv -f "$FRES.new" "$FRES"; rm -rf "$FLOCK" ) </dev/null >/dev/null 2>&1 &
+	flock_pid $!		# same pid, normally already there: the CGI keeps it for a worker slow to start
 	printf '{"ok":true,"started":"fetch","version":"%s","size":%s}\n' "$(js "$OTA_TAG")" "$OTA_SIZE" ;;
 POST:upload)
 	# never during an install: it would delete the package being written (review 2026-11-12)
