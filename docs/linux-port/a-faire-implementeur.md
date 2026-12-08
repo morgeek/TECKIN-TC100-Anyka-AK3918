@@ -217,6 +217,15 @@ changement.
   (`tc100-mqttd.proto` = 5), publications ok ; entités Home Assistant à regarder par le propriétaire.** `tc100-mqttd` parle MQTT 5 et 3.1.1, `MQTT_PROTOCOL=auto` par défaut (MQTT 5, repli immédiat sur
   3.1.1), codes 134/135 dans la page ; vérifié contre Mosquitto 2 / 1.4 et NanoMQ (`tests/docker/mqtt5-brokers.sh`).
 
+- [ ] **Audit de `DEV` du 08/12 (demande du propriétaire ; `main` intact, `DEV` le remplacera sur son ordre) :
+  [audit-dev-2026-12-08.md](audit-dev-2026-12-08.md).** Verdict : le code ajouté est soigné, aucun défaut exploitable
+  dans le nouveau code réseau ; ce qui manque, c'est la validation sur caméra. **Bloquant pour 3.5.0 :** DA-01 essai
+  du correctif CMA-FRAG (rc4, SD puis flash) ; DA-02 file `to test` (89 entrées), 3.5.0 jamais lancée sur la .11 ;
+  DA-03 noyau 6.18 jamais démarré sur une caméra ; DA-04 signature jamais faite sur une vraie release (publier une rc
+  en pré-version) ; DA-05 essai de 24 h et une nuit ; DA-06 adresse réelle retirée (fait dans le commit de l'audit).
+  **À corriger :** DA-07 README (« rc publiées en pré-version » alors qu'aucune ne l'est), DA-08 fuzz de `quirc`, DA-09
+  JSON du webhook, DA-10 branches en double de `scripts.cgi`, DA-11 identifiant WebDAV en ligne de commande, DA-12
+  `${TL_ROOT:?}`, DA-13 test `BearerQemu` à sauter sans qemu.
 - [ ] **R5. Sortie & consolidation pré-3.5.0 :** trier `test-queue.md` (archiver les anciennes entrées 3.2.x–3.4.0 déjà
   validées pour garder la file centrée sur 3.5.0) ; vérifier le premier passage de la CI GitHub (cache du noyau, étape
   CVE, artefact réduit) ; dernières versions correctives au moment de la sortie (Buildroot 2025.02.x, Mbed TLS 4.1.x,
