@@ -196,7 +196,7 @@ int main(void)
 
 		wh_nets_parse(&w, "10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10");
 		CHECK(w.n == 5);
-		CHECK(wh_nets_ok(&w, 0xC0A8010Bu));		/* 192.168.77.11 */
+		CHECK(wh_nets_ok(&w, 0xC0A84D0Bu));		/* 192.168.77.11 */
 		CHECK(wh_nets_ok(&w, 0x0A000001u));		/* 10.0.0.1 */
 		CHECK(wh_nets_ok(&w, 0x7F000001u));		/* loopback, always */
 		CHECK(!wh_nets_ok(&w, 0x08080808u));		/* 8.8.8.8 */

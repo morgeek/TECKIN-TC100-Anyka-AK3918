@@ -839,7 +839,7 @@ Not done (listed for later): one front LED choice in Settings (waits for LED-01 
 
 ## 2026-11-01 — MQTT sur la .24 (déjà actif)
 
-- Le MQTT de la .24 était déjà activé : `config/mqtt.conf` a `MQTT_ENABLE=1`, broker 192.168.77.25, topics propres (`tc100/cam2`, client `tc100-cam2`) ; le pont tourne et `/tmp/mqtt_last_pub.status` = ok, publication il y a moins de 5 min (idem .11 : `tc100/camera`).
+- Le MQTT de la .24 était déjà activé : `config/mqtt.conf` a `MQTT_ENABLE=1`, broker <MQTT broker address>, topics propres (`tc100/cam2`, client `tc100-cam2`) ; le pont tourne et `/tmp/mqtt_last_pub.status` = ok, publication il y a moins de 5 min (idem .11 : `tc100/camera`).
 - Écart réel : seule la .11 a une ligne `MQTT_ENABLE=1` en trop dans `boot.conf` (sans effet, c'est mqtt.conf qui compte). À nettoyer par l'implémenteur : une seule source du réglage (propositions : ignorer ou supprimer la clé dans boot.conf).
 - Reste différent, volontairement : `ISP_TUNE`, `button-actions` (.11 seulement), `IRCUT_*_GPIO` (matériel .24).
 
@@ -891,7 +891,7 @@ uses the **flash** user space: the rc7 scripts (`perf-baseline.sh`, S50, ssh/tel
      mixer settings), and the effect of the pin fix 2680889 on GPIO 14. Microphone not tested here (`tc100_rtsp` holds the
      capture device: `arecord` says `Resource busy`); RTSP audio to be listened to with VLC.
 - **[RETRACTED, see CORRECTION further down] MQTT bridge costs about 20 points of CPU.** `perf-baseline.sh 60`, same scene, 15 fps,
-  one RTSP client, rc7 flash, IPCAM2 (its broker 192.168.77.25 is configured, the owner has not set the password yet):
+  one RTSP client, rc7 flash, IPCAM2 (its broker <MQTT broker address> is configured, the owner has not set the password yet):
   **`mqtt-bridge` stopped: idle 77.4 % / 74.5 % (system 12.3 / 13.7)**; **running: idle 54.0 % / 57-59 % (system
   26-29, user 12-13.5)**, three alternating runs. The bridge's own processes show almost no ticks (`/proc/<pid>/stat`:
   12 ticks in 60 s for the listener), so the cost is its **forks and children** (health publish, spool poll) and what
@@ -921,8 +921,8 @@ uses the **flash** user space: the rc7 scripts (`perf-baseline.sh`, S50, ssh/tel
   Owner report: with rc3 some entities were still visible, with rc7 nothing. On the camera (rc7 flash, up 53 min):
   `/tmp/mqtt_last_pub.status` = `fail`; the listener's capture `/tmp/mqtt_stream.bin.26` and `.27` contain
   **`20 02 00 05`** = CONNACK "not authorized" (sessions 26, 27 ... the listener has reconnected about once every
-  2 minutes since boot). Network is fine: ping 15-20 ms, `nc 192.168.77.25 1883` connects. `/mnt/config/mqtt.conf` has
-  `MQTT_ENABLE=1`, host 192.168.77.25, port 1883, user `camuser`, and a non-empty 8-character `MQTT_PASSWORD`
+  2 minutes since boot). Network is fine: ping 15-20 ms, `nc <MQTT broker address> 1883` connects. `/mnt/config/mqtt.conf` has
+  `MQTT_ENABLE=1`, host <MQTT broker address>, port 1883, user `<mqtt user>`, and a non-empty 8-character `MQTT_PASSWORD`
   (no quote, space, `$` or `#`; file dated Oct 29, so it was not changed by the rc7 install). So the camera speaks
   correctly and the broker says no: user/password pair wrong or user not allowed on the broker (owner to check the
   Mosquitto user in Home Assistant). rc3 "still showing some info" is most likely the retained discovery
@@ -934,7 +934,7 @@ uses the **flash** user space: the rc7 scripts (`perf-baseline.sh`, S50, ssh/tel
      not run the fork-heavy health/spool work while not connected. This is the likely source of the 20 points of
      CPU measured above (reconnect + `nc` + `od` + `date` per cycle, system time 26-29 %). With a refused login the
      bridge should cost nothing.
-  Open for the owner: verify the password for `camuser` in HA and re-enter it in the web UI; then I re-measure the
+  Open for the owner: verify the password for `<mqtt user>` in HA and re-enter it in the web UI; then I re-measure the
   CPU with a working login (expected to be different) and check the entities arrive in HA.
 - **P-02 `ak39_vi.slots=3` (one-shot from the SD card, rc7 kernel, flash user space, bootargs only in RAM, no saveenv): PASSED, worth making the default.**
   Same procedure twice, 15 fps, one RTSP client (Frigate), `perf-baseline.sh 60` taken at the same age (2-4 min after boot):
@@ -1065,7 +1065,7 @@ no-card hour with a reboot from the page); a fault found there gets a 3.0.2, not
 - Updated with the web update at 16:24 local: `tc100-3/update/VERSION` = 3.0.1-rc16, the update saved the previous kernel and
   initrd (`kernel-20261031-162405.bin`, `initrd-20261031-162428.bin`); `c66.img.installed` on the card, no trial kernel left.
 - `/proc/mtd`: new layout (`kernel`, `initrd` 2 MiB, `stack` 0x2b3000, `vendor` 1 MiB, `cfga`, `cfgb`), so the web update was accepted
-  by the first-layout gate. `/proc/cmdline` has `flashroot=1` (flash boot), `ak_isp awb_live` = 0, `wlan0` 192.168.77.24, ping 2-4 ms, SD 60 GB free.
+  by the first-layout gate. `/proc/cmdline` has `flashroot=1` (flash boot), `ak_isp awb_live` = 0, `wlan0` <IPCAM1 address>, ping 2-4 ms, SD 60 GB free.
 - Not seen by the tester: the `[flashmode] user space from flash` line, colours, Frigate, the web page, a warm reboot with the Wi-Fi check.
 - **Update 2026-10-31 evening: tester's access is now ssh, not the serial console** (the bridge is gone). Key-based, key put in
   `/root/.ssh/authorized_keys` by the owner (RAM only: gone at each boot). Finding for the implementers: dropbear makes new host
@@ -1127,7 +1127,7 @@ Chaque service a été allumé à la main (sans reboot) et mesuré. Mémoire dis
 
 | Essai | Résultat |
 |---|---|
-| **mDNS** (`controlscripts/mdns start`) | **Passé** en unicast : `tc100-mdnsd` répond à `ipcamera2.local` → 192.168.77.11 (64 octets), RSS 8 Ko, CPU 0 %. Le multicast n'a pas pu être testé depuis ma machine ; reste le `ping ipcamera2.local` sur le Mac du propriétaire. **Doc à corriger :** le nom est celui de `hostname.conf` (ici `IPCAMERA2`), pas `ipcam1.local`. |
+| **mDNS** (`controlscripts/mdns start`) | **Passé** en unicast : `tc100-mdnsd` répond à `ipcamera2.local` → <IPCAM2 address> (64 octets), RSS 8 Ko, CPU 0 %. Le multicast n'a pas pu être testé depuis ma machine ; reste le `ping ipcamera2.local` sur le Mac du propriétaire. **Doc à corriger :** le nom est celui de `hostname.conf` (ici `IPCAMERA2`), pas `ipcam1.local`. |
 | **Prometheus** (`/cgi-bin/metrics.cgi`) | **Passé** : 200 en 0,39 s avec le mot de passe de l'interface, 401 sans. Format conforme (`# HELP` / `# TYPE`), toutes les métriques annoncées présentes. Réserve : `tc100_audio_level_dbfs` vaut -96 tant que le niveau sonore n'est pas mesuré (voir Vox). |
 | **Qualité Wi-Fi** (`WIFI_QUALITY=1`) | **Passé au démarrage du relevé** : `/tmp/wifi-quality.log` écrit (`epoch rssi retries failed loss`), résumé `/tmp/wifi-quality` correct (-42 dBm, 0 perte, 0 retransmission). Pas de reboot nécessaire avec `wifi-quality.sh run` ; la lecture au boot (job du housekeeper) reste à vérifier au prochain reboot. À laisser tourner : comparaison avec la .24. |
 | **Babyphone / Vox** | **Passé avec un défaut de documentation.** Il faut `ENABLE=1` ET `VOX_MODE=1` dans `sound_detection.conf` (la détection sonore est coupée par défaut ; sans `ENABLE=1` `/var/run/sound_level` n'existe pas et le niveau reste à -96). Essai : tonalité 1 kHz jouée au haut-parleur (volume 100) → niveau -53 → -18 dBFS, `tc100_vox_active` = 1, retombé à 0 environ 10 s après la fin. La publication `babyphone/state` sur le broker n'a pas été vue directement (pas de client MQTT sur la caméra) ; `mqtt_last_pub` reste ok. |
@@ -1300,7 +1300,7 @@ Les 2 caméras tournent en 3.0.1-rc23 (flash), uptime 3 h, mDNS démarré automa
 | `multiview.html`, `metrics.cgi`, `state.cgi?cmd=daynight` | 200 sur les 2 |
 | Export JSON `config_exchange.cgi?cmd=export` | OK ; sans secrets : aucun psk/mot de passe ; avec `include_secrets=1` : flag `includes_secrets:true` et secrets présents |
 | Import JSON (cible = soi-même) | JSON invalide → erreur propre `INVALID_JSON` ; sans CSRF → 403 ; **import valide → HTTP 200 mais corps VIDE** (attendu `{"ok":true,"applied":…}`), config inchangée (md5 identique), `mqtt-bridge restart` observé ensuite sur la .11 |
-| Écart de config .11 vs .24 (hors réseau) | hostname, `MQTT_TOPIC_ROOT` (tc100/camera vs tc100/cam2) et **`syslog/host` : 192.168.77.23 (.11) vs 192.168.77.22 (.24)** → vérifier laquelle est la bonne |
+| Écart de config .11 vs .24 (hors réseau) | hostname, `MQTT_TOPIC_ROOT` (tc100/camera vs tc100/cam2) et **`syslog/host` : <NAS address> (.11) vs <NAS address 2> (.24)** → vérifier laquelle est la bonne |
 | Image | .11 luma ~90, .24 ~112 (soirée, pas de surexposition) |
 
 À corriger / décider :
@@ -1527,7 +1527,7 @@ Prochaine étape : rc26 sur la .11.
 | Audit (MQTT `a b`, XSS) | `INVALID_VALUE` ; 0 balise renvoyée |
 | Pays Wi-Fi | FR effectif, regdb 1 |
 | MQTT (broker) | `availability` online retenu ; commande `health` → `command/result` ; découverte : 49 configs (une de plus qu'en rc25), seul doublon `night_mode` (binary_sensor + switch, déjà là) |
-| mDNS | `ipcamera2.local` → 192.168.77.11 |
+| mDNS | `ipcamera2.local` → <IPCAM2 address> |
 | Import JSON (export de la caméra elle-même) | 1er import : `changed_files 3` = les nouvelles clés rc27 écrites une fois ; 2e : `changed_files 0` (idempotent). **Durée 20-25 s** pour 144 valeurs (12-15 s pour 123 en rc25). Pendant l'import, la capture tombe à 11-17 images/s (processeur unique), puis revient à 24-25. |
 
 ### Problème trouvé : `RTSP_PACING_US=100` par défaut (`f3cbe18`) avec un noyau à 100 Hz (`RTSP_PACING_US` retiré le 2026-11-24, audit)
@@ -1622,14 +1622,14 @@ Enregistreur `/tmp/nightcam.sh` (148 relevés toutes les 180 s, 23:02 → 06:27 
 - **Base** — `passed` : 3.0.1-rc28, `flashroot=1`, MemAvailable 21,8 Mo, CmaFree 5,6 Mo ; `tc100_rtsp` (PSS 3029 Ko, enregistreur ouvert), mqttd C (225), superviseur C (261 ; jobs nuit + son ; pas de bouton : `autostart/button-actions` absent sur la .24), whep (190), httpfront, mdnsd ; pacing 0 µs, micro direct, Frigate connecté, `dropped 0`. Wi-Fi -48 dBm, ping box OK.
 - **10 img/s de jour** : normal ici. Mode jour depuis 06:42 UTC, mais gain total 22x (pièce encore sombre au lever du jour) : le mode basse lumière (R12-02, comme l'appli d'origine) garde le capteur à 10 img/s tant que le gain ne repasse pas sous 5x.
 - **`failed` — OOM au démarrage sur la carte SD** : la carte de la .24 (64 Go FAT32) est l'**ancienne carte de démarrage SD** (`wifitest`, `bin`, `v3`…), marquée « not properly unmounted ». Avec `SD_AUTO_REPAIR=1` (défaut depuis la rc28), `sd-diag.sh repair` lance `fsck.fat -a -w` 60 s après le démarrage : **tué par l'OOM** à 185 s (`fsck.fat` anon-rss 23,7 Mo). Rien d'autre n'a été tué. Ensuite `rec-storage.sh` refuse de toute façon cette carte (`wifitest` = fichiers de démarrage) : `/mnt/sd` reste le tmpfs de 16 Ko, donc **pas d'enregistrement local sur la .24** malgré `REC_LOCAL=1`, `REC_WHEN=motion`. Deux défauts pour l'implémenteur (R14) : la réparation automatique tourne sur une carte que l'enregistreur va refuser (et l'écrit, `-w`), et `fsck.fat` sur une grande carte FAT32 dépasse la RAM de la caméra.
-- **Différences de réglages avec la .11** (hors identité/matériel : MQTT, GPIO IR-cut, enregistrement SD) : `.24` sans `WIFI_COUNTRY=FR`, sans `autostart/onvif` ni `autostart/button-actions`, sans `rtsp.env` (`RTSP_QMAX=1024` : file client 384 Ko au lieu de 1024) ; `SYSLOG_HOST` = 192.168.77.22 sur la .24 contre 192.168.77.23 sur la .11 (question posée au propriétaire). Les clés absentes du `boot.conf` de la .24 (`BOOT_GUARD`, `VM_TUNE`, `WHEP_*`, `IDLE_*`…) prennent leur valeur par défaut.
+- **Différences de réglages avec la .11** (hors identité/matériel : MQTT, GPIO IR-cut, enregistrement SD) : `.24` sans `WIFI_COUNTRY=FR`, sans `autostart/onvif` ni `autostart/button-actions`, sans `rtsp.env` (`RTSP_QMAX=1024` : file client 384 Ko au lieu de 1024) ; `SYSLOG_HOST` = <NAS address 2> sur la .24 contre <NAS address> sur la .11 (question posée au propriétaire). Les clés absentes du `boot.conf` de la .24 (`BOOT_GUARD`, `VM_TUNE`, `WHEP_*`, `IDLE_*`…) prennent leur valeur par défaut.
 
-- **07:56 (heure de Paris ; noté 08:10 par erreur) — réglages de la .24 alignés sur la .11** (décision du propriétaire) : sauvegarde dans `/mnt/config/backup-parity-20261106/`, puis `WIFI_COUNTRY=FR`, `SYSLOG_HOST=192.168.77.23` (la bonne adresse ; .22 était une erreur), `rtsp.env` (`RTSP_QMAX=1024`, `RTSP_ALSA_DIRECT=1`), `autostart/onvif` et `autostart/button-actions`. ONVIF démarré (WS-Security OK, FW 3.0.1-rc28, profils 1080p / 360p vers `192.168.77.24`, `FrameRateLimit` 25/25) et job bouton actif dans le superviseur C (`/var/run/tc100-sv.button`). Wi-Fi, syslog et file RTSP prennent effet au prochain redémarrage. Carte SD de la .24 : le propriétaire va la vider / formater pour l'enregistrement local.
+- **07:56 (heure de Paris ; noté 08:10 par erreur) — réglages de la .24 alignés sur la .11** (décision du propriétaire) : sauvegarde dans `/mnt/config/backup-parity-20261106/`, puis `WIFI_COUNTRY=FR`, `SYSLOG_HOST=<NAS address>` (la bonne adresse ; .22 était une erreur), `rtsp.env` (`RTSP_QMAX=1024`, `RTSP_ALSA_DIRECT=1`), `autostart/onvif` et `autostart/button-actions`. ONVIF démarré (WS-Security OK, FW 3.0.1-rc28, profils 1080p / 360p vers `<IPCAM1 address>`, `FrameRateLimit` 25/25) et job bouton actif dans le superviseur C (`/var/run/tc100-sv.button`). Wi-Fi, syslog et file RTSP prennent effet au prochain redémarrage. Carte SD de la .24 : le propriétaire va la vider / formater pour l'enregistrement local.
 
 ## 2026-11-06 08:10 — rc29 sur les deux caméras (flash, mise à jour web par le propriétaire) : contrôles du testeur
 
 - **Base** — `passed` sur .11 et .24 : 3.0.1-rc29, `flashroot=1`, MemAvailable ~23,1-23,2 Mo, CmaFree 5,9 / 4,7 Mo ; tous les démons présents (`tc100_rtsp`, mqttd, superviseur C, whep, onvifd, httpfront, mdnsd), plus aucune superposition en RAM (`tc100-whep` md5 `beca047c…` et `whep.cgi` 12000 lus depuis la flash). Pacing 0, file client 1024 Ko, micro direct sur les deux.
-- **Réglages conservés par la mise à jour** — `passed` : `rtsp.env`, `autostart/onvif` et `button-actions`, `WIFI_COUNTRY=FR`, `SYSLOG_HOST=192.168.77.23` (sur la .24 : les réglages alignés à 08:10 sont pris en compte), identités MQTT. Sauf le jour / nuit, ci-dessous.
+- **Réglages conservés par la mise à jour** — `passed` : `rtsp.env`, `autostart/onvif` et `button-actions`, `WIFI_COUNTRY=FR`, `SYSLOG_HOST=<NAS address>` (sur la .24 : les réglages alignés à 08:10 sont pris en compte), identités MQTT. Sauf le jour / nuit, ci-dessous.
 - **`failed`, corrigé — jour / nuit automatique coupé par la mise à jour** : sur les deux caméras, `rtspserver.conf` réécrit pendant l'installation (06:59:25 et 06:59:33 UTC) avec `daynight=3`, et au démarrage `auto day/night not started: manual mode (daynight=3)` (pas de job `night` dans le superviseur). Cause : `update66.sh` (et `install66.sh`, et l'arrêt mémoire basse de `update.cgi`) appellent `auto-night-detection stop`, dont le `stop` écrit `daynight=3` (choix manuel, gardé). Ce n'était pas visible avant la rc28 : `/mnt/bin/rwconf` n'existait pas en 3.0, l'écriture échouait sans bruit ; la rc28 l'apporte. **Rétabli sur les deux caméras** (`auto-night-detection start` : `daynight=2`, job `night` actif, `mode=day src=luma`, sauvegardé en flash par `cfg-persist` à 07:13 UTC). **Corrigé en `bf238dc`** : nouveau verbe `halt` (arrête le job sans toucher au réglage), utilisé par `update66.sh`, `install66.sh`, `update.cgi` ; `stop` garde son sens (arrêt voulu par l'utilisateur). Tests `UpdateKeepsAutoDayNight` et `test_audit_20261104` mis à jour. À revalider à la prochaine mise à jour (rc30).
 - **RTSP** — `passed` : principal hevc 1920x1080 25 img/s + PCMA sur les deux (ffprobe TCP). De jour, `.11` capture 119-120 / 5 s (~24 img/s) avec Frigate, `dropped 0` ; `.24` reste à 10 img/s (mode basse lumière, gain élevé dans sa pièce).
 - **ONVIF** — `passed` sur les deux : FW 3.0.1-rc29, `FrameRateLimit` 25/25, débits 1600 / 250.
@@ -1654,7 +1654,7 @@ Clients RTSP principaux (hevc 1080p, TCP, `ffmpeg -c copy -f null`) depuis la VM
 ## 2026-11-06 09:30 — audit de l'interface web (rc29) et syslog (testeur)
 
 - Rapport : `docs/linux-port/webui-audit-2026-11-06.md` (doublons D1-D6, inutiles U1-U9 ; tout est câblé).
-- **`failed`, corrigé — syslog** : sur les deux caméras, `syslog-forward` « Arrêté » malgré `SYSLOG_ENABLE=1` ; `syslogd` lancé avec `-D -f` refusés par la BusyBox de la base (« unrecognized option: D ») : plus aucun journal local après le démarrage du service (`/var/log/messages` arrêté à 07:01 UTC) et rien vers 192.168.77.23. Relancé à la main (RAM) à 09:17 sur les deux : `syslogd -n -l 6 -s 128 -b 1` + `tc100-logfwd -r 192.168.77.23:514`, message de test écrit. Corrigé en `4698dc2` (fragment BusyBox + repli). R21.
+- **`failed`, corrigé — syslog** : sur les deux caméras, `syslog-forward` « Arrêté » malgré `SYSLOG_ENABLE=1` ; `syslogd` lancé avec `-D -f` refusés par la BusyBox de la base (« unrecognized option: D ») : plus aucun journal local après le démarrage du service (`/var/log/messages` arrêté à 07:01 UTC) et rien vers <NAS address>. Relancé à la main (RAM) à 09:17 sur les deux : `syslogd -n -l 6 -s 128 -b 1` + `tc100-logfwd -r <NAS address>:514`, message de test écrit. Corrigé en `4698dc2` (fragment BusyBox + repli). R21.
 
 
 ## From: open entries closed on 2026-11-14 (rc43 validated on both cameras; results stay at the end of test-queue.md)
@@ -1861,7 +1861,7 @@ Clients RTSP principaux (hevc 1080p, TCP, `ffmpeg -c copy -f null`) depuis la VM
     - Safe check on a working camera: `wifi-recover.sh check` rc 0, `run` returns at once, nothing printed: PASS.
     - **Manual power cycle of GPIO 11 (= gpio523): PASS, it IS the Wi-Fi chip's power.** `echo 0 > gpio523/value`: `usb 1-1: USB disconnect, device number 2`,
       `wlan0: deauthenticating ... (Reason: 3=DEAUTH_LEAVING)`; `echo 1`: `RTL8188FU rev B` re-enumerates 8 s later, firmware loaded, `wlan0: associated` ~11 s after the
-      power came back. `wifi-apply` then gave 192.168.77.11 again. (`gpio522` and `gpio592/593` are already exported by something else; I unexported 523 afterwards.)
+      power came back. `wifi-apply` then gave <IPCAM2 address> again. (`gpio522` and `gpio592/593` are already exported by something else; I unexported 523 afterwards.)
     - **But a side effect: after this manual cycle the link was bad for several minutes**: ping from the LAN 1.1-3.6 s (was 4-6 ms), camera-to-gateway ping 2.3-3.5 s, RX `dropped` 1503,
       the server's `dropped` rising 18 -> 68 per 5 s, while the signal read -30..-36 dBm (MCS 4-5). A warm `reboot` cleared it (6 ms, `dropped` 0-2). So the chip comes back working but
       in a degraded state; the real recovery path (`wifi-recover.sh` calling `wifi-apply`) should be checked for the same thing: maybe it needs a clean unbind / module reload or a
@@ -1962,7 +1962,7 @@ Clients RTSP principaux (hevc 1080p, TCP, `ffmpeg -c copy -f null`) depuis la VM
     Boot 0023 = first rc11 boot (kernel from the card), 0024 = rc11 flash boot (`why=shutdown: net-guard: no network for 903 s, reboot (#1)`: the guard rebooted it, which did not help),
     0025, 0026 rc11, 0027 = rc12 flash boot. The older boot logs are rotated (no `dmesg.log`), so the first bad boot is unknown; the soak log shows Wi-Fi fine (`wifi -30..-41` dBm) until 09:33 UTC on rc10, and
     the failure starts with the first reboot after it. All the reboots in between were warm (`reboot`, `update66.sh` restart, U-Boot-prompt boots).
-  - **Fix found: a power cut** (the owner unplugged the camera): `wlan0` associated at 15 s (`associate with <access point> (try 1/3)`), 192.168.77.11 pings in 4-6 ms, HTTP 302, Frigate connected again
+  - **Fix found: a power cut** (the owner unplugged the camera): `wlan0` associated at 15 s (`associate with <access point> (try 1/3)`), <IPCAM2 address> pings in 4-6 ms, HTTP 302, Frigate connected again
     (`clients 1`). So a warm reboot can leave the chip in a state where the driver cannot power it on, and it stays so across warm reboots.
   - Ideas for the implementer (not tested): power-cycle the Wi-Fi chip or its USB port by GPIO before the probe (and in `wifi-rescue`), re-probe on `-16` (unbind / bind of `1-1:1.0`, or `usb reset`),
     retry the probe a few times at boot, and make `net-guard` do this instead of only rebooting (a warm reboot proved useless here). Whether the chip's rail is under software control on the TC100 is for the
@@ -3318,7 +3318,7 @@ Décision du propriétaire : l'interface reste en HTTP simple sur le port 80 ; l
 ## 2026-11-04 — Retours du propriétaire : mDNS, `syslog/host`, licence (`[license]`)
 
 - **mDNS :** `<nom>.local` confirmé par le propriétaire depuis son poste. Point fermé dans `release-3.0.1.md`.
-- **`syslog/host` (.11 = 192.168.77.23, .24 = 192.168.77.22) :** les deux adresses sont le même Synology ; pas de défaut, rien à aligner. À vérifier au passage avec la rc24 : les journaux des deux caméras arrivent bien sur le Synology.
+- **`syslog/host` (.11 = <NAS address>, .24 = <NAS address 2>) :** les deux adresses sont le même Synology ; pas de défaut, rien à aligner. À vérifier au passage avec la rc24 : les journaux des deux caméras arrivent bien sur le Synology.
 - **Licence :** fichier `LICENSE` = texte officiel de la GPL-2.0 (cohérent avec les patchs noyau et `libakuio`, déjà `SPDX-License-Identifier: GPL-2.0`) ; README (« Where it comes from ») et `CREDITS.md` le disent, le code tiers garde sa licence. Pas de test caméra.
 
 ## 2026-11-04 — Pays Wi-Fi (`regulatory.db`), Wi-Fi plus tôt au démarrage (`[wifi-country]`)
@@ -3942,7 +3942,7 @@ CI et build **verts** sur `ae4769c` (le build de `d5bf172` était rouge, corrig�
   `a-faire-implementeur.md`) et son md5 sont à faire par le testeur avant l'installation.
 - Installation prévue : .11 et .24 par la mise à jour web, sans carte SD (propriétaire).
 - À vérifier sur les deux caméras : `daynight=2`, `REC_LOCAL` et `mdenabled` inchangés après la mise à jour ;
-  `syslogd` + `tc100-logfwd` en marche et lignes reçues par 192.168.77.23 ; `reboot-history.log` « intended: web update
+  `syslogd` + `tc100-logfwd` en marche et lignes reçues par <NAS address> ; `reboot-history.log` « intended: web update
   to 3.0.1-rc30 » ; WebRTC dans Chrome ; plus d'« Éteindre » dans le menu ; carte SD de la .24 (formatée) enregistrée
   sur mouvement sans OOM (entrée `[rc30]` ci-dessus).
 
@@ -4193,7 +4193,7 @@ CI et build **verts** sur `ae4769c` (le build de `d5bf172` était rouge, corrig�
 - **`failed`, corrigé — syslog distant mort depuis la rc28** : `syslogd` démarre bien en rc31 (`-D -f` acceptés), mais
   `tc100-logfwd` (construit en CI avec la libc de remplacement depuis la rc28) **meurt à sa première ligne** :
   « can't resolve symbol '__isoc99_sscanf' » (et `__ctype_b_loc` d'`isdigit`), absents de l'uClibc 0.9.33 de la
-  caméra ; `syslog-forward` affiché « Arrêté », rien n'arrive sur 192.168.77.23. (Le relancement « réussi » du testeur
+  caméra ; `syslog-forward` affiché « Arrêté », rien n'arrive sur <NAS address>. (Le relancement « réussi » du testeur
   le matin du 06/11 en rc29 mourait de même à la première ligne : rectification.) `libnetacl.so` importait de même
   `__isoc23_strtol`. **Corrigé en `8cd316f`** (analyse à la main, `tests/check-libc-data-imports.sh` refuse
   désormais ces noms, test `StandInLibcNoGlibcOnlyCalls`). Binaire reconstruit superposé en RAM sur la .11 :
@@ -4222,7 +4222,7 @@ CI et build **verts** sur `ae4769c` (le build de `d5bf172` était rouge, corrig�
 
 - Même archive (md5 `5d9e83af…`), même précaution qu'à la .11 (`update66.sh` de la rc31 superposé en RAM sur la rc29).
   14:05:36 → retour 14:07:50 UTC. Conservés : `daynight=2`, `mdenabled=0`, **`REC_LOCAL=1`, `REC_WHEN=motion`**,
-  `rtsp.env`, `autostart/*`, `WIFI_COUNTRY=FR`, `SYSLOG_HOST=192.168.77.23`. `reboot-history.log` : « requested at
+  `rtsp.env`, `autostart/*`, `WIFI_COUNTRY=FR`, `SYSLOG_HOST=<NAS address>`. `reboot-history.log` : « requested at
   2026-11-06 14:05:50: web update to 3.0.1-rc31 ».
 - **Base** : rc31, `flashroot=1`, MemAvailable 21,0 Mo, démons présents (plus de `monvifd`), superviseur 3 jobs,
   `dropped 0`. RTSP hevc 1080p25 / h264 360p25 + PCMA, ONVIF FW rc31 25 img/s, MQTT `tc100/cam2` online + `health`.
@@ -4544,7 +4544,7 @@ mélange des trames TCP. Points à observer pendant l'essai :
 - **Base** : rc32, MemAvailable 23,3 Mo, CmaFree 5,9 Mo, démons présents, superviseur 3 jobs, `dropped 0`, aucune OOM ;
   plus aucune superposition en RAM.
 - **R23 / syslog** — `passed` : `syslogd` et `tc100-logfwd` démarrés au boot, **vivants après une nouvelle ligne**,
-  `syslog-forward` « running ». (Réception sur 192.168.77.23 à confirmer par le propriétaire.)
+  `syslog-forward` « running ». (Réception sur <NAS address> à confirmer par le propriétaire.)
 - **R22** — `passed` : `index.html` servi sans `Last-Modified` (ETag seul) ; **Chrome a affiché la rc32 (Pico) sans
   rechargement forcé** alors qu'il avait la rc31 en cache.
 - **R17** — `passed` en partie : `fullconfig` 3,35 s puis 0,40 s (cache) ; `allstates` 8,1 s puis 0,24 s ; `md_zones_info`
@@ -4560,7 +4560,7 @@ mélange des trames TCP. Points à observer pendant l'essai :
 
 - **.24 en rc32** (même archive md5 `f00b9120…`, `cmd=install&nobackup=1`) : 16:16:10 → 16:18:23 UTC ; « requested at
   2026-11-06 16:16:25: web update to 3.0.1-rc32 ». Conservés : `daynight=2`, `mdenabled=0`, `REC_LOCAL=1`,
-  `REC_WHEN=motion`, `WIFI_COUNTRY=FR`, `SYSLOG_HOST=192.168.77.23`. Démons présents, `syslogd` + `tc100-logfwd` vivants
+  `REC_WHEN=motion`, `WIFI_COUNTRY=FR`, `SYSLOG_HOST=<NAS address>`. Démons présents, `syslogd` + `tc100-logfwd` vivants
   après une ligne, RTSP 1080p, ONVIF rc32, MQTT `tc100/cam2` online + `health`. Aucune OOM.
 - **`failed`, corrigé — R25 n'était pas réglé** : après la mise à jour, l'ancienne carte 3.0 (avec `wifitest/`) était de
   nouveau montée en écriture sur `/mnt/sd` (`rec 1`, `ADRESSE.txt` écrit à 16:19, journaux `logs/boot-0012`). La vraie
@@ -5550,14 +5550,14 @@ Status: `failed on the .11 2026-11-14`: still oscillates on a static scene (resu
 - **What:** Kernel patch `0019-wifi-rtl8xxxu-8188f-tx_atten-parameter.patch` adds `rtl8xxxu.tx_atten` (`0644`, `0..30`, default `0`) in `rtl8188f_set_tx_power()` to reduce CCK/OFDM/MCS TX power indices in ~0.5 dB steps (e.g. `12` = `-6 dB`, `20` = `-10 dB`) on cameras sitting very close to the AP (like `.11` at `-25 dBm`).
 - **Test (`.11`, after booting the CI kernel):**
   1. `echo 12 > /sys/module/rtl8xxxu/parameters/tx_atten && wpa_cli -i wlan0 reassociate` (or `rtl8xxxu.tx_atten=12` in `EXTRA`).
-  2. Check RSSI / link stability / temperature and `ping -i 0.5 192.168.77.11`; revert with `echo 0 > /sys/module/rtl8xxxu/parameters/tx_atten && wpa_cli -i wlan0 reassociate`.
+  2. Check RSSI / link stability / temperature and `ping -i 0.5 <IPCAM2 address>`; revert with `echo 0 > /sys/module/rtl8xxxu/parameters/tx_atten && wpa_cli -i wlan0 reassociate`.
 
 ### WIFI-RXAGG rtl8xxxu runtime `ampdu_rx` switch (`[wifi]`) — `passed 2026-11-14 (.11 rc43): ampdu_rx=0 cuts the stalls by about 60 % (0.8 and 0.6 / min against 2.2, 1.8, 1.7), not a cure; default unchanged (owner's decision)`
 
 - **What:** Kernel patch `0018-wifi-rtl8xxxu-runtime-ampdu_rx-parameter.patch` adds `rtl8xxxu.ampdu_rx` (`0644`, default `Y`). When `0`/`N`, `rtl8xxxu_ampdu_action(IEEE80211_AMPDU_RX_START)` returns `-EOPNOTSUPP`, so `mac80211` declines BlockAck RX sessions from the AP and receives frames individually without RX reorder buffering.
 - **Test (`.11`, no reboot needed once kernel is booted):**
   1. `echo 0 > /sys/module/rtl8xxxu/parameters/ampdu_rx && wpa_cli -i wlan0 reassociate`
-  2. Run a continuous ping from the Mac (`ping -i 0.5 192.168.77.11`) over 1–2 hours (or overnight) and compare 8–9 s RX stalls against `ampdu_rx=1`.
+  2. Run a continuous ping from the Mac (`ping -i 0.5 <IPCAM2 address>`) over 1–2 hours (or overnight) and compare 8–9 s RX stalls against `ampdu_rx=1`.
 - **Pass criteria:** If stalls disappear or drop sharply with `ampdu_rx=0`, consider defaulting `ampdu_rx=0` (in `boot.conf` or driver); revert to `ampdu_rx=1` with `echo 1 > /sys/module/rtl8xxxu/parameters/ampdu_rx && wpa_cli -i wlan0 reassociate`.
 
 
@@ -5756,7 +5756,7 @@ older `to test` entries below.
 - **Pass:** as above; no reboot with `0`. Host tests: `tests/test_mqttd.py` (`test_admin_cmds_off_*`, parity case
   `admin commands off`).
 - **2026-11-29 (IPCAM2 / `.11`, `3.2.1` flash): PASS (on-camera verification).** With `MQTT_ADMIN_CMDS=0` in
-  `/mnt/config/mqtt.conf` and `mqtt-bridge restart`, `tc100-mqttd` started against `192.168.77.25:1883` and
+  `/mnt/config/mqtt.conf` and `mqtt-bridge restart`, `tc100-mqttd` started against `<MQTT broker address>:1883` and
   `mqtt-bridge.sh print-config` reported `HA_ADMIN_CMDS=0`; `mqtt-bridge.sh command ... mqtt` refused `reboot`,
   `telnet`, and `ftp` (`exit 1`, logged `MQTT admin command refused: MQTT_ADMIN_CMDS=0 (...)`) while `snapshot`
   succeeded; original `mqtt.conf` (`HA_ADMIN_CMDS=1`) restored (`md5sum OK`). (Visual check of Home Assistant Reboot
@@ -5781,7 +5781,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
   - `tc100-httpsd` (`PID 8528`, `tc100net` `1002:1002`, `nice=5`, `max=4`, `lockout=1`) vs live RTSP H.265 stream (`2 clients`):
     `301.2 s`, `150` requests (1 req / 2 s), `0` errors, `ka_reuses=149`, `reconnects=0`, TLS session resumption `4/4`
     (`full_hs 175.3 ms` -> `resume 12.5–27.8 ms`), latency `min 7.8 / median 11.6 / p95 86.1 / max 97.6 ms`, TLS 1.1 rejected,
-    SAN verified for `192.168.77.24`, cipher `ECDHE-ECDSA-CHACHA20-POLY1305`.
+    SAN verified for `<IPCAM1 address>`, cipher `ECDHE-ECDSA-CHACHA20-POLY1305`.
   - Mid-soak `scripts/cpu-profile.sh 60`: `busy 19 % of one core` (`tc100_rtsp` `11.6 %`, **`tc100-httpsd` `0.2 %`**,
     `httpfront` `0.1 %`); PSS `855 -> 1099 kB`; `MemAvailable` `16.3–17.0 MB`; `nr3d_overflow=0`, `dropped=0`, `pic_fail=0`,
     `cap_stall=0`, `dmesg` unchanged (`169` lines, 0 errors); `httpscert.cgi` returns PEM cert (`https-key.pem` `0600`).
@@ -6266,7 +6266,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
   `rtsp-h26x start`. The result wanted is the answer per experiment (`CHANGED` or not, the PNG pair for E5): a visible
   top / bottom split in E5 confirms the per-block map; "no change" from E1 to E4 refutes it as things are (E6 or stop).
 - **Risk:** a hung core needs a reboot (exit 5); nothing touches the flash or the settings.
-- **Results (2026-11-29, build CI `46200296400` / `834cb17c`, RAM-only `/tmp/qpbench` on `192.168.77.11` and `192.168.77.24`, all 28 runs `exit 0` with `0` failed pictures, both cameras restored cleanly via `rtsp-h26x start` -> `HEALTHY` and HTTPS `currentpic.cgi` `200 OK`):**
+- **Results (2026-11-29, build CI `46200296400` / `834cb17c`, RAM-only `/tmp/qpbench` on `<IPCAM2 address>` and `<IPCAM1 address>`, all 28 runs `exit 0` with `0` failed pictures, both cameras restored cleanly via `rtsp-h26x start` -> `HEALTHY` and HTTPS `currentpic.cgi` `200 OK`):**
   - **Bench & stream sanity:** `e0_ctl` returned `no change` on both cameras; `e0_freeze` (`-F -g 1 -n 15`) was bit-exact across all three phases (`test / baseline = 1.000`, `0.0 %` diff: `57839` B/IDR on `.11`, `61491` B/IDR on `.24`). Annex-B HEVC NAL check on `e0_ctl`, `e1a_min45`, `e1b_max28`, and `e2_dq0` matched exact frame counts (`VPS=2 SPS=2 PPS=2 IDR=2 TRAIL=48`, no unexpected NAL types).
   - **Status words `0x40..0x6f` discovery (item T2):** word **`s4d` (`0x4d`)** is the exact sum of the 32,400 (`240x135`) 8x8 block QPs in 1920x1080 (`s4d / 32400` = exact mean block QP); word **`s47` (`0x47`)** counts skipped 8x8 blocks (`0` on IDR, reaching `32400` on high-QP P frames).
   - **Summary (`mean IDR base1/test/base2` B | `mean P base1/test/base2` B | `s4d/32400` test):**
@@ -6277,7 +6277,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
     - `E2 dq=0`: `.11` P `8116/10897/7149` (`x1.428 CHANGED`) | `.24` P `28376/10183/12591` (ISP settle in `base1`), **and on both `.11` and `.24`, `s4d/32400` locked to `32.00` exact on every I and P** (vs `29.9–30.7` in `base1`/`base2`). **Confirms the core's internal per-block QP adaptation (`QP_CTRL` bytes 0..19) is live and active.**
     - `E3 map=+10`, `E4 map=intra` / `map=skip`, `E5 map=+15,top` / `map=skip,left`: all `no change` on `.11` and `.24` (`.24` `e4_skip` IDR triggered the `1.054` heuristic solely from `1.2 %` baseline closeness while `s4d/32400` stayed `30.55` vs `30.39/30.63` and P frames showed no skip collapse).
   - **Conclusion (E0–E5):** `QP_CTRL` (bytes `0..19` of the `0x4040` buffer: `thr0..5`, `dq0..5`, `min`, `max`) is proven active and controls the core's per-block adaptation (`s4d` proves `[min, max]` and `dq` work down to exact 8x8 block QPs). Without a cmdlist enable bit, `QP_BY_MB` (`0x40..0x403f`) is not read.
-- **Results E6 (2026-11-29, `QP_BY_MB` activation via `libakv_encode.so` word `0x09` bits 24–27 on `192.168.77.11` and `192.168.77.24`, both cameras restored cleanly via `rtsp-h26x start` -> `HEALTHY` and HTTPS `200 OK`):**
+- **Results E6 (2026-11-29, `QP_BY_MB` activation via `libakv_encode.so` word `0x09` bits 24–27 on `<IPCAM2 address>` and `<IPCAM1 address>`, both cameras restored cleanly via `rtsp-h26x start` -> `HEALTHY` and HTTPS `200 OK`):**
   - **List bits decoded from `libakv_encode.so` (`SliceParamToCmdRegsEnc1` / `AL_EncChannel_Encode`)**: word `0x09` mask `0x0f000000` (`sp_81..sp_84`, baseline `0x0c000000` with `sp_83=1, sp_84=1`): `sp_81` (`0x01000000`) = `RELATIVE_QP` (0=abs, 1=delta), `sp_82` (`0x02000000`) = `LOAD_QP` (enable map), `sp_83` (`0x04000000`) = `AUTO_QP`, `sp_84` (`0x08000000`) = cleared when `sp_82=1`. Hardware CTB map stride (`GetAllocSizeEP2`): **`32x32` CTBs (`60x34 = 2040`), `8` bytes per CTB (`unit=8`)**.
   - `0x07000000` (`LOAD_QP | RELATIVE_QP | AUTO_QP`): overflowed (`> 518 KB` at frame 25/50, `exit 3`, self-recovered) — `AUTO_QP` (`sp_83=1`) conflicts with `LOAD_QP`.
   - **`0x03000000` (`LOAD_QP | RELATIVE_QP`) + `map=+10`** (`exit 0`): `.11` I `61937/18206/62592` (`x0.292 CHANGED`), P `4154/575/4335` (`x0.135 CHANGED`) | `.24` I `60508/17661/58637` (`x0.296 CHANGED`), P `20626/626/8405` (`x0.043`). **`s4d/32400 = 42.00` exact** on every I and P of both cameras.
@@ -6346,7 +6346,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
   yet, so run 4-5 only with the owner able to power-cycle):**
   1. **TX or RX (10 min):** on the camera, `ping -c 1200 192.168.1.1 > /tmp/up.txt &` and
      `while :; do echo "$(date +%T) $(grep '^Icmp:' /proc/net/snmp | tail -1) rx=$(cat /sys/class/net/wlan0/statistics/rx_packets) irq=$(grep usb /proc/interrupts | awk '{print $2}')"; sleep 1; done > /tmp/s.txt`,
-     while the Mac runs `ping -i 0.5 192.168.77.11`. Take the positions of `InEchos` / `OutEchoReps` from the `Icmp:`
+     while the Mac runs `ping -i 0.5 <IPCAM2 address>`. Take the positions of `InEchos` / `OutEchoReps` from the `Icmp:`
      header line of `/proc/net/snmp`. During a stall: `InEchos` frozen = requests do not reach the camera (AP or RX:
      H1/H3); `InEchos` and `OutEchoReps` still +2/s while the Mac sees nothing = **TX side (H5)**; `up.txt` stalling in the
      same seconds = the whole link; `up.txt` clean = look at the AP.
@@ -6372,7 +6372,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
     test loop; check `/proc/cmdline` has the full initrd size. A reboot without the card goes back to the flash firmware.
   - **Run during stalls (on the .11):** `sh /mnt/sd/wifi-stall-watch.sh 600 > /tmp/stall.txt &` (copy
     `scripts/wifi-stall-watch.sh` to the card; one line per second: `tx/s rx/s irq/s` and the counters; a missing counter
-    is skipped, so on another kernel only the first three show). Keep `ping -i 0.5 192.168.77.11` running from the Mac to
+    is skipped, so on another kernel only the first three show). Keep `ping -i 0.5 <IPCAM2 address>` running from the Mac to
     know the stall seconds; copy `/tmp/stall.txt` off afterwards.
   - **Counters.** rtl8xxxu (`/sys/module/rtl8xxxu/parameters/`): `tx_urb_free` (free of 64 TX URBs now), `tx_urb_min`
     (lowest since start), `txq_stops` / `txq_wakes` (all mac80211 queues stopped below 25 free / woken above 32),
@@ -6656,7 +6656,7 @@ Moved from test-queue.md on 2026-12-07: DEV-3.4.0, AU26B-FRAMECH0 and W1-PRIVFIL
 - **`AU25-SIMD-LUMA` (`tc100_rtsp.c`, branch `DEV`):** 128-byte AWB grid step and aligned 32-bit luma reads in `qp_skip_update`. **Result (2026-12-05, `.24` SD):** **PASS** — `STAT cap 51 enc 51 clients 2 dropped 0 pic_fail 0`, AWB converged (`rex=256 bex=256 u=-6 v=6`).
 - **`FLASH-F3-FINAL` (`v3/build-stack.sh`, `action.cgi`, `state.cgi`, branch `DEV`):** `ext/bin/curl`, `libcurl.so.4`, `libz.so.1`, `libatomic.so.1` dropped from `stack.sqfs` (total `stack.sqfs` = **`1,536,000 B`**, ~1.46 MiB, ~2.21 MiB free on F6); RTSP DESCRIBE uses BusyBox `nc`. **Result (2026-12-05, `.24` SD):** **PASS** — `nc` DESCRIBE returned `RTSP/1.0 401 Unauthorized` (`Server: tc100-rtsp`), `tc100-fetch` HTTPS GET to GitHub returned `200`.
 - **`AU23-MBEDTLS` (`v3/buildroot/external.mk`, branch `DEV`):** drops unused Mbed TLS ciphers/curves (`libmbedcrypto.so.16` `488,788 -> 386,356 B`, `libmbedtls.so.21` `287,816 -> 267,336 B`). **Result (2026-12-05, `.24` SD):** **PASS** — `tc100-httpsd` TLS handshake and `tc100-fetch` HTTPS GET (`200`) both clean.
-- **`AU49-HTTPS-CERT` & `AU17-HOST-GUARD` (`src/httpsd/`, branch `DEV`):** leaf cert (`CA:FALSE`, `digitalSignature`, `EKU serverAuth`, 820-day validity) and DNS-rebinding `Host` guard (`421 Misdirected Request`; switch `HTTPSD_HOST_CHECK=0` or `HTTPSD_ALLOWED_HOSTS=...`). **Result (2026-12-05, `.24` SD):** **PASS** — fresh cert verified `CA:FALSE`, `Key Usage: critical Digital Signature`, `EKU: TLS Web Server Authentication`, validity `Dec 4 2026 .. Mar 4 2029` (820 days), full SANs; `Host: 192.168.77.24` -> `302`, `Host: evil.example` -> **`421`**.
+- **`AU49-HTTPS-CERT` & `AU17-HOST-GUARD` (`src/httpsd/`, branch `DEV`):** leaf cert (`CA:FALSE`, `digitalSignature`, `EKU serverAuth`, 820-day validity) and DNS-rebinding `Host` guard (`421 Misdirected Request`; switch `HTTPSD_HOST_CHECK=0` or `HTTPSD_ALLOWED_HOSTS=...`). **Result (2026-12-05, `.24` SD):** **PASS** — fresh cert verified `CA:FALSE`, `Key Usage: critical Digital Signature`, `EKU: TLS Web Server Authentication`, validity `Dec 4 2026 .. Mar 4 2029` (820 days), full SANs; `Host: <IPCAM1 address>` -> `302`, `Host: evil.example` -> **`421`**.
 - **`UPDATE_REQUIRE_SIG=1` default (`config/boot.conf.dist`, branch `DEV`):** signed updates required by default when a public key is installed.
 
 ### AU26B-FRAMECH0 `/tmp/frame_ch0.jpg` no longer written (`[fix-1203]`, AU-26 b) — `passed (2026-12-05, IPCAM2/.11)`

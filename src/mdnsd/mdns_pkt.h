@@ -343,8 +343,8 @@ static int mdns_rl_cap_take(struct mdns_rl *r, long now, int cap)
 	return 1;
 }
 
-static int mdns_rl_full(struct mdns_rl *r, long now) { return mdns_rl_cap_full(r, now, MDNS_RATE); }
-static int mdns_rl_take(struct mdns_rl *r, long now) { return mdns_rl_cap_take(r, now, MDNS_RATE); }
+static inline int mdns_rl_full(struct mdns_rl *r, long now) { return mdns_rl_cap_full(r, now, MDNS_RATE); }
+static inline int mdns_rl_take(struct mdns_rl *r, long now) { return mdns_rl_cap_take(r, now, MDNS_RATE); }
 
 static int mdns_ip_rl_find(const struct mdns_ip_rl *t, unsigned int src_ip)
 {

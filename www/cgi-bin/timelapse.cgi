@@ -58,7 +58,7 @@ case "$F_cmd" in
   ;;
   delete_day)
     if [ -n "$_d" ] && [ -d "$TL_ROOT/$_d" ]; then
-      rm -rf "$TL_ROOT/$_d" && echo '{"ok":true}' || echo '{"ok":false,"error":"delete failed"}'
+      rm -rf "${TL_ROOT:?}/$_d" && echo '{"ok":true}' || echo '{"ok":false,"error":"delete failed"}'
     else
       echo '{"ok":false,"error":"invalid date"}'
     fi

@@ -27,7 +27,7 @@ sv_conf_c()
   [ -r "$SV_BOOTCONF" ] || return 1
   _sv_v=
   while IFS='=' read -r _sv_k _sv_x; do [ "$_sv_k" = SUPERVISOR_IMPL ] && _sv_v=$_sv_x; done < "$SV_BOOTCONF"
-  case "$_sv_v" in c|'c'|"c") return 0 ;; esac
+  case "$_sv_v" in c) return 0 ;; esac
   return 1
 }
 

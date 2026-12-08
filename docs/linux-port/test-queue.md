@@ -2173,7 +2173,7 @@ The findings and the reasons are in [audit-2026-11-16.md](audit-2026-11-16.md). 
   inactivity limit and the per-address share (done in `HTTPSD-1204`).
 - **2026-12-05 (IPCAM2 / `.11`, `main` `b1513fcb` flash): PASS (steps 2 partial-hdr, 4 audit IP).** 1-byte partial
   header (`"G"`) over TLS returned `HTTP/1.1 408 Request Timeout` in `10.32 s`; `/tmp/log/audit.log` logged real LAN IP
-  `192.168.77.58` (not `127.0.0.1`) for HTTPS POSTs (`action.cgi`, `configeditor.cgi`). (Steps 3 `411` chunked & 5
+  `<client address>` (not `127.0.0.1`) for HTTPS POSTs (`action.cgi`, `configeditor.cgi`). (Steps 3 `411` chunked & 5
   `WEB_LOCKOUT=1` remain open.)
 
 ### FIX-1208 — update check with -rc versions; long ntfy messages (`[fix-1208]`, `main`) — to test (one camera)

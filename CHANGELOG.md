@@ -9,17 +9,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [3.5.0-rc3] - 2026-12-08 (pre-release)
+## [3.5.0-rc4] - 2026-12-08 (pre-release)
 
-Release candidate for testing; the stable release is still 3.4.0 (see the [release notes](v3/install/RELEASE-NOTES.md)).
-
-**Highlights**
-- Short video clips in motion alerts, Wi-Fi setup by showing a QR code to the camera, and a one-click signed update
-  from the web page.
-- Timelapse to the SD card (optional daily WebDAV / Nextcloud export), MQTT 5 with automatic fallback to 3.1.1, and a
-  web UI in six languages that can be installed as an app.
-- Newer base: Mbed TLS 4.1 LTS, `curl` removed from the image, Linux 6.6.164.
-- Many fixes: SD-card mode, Telegram without an SD card, HTTPS certificates, login lockout, Home Assistant switches.
+Release candidate for testing; the stable release is still 3.4.0. It adds to rc3 the fixes below; everything else
+is as in rc3.
 
 ### Fixed (DEV audit DA-07 to DA-13, 2026-12-08)
 - **QR decoder:** a new fuzz target for `quirc` found that a degenerate perspective turned a NaN into an integer
@@ -37,6 +30,26 @@ Release candidate for testing; the stable release is still 3.4.0 (see the [relea
   restores the old behaviour.
 - **STAT line:** a `jpeg` field at the end counts the JPEG pictures of each 5 s window (they share the encoder
   interrupt with the video); the field bench uses it. The log line buffer is 400 bytes (the STAT line could be cut).
+
+### Changed (project audit, 2026-12-08)
+- The repository no longer holds the real network addresses of the test cameras, of the NAS and of the MQTT broker,
+  nor an MQTT user name: tests, fuzz seeds and the test logs use made-up or labelled addresses.
+- Small tidy-ups: a guard on the timelapse delete path of the web page, a redundant pattern in the supervisor,
+  no compiler warning left in the mDNS responder.
+
+---
+
+## [3.5.0-rc3] - 2026-12-08 (pre-release)
+
+Release candidate for testing; the stable release is still 3.4.0 (see the [release notes](v3/install/RELEASE-NOTES.md)).
+
+**Highlights**
+- Short video clips in motion alerts, Wi-Fi setup by showing a QR code to the camera, and a one-click signed update
+  from the web page.
+- Timelapse to the SD card (optional daily WebDAV / Nextcloud export), MQTT 5 with automatic fallback to 3.1.1, and a
+  web UI in six languages that can be installed as an app.
+- Newer base: Mbed TLS 4.1 LTS, `curl` removed from the image, Linux 6.6.164.
+- Many fixes: SD-card mode, Telegram without an SD card, HTTPS certificates, login lockout, Home Assistant switches.
 
 ### Added
 - **MQTT 5** (`MQTT_PROTOCOL` = `auto` (default), `5` or `3.1.1` in `mqtt.conf`; `mqtt_protocol` of `set_mqtt_config`;

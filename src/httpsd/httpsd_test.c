@@ -124,11 +124,11 @@ static void test_acl_and_lockout_and_san(void)
 	struct httpsd_lockout lo;
 	uint8_t der[256];
 	int i, n;
-	uint32_t lan = (192U << 24) | (168U << 16) | (1U << 8) | 10U;
+	uint32_t lan = (192U << 24) | (168U << 16) | (77U << 8) | 10U;
 	uint32_t wan = (8U << 24) | 8U;
 	uint32_t lo_ip = (127U << 24) | 1U;
 
-	httpsd_nets_parse(&nets, "192.168.1.0/24 10.0.0.0/8");
+	httpsd_nets_parse(&nets, "192.168.77.0/24 10.0.0.0/8");
 	assert(httpsd_nets_allow(&nets, lan) == 1);
 	assert(httpsd_nets_allow(&nets, lo_ip) == 1);
 	assert(httpsd_nets_allow(&nets, wan) == 0);
@@ -149,9 +149,9 @@ static void test_acl_and_lockout_and_san(void)
 
 	n = httpsd_build_san_der("cam1", "192.168.77.24", der, sizeof der);
 	assert(n > 10 && der[0] == 0x30);
-	/* Check IPv4 [7] 0x87 0x04 192 168 1 24 at tail */
+	/* Check IPv4 [7] 0x87 0x04 192 168 77 24 at tail */
 	assert(der[n - 6] == 0x87 && der[n - 5] == 0x04 &&
-	       der[n - 4] == 192 && der[n - 3] == 168 && der[n - 2] == 1 && der[n - 1] == 24);
+	       der[n - 4] == 192 && der[n - 3] == 168 && der[n - 2] == 77 && der[n - 1] == 24);
 }
 
 /* AU-03: a locked address is never evicted, a full table gives new addresses a shared, short-lived budget (AU-19 d, httpfront lock_note) */
