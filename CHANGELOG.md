@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed (HOSTNAME-SD, 2026-12-08)
+- **SD mode:** the camera's name from the settings was replaced by `tc100` at boot (and sent to the router), and a few
+  early boot steps (Wi-Fi country, memory tuning, `WIFI_AMPDU_TX`, privilege hardening) were skipped, because the
+  start script read the settings before the card was mounted at `/mnt`. The card is now mounted first. Flash mode was
+  not affected.
+
 ---
 
 ## [3.5.0-rc4] - 2026-12-08 (pre-release)

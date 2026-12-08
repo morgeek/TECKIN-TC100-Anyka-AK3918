@@ -119,6 +119,36 @@ Rules that apply to every entry:
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
 
+### SD-BOOT-RC4 3.5.0-rc4 from the card, settings of the flash, recette 27/0/49 — passed, IPCAM1, 2026-12-08
+
+- **Package:** `tc100-3.5.0-rc4-sd.zip` of CI run 48142496574 (`de67a3f6`), SHA-256 checked; the update tar of the
+  same run signed on the owner's Mac (`b0b2065e`, `verify` ok) for the flash step. On the card: the package (its
+  `wifi.txt` template left out), the 59 settings files of the flash copied to `config/`, `/vendor/isp.conf` as
+  `config/isp_f23_mipi_2lane.conf` (md5 `926b0a2a`), `ESSAI.txt`; flash md5 of `boot`..`vendor` taken before.
+- **Boot:** 1 min 40 to ssh; `VERSION` 3.5.0-rc4, card mode (no `flashroot=1`); every service up; 2 RTSP clients,
+  10 fps, `dropped 0`; the STAT line ends with `jpeg N` (about 20 per 5 s with the dashboard open).
+- **`recette.sh --disruptive`, 19:56-20:19 UTC: 27 PASS, 0 FAIL, 49 SKIP** (rc3 from the flash: 26/1/49).
+  `kill-loop` 50/50, **`stream-cycles` 20/20 in SD mode** (rc3: 16/20), `irq-follows-kills` 50/50, **`irq-sample`
+  PASS** (irq +855 for 854 pictures = enc + sub_enc + jpeg), `night-cycles`, `pp-privacy`, `no-spurious-exit`,
+  GLOBAL `config-unchanged`. `fork-rate` measured 40/min (SKIP without a limit). `cma_alloc_fail 0`: no CMA failure
+  this time, so the CMA-FRAG retry was not needed (it is in place; see CMA-FRAG-FIX).
+- **Flash after:** `boot`, `kernel`, `mac`, `env`, `initrd`, `stack`, `vendor` md5 unchanged (the trial wrote nothing).
+- **Found:** HOSTNAME-SD (below), older than rc4.
+
+### HOSTNAME-SD The card mounted at /mnt before anything reads it, SD mode (`[hostname-sd]`, branch `DEV`) — `to test` (IPCAM1, SD mode, next rc)
+
+- **Found:** rc4 from the card on IPCAM1 (2026-12-08): `hostname` and the DHCP request said `tc100` although the
+  card's `config/hostname.conf` said the camera's name. `v3/autorun-linux66.sh` starts from `/mnt/sd/v3` in SD mode
+  and mounted the card at `/mnt` only at step 0b: everything before it read an empty `/mnt` (host name fell back to
+  `tc100` and `udhcpc` was restarted with it; boot milestones, `wifi-country.sh boot`, `WIFI_AMPDU_TX`, `VM_TUNE` and
+  `privdrop_harden` skipped). Flash mode (the cameras' daily mode) was not affected. Older than 3.5.0 (the boot scripts
+  did not change since rc1).
+- **Fix:** the SD-mode mount block (same conditions) moved to the top of the script. `tests/test_hostname_sd.py`.
+- **Way back:** the previous card package; no switch (the steps now run in SD mode as they always did in flash mode).
+- **Test:** SD boot: `hostname` and `/tmp/dhcp-hostname` are the configured name, the router lists it; `boot-trace.txt`
+  and `boot-milestones.txt` complete; `/proc/sys/vm/vfs_cache_pressure` 150; video and the recette as before.
+- **Pass:** the name, and nothing else changed.
+
 ### AUDIT-DEV-FIXES Fixes of the DEV audit DA-07 to DA-13 (`[audit-dev]`, branch `DEV`) — `to test` (IPCAM1, with the rc4)
 
 - **What:** [audit-dev-2026-12-08.md](audit-dev-2026-12-08.md), "Should fix". On the camera: `tc100-fetch` takes the
@@ -134,7 +164,7 @@ Rules that apply to every entry:
   *Scripts* page shows every status; (5) Wi-Fi by QR code (QR-WIFI entry): the phone's code is still read.
 - **Pass:** (1)-(5).
 
-### CMA-FRAG-FIX REQBUFS retried after memory compaction; JPEG counted in STAT (`[cma-irq]`, branch `DEV`) — `to test` (IPCAM1, SD mode first)
+### CMA-FRAG-FIX REQBUFS retried after memory compaction; JPEG counted in STAT (`[cma-irq]`, branch `DEV`) — `partly passed` (rc4 SD 2026-12-08: 20/20, irq-sample PASS; the retry itself not yet triggered)
 
 - **What:** `src/tc100rtsp/tc100_rtsp.c`: `reqbufs_retry()` replaces the single `VIDIOC_REQBUFS`: on `ENOMEM` it writes
   `1` to `/proc/sys/vm/compact_memory` (from the second retry also `sync` and `1` to `/proc/sys/vm/drop_caches`) and

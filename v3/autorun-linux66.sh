@@ -1,5 +1,16 @@
 #!/bin/sh
 # TC100 V3 Startup Script for Linux 6.6 LTS
+# The user space (web pages, scripts, status checks, settings) expects its files under /mnt. SD mode: the card is
+# mounted there and /mnt/sd is an alias (the card has an empty "sd" folder for that second mount). Flash mode
+# (/tmp/flashmode, set by flashmode-prep.sh): /mnt already holds the user space from the SPI flash and the card, if any,
+# is the video storage at /mnt/sd: nothing to mount. First of all (HOSTNAME-SD, 2026-12-08): this script starts from
+# /mnt/sd/v3 in SD mode, and when the mount came at step 0b everything before it read an empty /mnt: the host name of
+# config/hostname.conf fell back to "tc100" (and the DHCP request was sent again with it), and the boot milestones,
+# the Wi-Fi country, WIFI_AMPDU_TX, VM_TUNE and the privilege hardening below were skipped on the card.
+if [ ! -f /tmp/flashmode ] && ! grep -q ' /mnt vfat ' /proc/mounts && [ -b /dev/mmcblk0p1 ]; then
+  mkdir -p /mnt/sd/sd
+  mount -t vfat -o rw,noatime /dev/mmcblk0p1 /mnt && mount -t vfat -o rw,noatime /dev/mmcblk0p1 /mnt/sd
+fi
 [ -f /mnt/scripts/boot-milestones.sh ] && sh /mnt/scripts/boot-milestones.sh autorun_start
 echo "[tc100-v3] Starting V3 services..." > /dev/console
 # Host name: config/hostname.conf (Settings -> Network), as on 2.x; "tc100" while it is the shipped placeholder, so that
@@ -92,14 +103,7 @@ watchdog -t 15 -T 60 /dev/watchdog >/dev/null 2>&1 &
 echo -1000 > /proc/$!/oom_score_adj 2>/dev/null
 
 bt step_0b
-# 0b. The user space (web pages, scripts, status checks) expects its files under /mnt. SD mode: the card is mounted
-#     there and /mnt/sd is an alias (the card has an empty "sd" folder for that second mount). Flash mode
-#     (/tmp/flashmode, set by flashmode-prep.sh): /mnt already holds the user space from the SPI flash and the card,
-#     if any, is the video storage at /mnt/sd: nothing to mount.
-if [ ! -f /tmp/flashmode ] && ! grep -q ' /mnt vfat ' /proc/mounts && [ -b /dev/mmcblk0p1 ]; then
-  mkdir -p /mnt/sd/sd
-  mount -t vfat -o rw,noatime /dev/mmcblk0p1 /mnt && mount -t vfat -o rw,noatime /dev/mmcblk0p1 /mnt/sd
-fi
+# 0b. The card at /mnt in SD mode: done at the very top of this script (HOSTNAME-SD, 2026-12-08).
 
 bt step_1
 # 1. Setup /mnt symlinks (only when the card is not mounted at /mnt itself)
