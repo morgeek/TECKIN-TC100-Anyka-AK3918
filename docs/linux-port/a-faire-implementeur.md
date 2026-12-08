@@ -177,6 +177,19 @@ changement.
     `tc100-fetch` vers GitHub et refus des mauvais certificats (exit 60) conformes. **Restent pour le propriétaire
     (navigateur ou présence) :** I18N-6, PWA-01 (après PWA-AUTH), OTA-01 (avec une release signée), WHEP, CLIP-01,
     QR-01, APITOKEN-01, TIMELAPSE-01, FAILOVER-01, AIVISION-01, SCRYPTED-01, la nuit et les 24 h.
+  - [ ] **CMA-FRAG (trouvé le 08/12, rc3 en essai SD sur la .24, test-queue `SD-BOOT-RC3`) : le serveur vidéo ne
+    redémarre pas toujours.** Dans `stream-cycles` (arrêt, 2 s, démarrage), 4 cycles sur 20 : `cma_alloc: reserved:
+    alloc failed, req-size: 845 pages, ret: -16` ou `-12`, `dma alloc of size 3461120 failed`, `REQBUFS: Out of
+    memory`, `tc100_rtsp` sort ; la vidéo revient seule au démarrage suivant (~90 s). `CmaFree` 11,8 Mo sur 30 Mo :
+    c'est la contiguïté des 3,4 Mo du tampon de capture qui manque. Probablement la cause du 19/20 inexpliqué du 30/11.
+    Pistes : réserver le tampon de capture une seule fois (pool dédié gardé entre deux démarrages, le
+    `no reserved capture pool (-22)` du 12/11), ou réessayer l'allocation après un compactage
+    (`/proc/sys/vm/compact_memory`) avant de quitter, ou que `rtsp-h26x start` / le chien de garde relance plus tôt.
+    Mesures : `cma_alloc_fail` de `/proc/vmstat` et `CmaFree` avant chaque démarrage (déjà dans `memory.csv`).
+    Pas de retour en arrière possible par réglage aujourd'hui : à prévoir avec le correctif.
+  - [ ] **IRQ-SAMPLE à 10 i/s :** `irq-sample` de la recette échoue à 10 i/s (856 interruptions pour 607 images,
+    rapport 1,41) alors qu'il passe à 25 i/s (1,17). Distinguer les interruptions JPEG ou autres de l'encodeur
+    vidéo, ou ajuster le seuil du contrôle selon la cadence ; vérifier qu'il n'y a pas d'interruption en trop.
   - [ ] **Carte de la .24 :** nettoyée le 08/12 à la demande du propriétaire (voir `FLASH-RC2`) ; elle ne sert plus
     que d'enregistrement, avec les sauvegardes de la flash (`tc100-3/backup`, dont la 3.4.0 d'avant la mise à jour,
     et `backup-legacy`).

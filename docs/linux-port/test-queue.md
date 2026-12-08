@@ -119,6 +119,37 @@ Rules that apply to every entry:
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
 
+### SD-BOOT-RC3 3.5.0-rc3 from the SD card with the settings of the rc2 flash — passed except the video memory (CMA-FRAG), IPCAM1, 2026-12-08
+
+- **Package:** CI artifact of `DEV` `32fd8a0b` (run `48080036414`, SHA256SUMS checked). Card of IPCAM1 (cleaned the
+  same day) given the package, `ESSAI.txt`, the settings of the running rc2 (`/mnt/config` without `*.dist`, pid, lock,
+  tmp: 69 files; `user.pwd`, `wpa_supplicant.conf`, `mqtt.conf`, `boot.conf`, `timezone.conf`, `hostname.conf`
+  byte-identical) and `isp_f23_mipi_2lane.conf` from `/vendor/isp.conf` (md5 926b0a2a...). Up 65 s after `reboot`.
+- **SD-BUSYBOX fixed:** `tc100-mqttd` runs from the card and is connected (`ESTABLISHED` :1883, `mqtt_last_pub.status`
+  ok); `get_busybox_bin` answers `/bin/busybox` at once; in the card's 3.x scripts `/mnt/bin/busybox` is left only as
+  a fallback after `/bin/busybox` (`common_functions.sh`, `action.cgi`) and in `migrate-sd-busybox-crontab.sh`.
+  `crond` not running: no job in the crontab (by design, `autorun-linux66.sh` line ~491).
+- **MQTT 5:** `tc100-mqttd.proto` = `5` with the owner's broker (`MQTT_PROTOCOL=auto`, not set in `mqtt.conf`: default
+  of the `.dist`). Home Assistant entities not checked from here.
+- **PWA-AUTH fixed:** without a login `/manifest.webmanifest` 200 `application/manifest+json`, `/icons/icon-192.png`
+  and `icon-512.png` 200 `image/png`; `/index.html`, `/cgi-bin/state.cgi`, `/i18n/fr.js` still 401.
+- **HTTPS:** `ECDHE-ECDSA-CHACHA20-POLY1305` + X25519, same certificate fingerprint as on the flash.
+- **`recette.sh --disruptive` (no `--wifi`, no password), 14:57-15:25: 25 PASS, 2 FAIL, 49 SKIP.** PASS includes
+  `kill-loop` 50/50, `irq-follows-kills` 50/50, `counters-term` 50/50, `pp-privacy`, `night-cycles`, `dmesg-errors`,
+  GLOBAL `config-unchanged`. FAIL:
+  - `stream-cycles` **16/20**: cycles 8, 9, 16 and 17 (`rtsp-h26x stop`, 2 s, `start`): `tc100_rtsp` started and
+    exited at once with `REQBUFS: Out of memory`; kernel: `cma: cma_alloc: reserved: alloc failed, req-size: 845
+    pages, ret: -16` (and `-12`), `ak39-vi 8000000.video-input: dma alloc of size 3461120 failed`, 5 lines in all;
+    `/proc/vmstat` `cma_alloc_fail 4`, `cma_alloc_success 286`; `CmaFree` 11.8 MB of 30 MB afterwards: the 3.4 MB
+    contiguous capture buffer did not fit (fragmentation, or pages busy for `-16`). Each time video came back by
+    itself at the next start, about 90 s later. Nothing was being written to the card (`Dirty` and `Writeback` 0).
+    Probably the cause of the unexplained 19/20 of 2026-11-30. See `CMA-FRAG` in the implementer list.
+  - `irq-sample`: `irq +856 for 607 pictures` (ratio 1.41; the check expects about 1 per picture: "a replay or a lost
+    interrupt"). The camera was at 10 fps (low light by day, `cap 50`), `sub_enc 0`. On the rc2 flash at 25 fps the
+    same check passed (1728 for 1474, ratio 1.17). To look at: JPEG snapshots and other encoder interrupts weigh more
+    at 10 fps, or a real extra interrupt; not seen as a picture failure (`pic_fail 0`).
+- **Flash:** md5 of the 9 partitions identical before and after the SD trial.
+
 ### FLASH-RC2 3.4.0 -> 3.5.0-rc2 by the camera's own web-update path, signed package, settings kept — passed on IPCAM1, 2026-12-08
 
 - **Package:** CI artifact of `DEV` `4ef41ba7` (run `48042342976`, SHA256SUMS checked), signed on the owner's Mac with
