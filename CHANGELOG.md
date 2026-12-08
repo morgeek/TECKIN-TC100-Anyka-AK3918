@@ -108,6 +108,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   falls back to polling. Details: `docs/linux-port/upgrade-3.5/mbedtls4.md`.
 
 ### Fixed
+- **SD formatting refuses a card whose only stock copy is the per-partition backups (AU-19 c, `[au19c]`, test-queue
+  `SDFORMAT-AU19C`):** `scripts/sd-format.sh` now also refuses (same message, same page) when `tc100-3/backup/` holds a
+  `vendor|stack|kernel|initrd-<date>.bin` that does not carry 3.x data (kernel: uImage named `Linux-6.x`; initrd: xz;
+  stack, vendor: squashfs with xz and a `mkfs_time` after 2026-01-01, since the stock partitions are squashfs too), i.e. the stock partitions saved by the first install after `flash-stock.bin` was deleted.
+  Blank, short or unknown content counts as stock. Backups of our own updates still do not block.
 - **Home Assistant MQTT switches showing "Unknown" (`src/mqttd/mqttd.c`, `scripts/mqtt-bridge.sh`):** added
   `"stat_on":"ON","stat_off":"OFF"` to all 11 MQTT switch discovery payloads (`ir_led`, `front_led`, `red_led`,
   `motion_detection`, `night_mode`, `auto_night_mode`, `privacy`, `local_recording`, `flip`, `mirror`, `isp_tune`)
