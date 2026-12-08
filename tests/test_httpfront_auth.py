@@ -98,7 +98,8 @@ class LoginCounting(unittest.TestCase):
         src = (ROOT / 'src/httpfront/httpfront.c').read_text(encoding="utf-8")
         ln = src[src.index('static void lock_note('):src.index('#include "status.h"')]
         self.assertIn('lk[i].until <= t && (old < 0', ln)
-        self.assertIn('full_until = t + LOCK_S', ln)      # a full table fails closed
+        self.assertIn('full_until = t + OV_S', ln)        # a full table: shared overflow bucket (AU-19 d)
+        self.assertNotIn('full_until = t + LOCK_S', ln)
         self.assertIn('SYS_rename', ln)
         self.assertNotIn('O_TRUNC', ln)
 

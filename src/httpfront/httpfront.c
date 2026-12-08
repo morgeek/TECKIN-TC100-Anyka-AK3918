@@ -101,6 +101,8 @@ struct ts { long sec, nsec; };
 #define LOCK_WINDOW 300	/* ... within this many seconds ... */
 #define LOCK_S 300	/* ... close its connections this long */
 #define NLOCK 64
+#define OV_WINDOW 60	/* addresses outside a full table share LOCK_FAILS failures per this many seconds ... */
+#define OV_S 60		/* ... then they are refused this long (AU-19 d) */
 #define FAILFILE "/tmp/.httpfront-fail"
 #define OKFILE "/tmp/.httpfront-ok"
 
@@ -335,7 +337,9 @@ static void reap(void)
 static int lockout;	/* TC100_WEB_LOCKOUT=1 */
 static const char *httpd_conf = "/etc/httpd.conf", *fail_file = FAILFILE, *ok_file = OKFILE;
 static struct { u32 ip; long first, until; int n; } lk[NLOCK];
-static long full_until;	/* the table was full of locked addresses when a new one failed: new addresses are refused until */
+static long full_until;	/* table full of locked addresses and the shared overflow budget spent: addresses not in the table are refused until */
+static long ov_first;	/* overflow bucket: one shared failure counter for every address not in a full table */
+static int ov_n;
 
 /* Canonical header block, checked before login_ok/auth_count read it, so that what they match is what busybox httpd
  * reads (httpd drops every CR of a line, keeps a NUL inside it, takes continuation lines...): 1 for a request whose
@@ -491,14 +495,20 @@ static void lock_note(u32 ip, long t)
 		if (lk[i].n && lk[i].until <= t && (old < 0 || lk[i].first < lk[old].first)) old = i;
 	}
 	if (i == NLOCK) {
-		/* every slot holds a locked address: dropping the failure would give unlimited guesses to the 17th, 18th...
-		 * (aliased) address, and evicting would unlock one. Fail closed: no address that is not in the table gets
-		 * through for LOCK_S. Trade-off: 64 locked addresses (64 x 10 wrong logins inside 5 min, every one from a
-		 * distinct address) lock the web UI out for the owner's other LAN addresses, renewed for as long as the
-		 * guessing goes on: the owner prefers that to unlimited guesses. 127/8 is never counted nor refused, so
-		 * the camera itself (and an ssh tunnel to it) always gets in; ssh/telnet stay; the entries already in
-		 * the table are untouched. */
-		if (free_i < 0 && old < 0) { full_until = t + LOCK_S; return; }
+		/* every slot holds a locked address (AU-19 d). A locked slot is never evicted (it would unlock that
+		 * address), but refusing every other address for LOCK_S let 65 hosts on the LAN shut the web UI for the
+		 * owner (the previous rule, "the owner prefers that to unlimited guesses"), and dropping the failure
+		 * would give unlimited guesses. Middle way: the addresses outside the table are not tracked one by one,
+		 * they SHARE one bucket of LOCK_FAILS failures per OV_WINDOW, and only when it is spent are they refused,
+		 * for OV_S (short, renewed only while failures go on). Guessing through them is capped at 10 tries per
+		 * ~2 min in all; an attacker that keeps failing can still refuse the others, but only as long as it keeps
+		 * failing. Two words of memory. 127/8 is never counted nor refused, so the camera itself (and an ssh
+		 * tunnel to it) always gets in; ssh/telnet stay; the entries already in the table are untouched. */
+		if (free_i < 0 && old < 0) {
+			if (t >= ov_first + OV_WINDOW) { ov_first = t; ov_n = 0; }
+			if (++ov_n >= LOCK_FAILS) { full_until = t + OV_S; ov_n = 0; ov_first = t + OV_S; }
+			return;
+		}
 		i = free_i >= 0 ? free_i : old; lk[i].ip = ip; lk[i].n = 0; lk[i].until = 0;
 	}
 	if (!lk[i].n || t - lk[i].first > LOCK_WINDOW) { lk[i].first = t; lk[i].n = 0; }
