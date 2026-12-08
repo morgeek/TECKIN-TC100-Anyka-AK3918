@@ -3243,6 +3243,10 @@ print_config_mode()
   _pc_cb="${MQTT_CIRCUIT_BREAKER_COOLDOWN_SECONDS:-300}"
   case "$_pc_cb" in ''|*[!0-9]*) _pc_cb=300 ;; esac
   printf 'MQTT_CIRCUIT_BREAKER_COOLDOWN_SECONDS=%s\n' "$_pc_cb"
+  # MQTT_PROTOCOL: auto (MQTT 5, else 3.1.1), 5, 3.1.1; anything else is auto. Only tc100-mqttd reads it: the shell
+  # bridge and the one-shot publish of this script (no daemon running) speak 3.1.1.
+  case "${MQTT_PROTOCOL:-auto}" in 5|3.1.1) _pc_v="$MQTT_PROTOCOL" ;; *) _pc_v=auto ;; esac
+  printf 'MQTT_PROTOCOL=%s\n' "$_pc_v"
   # MQTT_DISCOVERY_IMPL=c: tc100-mqttd builds the Home Assistant discovery itself from these values (single source:
   # this script resolves them, the daemon only formats)
   _pc_di=sh

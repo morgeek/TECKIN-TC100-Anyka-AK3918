@@ -181,6 +181,10 @@ changement.
     que d'enregistrement, avec les sauvegardes de la flash (`tc100-3/backup`, dont la 3.4.0 d'avant la mise à jour,
     et `backup-legacy`).
 
+- [x] **R4d. MQTT 5 (demande du propriétaire du 08/12 : « essentiel ») — fait sur `DEV` (`[mqtt5]`), à tester :
+  `MQTT5-01`.** `tc100-mqttd` parle MQTT 5 et 3.1.1, `MQTT_PROTOCOL=auto` par défaut (MQTT 5, repli immédiat sur
+  3.1.1), codes 134/135 dans la page ; vérifié contre Mosquitto 2 / 1.4 et NanoMQ (`tests/docker/mqtt5-brokers.sh`).
+
 - [ ] **R5. Sortie & consolidation pré-3.5.0 :** trier `test-queue.md` (archiver les anciennes entrées 3.2.x–3.4.0 déjà
   validées pour garder la file centrée sur 3.5.0) ; vérifier le premier passage de la CI GitHub (cache du noyau, étape
   CVE, artefact réduit) ; dernières versions correctives au moment de la sortie (Buildroot 2025.02.x, Mbed TLS 4.1.x,

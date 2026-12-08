@@ -283,6 +283,21 @@ def mqtt_seeds():
     put('mqttd', 'varint-overflow', sw_up + b'\x30\xff\xff\xff\xff\x7f')
     put('mqttd', 'split-publish', bytes([0x01 | 20 << 1]) + pub(t, b'{"cmd":"snapshot"}'))
     put('mqttd', 'publish-bad-topic-len', sw_up + b'\x30\x04\x00\x20ab')
+    # MQTT 5 (bit 7 of the switches): property blocks, the auto fallback answers, DISCONNECT and AUTH from the broker
+    sw5_up, sw5_wait = b'\x81', b'\x80'
+    suback5 = b'\x90\x04\x00\x01\x00\x00'
+    put('mqttd', 'v5-connack-props-then-suback', sw5_wait + b'\x20\x0b\x00\x00\x08\x13\x00\x04\x27\x00\x00\x01\x00' + suback5)
+    put('mqttd', 'v5-connack-84', sw5_wait + b'\x20\x03\x00\x84\x00')
+    put('mqttd', 'v5-connack-86-reason', sw5_wait + b'\x20\x09\x00\x86\x06\x1f\x00\x03bad')
+    put('mqttd', 'v5-connack-v311-code1', sw5_wait + b'\x20\x02\x00\x01')
+    put('mqttd', 'v5-connack-9a', sw5_wait + b'\x20\x03\x00\x9a\x00')
+    put('mqttd', 'v5-publish-props', sw5_up + pub(t, b'\x0e\x03\x00\x04json\x26\x00\x01k\x00\x01v{"cmd":"snapshot"}'))
+    put('mqttd', 'v5-publish-alias', sw5_up + pub(t, b'\x03\x23\x00\x01{"cmd":"x"}'))
+    put('mqttd', 'v5-publish-props-overrun', sw5_up + pub(t, b'\x05\x26\x00\x01k\x00'))
+    put('mqttd', 'v5-publish-props-varint5', sw5_up + pub(t, b'\x80\x80\x80\x80\x01x'))
+    put('mqttd', 'v5-suback-refused', sw5_up + b'\x90\x04\x00\x01\x00\x87')
+    put('mqttd', 'v5-disconnect-reason', sw5_up + b'\xe0\x07\x9d\x05\x1f\x00\x02go')
+    put('mqttd', 'v5-auth', sw5_up + b'\xf0\x00')
 
 
 # ---------------------------------------------------------------------------------------------------------- mDNS

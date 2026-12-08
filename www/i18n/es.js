@@ -1443,6 +1443,10 @@ window.tc100I18nEs = {
     "Camera 4 name": "Nombre de la cámara 4"
   },
   "rules": [
+    [
+      "^refused by the broker \\(code (\\d+)\\)$",
+      "rechazado por el broker (código $1)"
+    ],
     ["^Signed \\(key (\\S+)\\)$", "Firmado (clave $1)"],
     ["^Refused: the signature of the package is not valid .+$", "Rechazado: la firma del paquete no es válida (paquete modificado o dañado después de la firma)."],
     ["^Refused: the package is not signed and .+$", "Rechazado: el paquete no está firmado y esta cámara solo acepta paquetes firmados (UPDATE_REQUIRE_SIG=1)."],

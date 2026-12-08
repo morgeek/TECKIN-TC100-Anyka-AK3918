@@ -1,9 +1,13 @@
 """tc100-mqttd (src/mqttd), the C replacement of the shell MQTT bridge, on the build host: no camera, no real broker.
 
-  - the daemon is built with the host compiler and run against a small fake broker (MQTT 3.1.1 in Python): CONNECT
-    (client id, login, retained Will), availability, subscription, commands handed to the worker script as one
+  - the daemon is built with the host compiler and run against a small fake broker (MQTT 3.1.1 and 5 in Python):
+    CONNECT (client id, login, retained Will), availability, subscription, commands handed to the worker script as one
     argument, records of the worker published, the FIFO of the other scripts, CONNACK refusals in the status file of
-    the web UI, reconnection, clean shutdown;
+    the web UI, reconnection, clean shutdown; the protocol cases run once in auto (MQTT 5 against a broker that speaks
+    both) and once with MQTT_PROTOCOL=3.1.1 (Daemon311); Proto5 covers the auto fallback, the forced levels, the
+    MQTT 5 CONNACK properties, DISCONNECT / AUTH / topic alias from the broker and the SUBACK refusals;
+  - src/mqttd/test_mqttd5.c (with AddressSanitizer when the compiler has it): encoding and strict decoding of the
+    MQTT 5 packets and properties, malformed variable byte integers and property lengths without any overread;
   - the worker (scripts/mqtt-bridge.sh, run in a sandbox with its paths moved) gives the same discovery topics and
     payloads whether they go to the C daemon (MQTT_SINK) or are forged for nc (the shell bridge).
 Run: python3 -m unittest tests.test_mqttd -v
@@ -64,15 +68,42 @@ def mstr(b, i):
     return b[i + 2:i + 2 + n], i + 2 + n
 
 
-class Broker:
-    """Just enough of a broker: records what the client does."""
+def get_varint(b, i):
+    """(value, bytes used) of an MQTT variable byte integer at b[i:]."""
+    v, mult, k = 0, 1, 0
+    while True:
+        d = b[i + k]
+        k += 1
+        v += (d & 127) * mult
+        mult *= 128
+        if not d & 128:
+            return v, k
 
-    def __init__(self, connack=None):
+
+def prop_bytes(*props):
+    """An MQTT 5 property block: length, then the (id, raw bytes) pairs."""
+    body = b''.join(bytes([i]) + v for i, v in props)
+    return varint(len(body)) + body
+
+
+class Broker:
+    """Just enough of a broker: records what the client does. Speaks MQTT 3.1.1 and 5 (per connection, as the client
+    asks); levels = the protocol levels it accepts: a CONNECT at another level gets the refusal of a broker of that
+    kind (3.1.1-only: 3.1.1 CONNACK code 1; MQTT 5-only: MQTT 5 CONNACK reason 0x84), then the connection is closed.
+    script = what to do at the next CONNECTs instead of answering: 'close' (close before any CONNACK), 'silent'
+    (no answer, connection left open), None (answer as usual) or raw bytes (sent, then close)."""
+
+    def __init__(self, connack=None, levels=(4, 5), script=None, connack_props=b'', suback_code=0):
         self.connack = list(connack or [])   # CONNACK codes of the next connections; then 0
+        self.levels = levels
+        self.script = list(script or [])
+        self.connack_props = connack_props    # MQTT 5 CONNACK properties (without the length)
+        self.suback_code = suback_code
         self.lock = threading.RLock()
         self.connects, self.subs, self.pubs, self.log = [], [], [], []
         self.pong = True
         self.conn = None
+        self.level = 4
         self.srv = socket.socket()
         self.srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.srv.bind(('127.0.0.1', 0))
@@ -91,6 +122,7 @@ class Broker:
 
     def _serve(self, c):
         buf = b''
+        st = {'level': 4}
         with self.lock:
             self.conn = c
         try:
@@ -101,21 +133,31 @@ class Broker:
                 buf += d
                 pkts, buf = parse_packets(buf)
                 for first, body in pkts:
-                    self._packet(c, first, body)
+                    self._packet(c, first, body, st)
         except OSError:
             pass
         with self.lock:
             self.log.append('closed')
 
-    def _packet(self, c, first, b):
+    def _packet(self, c, first, b, st):
         t = first >> 4
+        v5 = st['level'] == 5
         if t == 1:
             proto, i = mstr(b, 0)
             level, flags, keep = b[i], b[i + 1], (b[i + 2] << 8) | b[i + 3]
             i += 4
+            c1 = {'proto': proto, 'level': level, 'flags': flags, 'keepalive': keep}
+            if level == 5:
+                n, k = get_varint(b, i)
+                c1['props'] = b[i + k:i + k + n]
+                i += k + n
             cid, i = mstr(b, i)
-            c1 = {'proto': proto, 'level': level, 'flags': flags, 'keepalive': keep, 'cid': cid.decode()}
+            c1['cid'] = cid.decode()
             if flags & 4:
+                if level == 5:
+                    n, k = get_varint(b, i)
+                    c1['will_props'] = b[i + k:i + k + n]
+                    i += k + n
                 wt, i = mstr(b, i)
                 wp, i = mstr(b, i)
                 c1['will'] = (wt.decode(), wp.decode(), bool(flags & 0x20), (flags >> 3) & 3)
@@ -125,26 +167,56 @@ class Broker:
             if flags & 0x40:
                 p, i = mstr(b, i)
                 c1['pass'] = p.decode()
+            c1['rest'] = b[i:]
             with self.lock:
                 self.connects.append(c1)
+                action = self.script.pop(0) if self.script else None
+            if action == 'close':
+                c.close()
+                return
+            if action == 'silent':
+                return
+            if action is not None:
+                c.sendall(action)
+                c.close()
+                return
+            if level not in self.levels:
+                c.sendall(bytes([0x20, 2, 0, 1]) if 4 in self.levels else bytes([0x20, 3, 0, 0x84, 0]))
+                c.close()
+                return
+            with self.lock:
                 code = self.connack.pop(0) if self.connack else 0
-            c.sendall(bytes([0x20, 2, 0, code]))
+                st['level'] = self.level = level
+            if level == 5:
+                props = varint(len(self.connack_props)) + self.connack_props
+                c.sendall(bytes([0x20]) + varint(2 + len(props)) + bytes([0, code]) + props)
+            else:
+                c.sendall(bytes([0x20, 2, 0, code]))
             if code:
                 c.close()
         elif t == 8:
             pid = b[:2]
             i, qos = 2, []
+            if v5:
+                n, k = get_varint(b, i)
+                i += k + n
             while i < len(b):
                 tp, i = mstr(b, i)
                 qos.append((tp.decode(), b[i]))
                 i += 1
             with self.lock:
                 self.subs.extend(qos)
-            c.sendall(bytes([0x90, 2 + len(qos)]) + pid + bytes(0 for _ in qos))
+            c.sendall(bytes([0x90, 2 + v5 + len(qos)]) + pid + (b'\0' if v5 else b'') + bytes(self.suback_code for _ in qos))
         elif t == 3:
             tp, i = mstr(b, 0)
+            props = b''
+            if v5:
+                n, k = get_varint(b, i)
+                props = b[i:i + k + n]
+                i += k + n
             with self.lock:
                 self.pubs.append((tp.decode(), b[i:], bool(first & 1)))
+                self.log.append(('pubprops', props))
         elif t == 12:
             with self.lock:
                 self.log.append('ping')
@@ -153,11 +225,15 @@ class Broker:
         elif t == 14:
             with self.lock:
                 self.log.append('disconnect')
+                self.log.append(('disconnect', b))
 
-    def send_publish(self, topic, payload, retain=False):
+    def send_publish(self, topic, payload, retain=False, props=b''):
         tb = topic.encode()
-        body = len(tb).to_bytes(2, 'big') + tb + payload
+        body = len(tb).to_bytes(2, 'big') + tb + ((varint(len(props)) + props) if self.level == 5 else b'') + payload
         self.conn.sendall((b'\x31' if retain else b'\x30') + varint(len(body)) + body)
+
+    def send_raw(self, data):
+        self.conn.sendall(data)
 
     def drop(self):
         self.conn.shutdown(socket.SHUT_RDWR)
@@ -211,6 +287,9 @@ exit 0
 
 @unittest.skipUnless(HAVE_CC and HAVE_BASH, 'needs cc and bash')
 class Daemon(unittest.TestCase):
+    PROTO = None            # MQTT_PROTOCOL of the config (None: absent = auto, MQTT 5 against the default broker)
+    LEVEL = 5
+
     @classmethod
     def setUpClass(cls):
         cls.bd = Path(tempfile.mkdtemp())
@@ -247,6 +326,8 @@ class Daemon(unittest.TestCase):
              'MQTT_SUBSCRIBE_BACKOFF_INITIAL_SECONDS': '1', 'MQTT_SUBSCRIBE_BACKOFF_MAX_SECONDS': '2',
              'MQTT_SUBSCRIBE_BACKOFF_MULTIPLIER': '2', 'MQTT_CIRCUIT_BREAKER_THRESHOLD': '50',
              'MQTT_CIRCUIT_BREAKER_COOLDOWN_SECONDS': '300'}
+        if self.PROTO:
+            c['MQTT_PROTOCOL'] = self.PROTO
         c.update(kw)
         (self.d / 'conf').write_text(''.join('%s=%s\n' % kv for kv in c.items()))
 
@@ -254,8 +335,15 @@ class Daemon(unittest.TestCase):
         self.broker = broker or Broker()
         self.conf(self.broker, **kw)
         self.proc = subprocess.Popen([str(self.bin), '-s', str(self.script), '-l', str(self.d / 'log'), '-t', str(self.d / 'status'),
-                                      '-f', str(self.d / 'fifo'), '-p', str(self.d / 'pid')], stdin=subprocess.DEVNULL)
+                                      '-f', str(self.d / 'fifo'), '-p', str(self.d / 'pid'), '-V', str(self.d / 'hint')],
+                                     stdin=subprocess.DEVNULL)
         return self.broker
+
+    def log(self):
+        try:
+            return (self.d / 'log').read_text(encoding="utf-8")
+        except OSError:
+            return ''
 
     def status(self):
         try:
@@ -267,11 +355,20 @@ class Daemon(unittest.TestCase):
         b = self.start(MQTT_USER='user1', MQTT_PASSWORD='pw')
         self.assertTrue(b.wait(lambda b: b.subs and b.pub('cam1/availability')))
         c = b.connects[0]
-        self.assertEqual((c['proto'], c['level'], c['keepalive'], c['cid']), (b'MQTT', 4, 60, 'cam1-sub'))
-        self.assertEqual(c['flags'] & 0x02, 2)                                      # clean session
+        self.assertEqual((c['proto'], c['level'], c['keepalive'], c['cid']), (b'MQTT', self.LEVEL, 60, 'cam1-sub'))
+        self.assertEqual(c['flags'] & 0x02, 2)                                      # clean session / clean start
         self.assertEqual(c['will'], ('cam1/availability', 'offline', True, 0))      # retained Will, QoS 0
-        self.assertEqual((c['user'], c['pass']), ('user1', 'pw'))
-        self.assertEqual(b.subs, [('cam1/command', 0)])
+        self.assertEqual((c['user'], c['pass'], c['rest']), ('user1', 'pw', b''))
+        if self.LEVEL == 5:
+            self.assertEqual(c['props'], b'\x27\x00\x00\x10\x03')                    # Maximum Packet Size 4099, nothing else
+            self.assertEqual(c['will_props'], b'')
+            self.assertEqual(b.subs, [('cam1/command', 0x24)])                      # QoS 0, No Local, Retain Handling 2
+            self.assertTrue(b.wait(lambda b: ('pubprops', b'\x00') in b.log))
+            self.assertEqual({e[1] for e in b.log if e[0] == 'pubprops'}, {b'\x00'})  # PUBLISH: property length 0
+        else:
+            self.assertNotIn('props', c)
+            self.assertEqual(b.subs, [('cam1/command', 0)])
+        self.assertIn('protocol=%s' % ('5' if self.LEVEL == 5 else '3.1.1'), self.log())
         self.assertEqual(b.pub('cam1/availability')[0][1:], (b'online', True))
         self.assertEqual(self.status(), ['ok'])
         self.assertEqual((self.d / 'pid').read_text(encoding="utf-8").strip(), str(self.proc.pid))
@@ -376,13 +473,17 @@ class Daemon(unittest.TestCase):
         os.close(fd)
 
     def test_refused_login_is_in_the_status_file_then_recovers(self):
-        b = self.start(broker=Broker(connack=[5, 4]))
+        # 3.1.1: 5 not authorized, 4 bad user name or password; MQTT 5: 135, 134 (decimal reason codes)
+        c1, c2 = (135, 134) if self.LEVEL == 5 else (5, 4)
+        b = self.start(broker=Broker(connack=[c1, c2]))
         self.assertTrue(b.wait(lambda b: len(b.connects) >= 1))
         time.sleep(0.3)
-        self.assertEqual(self.status(), ['fail', '5'])
+        self.assertEqual(self.status(), ['fail', str(c1)])
         self.assertTrue(b.wait(lambda b: len(b.connects) >= 2))
         time.sleep(0.3)
-        self.assertEqual(self.status(), ['fail', '4'])
+        self.assertEqual(self.status(), ['fail', str(c2)])
+        self.assertEqual({c['level'] for c in b.connects}, {self.LEVEL})            # a refused login never switches the level
+        self.assertNotIn('trying MQTT', self.log())
         self.assertTrue(b.wait(lambda b: b.subs, 15))                               # third attempt is accepted
         self.assertEqual(self.status(), ['ok'])
         self.assertIn('recovered after 2 error(s)', (self.d / 'log').read_text(encoding="utf-8"))
@@ -430,6 +531,7 @@ class Daemon(unittest.TestCase):
         self.proc.send_signal(signal.SIGTERM)
         self.assertEqual(self.proc.wait(5), 0)
         self.assertTrue(b.wait(lambda b: 'disconnect' in b.log))
+        self.assertIn(('disconnect', b''), b.log)                                   # reason 0 (normal), Will not sent
         self.assertEqual(b.pub('cam1/availability')[-1][1:], (b'offline', True))
         self.assertFalse((self.d / 'fifo').exists() or (self.d / 'pid').exists())
         self.assertIn('MQTT bridge stopping', (self.d / 'log').read_text(encoding="utf-8"))
@@ -472,6 +574,229 @@ class Daemon(unittest.TestCase):
         self.assertIn('8999 line 8999', lines)
         self.assertTrue(any('MQTT connected' in l for l in lines))
         self.assertNotIn('password', (self.d / 'log').read_text(encoding="utf-8"))
+
+
+class Daemon311(Daemon):
+    """The protocol cases of Daemon again with MQTT_PROTOCOL=3.1.1 (the behaviour of 3.4.0 and before)."""
+    PROTO, LEVEL = '3.1.1', 4
+
+
+class Proto5(Daemon):
+    """MQTT_PROTOCOL auto / 5 / 3.1.1 against 3.1.1-only, MQTT 5-only and dual brokers, and what an MQTT 5 broker may
+    send: CONNACK properties, DISCONNECT, AUTH, a topic alias, malformed properties, a refused subscription."""
+
+    def hint(self):
+        try:
+            return (self.d / 'hint').read_text(encoding="utf-8").strip()
+        except OSError:
+            return None
+
+    def levels(self, b):
+        with b.lock:
+            return [c['level'] for c in b.connects]
+
+    def test_auto_falls_back_to_3_1_1_on_a_3_1_1_broker_and_remembers_it(self):
+        b = self.start(broker=Broker(levels=(4,)))
+        self.assertTrue(b.wait(lambda b: b.subs and b.pub('cam1/availability')))
+        self.assertEqual(self.levels(b), [5, 4])
+        self.assertEqual(b.subs, [('cam1/command', 0)])
+        self.assertEqual(self.status(), ['ok'])
+        self.assertEqual(self.hint(), '3.1.1')
+        log = self.log()
+        self.assertIn('speaks only 3.1.1 (CONNACK 1) at MQTT 5: trying MQTT 3.1.1', log)
+        self.assertIn('protocol=3.1.1', log)
+        b.drop()                                                                    # the same process stays on 3.1.1
+        self.assertTrue(b.wait(lambda b: len(b.subs) == 2))
+        self.assertEqual(self.levels(b), [5, 4, 4])
+        self.proc.terminate()
+        self.proc.wait(5)
+        b.close()
+        b2 = self.start(broker=Broker(levels=(4,)))                                # a restart starts at the hint's level
+        self.assertTrue(b2.wait(lambda b: b.subs))
+        self.assertEqual(self.levels(b2), [4])
+        self.assertIn('first try MQTT 3.1.1', self.log())
+
+    def test_auto_falls_back_when_the_broker_closes_before_any_connack(self):
+        # a guess (a broker restarting, a forged reset...): 3.1.1 for that connection, not remembered, MQTT 5 again next
+        b = self.start(broker=Broker(script=['close']))
+        self.assertTrue(b.wait(lambda b: b.subs))
+        self.assertEqual(self.levels(b), [5, 4])
+        self.assertIn('closed the connection before any CONNACK', self.log())
+        self.assertIn('MQTT 3.1.1 used for this connection only', self.log())
+        self.assertIsNone(self.hint())
+        b.drop()
+        self.assertTrue(b.wait(lambda b: len(b.subs) == 2))
+        self.assertEqual(self.levels(b), [5, 4, 5])
+        self.assertEqual(self.hint(), '5')
+
+    def test_a_broker_that_keeps_closing_at_mqtt5_is_taken_for_3_1_1_after_three_connections(self):
+        b = self.start(broker=Broker(script=['close', None, 'close', None, 'close', None]))
+        for n in (1, 2, 3):
+            self.assertTrue(b.wait(lambda b: len(b.subs) == n))
+            if n == 3:
+                break
+            self.assertIsNone(self.hint())
+            time.sleep(0.2)
+            b.drop()
+        self.assertEqual(self.hint(), '3.1.1')
+        b.drop()
+        self.assertTrue(b.wait(lambda b: len(b.subs) == 4))
+        self.assertEqual(self.levels(b), [5, 4, 5, 4, 5, 4, 4])
+
+    def test_a_silent_broker_at_mqtt5_gets_one_3_1_1_try(self):
+        # TCP open, no CONNACK to the MQTT 5 CONNECT (a proxy, a broker that ignores unknown versions): after the
+        # CONNACK time limit (10 s), 3.1.1 at once, as a guess
+        b = self.start(broker=Broker(script=['silent']))
+        self.assertTrue(b.wait(lambda b: b.subs, 25))
+        self.assertEqual(self.levels(b), [5, 4])
+        self.assertIn('did not answer the MQTT 5 CONNECT in time', self.log())
+        self.assertEqual(self.status(), ['ok'])
+        self.assertIsNone(self.hint())
+
+    def test_an_early_close_at_both_levels_starts_the_next_round_at_mqtt_5(self):
+        b = self.start(broker=Broker(script=['close', 'close']))                  # e.g. a broker still starting
+        self.assertTrue(b.wait(lambda b: b.subs))
+        self.assertEqual(self.levels(b), [5, 4, 5])
+        self.assertEqual(self.hint(), '5')
+
+    def test_an_mqtt5_only_broker_after_a_3_1_1_hint(self):
+        (self.d / 'hint').write_text('3.1.1\n')
+        b = self.start(broker=Broker(levels=(5,)))
+        self.assertTrue(b.wait(lambda b: b.subs))
+        self.assertEqual(self.levels(b), [4, 5])
+        self.assertEqual(self.hint(), '5')
+        self.assertEqual(self.status(), ['ok'])
+
+    def test_a_3_1_1_broker_refusing_the_login_does_not_loop_between_levels(self):
+        b = self.start(broker=Broker(levels=(4,), connack=[4, 4, 4, 4]))
+        self.assertTrue(b.wait(lambda b: len(b.connects) >= 4, 15))
+        self.assertEqual(self.levels(b)[:4], [5, 4, 4, 4])
+        time.sleep(0.2)
+        self.assertEqual(self.status(), ['fail', '4'])
+        self.assertEqual(self.log().count('trying MQTT'), 1)
+
+    def test_forced_levels_never_switch(self):
+        b = self.start(broker=Broker(levels=(4,)), MQTT_PROTOCOL='5')
+        self.assertTrue(b.wait(lambda b: len(b.connects) >= 2))
+        time.sleep(0.2)
+        self.assertEqual(set(self.levels(b)), {5})
+        self.assertEqual(self.status(), ['fail', '1'])
+        self.assertIn('speaks only MQTT 3.1.1 (MQTT_PROTOCOL=5', self.log())
+        self.assertFalse(b.subs)
+        self.assertIsNone(self.hint())
+        self.proc.terminate()
+        self.proc.wait(5)
+        b.close()
+        b = self.start(broker=Broker(levels=(5,)), MQTT_PROTOCOL='3.1.1')
+        self.assertTrue(b.wait(lambda b: len(b.connects) >= 2))
+        time.sleep(0.2)
+        self.assertEqual(set(self.levels(b)), {4})
+        self.assertEqual(self.status(), ['fail', '132'])                           # the MQTT 5 broker's 0x84, in decimal
+        self.assertIsNone(self.hint())
+
+    def test_connack_properties_are_honoured(self):
+        props = (b'\x13' + (4).to_bytes(2, 'big') + b'\x27' + (300).to_bytes(4, 'big') + b'\x25\x00'
+                 + b'\x1f\x00\x02ok' + b'\x26\x00\x01k\x00\x01v' + b'\x22\x00\x0a' + b'\x12\x00\x03abc')
+        b = self.start(broker=Broker(connack_props=props))
+        self.assertTrue(b.wait(lambda b: b.subs and b.pub('cam1/availability')))
+        self.assertEqual(b.pub('cam1/availability')[0][1:], (b'online', False))   # Retain Available 0: no RETAIN
+        fd = os.open(self.d / 'fifo', os.O_WRONLY | os.O_NONBLOCK)
+        for _ in range(3):
+            os.write(fd, b'P0cam1/big\x00' + b'x' * 400 + b'\x00')
+        os.write(fd, b'P0cam1/small\x00ok\x00')
+        os.close(fd)
+        self.assertTrue(b.wait(lambda b: b.pub('cam1/small')))
+        self.assertFalse(b.pub('cam1/big'))                                         # over the Maximum Packet Size of 300
+        self.assertEqual(self.log().count("over the broker's maximum packet size 300"), 1)   # one line, not one per publish
+        self.assertTrue(b.wait(lambda b: 'ping' in b.log, 5))                       # Server Keep Alive 4 s: a ping every 2 s
+        self.assertIn('keep alive of 4s', self.log())
+        with b.lock:
+            b.levels = (4,)                                                         # the broker is now a 3.1.1 one
+        b.drop()
+        self.assertTrue(b.wait(lambda b: len(b.connects) == 3 and len(b.pub('cam1/availability')) == 2))
+        self.assertIn('3 publishes dropped on this connection', self.log())
+        self.assertEqual([c['level'] for c in b.connects], [5, 5, 4])
+        self.assertEqual(b.connects[1]['flags'] & 0x20, 0x20)                       # Retain Available held for one connection
+        self.assertEqual(b.connects[2]['flags'] & 0x20, 0x20)                       # and never at 3.1.1
+        self.assertEqual(b.pub('cam1/availability')[1][1:], (b'online', True))
+
+    def test_retain_not_supported_connects_again_without_a_retained_will(self):
+        b = self.start(broker=Broker(connack=[0x9A]))
+        self.assertTrue(b.wait(lambda b: b.subs))
+        self.assertEqual([c['flags'] & 0x20 for c in b.connects], [0x20, 0])
+        self.assertEqual(self.status(), ['ok'])
+
+    def test_what_an_mqtt5_broker_may_send_later(self):
+        b = self.start()
+        self.assertTrue(b.wait(lambda b: b.subs and b.pub('t/health')))
+        n = [1]
+
+        def again():                                                                # the daemon has connected again
+            n[0] += 1
+            self.assertTrue(b.wait(lambda b: len(b.subs) == n[0], 15), self.log())
+            time.sleep(0.2)
+        b.send_raw(b'\xe0\x02\x8e\x00')                                             # DISCONNECT 0x8E session taken over
+        again()
+        self.assertIn('DISCONNECT 142)', self.log())
+        rs = b'\x1f' + (9).to_bytes(2, 'big') + b'moved\x01%sx'
+        b.send_raw(b'\xe0' + varint(2 + len(rs)) + b'\x9d' + varint(len(rs)) + rs)  # server moved + Reason String
+        again()
+        self.assertIn('DISCONNECT 157: moved??sx): server moved', self.log())
+        b.send_raw(b'\xf0\x00')                                                     # AUTH: not supported
+        again()
+        self.assertIn('AUTH (enhanced authentication is not supported)', self.log())
+        b.send_publish('cam1/command', b'{"cmd":"alias"}', props=b'\x23\x00\x01')  # topic alias: none was allowed
+        again()
+        self.assertIn('topic alias', self.log())
+        tb = b'cam1/command'                                                        # properties that overrun the packet
+        body = len(tb).to_bytes(2, 'big') + tb + b'\x05\x26\x00\x01k\x00'
+        b.send_raw(b'\x30' + varint(len(body)) + body)
+        again()
+        self.assertIn('malformed properties', self.log())
+        self.assertFalse((self.d / 'cmds').exists())
+        # a command with properties (content type, user property, payload format) runs
+        b.send_publish('cam1/command', b'{"cmd":"props"}', props=b'\x03\x00\x04json\x26\x00\x01k\x00\x01v\x01\x01')
+        self.assertTrue(b.wait(lambda b: b.pub('t/command/result')))
+        self.assertEqual((self.d / 'cmds').read_text(encoding="utf-8"), '{"cmd":"props"}|mqtt\n')
+
+    def test_a_refused_subscription_is_logged_once_and_publishing_goes_on(self):
+        b = self.start(broker=Broker(suback_code=0x87))
+        self.assertTrue(b.wait(lambda b: b.subs and b.pub('t/health')))
+        b.drop()
+        self.assertTrue(b.wait(lambda b: len(b.subs) == 2 and len(b.pub('cam1/availability')) == 2))
+        time.sleep(0.3)
+        self.assertEqual(self.log().count('refused the subscription to cam1/command (code 135)'), 1)
+        self.assertEqual(self.status(), ['ok'])
+
+
+# Daemon311 runs the protocol cases only; Proto5 only its own
+_PROTO_CASES = {'test_connect_will_availability_subscribe_and_status', 'test_command_is_one_argument_and_its_results_are_published',
+                'test_a_retained_command_is_ignored_and_a_live_one_runs', 'test_refused_login_is_in_the_status_file_then_recovers',
+                'test_reconnects_after_the_broker_drops_and_after_a_bad_frame', 'test_keepalive_ping_and_dead_link',
+                'test_sigterm_says_offline_and_cleans_up'}
+for _n in [n for n in vars(Daemon) if n.startswith('test_')]:
+    if _n not in _PROTO_CASES:
+        setattr(Daemon311, _n, None)
+    setattr(Proto5, _n, None)
+
+
+@unittest.skipUnless(HAVE_CC, 'needs cc')
+class Mqtt5Codec(unittest.TestCase):
+    """src/mqttd/test_mqttd5.c: the packets byte for byte and the strict decoding, under AddressSanitizer when the
+    compiler has it (every malformed input is a malloc'd copy of its exact size)."""
+
+    def test_encoding_and_strict_decoding(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe = str(Path(d) / 't')
+            cmd = ['cc', '-O1', '-g', '-Wall', '-Wextra', '-std=gnu11', '-o', exe, str(ROOT / 'src/mqttd/test_mqttd5.c')]
+            r = subprocess.run(cmd[:1] + ['-fsanitize=address,undefined', '-fno-sanitize-recover=all'] + cmd[1:],
+                               capture_output=True, text=True)
+            if r.returncode != 0:                                                   # no sanitizer runtime here
+                r = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual((r.returncode, r.stderr), (0, ''))
+            r = subprocess.run([exe, d], capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn('test_mqttd5: all ok', r.stdout)
 
 
 def sandbox(tmp):
@@ -560,6 +885,11 @@ class Worker(unittest.TestCase):
         r, _ = self.run_script('print-config', env={'MQTT_HOST_RESOLVED': 'h'})
         self.assertIn('MQTT_ENABLE=0', r.stdout.decode())
         self.assertIn('MQTT_HOST=h', r.stdout.decode())                              # the daemon's resolved host wins
+        self.assertIn('MQTT_PROTOCOL=auto\n', r.stdout.decode())                     # absent: auto
+        for value, given in (('5', '5'), ('3.1.1', '3.1.1'), ('auto', 'auto'), ('4', 'auto'), ('v5;x', 'auto')):
+            (self.mnt / 'config' / 'mqtt.conf').write_text('MQTT_ENABLE=1\nMQTT_PROTOCOL=%s\n' % value)
+            r, _ = self.run_script('print-config', env={'MQTT_HOST_RESOLVED': 'h'})
+            self.assertIn('\nMQTT_PROTOCOL=%s\n' % given, r.stdout.decode(), value)
 
     def test_discovery_is_identical_through_the_daemon_sink_and_the_forged_packets(self):
         env = {'MQTT_HOST_RESOLVED': 'broker.test'}
@@ -879,6 +1209,19 @@ class Wiring(unittest.TestCase):
         self.assertIn('echo "$!" > "$PIDFILE"', cs)                                  # same pid file for health/watchdog
         self.assertEqual(subprocess.run(['sh', '-n', str(ROOT / 'controlscripts/mqtt-bridge')]).returncode, 0)
         self.assertEqual(subprocess.run(['sh', '-n', str(ROOT / 'scripts/mqtt-bridge.sh')]).returncode, 0)
+
+    def test_mqtt_protocol_setting_is_documented_validated_and_checked_with_real_brokers(self):
+        self.assertIn('\nMQTT_PROTOCOL=auto\n', (ROOT / 'config/mqtt.conf.dist').read_text(encoding='utf-8'))
+        code = '. %s; for v in auto 5 3.1.1; do tc_normalize_and_validate mqtt_protocol "$v" || exit 1; done; ' \
+               'for v in 4 3 "" mqttv5 "5 "; do tc_normalize_and_validate mqtt_protocol "$v" && exit 2; done; exit 0' \
+               % (ROOT / 'scripts/config-transaction.sh')
+        self.assertEqual(subprocess.run(['sh', '-c', code]).returncode, 0)
+        self.assertIn('MQTT_PROTOCOL mqtt_protocol', (ROOT / 'scripts/config-transaction.sh').read_text(encoding='utf-8'))
+        api = (ROOT / 'scripts/action.d/integrations.sh').read_text(encoding='utf-8')
+        self.assertIn('rewrite_config /mnt/config/mqtt.conf MQTT_PROTOCOL "$mqtt_protocol"', api)
+        sh = ROOT / 'tests/docker/mqtt5-brokers.sh'                               # real brokers, run by hand (Docker)
+        self.assertEqual(subprocess.run(['sh', '-n', str(sh)]).returncode, 0)
+        self.assertIn('eclipse-mosquitto:2', sh.read_text(encoding='utf-8'))
 
     def test_built_by_ci_and_packaged(self):
         wf = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding="utf-8")

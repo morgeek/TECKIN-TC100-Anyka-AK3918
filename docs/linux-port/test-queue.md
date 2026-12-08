@@ -58,6 +58,43 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### MQTT5-01 MQTT 5 in `tc100-mqttd`, auto by default (`[mqtt5]`, branch `DEV`) — `to test` (one camera, SD card first; the owner's broker; no flash write)
+
+- **What:** the C MQTT bridge connects with MQTT 5 and falls back to 3.1.1 at once when the broker speaks only 3.1.1
+  (`MQTT_PROTOCOL=auto`, new in `config/mqtt.conf.dist`; the level that worked is kept in `/tmp/tc100-mqttd.proto`
+  until the next reboot; a close or no CONNACK at MQTT 5 only gives 3.1.1 for that one connection, remembered after 3
+  such connections). Review fixes: Retain Available / CONNACK 0x9A hold for one MQTT 5 connection only, one log line
+  per connection for publishes over the broker's Maximum Packet Size, hint / status / pid / log opened with
+  O_NOFOLLOW; the main page status line says "refused by the broker (code N)" for refusals other than 4/5/134/135.
+  MQTT 5: Maximum Packet Size 4099 announced, no topic alias, SUBSCRIBE with No Local and
+  Retain Handling 2, the broker's Server Keep Alive / Maximum Packet Size / Retain Available honoured, DISCONNECT from
+  the broker logged with its reason, AUTH refused. Status file: `<time> fail <code>` with the MQTT 5 reason in decimal
+  (134 bad user name or password, 135 not authorized); Settings -> Integrations explains 4/5 and 134/135, other codes
+  are shown as `Refused (Code N)`. Without a camera: `sh tests/docker/mqtt5-brokers.sh` passed on 2026-12-08
+  (Mosquitto 2: auto/5/3.1.1 each seen by `mosquitto_sub -V mqttv5` and `-V mqttv311`: availability, discovery,
+  command round trip, retained offline at stop; Mosquitto 1.4 (3.1.1 only): auto falls back, forced 5 = `fail 1`;
+  NanoMQ: as Mosquitto 2; wrong password: `fail 135` (auto, 5) / `fail 5` (3.1.1), never a level switch; broker
+  restart: reconnected).
+- **Switch to turn it off:** `MQTT_PROTOCOL=3.1.1` in `/mnt/config/mqtt.conf` (the 3.4.0 behaviour), then
+  `/mnt/controlscripts/mqtt-bridge stop; /mnt/controlscripts/mqtt-bridge start`.
+- **Test** (the owner's broker, e.g. the Home Assistant Mosquitto add-on; the password typed by the owner, never in a
+  log or in chat):
+  1. `MQTT_PROTOCOL` absent or `auto`: `grep 'MQTT connected' /tmp/log/mqtt-bridge.log` says `protocol=5`;
+     `cat /tmp/tc100-mqttd.proto` = `5`; in Home Assistant the device and all its entities are there and available;
+     toggle the IR LED switch and press Take Snapshot from Home Assistant (command round trip; the state follows).
+  2. Restart the broker (add-on restart): the camera comes back by itself within ~30 s (`MQTT connected` again with
+     the same protocol, entities available again, a command works).
+  3. `MQTT_PROTOCOL=5`, restart the bridge: same as 1. Then `MQTT_PROTOCOL=3.1.1`: `protocol=3.1.1`, same as 1,
+     `/tmp/tc100-mqttd.proto` not rewritten.
+  4. Wrong password in Settings -> Integrations (auto): the badge says `Login Refused (Code 134)` or `(Code 135)`
+     (Mosquitto answers 135) with the right explanation, the log has `CONNACK 13x, MQTT 5` and no `trying MQTT`;
+     with `MQTT_PROTOCOL=3.1.1`: code 4 or 5. Put the right password back: `Connected (OK)`.
+  5. A retained command (`mosquitto_pub -r -t <root>/command -m '{"cmd":"snapshot"}'`): runs once live, not again
+     after a bridge restart; clear it with `mosquitto_pub -r -n -t <root>/command`.
+  6. `pidof tc100-mqttd`, `VmRSS` in `/proc/<pid>/status` as before (about 430 kB), no new line in `dmesg`.
+- **Pass:** 1-5 as described with the owner's broker, nothing lost in Home Assistant compared with 3.4.0; then
+  the entry can be closed (`auto` is already the default).
+
 ### SIGN-RELEASE Release signed with one command, cameras offer it only once signed (`[sign-release]`, R4c, branch `DEV`) — `to test` (on the rc2 release; the owner's Mac; one camera; the install itself is the usual web update and writes the flash only with the owner's agreement)
 
 - **What:** the CI publishes the package of a `v3*` tag as `tc100-<version>-update-unsigned.tar` (SD zip and other files

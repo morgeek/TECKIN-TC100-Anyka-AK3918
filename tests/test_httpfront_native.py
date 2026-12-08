@@ -104,13 +104,17 @@ def sc_fixture(name):
         'no_mem_available': ('full', {'proc/meminfo': 'MemTotal: 45000 kB\nMemFree: 5000 kB\nBuffers: 300 kB\n'
                                       'Cached: 4000 kB\nShmem: 100 kB\nSReclaimable: 700 kB\n'}),
         'mem_over': ('full', {'proc/meminfo': 'MemTotal: 100 kB\nMemAvailable: 400 kB\n'}),
+        # MQTT 5 refusal (reason code in decimal), and codes that are not refusals
+        'mqtt5_refused': ('full', {'tmp/mqtt_last_pub.status': '1700086000 fail 134\n'}),
+        'mqtt_bad_code': ('full', {'tmp/mqtt_last_pub.status': '1700086000 fail 1340\n'}),
+        'mqtt_code_06': ('full', {'tmp/mqtt_last_pub.status': '1700086000 fail 05\n'}),
     }
     return S[name]
 
 
 NAMES = ['full', 'minimal', 'flash', 'sd_is_mnt', 'flash_with_card', 'storage_flash', 'storage_sd', 'quirks',
          'wifi_fallback', 'wifi_override', 'frigate_bad', 'frigate_cam', 'fresh_caches', 'stale_caches', 'cpu_delta', 'cpu_close',
-         'cpu_back', 'no_mem_available', 'mem_over']
+         'cpu_back', 'no_mem_available', 'mem_over', 'mqtt5_refused', 'mqtt_bad_code', 'mqtt_code_06']
 
 DF_STUB = '''#!/bin/sh
 # df -k <dir> of busybox on the fixture, the mount point named as the real df names it
@@ -290,6 +294,7 @@ class Native(unittest.TestCase):
         self.assertEqual(got['perfprofile'], 'low-cpu')
         self.assertEqual(got['mqtt_enabled'], 1)
         self.assertEqual((got['mqtt_last_pub_ok'], got['mqtt_refused']), (0, 3))
+        self.assertEqual(dict(self.compare('mqtt5_refused', 1))['mqtt_refused'], 134)   # MQTT 5: bad user name or password
         self.assertEqual(got['default_password_active'], 1)
         self.assertEqual(got['sound_db'], -42.5)
         self.assertEqual((got['wifi_qual'], got['wifi_iface']), (55, 'wlan1'))

@@ -1444,6 +1444,10 @@ window.tc100I18nFr = {
   },
   "rules": [
     [
+      "^refused by the broker \\(code (\\d+)\\)$",
+      "refusé par le broker (code $1)"
+    ],
+    [
       "^Signed \\(key (\\S+)\\)$",
       "Signé (clé $1)"
     ],
