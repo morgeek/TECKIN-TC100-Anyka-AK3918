@@ -159,6 +159,21 @@ changement.
     et un compilateur C (présents). Le clone du propriétaire sur le Mac date d'avant la réécriture de l'historique : à
     recloner (pas de `git pull`). Pour un paquet de test qui n'est pas une release (artefact de `DEV`) :
     `sign_update.py sign KEY PACKAGE.tar -o ...-signed.tar` (fait ainsi le 08/12 pour la rc2).
+  - [ ] **PWA-AUTH (défaut de la rc2, trouvé le 08/12) : l'application installable ne s'installera pas quand un mot de
+    passe est défini.** Tout le site est derrière la connexion HTTP de busybox httpd (`/:root:<hash>` écrit par
+    `v3/linux66-sd/web-auth`) ; un navigateur récupère le manifeste **sans identifiants** sauf avec
+    `crossorigin="use-credentials"` sur la balise. Correctif : `www/index.html` (et toute page qui porte le lien)
+    `<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">` ; si les icônes restent refusées
+    (Chrome les récupère à part), laisser `manifest.webmanifest` et `icons/` hors connexion dans `httpfront` (aucune
+    donnée sensible : nom, couleurs, deux PNG). Test hôte (la balise porte l'attribut) puis PWA-01 dans Chrome et
+    Safari avec un mot de passe défini.
+  - [ ] **`tests/camera/recette.sh` preflight :** affiche « card: mounted on /mnt/sd » alors que `/mnt/sd` est le tmpfs
+    de remplacement (carte démontée) : tester la ligne vfat (`' /mnt/sd vfat '`). Outil de test seulement.
+  - [x] **Essais faits le 08/12 sur la .24 en rc2 flash** (test-queue `FLASH-RC2`, `MBEDTLS4-*`, `PWA-01`) : recette
+    27 PASS / 0 FAIL ; HTTPS Mbed TLS 4 conforme (ChaCha20-Poly1305 + X25519, reprise de session, certificat gardé) ;
+    `tc100-fetch` vers GitHub et refus des mauvais certificats (exit 60) conformes. **Restent pour le propriétaire
+    (navigateur ou présence) :** I18N-6, PWA-01 (après PWA-AUTH), OTA-01 (avec une release signée), WHEP, CLIP-01,
+    QR-01, APITOKEN-01, TIMELAPSE-01, FAILOVER-01, AIVISION-01, SCRYPTED-01, la nuit et les 24 h.
   - [ ] **Carte de la .24 :** nettoyée le 08/12 à la demande du propriétaire (voir `FLASH-RC2`) ; elle ne sert plus
     que d'enregistrement, avec les sauvegardes de la flash (`tc100-3/backup`, dont la 3.4.0 d'avant la mise à jour,
     et `backup-legacy`).
