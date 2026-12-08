@@ -123,6 +123,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `/manifest.webmanifest`, `/icons/icon-192.png` and `/icons/icon-512.png` (GET and HEAD, no query string, no other path)
   without the login (`src/httpfront/openpaths.h`, busybox httpd run with `/etc/httpd-open.conf`: media types, no login
   line, written by `web-auth`). They hold no private data. Everything else still asks for the login.
+- **`tests/camera/recette.sh` preflight:** "card: mounted" now tests the vfat line of `/proc/mounts` (`' /mnt/sd vfat '`),
+  not any mount on `/mnt/sd` (the tmpfs placeholder of an unmounted card was reported as a card).
 - **One-click update, lock pid and two leftovers (`[ota-leftovers]`, OTA-01):** the download worker writes its own pid
   into `/tmp/update66.fetching` first thing (and stops if the lock was already reaped), so a CGI killed right after
   starting it can no longer leave its dead pid for `fetch_alive` to reap under a live worker; the `noasset` refusal of

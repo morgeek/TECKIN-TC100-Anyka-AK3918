@@ -170,7 +170,7 @@ changement.
     **Fait (`[pwa-auth]`, branche `pwa-auth`) :** lien `crossorigin="use-credentials"` et `httpfront` sert sans connexion exactement
     `manifest.webmanifest` et `icons/icon-192.png`, `icon-512.png` (`src/httpfront/openpaths.h`, `/etc/httpd-open.conf`) ;
     reste le test navigateur (test-queue `PWA-01`).
-  - [ ] **`tests/camera/recette.sh` preflight :** affiche « card: mounted on /mnt/sd » alors que `/mnt/sd` est le tmpfs
+  - [x] **`tests/camera/recette.sh` preflight (fait, `[pwa-auth]`) :** affiche « card: mounted on /mnt/sd » alors que `/mnt/sd` est le tmpfs
     de remplacement (carte démontée) : tester la ligne vfat (`' /mnt/sd vfat '`). Outil de test seulement.
   - [x] **Essais faits le 08/12 sur la .24 en rc2 flash** (test-queue `FLASH-RC2`, `MBEDTLS4-*`, `PWA-01`) : recette
     27 PASS / 0 FAIL ; HTTPS Mbed TLS 4 conforme (ChaCha20-Poly1305 + X25519, reprise de session, certificat gardé) ;
