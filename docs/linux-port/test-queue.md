@@ -135,7 +135,7 @@ Rules that apply to every entry:
 - **Flash after:** `boot`, `kernel`, `mac`, `env`, `initrd`, `stack`, `vendor` md5 unchanged (the trial wrote nothing).
 - **Found:** HOSTNAME-SD (below), older than rc4.
 
-### HOSTNAME-SD The card mounted at /mnt before anything reads it, SD mode (`[hostname-sd]`, branch `DEV`) — `to test` (IPCAM1, SD mode, next rc)
+### HOSTNAME-SD The card mounted at /mnt before anything reads it, SD mode (`[hostname-sd]`, branch `DEV`) — `passed` (IPCAM1, rc4 card + the fixed script, 2026-12-08)
 
 - **Found:** rc4 from the card on IPCAM1 (2026-12-08): `hostname` and the DHCP request said `tc100` although the
   card's `config/hostname.conf` said the camera's name. `v3/autorun-linux66.sh` starts from `/mnt/sd/v3` in SD mode
@@ -148,6 +148,10 @@ Rules that apply to every entry:
 - **Test:** SD boot: `hostname` and `/tmp/dhcp-hostname` are the configured name, the router lists it; `boot-trace.txt`
   and `boot-milestones.txt` complete; `/proc/sys/vm/vfs_cache_pressure` 150; video and the recette as before.
 - **Pass:** the name, and nothing else changed.
+- **Result 2026-12-08 (IPCAM1):** the rc4 card with `v3/autorun-linux66.sh` of `bf9361e9` (md5 `5ea13a5b`, the rc4 one
+  kept as `autorun-linux66.sh.rc4`): `hostname` and `/tmp/dhcp-hostname` `IPCAMERA1`; `udhcpc` is the boot script's
+  one (pid 128, cached address `-r`), no longer restarted with `tc100`; `vfs_cache_pressure` 150 (VM_TUNE applied);
+  milestones network 15.3 s, RTSP 18.9 s, web 20.5 s, boot complete 67.7 s (same as before); every service up.
 
 ### AUDIT-DEV-FIXES Fixes of the DEV audit DA-07 to DA-13 (`[audit-dev]`, branch `DEV`) — `to test` (IPCAM1, with the rc4)
 
