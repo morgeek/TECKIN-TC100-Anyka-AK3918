@@ -22,7 +22,7 @@
     { code: "fr", name: "Français", v: "413901c3" },
     { code: "es", name: "Español", v: "4dac22d6" },
     { code: "de", name: "Deutsch", v: "5e7aed49" },
-    { code: "pt", name: "Português", v: "c8450da2" },
+    { code: "pt", name: "Português", v: "409b8504" },
     { code: "zh", name: "中文", v: "4fbcf16d" }
   ];
   function known(c) {
