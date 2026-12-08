@@ -284,7 +284,9 @@ class PublishStep(unittest.TestCase):
         (t / 'v3/install').mkdir(parents=True)
         (t / 'VERSION').write_text('3.5.0\n')
         (t / 'v3/install/RELEASE-NOTES.md').write_text('notes\n')
-        (t / 'bin/gh').write_text('#!/bin/sh\ncase "$1" in api) echo "completed success" ;; release) echo "$*" >> "%s/gh.log" ;; esac\n' % t)
+        # "release view" fails: the release does not exist yet (a re-pushed tag is test_ci_release_rerun.py)
+        (t / 'bin/gh').write_text('#!/bin/sh\ncase "$1 $2" in "api "*) echo "completed success" ;; "release view") exit 1 ;;'
+                                  ' release*) echo "$*" >> "%s/gh.log" ;; esac\n' % t)
         os.chmod(t / 'bin/gh', 0o755)
         for n in ('tc100-3.5.0-sd.zip', 'tc100-3.5.0-update.tar', 'SHA256SUMS.txt', 'sbom.md'):
             (t / 'output/release' / n).write_text(n + '\n')

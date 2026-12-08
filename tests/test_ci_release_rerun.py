@@ -80,7 +80,9 @@ class PublishStepIsIdempotent(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         create = [c for c in calls if c.startswith('gh release create v3.4.0')]
         self.assertEqual(len(create), 1, calls)
-        self.assertIn('tc100-3.4.0-update.tar', create[0])
+        # since R4c (sign-release) the CI publishes the package unsigned; the owner adds the canonical name by signing
+        self.assertIn('tc100-3.4.0-update-unsigned.tar', create[0])
+        self.assertNotIn('tc100-3.4.0-update.tar', create[0])
 
     def test_version_check_and_ci_wait_come_first(self):
         r, calls = self.run_step(ref='v3.4.1', VIEW_RC='0')
