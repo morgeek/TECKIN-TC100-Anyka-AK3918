@@ -67,13 +67,12 @@ hardware facts, test loop), then `docs/known-issues.md`.
   the tester can find the build of an entry.
 
 ## Where things are
-- Two active branches since 2026-12-01:
-  - `main` = the released line (3.2.x: kernel 6.6.163, Buildroot base, PRIVDROP, signed updates, `tc100-httpsd` on by
-    default). It takes fixes for the installed cameras, test notes, docs and issue replies. Releases are cut from `v3*`
-    tags.
-  - `DEV` = the next release (`VERSION` `3.3.0-dev*`): the flash layout F6, the F2-F4 image savings, new kernel patches
-    (0027 onwards) and anything that changes the flash table or the update path. GitHub CI and the kernel build run on
-    it (artifacts only, no release). Its changes are tried from the SD card first (owner, 2026-12-01); a partition write
+- Two active branches since 2026-12-01. On 2026-12-08 the owner had `DEV` merged into `main` (fast-forward, 3.5.0-rc4):
+  - `main` = the 3.5.0 line (release candidates; the last published release is 3.4.0, from its `v3.4.0` tag). It takes
+    fixes for the installed cameras, test notes, docs and issue replies. Releases are cut from `v3*` tags only (a push
+    to `main` builds artifacts, it publishes nothing).
+  - `DEV` = the next step (from 2026-12-08: the Linux 6.18 LTS kernel for 3.5.0-rc5), and anything that changes the
+    flash table, the kernel or the update path. GitHub CI and the kernel builds run on it (artifacts only, no release). Its changes are tried from the SD card first (owner, 2026-12-01); a partition write
     still needs the owner's agreement for each one. Its test-queue entries say "branch `DEV`".
   - Where a change goes: a fix that an installed camera needs, or that does not depend on DEV, goes on `main`, then
     `main` is merged into `DEV` (subject `[dev-merge] Merge main into DEV (...)`, never a rebase: both are pushed). Do not
@@ -83,7 +82,7 @@ hardware facts, test loop), then `docs/known-issues.md`.
   remain accessible via tags. Do not bring removed 2.x files (vendor kernel 3.4, lighttpd, `libtc100fix`, `src/flash`,
   `autorun.sh`) back. Shared scripts still carry `[ -f /tmp/linux66 ]` branches from the time both lived here: the 3.0 side
   is the one that matters.
-- `patches/kernel-6.6/series/00NN-*.patch` are the source of truth for the kernel (applied on the 6.6.y tag pinned in `.github/ci-pins.sh`: `v6.6.164` on `DEV`, `v6.6.163` on `main`). `patches/kernel-6.6/audio/`
+- `patches/kernel-6.6/series/00NN-*.patch` are the source of truth for the kernel (applied on the 6.6.y tag pinned in `.github/ci-pins.sh`: `v6.6.164` on `main` and `DEV`; the 6.18 series in `patches/kernel-6.18/`, `LINUX618_TAG`). `patches/kernel-6.6/audio/`
   and `defconfig_cma` are reference copies. Editing a patch that adds a whole file: recompute the `@@ -0,0 +1,N @@` count
   (`git apply --stat` must pass).
 - CI `.github/workflows/build-kernel-linux66.yml` (~12-19 min per push) builds the kernel: artifact `tc100-linux66-cma16-kernel`

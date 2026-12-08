@@ -23,8 +23,12 @@ rebinding) and many web UI improvements. A camera on 3.0.x, 3.2.x or 3.3.0 updat
 its settings. What changed:
 [release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
 
-**Next release: 3.5.0 (pre-release, testing).** Release candidates (`3.5.0-rcN`) will be published as signed pre-releases for
-people who want to help test; none is published yet, they are tried on the project's own cameras first. They are **not for production yet**: the 3.4.0 line stays the one to run. What 3.5.0 brings:
+**Next release: 3.5.0 (pre-release, testing).** Since 2026-12-08 the `main` branch carries the 3.5.0 release candidates
+(3.5.0-rc4: passed from the SD card and then from the flash on a test camera, settings kept). Release candidates
+(`3.5.0-rcN`) will be published as signed pre-releases for people who want to help test; none is published yet, they are
+tried on the project's own cameras first. They are **not for production yet**: install 3.4.0 from the
+[releases page](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.4.0), not from the branch; an
+installed camera keeps being offered 3.4.0 by its *Check for update* until a 3.5.0 release exists. What 3.5.0 brings:
 
 - **Short video clips** (4 s) in the motion alerts to Telegram and the webhook (off by default).
 - **Wi-Fi by QR code:** show your phone's *Share Wi-Fi* code to the camera, no typing.

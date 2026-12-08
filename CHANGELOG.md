@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Repository (2026-12-08)
+- The `DEV` branch (3.5.0-rc4) is merged into `main` on the owner's order: `main` now carries the 3.5.0 release
+  candidates; the stable download stays the 3.4.0 release. `DEV` goes on with the Linux 6.18 LTS kernel for 3.5.0-rc5.
+
 ### Fixed (HOSTNAME-SD, 2026-12-08)
 - **SD mode:** the camera's name from the settings was replaced by `tc100` at boot (and sent to the router), and a few
   early boot steps (Wi-Fi country, memory tuning, `WIFI_AMPDU_TX`, privilege hardening) were skipped, because the
