@@ -238,8 +238,8 @@ with_timeout() {
     timeout "$_wt_secs" "$@"
     return
   fi
-  if [ -x /mnt/bin/busybox ] && /mnt/bin/busybox timeout --help >/dev/null 2>&1; then
-    /mnt/bin/busybox timeout "$_wt_secs" "$@"
+  if [ -x /bin/busybox ] && /bin/busybox timeout --help >/dev/null 2>&1; then
+    /bin/busybox timeout "$_wt_secs" "$@"
     return
   fi
   "$@"

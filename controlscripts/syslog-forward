@@ -5,7 +5,7 @@
 
 SERVICE_NAME="Syslog Forward"
 PIDFILE="/var/run/syslog-forward.pid"
-BUSYBOX="${BUSYBOX:-/mnt/bin/busybox}"
+BUSYBOX="${BUSYBOX:-/bin/busybox}"
 
 . /mnt/scripts/common_functions.sh
 

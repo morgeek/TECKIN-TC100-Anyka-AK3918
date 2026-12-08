@@ -199,7 +199,7 @@
         echo "<p>Setting NTP Server to '$ntp_srv'...</p>"
         echo "$ntp_srv" > /mnt/config/ntp_srv.conf
         echo "<p>Syncing time on '$ntp_srv'...</p>"
-        if /mnt/bin/busybox ntpd -q -n -p "$ntp_srv" > /dev/null 2>&1; then
+        if /bin/busybox ntpd -q -n -p "$ntp_srv" > /dev/null 2>&1; then
           echo "<p>Success</p>"
         else
           echo "<p>Failed</p>"
@@ -223,7 +223,7 @@
         echo "<p>Setting TZ to '$tz'...</p>"
         echo "$tz" > /mnt/config/timezone.conf
         echo "<p>Syncing time...</p>"
-        if /mnt/bin/busybox ntpd -q -n -p "$ntp_srv" > /dev/null 2>&1; then
+        if /bin/busybox ntpd -q -n -p "$ntp_srv" > /dev/null 2>&1; then
           echo "<p>Success</p>"
         else echo "<p>Failed</p>"
         fi

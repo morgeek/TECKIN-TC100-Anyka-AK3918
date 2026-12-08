@@ -45,7 +45,7 @@ start()
   else
     rm -f "$PIDFILE" 2>/dev/null || true
     echo "Starting bot"
-    /mnt/bin/busybox nohup /mnt/scripts/telegram-bot-daemon.sh >/dev/null 2>&1 &
+    /bin/busybox nohup /mnt/scripts/telegram-bot-daemon.sh >/dev/null 2>&1 &
     echo "$!" > "$PIDFILE"
 
     ## Watchdog — only when the bot is configured; an unconfigured daemon

@@ -320,7 +320,7 @@ start()
     fi
 
     echo "Starting Memory Guard"
-    /mnt/bin/busybox nohup "$0" run >/dev/null 2>&1 &
+    /bin/busybox nohup "$0" run >/dev/null 2>&1 &
     echo "$!" > "$PIDFILE"
 }
 

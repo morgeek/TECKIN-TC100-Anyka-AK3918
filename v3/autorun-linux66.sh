@@ -150,6 +150,9 @@ sh /mnt/scripts/migrate-switches.sh </dev/null >/dev/null 2>&1
 # keys of boot.conf that nothing reads on 3.0 (2.x leftovers, web UI audit R20-U4): commented out once, never deleted, logged in
 # config/migrations.log (scripts/migrate-rc32-unused-keys.sh); before boot.conf is read below
 [ -f /mnt/scripts/migrate-rc32-unused-keys.sh ] && sh /mnt/scripts/migrate-rc32-unused-keys.sh </dev/null >/dev/null 2>&1
+# saved crontab naming the card's uClibc busybox (cannot run on 3.x): run-parts lines rewritten to /bin/busybox, idempotent,
+# logged in config/migrations.log (SD-BUSYBOX; scripts/migrate-sd-busybox-crontab.sh); flash and SD mode
+[ -f /mnt/scripts/migrate-sd-busybox-crontab.sh ] && sh /mnt/scripts/migrate-sd-busybox-crontab.sh </dev/null >/dev/null 2>&1
 . /mnt/scripts/service-switch.sh
 # first start of 3.0 (even with settings brought over from 2.x): the web pages open the setup wizard
 # (W4: not when a password was set elsewhere: config/.password_set, written by http_password in common_functions.sh)
