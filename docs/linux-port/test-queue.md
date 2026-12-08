@@ -119,6 +119,24 @@ Rules that apply to every entry:
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
 
+### FLASH-RC4 rc3 -> 3.5.0-rc4 by the camera's update path, signed, settings kept; recette 27/0/49 — passed, IPCAM1, 2026-12-08
+
+- **Package:** `tc100-3.5.0-rc4-update.tar` of CI run 48142496574, signed on the owner's Mac (`b0b2065e`, `verify` ok).
+  Card boot switched off (`tc100test/c66.img` -> `c66.img.rc4-trial`), restart on the rc3 flash, card mounted on
+  `/mnt/sd`, package unpacked to `tc100-3/update-3.5.0-rc4`. `update66.sh check`: `ok`; `apply` 20:30:31 UTC:
+  `signed b0b2065e`, backups of stack, kernel, initrd to `tc100-3/backup`, flash writes verified by read-back,
+  `DONE: 3.5.0-rc4 written, restarting` 20:32:33; ssh back about 40 s later.
+- **After:** `VERSION` 3.5.0-rc4 from the flash (`flashroot=1`), kernel `6.6.164+`; hostname `IPCAMERA1`; every service
+  up; MQTT protocol 5; 2 RTSP clients, `dropped 0`. `user.pwd`, `wpa_supplicant.conf`, `mqtt.conf`, `boot.conf`,
+  `timezone.conf`, `hostname.conf` md5 identical to before; the same nine services in `autostart/`.
+- **Flash md5 before -> after:** `boot`, `kernel` (rc3 and rc4 kernels identical), `mac`, `env`, `vendor` unchanged;
+  `initrd`, `stack` changed; `cfga` / `cfgb` changed (`cfg-persist`).
+- **`recette.sh --disruptive`, 20:34-20:59 UTC: 27 PASS, 0 FAIL, 49 SKIP** (rc3 from the flash: 26/1/49).
+  `kill-loop` 50/50, `stream-cycles` 20/20, `irq-sample` PASS (irq +840 for 838 pictures), `dmesg-errors` clean,
+  GLOBAL `config-unchanged`; `fork-rate` 36/min (SKIP without a limit); `cma_alloc_fail 0`.
+- **Left on the camera:** IPCAM1 stays on rc4 from the flash for the 24 h / night reading (DA-05). The card keeps the
+  rc4 package (boot off), the settings copy, the update folder and the flash backups.
+
 ### SD-BOOT-RC4 3.5.0-rc4 from the card, settings of the flash, recette 27/0/49 — passed, IPCAM1, 2026-12-08
 
 - **Package:** `tc100-3.5.0-rc4-sd.zip` of CI run 48142496574 (`de67a3f6`), SHA-256 checked; the update tar of the

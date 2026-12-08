@@ -228,7 +228,11 @@ changement.
   JSON du webhook, DA-10 branches en double de `scripts.cgi`, DA-11 identifiant hors de la ligne de commande
   (`TC100_FETCH_USER`, aussi pour `NOTIFY_UPLOAD_AUTH`), DA-12 `${TL_ROOT:?}`, DA-13 `BearerQemu` (la vraie cause :
   pas de `binfmt_misc` ARM sur l'hôte) ; à essayer sur caméra avec la rc4 : `AUDIT-DEV-FIXES` de test-queue.md.
-  **Reste bloquant :** DA-01 à DA-05.
+  **Reste bloquant :** DA-01 à DA-05. **Avancement du 08/12 au soir (rc4, IPCAM1) :** essai SD 27/0/49 puis flash
+  signé 27/0/49, réglages conservés (`SD-BOOT-RC4`, `FLASH-RC4`) ; DA-01 en partie (20/20 en SD, mais aucun échec CMA
+  ne s'est produit : la nouvelle tentative n'a pas encore servi) ; DA-02 : la .11 n'a pas de carte microSD, essai SD
+  dès qu'une carte y est mise ; DA-05 : la .24 reste en rc4 sur flash pour la nuit et les 24 h. Trouvé et corrigé :
+  HOSTNAME-SD (nom remplacé par `tc100` en mode SD), vérifié sur la caméra, pour la rc suivante.
 - [ ] **R5. Sortie & consolidation pré-3.5.0 :** trier `test-queue.md` (archiver les anciennes entrées 3.2.x–3.4.0 déjà
   validées pour garder la file centrée sur 3.5.0) ; vérifier le premier passage de la CI GitHub (cache du noyau, étape
   CVE, artefact réduit) ; dernières versions correctives au moment de la sortie (Buildroot 2025.02.x, Mbed TLS 4.1.x,
