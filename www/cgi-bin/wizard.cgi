@@ -382,10 +382,15 @@ if [ "$METHOD" = "POST" ]; then
         _wd="/tmp/wizard-wifi.$$"
         ( umask 077; mkdir -p "$_wd" && { printf 'SSID=%s\n' "$_wifi_ssid"; [ -n "$_wifi_pass" ] && printf 'PASSWORD=%s\n' "$_wifi_pass"; } > "$_wd/wifi.txt" )
         [ ! -f "$WIFI_CONF" ] && [ -f /etc/wpa_supplicant.conf ] && cp /etc/wpa_supplicant.conf "$WIFI_CONF"
-        if sh "$SCRIPTS/wifi-txt.sh" apply "$_wd/wifi.txt" "$WIFI_CONF" /etc/jffs2/anyka_cfg.ini >/dev/null 2>&1; then
+        # the lock of wpa_supplicant.conf shared with the QR apply (scripts/qr-wifi.sh): busy = "failed", reported as before
+        _wlk=1
+        command -v cfg_lock >/dev/null 2>&1 && { cfg_lock "$WIFI_CONF" || _wlk=0; }
+        if [ "$_wlk" = 1 ] && sh "$SCRIPTS/wifi-txt.sh" apply "$_wd/wifi.txt" "$WIFI_CONF" /etc/jffs2/anyka_cfg.ini >/dev/null 2>&1; then
+            command -v cfg_unlock >/dev/null 2>&1 && cfg_unlock "$WIFI_CONF"
             _wifi=applied
             [ -f "$CARD/v3/linux66-sd/wifi-apply" ] && ( sh "$CARD/v3/linux66-sd/wifi-apply" 5 </dev/null >/dev/null 2>&1 & )
         else
+            [ "$_wlk" = 1 ] && command -v cfg_unlock >/dev/null 2>&1 && cfg_unlock "$WIFI_CONF"
             _wifi=failed
         fi
         rm -rf "$_wd"

@@ -179,6 +179,20 @@ class SoundsListAlaw(Sounds):
         (self.flash / 'chime.pcm').unlink()
         (self.flash / 'chime.alaw').write_bytes(b'\xd5' * 8400)     # 1.05 s of A-law: 16800 bytes as 16-bit
 
+    def test_qr_beeps_are_not_offered(self):
+        """[followups-3.5] the built-in qr-* clips of the Wi-Fi QR window stay out of the picker; a clip the user
+        uploads under such a name is his and is listed"""
+        for n in ('qr-listen', 'qr-ok', 'qr-fail'):
+            (self.flash / (n + '.alaw')).write_bytes(bytes([0xd5]) * 800)
+        names = [s['name'] for s in self.cgi('list')[1]['sounds']]
+        self.assertFalse([n for n in names if n.startswith('qr-')], names)
+        self.assertIn('chime', names)
+        self.assertEqual(self.cgi('upload', 'qr-mine', bytes([1, 0]) * 50)[1]['ok'], True)
+        self.assertIn('qr-mine', [s['name'] for s in self.cgi('list')[1]['sounds']])
+        # the beeps still play (sound_path finds them)
+        r = subprocess.run(SH + ['-c', self.common() + 'sound_path qr-ok'], capture_output=True, text=True)
+        self.assertEqual(r.stdout.strip(), (self.flash / 'qr-ok.alaw').as_posix())
+
     def test_list_reports_16_bit_bytes(self):
         st, d = self.cgi('list')
         self.assertEqual(d['sounds'][0], {'name': 'chime', 'builtin': 1, 'custom': 0, 'bytes': 16800})

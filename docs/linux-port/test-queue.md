@@ -108,6 +108,7 @@ Rules that apply to every entry:
      and `QR code refused: <reason>` in `logread`, nothing changed. A hidden SSID, an SSID with `;`, a 63-character
      password: accepted.
   7. The button's 8 s reboot and 20 s restore still work (no regression of `button-watch`).
+- **Follow-up (`[followups-3.5]`):** (8) while a QR window is open, save a Wi-Fi network from Settings -> Network at the same moment: one of the two waits for the other's lock (never interleaved); if the page's save is refused it says "The Wi-Fi settings are being changed by another action" and nothing is written; try again after the window. (9) Settings -> Sounds: `qr-listen`, `qr-ok`, `qr-fail` are not in the list (the three beeps of step 1 still play).
 - **Pass:** the QR network joined within 60 s in at least 9 of 10 tries with phones in a lit room at 20-40 cm; rollback
   restores the previous settings in every failure; the password in no log, no notification, no `ps` line and no file
   under `/tmp` after the window; streaming loses no more than 1 frame in 100 during a window; nothing running and no
@@ -175,6 +176,7 @@ Rules that apply to every entry:
   error ("could not reach GitHub" / "stopped before the end"), nothing staged, services back (restart if they had been
   stopped). (6) `cat /tmp/update_status.json`: `asset_url` is the exact release address. (7) `grep update.cgi` in the
   httpd log: no `cmd=fetch` without a click; MQTT `update_install` does not download anything.
+- **Follow-up (`[followups-3.5]`):** (8) the package lock `/tmp/update66.fetching` carries a whole pid (`pid.new` + rename) and the uptime; while a download runs `cat /tmp/update66.fetching/pid` is a live pid; `kill -9` that pid (and the `tc100-fetch` child): the next *Check* / fetchstatus says "stopped before the end", the lock is gone and a new download starts. A live but hung worker is taken over after 30 min (`UPDATE66_FLOCK_MAX_S`).
 - **Pass:** (0)-(7) as described; no flash write before *Install & reboot*; RAM peak without a card no worse than a manual
   upload (`free` during the download); then the entry can be closed (the button stays as it is: opt-in per click).
 

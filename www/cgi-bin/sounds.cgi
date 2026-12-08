@@ -52,6 +52,8 @@ sound_list() {
     {
       p = $1; n = p; sub(/.*\//, "", n); b = $2; if (sub(/\.alaw$/, "", n)) b = 2 * $2; else sub(/\.pcm$/, "", n)
       if (n !~ /^[A-Za-z0-9_-]+$/ || n ~ /^test-1k-/) next
+      # the Wi-Fi QR beeps (qr-listen, qr-ok, qr-fail: scripts/qr-wifi.sh) are signals of the camera, not alert sounds to pick
+      if (n ~ /^qr-/ && substr(p, 1, length(sd)) != sd) next
       if (!(n in seen)) { seen[n] = 1; order[++c] = n }
       if (substr(p, 1, length(sd)) == sd) { cu[n] = 1; size[n] = b } else { bi[n] = 1; if (!(n in size)) size[n] = b }
     }

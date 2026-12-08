@@ -370,3 +370,53 @@ class QrWifiWiring(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class WebWifiSaveLock(unittest.TestCase):
+    """[followups-3.5] the web page's Wi-Fi save (scripts/action.d/network.sh wifi_set_config) takes the lock of
+    wpa_supplicant.conf that scripts/qr-wifi.sh takes: busy = a clear error to the page and nothing written"""
+
+    def run_action(self, hold):
+        t = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, t, True)
+        src = text('scripts/action.d/network.sh')
+        a = src.index('    wifi_set_config)')
+        b = src.index('    ;;', src.index('WiFi configuration updated')) + len('    ;;')
+        block = src[a:b].replace('/mnt/scripts/wifi-txt.sh', str(t / 'wifi-txt.sh')).replace('/etc/jffs2/anyka_cfg.ini', str(t / 'none.ini'))
+        block = block.replace('/mnt/v3/linux66-sd/wifi-apply', str(t / 'absent')).replace('/tmp/wifi-set', str(t / 'wifi-set'))
+        (t / 'wifi-txt.sh').write_text('#!/bin/sh\necho applied >> "$OUT/calls"\ncp "$2" "$OUT/seen"; echo "# web" >> "$3"\n')
+        wpa = t / 'wpa_supplicant.conf'
+        wpa.write_text(OLD)
+        if hold:
+            lk = t / 'cfglock.wpa_supplicant.conf'
+            lk.mkdir()
+            (lk / 'pid').write_text('%d\n' % os.getpid())
+            with open('/proc/uptime') as f:
+                (lk / 'ts').write_text('%d\n' % float(f.read().split()[0]))
+        code = ('. "$LIB"\njson_body_err() { echo "ERR $1"; }\njson_body_ok() { echo "OK"; }\n'
+                'WIFI_CONFIG_PATH="$WPA"\nF_ssid=web-net\nF_psk=made-up-pass-1\ncase wifi_set_config in\n' + block + '\n  esac\n'
+                '[ -d "$CFG_LOCK_DIR/cfglock.wpa_supplicant.conf" ] && echo LOCKDIR\n')
+        env = dict(os.environ, OUT=str(t), LIB=str(ROOT / 'scripts/cfg-lock.sh'), WPA=str(wpa), CFG_LOCK_DIR=str(t), CFG_LOCK_WAIT='1')
+        r = subprocess.run(SHELL + ['-c', code], env=env, capture_output=True, text=True, timeout=30)
+        calls = (t / 'calls').read_text() if (t / 'calls').exists() else ''
+        self.lock_left = (t / 'cfglock.wpa_supplicant.conf').is_dir()
+        return r, wpa.read_text(), calls
+
+    def test_free_lock_saves_and_releases(self):
+        r, wpa, calls = self.run_action(False)
+        self.assertIn('OK', r.stdout, r.stderr)
+        self.assertIn('applied', calls)
+        self.assertIn('# web', wpa)
+        self.assertFalse(self.lock_left)                           # released
+
+    def test_busy_lock_reports_and_writes_nothing(self):
+        r, wpa, calls = self.run_action(True)
+        self.assertIn('ERR CONFIG_BUSY', r.stdout, r.stderr)
+        self.assertEqual(wpa, OLD)
+        self.assertEqual(calls, '')
+        self.assertTrue(self.lock_left)                            # the other holder's lock is left alone
+
+    def test_wizard_takes_the_same_lock(self):
+        w = text('www/cgi-bin/wizard.cgi')
+        self.assertIn('cfg_lock "$WIFI_CONF"', w)
+        self.assertIn('cfg_unlock "$WIFI_CONF"', w)

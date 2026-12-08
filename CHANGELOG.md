@@ -113,6 +113,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `vendor|stack|kernel|initrd-<date>.bin` that does not carry 3.x data (kernel: uImage named `Linux-6.x`; initrd: xz;
   stack, vendor: squashfs with xz and a `mkfs_time` after 2026-01-01, since the stock partitions are squashfs too), i.e. the stock partitions saved by the first install after `flash-stock.bin` was deleted.
   Blank, short or unknown content counts as stock. Backups of our own updates still do not block.
+- **Wi-Fi save from the web and the QR apply never interleave (`[followups-3.5]`):** the settings page and the first-start wizard take the lock of `wpa_supplicant.conf` that `qr-wifi.sh` takes; a busy lock answers `CONFIG_BUSY` (nothing written) instead of racing.
+- **The three Wi-Fi QR beeps (`qr-listen`, `qr-ok`, `qr-fail`) are no longer offered as alert sounds** in Settings -> Sounds (`sounds.cgi` hides built-in `qr-*`; they still play).
+- **One-click update, package lock (`[followups-3.5]`):** the pid file of `/tmp/update66.fetching` is replaced atomically (never an empty file for a reader), the lock records its start time, and a live but hung worker is stopped and the lock taken over after 30 min, so a killed or hung download can no longer block later updates.
 - **Home Assistant MQTT switches showing "Unknown" (`src/mqttd/mqttd.c`, `scripts/mqtt-bridge.sh`):** added
   `"stat_on":"ON","stat_off":"OFF"` to all 11 MQTT switch discovery payloads (`ir_led`, `front_led`, `red_led`,
   `motion_detection`, `night_mode`, `auto_night_mode`, `privacy`, `local_recording`, `flip`, `mirror`, `isp_tune`)
