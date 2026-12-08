@@ -58,7 +58,7 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
-### SD-BUSYBOX `/mnt/bin/busybox` on the card cannot run on 3.x: MQTT, Telegram, FTP, syslog forward, memory guard and some web actions fail in SD mode — `fixed on main, to test` (found 2026-12-08, IPCAM1, 3.5.0-rc1 SD trial)
+### SD-BUSYBOX `/mnt/bin/busybox` on the card cannot run on 3.x: MQTT, Telegram, FTP, syslog forward, memory guard and some web actions fail in SD mode â€” `fixed on main, to test` (found 2026-12-08, IPCAM1, 3.5.0-rc1 SD trial)
 
 - **Fix (`[sd-busybox]`, branch `main`; the full entry with the diagnosis comes with the merge into `DEV`):** in SD mode
   `/mnt/bin/busybox` is the uClibc busybox of the 2.x era (the stock firmware's helper for the SD hook), which 3.x cannot

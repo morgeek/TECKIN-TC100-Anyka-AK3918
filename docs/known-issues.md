@@ -10,6 +10,14 @@ In SD mode (trial from the card) `/mnt/bin/busybox` was the uClibc busybox of th
 is not affected** (there the file is a link to `/bin/busybox`). The scripts now call `/bin/busybox`, and a saved crontab is
 rewritten at boot. Test-queue `SD-BUSYBOX`.
 
+## SD mode: `/mnt/bin/busybox` (SD-BUSYBOX, fixed on `main`, to test)
+
+In SD mode (trial from the card) `/mnt/bin/busybox` was the uClibc busybox of the 2.x era, which 3.x cannot run
+("not found"): MQTT, the Telegram bot, FTP, the syslog forward, the memory guard, the NTP sync of the wizard and of
+*Settings -> System*, and the periodic jobs (crontab `run-parts`) failed. All releases since at least 3.2.2; **the flash
+is not affected** (there the file is a link to `/bin/busybox`). The scripts now call `/bin/busybox`, and a saved crontab is
+rewritten at boot. Test-queue `SD-BUSYBOX`.
+
 ## 3.4 (Linux 6.6.163 LTS)
 
 State as of 2026-12-06 (release `3.4.0`; both reference cameras IPCAM1 `.24` and IPCAM2 `.11`
