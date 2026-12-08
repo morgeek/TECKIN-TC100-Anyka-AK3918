@@ -78,6 +78,39 @@ changement.
   ajouter) ; second job de CI `build-kernel-linux618.yml` (artefact `tc100-linux618-kernel`, `no_dce` pour l'essai SD
   sans) et `local-ci.sh kernel618`. Reste : les essais caméra `KERNEL-6.18-A` puis `KERNEL-6.18-DCE` (test-queue),
   le soak 24 h, puis la bascule (chemins `patches/kernel-6.6` des scripts, tests et docs) une fois validé.
+- [ ] **R4b. Correctif avant la rc2 : SD-BUSYBOX (trouvé le 08/12 sur la .24 en essai SD de la rc1 ; détail et
+  preuves : test-queue.md `SD-BUSYBOX`).** En mode carte, `/mnt/bin/busybox` est le busybox uClibc de l'ère 2.x (celui
+  dont le firmware d'origine a besoin pour lancer l'installation depuis la carte) ; le système 3.x n'a que le chargeur
+  musl, donc ce fichier ne s'exécute pas (`not found`). En flash, `/mnt/bin/busybox` est un lien vers `/bin/busybox`
+  (entrée `-p` de `build-stack.sh`, la seule de ce genre) : rien n'est touché. Une carte FAT ne peut pas porter ce lien.
+  - **Touché en mode carte (13 fichiers) :** MQTT (`controlscripts/mqtt-bridge` via `get_busybox_bin`, vu en panne),
+    bot Telegram (`controlscripts/telegram-bot`, `nohup`), FTP (`controlscripts/ftp-server`, `tcpsvd` + `ftpd`),
+    renvoi du syslog (`controlscripts/syslog-forward`, `BUSYBOX`), garde mémoire (`controlscripts/memory-guard`,
+    `nohup`), synchronisation de l'heure de l'assistant et de *Système* (`scripts/action.d/setup.sh`, `system.sh`,
+    `ntpd -q`), tâches périodiques et redémarrage de `crond` après un enregistrement de réglages
+    (`www/cgi-bin/action.cgi` `cron_busybox_bin` : les lignes `run-parts` de la crontab portent le chemin).
+    Pas touchés : `devinfo.cgi` et `run_strings` (repli sur `/bin/busybox` ou `strings`), `run_with_timeout`
+    (`timeout` du système d'abord), `func.cgi` (`busybox` du PATH), `hwcheck.sh` / `inventory.sh` (la carte ne sert
+    que pour un applet absent, et le busybox 3.x les a tous).
+  - **Correctif proposé (un seul principe) :** les scripts 3.x appellent `/bin/busybox` (ce que `/mnt/bin/busybox`
+    désigne déjà en flash : comportement identique en flash) ; `get_busybox_bin` et `cron_busybox_bin` ne gardent un
+    candidat que s'il s'exécute (`"$x" true`), `/bin/busybox` en premier. Seuls les scripts qui tournent sous le
+    firmware d'origine (`stock-hook.sh`, `wifitest/`, `hwcheck.sh`, `inventory.sh`) gardent le busybox de la carte, et
+    `bin/busybox` reste dans le paquet SD.
+  - **Crontab déjà enregistrée :** une crontab écrite en flash contient `/mnt/bin/busybox run-parts` (c'est le cas des
+    réglages copiés sur la carte de la .24 le 08/12) : au démarrage, réécrire ces lignes en `/bin/busybox` (migration
+    idempotente, `migrations.log`), en flash comme en carte.
+  - **Tests à ajouter :** un test hôte qui interdit `/mnt/bin/busybox` dans les scripts 3.x hors liste blanche du
+    firmware d'origine ; `get_busybox_bin` avec un `/mnt/bin/busybox` non exécutable ; la migration de la crontab ;
+    un test du paquet SD : aucun ELF du paquet autre que `bin/busybox` avec l'interpréteur uClibc (le 08/12 : 24 musl,
+    11 sans interpréteur, 1 uClibc = `bin/busybox`).
+  - **Depuis quand :** le chargeur uClibc n'est plus fourni par le système 3.x depuis au moins la 3.2.2 (vérifié : ni
+    l'initramfs de la 3.2.2 ni celui de la 3.4.0 ne l'ont, et leurs paquets SD portent le même `bin/busybox` uClibc) :
+    le mode carte de toutes les versions publiées depuis est probablement touché. À noter dans `known-issues.md` (mode
+    carte seulement, la flash n'est pas touchée) et dans les notes de la 3.5.0.
+  - **Essai après correctif :** refaire `SD-BOOT-RC1` sur la .24 (carte déjà prête : remplacer les fichiers du paquet,
+    garder `config/`), avec MQTT / Home Assistant, Telegram, l'heure (*Système* -> synchroniser), une tâche périodique.
+
 - [ ] **R5. Sortie :** trier `test-queue.md` (79 entrées « to test » le 07/12, dont une partie déjà validée en 3.3.0 /
   3.4.0 : à confirmer) ; vérifier le premier passage de la CI GitHub (cache du noyau, étape CVE, artefact réduit) ;
   dernières versions correctives au moment de la sortie (Buildroot 2025.02.x, Mbed TLS 4.1.x, noyau) ; relecture des

@@ -75,9 +75,10 @@ Rules that apply to every entry:
 - **Failed:** MQTT (`mqtt-bridge`): restarted every minute by the service watchdog, no `tc100-mqttd` process, no log.
   Started by hand with other paths, `tc100-mqttd` connects to the broker at once: the daemon is fine, the start is not.
   Cause: SD-BUSYBOX.
-- **Side note:** `fsck.fat -a` on the 64 GB card from the camera was killed by the OOM killer (17 MB RSS, the camera
-  had ~17 MB free): the other services were not touched. The card had only its dirty flag (removed without eject); it
-  mounts and works. Checking a card that large is a job for a computer, not the camera.
+- **Side note:** `fsck.fat -a` on the 64 GB card, started by hand by the tester from the camera, was killed by the OOM
+  killer (17 MB RSS, ~17 MB free): the other services were not touched. Not a firmware defect: `scripts/sd-diag.sh`
+  already measures what fsck needs (`fsck_need_kb`), skips it when the memory is short (`dirty-not-checked`) and runs it
+  with `oom_score_adj` 1000. The card had only its dirty flag (removed without eject); it mounts and works.
 
 ### SD-BUSYBOX `/mnt/bin/busybox` on the card cannot run on 3.x: MQTT, Telegram, FTP, syslog forward, memory guard and some web actions fail in SD mode — `to fix` (found 2026-12-08, IPCAM1, 3.5.0-rc1 SD trial)
 
@@ -93,9 +94,19 @@ Rules that apply to every entry:
 - **Since when:** the SD packages of v3.2.2 and v3.4.0 ship the same uClibc `bin/busybox`, and their initramfs has no
   uClibc loader either: SD mode is probably affected since then (to confirm on one of them); the 12-05 DEV SD trials
   did not check MQTT.
-- **Fix to make (implementer, owner's OK):** `get_busybox_bin` keeps a candidate only if it runs (`"$x" true`), so
-  `/bin/busybox` is used in SD mode; the file stays on the card for the stock hook. A host test with a non-runnable
-  `/mnt/bin/busybox`. Then re-run SD-BOOT on IPCAM1 with MQTT, Telegram and the web actions.
+- **Checked on 2026-12-08 (host, camera untouched):** the 36 ELF files of the rc1 SD package: 24 musl, 11 without an
+  interpreter, 1 uClibc (`bin/busybox`, the only one). `bin/busybox` is the only flash-only link of `stack.sqfs`
+  (`-p` entry of `build-stack.sh`): no other path differs between flash and card that way. Direct callers in SD mode,
+  broken: `mqtt-bridge`, `telegram-bot` (`nohup`), `ftp-server` (`tcpsvd` / `ftpd`), `syslog-forward`, `memory-guard`
+  (`nohup`), `action.d/setup.sh` and `system.sh` (`ntpd -q`, time sync), `action.cgi` `cron_busybox_bin` (crontab
+  `run-parts` lines and the `crond` restart after a settings save). Not broken (fallback or system tool first):
+  `devinfo.cgi`, `run_strings`, `run_with_timeout`, `func.cgi`, `hwcheck.sh` / `inventory.sh` (card busybox only for
+  an applet the 3.x busybox lacks: none).
+- **Fix to make (implementer, owner's OK):** item R4b of `a-faire-implementeur.md`: 3.x scripts call `/bin/busybox`
+  (what `/mnt/bin/busybox` already points to from the flash), `get_busybox_bin` / `cron_busybox_bin` keep a candidate
+  only if it runs, a boot migration rewrites `/mnt/bin/busybox run-parts` in a saved crontab, host tests; the file
+  stays on the card for the stock hook. Then re-run SD-BOOT on IPCAM1 with MQTT, Telegram, the time sync and a
+  periodic job.
 - **Workaround on a card (test only):** none applied; renaming `bin/busybox` on the card would break the stock hook of
   a camera that still has its stock firmware.
 
