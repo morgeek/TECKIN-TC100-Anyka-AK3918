@@ -1,4 +1,4 @@
-name: Build Linux 6.6 LTS Kernel with CMA 16MB for TECKIN TC100
+name: Build Linux 6.6 LTS Kernel with CMA 16MB for TECKIN TC100 (6.18 from .github/kernel-series)
 
 on:
   push:
@@ -7,6 +7,8 @@ on:
     tags: [ 'v3*' ]
     paths:
       - 'patches/kernel-6.6/**'
+      - 'patches/kernel-6.18/**'
+      - '.github/kernel-series'
       - 'v3/**'
       - 'www/**'
       - 'scripts/**'
@@ -98,11 +100,22 @@ jobs:
       - name: Build time of this commit (SOURCE_DATE_EPOCH)
         run: |
           echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+          # [kernel-series] the kernel of the packages: .github/kernel-series is 6.18 (3.5.0-rc5 onwards, roadmap R4) or
+          # 6.6 (the way back: one line to change). 6.18 is the series of patches/kernel-6.18 on LINUX618_TAG with its
+          # defconfig (dead-code elimination on, under 0x1ce000); 6.6 the former one, unchanged.
+          KSER=$(head -n 1 .github/kernel-series 2>/dev/null | tr -cd '0-9.')
+          case "$KSER" in
+            6.18) KDIR=patches/kernel-6.18; KCONF=patches/kernel-6.18/defconfig ;;
+            6.6) KDIR=patches/kernel-6.6; KCONF=patches/kernel-6.6/defconfig_cma ;;
+            *) echo "::error::.github/kernel-series must be 6.18 or 6.6, not '$KSER'"; exit 1 ;;
+          esac
+          { echo "KSER=$KSER"; echo "KDIR=$KDIR"; echo "KCONF=$KCONF"; } >> "$GITHUB_ENV"
+          echo "### Kernel series of this build: $KSER ($KDIR)" >> "$GITHUB_STEP_SUMMARY"
           # [ci-1204] AU-28: the kernel build stamp (uname -v) and the uImage header time come from the last commit that
           # touched the kernel inputs, not from HEAD: the kernel of a user-space-only commit is byte for byte the same
           # (and can come from the cache below). The rest of the build keeps SOURCE_DATE_EPOCH (the time of HEAD).
           KT=
-          [ "$(git rev-parse --is-shallow-repository)" = true ] || KT=$(git log -1 --format=%ct -- patches/kernel-6.6 .github/ci-pins.sh)
+          [ "$(git rev-parse --is-shallow-repository)" = true ] || KT=$(git log -1 --format=%ct -- "$KDIR" .github/kernel-series .github/ci-pins.sh)
           [ -n "$KT" ] || KT=$(git log -1 --format=%ct)
           echo "KERNEL_SOURCE_DATE_EPOCH=$KT" >> "$GITHUB_ENV"
           echo "KBUILD_BUILD_TIMESTAMP=$(date -u -d "@$KT" '+%a %b %e %H:%M:%S UTC %Y')" >> "$GITHUB_ENV"
@@ -128,7 +141,7 @@ jobs:
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: kernel-out
-          key: kernel-${{ steps.kkey.outputs.tools }}-${{ hashFiles('patches/kernel-6.6/series/**', 'patches/kernel-6.6/defconfig_cma', '.github/ci-pins.sh', '.github/workflows/build-kernel-linux66.yml') }}
+          key: kernel-${{ steps.kkey.outputs.tools }}-${{ hashFiles('.github/kernel-series', 'patches/kernel-6.6/series/**', 'patches/kernel-6.6/defconfig_cma', 'patches/kernel-6.18/series/**', 'patches/kernel-6.18/defconfig', '.github/ci-pins.sh', '.github/workflows/build-kernel-linux66.yml') }}
 
       - name: Kernel from the cache
         if: steps.kcache.outputs.cache-hit == 'true'
@@ -142,12 +155,16 @@ jobs:
           echo "$(md5sum < output/oipc.img | cut -d' ' -f1)  ../output/oipc.img" > output/oipc.img.md5
           echo "### Kernel from the cache (no kernel input changed): oipc.img md5 $(cut -c1-32 kernel-out/oipc.img.md5)" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Clone Linux 6.6 Stable Tree (tag pinned in .github/ci-pins.sh)
+      - name: Clone the Linux stable tree of the series (tag pinned in .github/ci-pins.sh)
         if: steps.kcache.outputs.cache-hit != 'true'
         run: |
           # pinned: the tag must be this commit (.github/ci-pins.sh)
           . .github/ci-pins.sh
-          git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT" linux-src $LINUX_URLS
+          if [ "$KSER" = 6.18 ]; then
+            git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT" linux-src $LINUX_URLS
+          else
+            git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT" linux-src $LINUX_URLS
+          fi
 
       - name: Apply Anyka AK3918 Hardware, CMA 16MB & ALSA Audio Patches
         if: steps.kcache.outputs.cache-hit != 'true'
@@ -155,7 +172,7 @@ jobs:
           cd linux-src
           echo "[+] Applying the Anyka AK3918 patch series (per subsystem)..."
           git config user.email ci@example.invalid && git config user.name ci
-          git am --whitespace=nowarn ../patches/kernel-6.6/series/*.patch
+          git am --whitespace=nowarn ../$KDIR/series/*.patch
           # a test kernel with another encoder pool (manual run with venc_pool): the pool is a boot-time allocation and
           # the command line comes from the bootloader, which is never changed, so the default itself is compiled in
           VP="${{ github.event.inputs.venc_pool }}"
@@ -177,7 +194,7 @@ jobs:
           mkdir -p firmware/rtlwifi
           . ../.github/ci-pins.sh
           fetch_sha256 "$RTL8188FU_FW_SHA256" firmware/rtlwifi/rtl8188fufw.bin $RTL8188FU_FW_URLS
-          cp ../patches/kernel-6.6/defconfig_cma .config
+          cp ../$KCONF .config
           # H4 test kernel (manual run only): one-shot timer mode, so that usleep(100) sleeps 100 us and not a 10 ms tick
           # (pacing, ABR); the timer of patch 0001 declares CLOCK_EVT_FEAT_ONESHOT. Checks on the camera: /proc/timer_list
           # "resolution: 1 nsecs", then the 2 h H.265 soak (nq/) before the owner is asked for any flash write.
@@ -193,7 +210,7 @@ jobs:
           fi
           make ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- olddefconfig
           echo "[+] Validating CMA & Audio Configuration in .config:"
-          grep -E "CONFIG_CMA|CONFIG_SOUND|CONFIG_SND_AK_PCM|CONFIG_CODEC_AK39|CONFIG_ZRAM|CONFIG_ZSMALLOC|CONFIG_BLK_DEV" .config
+          grep -E "CONFIG_CMA|CONFIG_SOUND|CONFIG_SND_AK_PCM|CONFIG_CODEC_AK39|CONFIG_ZRAM|CONFIG_ZSMALLOC|CONFIG_BLK_DEV|CONFIG_LD_DEAD_CODE_DATA_ELIMINATION" .config
 
       - name: Compile zImage and Device Tree
         if: steps.kcache.outputs.cache-hit != 'true'
@@ -224,7 +241,7 @@ jobs:
           ls -lh "$DTB_PATH"
           cat arch/arm/boot/zImage "$DTB_PATH" > arch/arm/boot/zImage-dtb
           # the header time is the kernel input time too (build time step): a rebuild gives the cached image again
-          SOURCE_DATE_EPOCH="$KERNEL_SOURCE_DATE_EPOCH" mkimage -A arm -O linux -T kernel -C none -a 0x80008000 -e 0x80008000 -n "Linux 6.6 True V3 CMA16+ALSA" -d arch/arm/boot/zImage-dtb oipc.img
+          SOURCE_DATE_EPOCH="$KERNEL_SOURCE_DATE_EPOCH" mkimage -A arm -O linux -T kernel -C none -a 0x80008000 -e 0x80008000 -n "Linux $KSER True V3 CMA16+ALSA" -d arch/arm/boot/zImage-dtb oipc.img
           ls -lh oipc.img
           mkdir -p ../output
           cp oipc.img ../output/

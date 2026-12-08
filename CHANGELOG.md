@@ -7,6 +7,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [3.5.0-rc5] - 2026-12-09 (pre-release)
+
+Release candidate for testing; the stable release is still 3.4.0. It adds to rc4:
+
+### Changed (kernel, roadmap R4)
+- **Linux 6.18 LTS (6.18.67)** instead of 6.6.164: supported upstream until December 2028 (6.6: December 2027), with
+  the newer Wi-Fi driver fixes for the camera's chip. Our 31 kernel patches are ported (same numbers), the camera keeps
+  3 video buffers, and the kernel is built with dead-code elimination: 1.75 MB, smaller than the 6.6 one and under the
+  limit of the hand-installed cameras. Way back: `.github/kernel-series` set to `6.6` rebuilds the 6.6 packages.
+
 ### Repository (2026-12-08)
 - The `DEV` branch (3.5.0-rc4) is merged into `main` on the owner's order: `main` now carries the 3.5.0 release
   candidates; the stable download stays the 3.4.0 release. `DEV` goes on with the Linux 6.18 LTS kernel for 3.5.0-rc5.

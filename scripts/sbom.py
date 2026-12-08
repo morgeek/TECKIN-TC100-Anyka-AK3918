@@ -187,17 +187,24 @@ def build_components(root, pins, info, commit, version):
     br = buildroot_components(info) if info else []
     br_names = {c['name'] for c in br}
 
-    tag = pins.get('LINUX_TAG', '')
+    # [kernel-series] the kernel of the packages: .github/kernel-series (6.18 or 6.6)
+    try:
+        with open(os.path.join(root, '.github', 'kernel-series'), encoding='utf-8') as f:
+            kser = f.readline().strip()
+    except OSError:
+        kser = '6.6'
+    pfx, kdir = ('LINUX618_', 'kernel-6.18') if kser == '6.18' else ('LINUX_', 'kernel-6.6')
+    tag = pins.get(pfx + 'TAG', '')
     if tag:
         kv = kernel_version(tag)
-        patches = sorted(os.path.basename(f) for f in glob.glob(os.path.join(root, 'patches', 'kernel-6.6', 'series', '[0-9]*.patch')))
+        patches = sorted(os.path.basename(f) for f in glob.glob(os.path.join(root, 'patches', kdir, 'series', '[0-9]*.patch')))
         comps.append({
             'name': 'linux', 'version': kv, 'kind': 'operating-system', 'origin': 'kernel',
             'licenses': ['GPL-2.0-only WITH Linux-syscall-note'],
             'sources': [u for u in (pins.get('LINUX_URLS') or '').split() if u.startswith('http')][:1],
             'cpe': 'cpe:2.3:o:linux:linux_kernel:%s:*:*:*:*:*:*:*' % kv, 'purl': None,
             'where': 'kernel partition: oipc.img (uImage)', 'patches': patches,
-            'props': {'tc100:upstream-tag': tag, 'tc100:upstream-commit': pins.get('LINUX_COMMIT', '')},
+            'props': {'tc100:upstream-tag': tag, 'tc100:upstream-commit': pins.get(pfx + 'COMMIT', '')},
         })
     if pins.get('RTL8188FU_FW_SHA256'):
         comps.append({

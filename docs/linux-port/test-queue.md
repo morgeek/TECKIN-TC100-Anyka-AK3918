@@ -119,6 +119,23 @@ Rules that apply to every entry:
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
 
+### RC5-618 3.5.0-rc5: Linux 6.18.67 with dead-code elimination, HOSTNAME-SD (`[kernel-series]`, branch `DEV`) — `to test` (IPCAM1, 2026-12-09 morning: SD, then flash with the owner's go)
+
+- **What:** the packages are built with the 6.18 series (`.github/kernel-series` = `6.18`: `patches/kernel-6.18`,
+  `LINUX618_TAG`, its defconfig with `CONFIG_LD_DEAD_CODE_DATA_ELIMINATION=y`); everything else is rc4 + HOSTNAME-SD.
+  This is KERNEL-6.18-DCE in a full package. KERNEL-6.18-A (no dead-code elimination, SD only, the
+  `tc100-linux618-kernel-nodce` artifact) is the diagnostic if rc5 misbehaves: it tells the port from the option.
+- **Switch / way back:** `.github/kernel-series` = `6.6` rebuilds the 6.6 packages; on a camera, the flash backups of
+  the update (`tc100-3/backup`) or the rc4 signed package.
+- **Test (SD, IPCAM1):** boot and `uname -r` `6.18.67+`; `dmesg` clean (no oops / WARN / lockup), `/proc/iomem` pool at
+  0x81800000 and CMA, `/proc/mtd` identical to 6.6 (9 partitions, same sizes) and a read-only md5 of each partition
+  equal to the 6.6 reading (the SPI-NOR core changed); Wi-Fi link and rate, `tx_atten` / `ampdu_*` parameters and the
+  rtl8xxxu counters; video 10 fps with 3 capture buffers (`REQBUFS` count), sub stream, audio, ISP day/night;
+  hostname (HOSTNAME-SD); `recette.sh --disruptive` against rc4's 27/0/49.
+- **Test (flash, after the owner's go):** signed update rc4 -> rc5, `imgcheck` accepts the kernel (under 0x1ce000),
+  settings kept, recette, then 24 h on IPCAM1 before IPCAM2.
+- **Pass:** recette as rc4 or better, nothing lost, 24 h without a lost picture.
+
 ### FLASH-RC4 rc3 -> 3.5.0-rc4 by the camera's update path, signed, settings kept; recette 27/0/49 — passed, IPCAM1, 2026-12-08
 
 - **Package:** `tc100-3.5.0-rc4-update.tar` of CI run 48142496574, signed on the owner's Mac (`b0b2065e`, `verify` ok).

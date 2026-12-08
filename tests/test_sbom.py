@@ -171,7 +171,9 @@ class Sbom(unittest.TestCase):
         names = {c['name'] for c in b['components']}
         self.assertTrue({'linux', 'tc100_rtsp', 'tc100-mqttd', 'musl', 'esbuild'} <= names, names)
         pins = text('.github/ci-pins.sh')
-        tag = re.search(r'(?m)^LINUX_TAG=v?(\S+)$', pins).group(1)
+        _ks = os.path.join(ROOT, '.github', 'kernel-series')
+        kser = open(_ks).read().strip() if os.path.exists(_ks) else '6.6'
+        tag = re.search(r'(?m)^%s=v?(\S+)$' % ('LINUX618_TAG' if kser == '6.18' else 'LINUX_TAG'), pins).group(1)
         self.assertTrue(next(c for c in b['components'] if c['name'] == 'linux')['version'].startswith(tag))
         self.assertEqual(len({c['bom-ref'] for c in b['components']}), len(b['components']))
 

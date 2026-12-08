@@ -35,7 +35,7 @@ installed camera keeps being offered 3.4.0 by its *Check for update* until a 3.5
 - **One-click update from the web page:** *Check for update*, then *Download and verify* (signed package, you confirm the install).
 - **Timelapse** to the microSD card, with a daily export to a WebDAV / Nextcloud server (optional).
 - **MQTT 5** with automatic fallback to MQTT 3.1.1 (`MQTT_PROTOCOL` = `auto`, `5` or `3.1.1`).
-- **Newer base:** Linux 6.6.164, Mbed TLS 4.1 LTS (supported until 2029); `curl` is gone from the image.
+- **Newer base:** Linux 6.18 LTS from 3.5.0-rc5 (6.6.164 up to rc4), Mbed TLS 4.1 LTS (supported until 2029); `curl` is gone from the image.
 - **Six web UI languages** and an installable app that also works with a password set.
 - **Fixes:** a full login-lockout table no longer locks everybody out, the SD-card mode runs MQTT, Telegram and FTP
   again, and the web update keeps the flash backups on the install card when it is in place.

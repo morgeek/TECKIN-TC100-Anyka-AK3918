@@ -251,7 +251,7 @@ class KernelJobTime(unittest.TestCase):
 
     def test_kernel_time_from_the_kernel_inputs(self):
         s = step(self.k, 'Build time of this commit (SOURCE_DATE_EPOCH)')
-        self.assertIn('git log -1 --format=%ct -- patches/kernel-6.6 .github/ci-pins.sh', s)
+        self.assertIn('git log -1 --format=%ct -- "$KDIR" .github/kernel-series .github/ci-pins.sh', s)   # [kernel-series]
         self.assertIn('KBUILD_BUILD_TIMESTAMP=$(date -u -d "@$KT"', s)
         self.assertIn('--is-shallow-repository', s)          # a shallow clone would give HEAD for every path
         self.assertIn('fetch-depth: 0', step(self.k, 'Checkout Repository'))
@@ -260,12 +260,13 @@ class KernelJobTime(unittest.TestCase):
     def test_kernel_cache(self):
         c = step(self.k, 'Kernel cache')
         for f in ("'patches/kernel-6.6/series/**'", "'patches/kernel-6.6/defconfig_cma'", "'.github/ci-pins.sh'",
+                  "'.github/kernel-series'", "'patches/kernel-6.18/series/**'", "'patches/kernel-6.18/defconfig'",
                   "'.github/workflows/build-kernel-linux66.yml'", 'steps.kkey.outputs.tools'):
             self.assertIn(f, c)
         # a test kernel (another pool, other timers) is never read from nor written to the cache
         self.assertIn('!github.event.inputs.venc_pool', c)
         self.assertIn("github.event.inputs.test_hrtimers != 'true'", c)
-        for name in ('Clone Linux 6.6 Stable Tree (tag pinned in .github/ci-pins.sh)',
+        for name in ('Clone the Linux stable tree of the series (tag pinned in .github/ci-pins.sh)',
                      'Apply Anyka AK3918 Hardware, CMA 16MB & ALSA Audio Patches', 'Configure Kernel with CMA and ALSA',
                      'Compile zImage and Device Tree', 'Append DTB & Generate uImage (oipc.img)'):
             self.assertIn("if: steps.kcache.outputs.cache-hit != 'true'", step(self.k, name), name)

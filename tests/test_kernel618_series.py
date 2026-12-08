@@ -142,11 +142,20 @@ class Wiring(unittest.TestCase):
         self.assertNotIn('softprops', w)
         self.assertIn("hashFiles('patches/kernel-6.18/series/**'", w)
 
-    def test_66_job_and_release_untouched(self):
+    def test_release_build_follows_kernel_series(self):
+        """[kernel-series] 3.5.0-rc5: the package build takes the series named by .github/kernel-series (6.18, or 6.6 as
+        the way back, both kept); the 6.18 one with its own tag and defconfig (dead-code elimination on)"""
+        self.assertIn(text('.github/kernel-series').strip(), ('6.18', '6.6'))
         k = text('.github/workflows/build-kernel-linux66.yml')
-        self.assertNotIn('kernel-6.18', k)
-        self.assertNotIn('LINUX618', k)
-        self.assertIn('git am --whitespace=nowarn ../patches/kernel-6.6/series/*.patch', k)
+        self.assertIn('6.18) KDIR=patches/kernel-6.18; KCONF=patches/kernel-6.18/defconfig ;;', k)
+        self.assertIn('6.6) KDIR=patches/kernel-6.6; KCONF=patches/kernel-6.6/defconfig_cma ;;', k)
+        self.assertIn('git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT" linux-src $LINUX_URLS', k)
+        self.assertIn('git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT" linux-src $LINUX_URLS', k)
+        self.assertIn('git am --whitespace=nowarn ../$KDIR/series/*.patch', k)
+        self.assertIn('cp ../$KCONF .config', k)
+        self.assertIn('CONFIG_LD_DEAD_CODE_DATA_ELIMINATION=y', text('patches/kernel-6.18/defconfig'))
+        # the 0x1ce000 gate of the release build applies whatever the series
+        self.assertIn('[ "$n" -le 1892352 ] || { echo "::error::kernel is $n bytes', k)
         self.assertNotIn('kernel-6.18', text('v3/build-release.sh'))
 
     def test_local_ci_stage(self):

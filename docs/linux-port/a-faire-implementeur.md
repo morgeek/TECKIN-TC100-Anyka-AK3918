@@ -1,4 +1,4 @@
-# Liste de l'implémenteur — état courant au 2026-12-08 (`main` : `3.5.0-rc4`, fusion de `DEV` le 08/12 sur ordre du propriétaire, release publiée : 3.4.0 ; `DEV` : 6.18 pour la rc5, feuille de route 3.5.0 ci-dessous)
+# Liste de l'implémenteur — état courant au 2026-12-08 (`main` : `3.5.0-rc4`, fusion de `DEV` le 08/12 sur ordre du propriétaire, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc5` avec Linux 6.18, feuille de route 3.5.0 ci-dessous)
 
 **État 29/11 :** `main` porte 3.2.1 ainsi que les consolidations en vue d'une release unique `v3.2.2` : mode essai SD flexible + liste NOR 8 Mio étendue + rapport enrichi `sd-trial-report.txt` pour les issues #17/#18, `stock-hook.sh` raccourci sous 256 caractères (`AUDIT-1116-FLASHBOOT`), preuve T1 E6 vérifiée sur les deux caméras et câblée en opt-in (`RTSP_QP_SKIP=0`), plus les validations terrain (`recette.sh` 26 PASS / 0 FAIL, `NATIVE-02`, `SECRET-MODES`, `MQTT-ADMIN`, `PRES-01`, Push-to-Talk HTTPS). Le propriétaire a demandé de couper `v3.2.2` le 29/11 sans attendre les retours des issues #17 / #18 (support `anyka8` ajouté en `eed3095`, essai SD seulement) ni l'essai nocturne de `RTSP_QP_SKIP=1` (resté désactivé par défaut) : ces deux points restent à suivre après la release.
 
@@ -81,6 +81,9 @@ changement.
   ajouter) ; second job de CI `build-kernel-linux618.yml` (artefact `tc100-linux618-kernel`, `no_dce` pour l'essai SD
   sans) et `local-ci.sh kernel618`. Reste : les essais caméra `KERNEL-6.18-A` puis `KERNEL-6.18-DCE` (test-queue),
   le soak 24 h, puis la bascule (chemins `patches/kernel-6.6` des scripts, tests et docs) une fois validé.
+  **08/12 au soir (demande du propriétaire : rc5 en 6.18, essai SD puis flash le 09/12 au matin) :** la construction des
+  paquets suit `.github/kernel-series` (`6.18` ; retour : `6.6`), SBOM idem ; `VERSION` 3.5.0-rc5 ; entrée `RC5-618`.
+  Le renommage complet des chemins `kernel-6.6` (29 fichiers) attend la validation sur caméra.
 - [x] **R4b. (fait `ee90511f`, vérifié le 08/12 en essai SD de la rc3 sur la .24 : MQTT connecté depuis la carte, `SD-BOOT-RC3`) Correctif avant la rc2 : SD-BUSYBOX (trouvé le 08/12 sur la .24 en essai SD de la rc1 ; détail et
   preuves : test-queue.md `SD-BUSYBOX`).** En mode carte, `/mnt/bin/busybox` est le busybox uClibc de l'ère 2.x (celui
   dont le firmware d'origine a besoin pour lancer l'installation depuis la carte) ; le système 3.x n'a que le chargeur
