@@ -58,6 +58,47 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### SD-BOOT-RC1 3.5.0-rc1 starts from the SD card with the settings of a 3.4.0 flash camera — passed (boot, settings, no flash write) on IPCAM1, 2026-12-08; MQTT failed: see SD-BUSYBOX
+
+- **What:** the CI SD package `tc100-3.5.0-rc1-sd.zip` (run `48014356638`, commit `1c505add`, SHA256SUMS checked) on the
+  card of IPCAM1 (3.4.0 from the flash, F6 layout), `ESSAI.txt` at the root. The 3.4.0-dev1 trial files of 12-05 were
+  moved to `_old_3.4.0-dev1_trial/` on the card (recordings, `tc100-3/backup` kept). The settings of the running 3.4.0
+  (`/mnt/config`, without `*.dist`, pid, lock and tmp files) copied over the card's `config/` after the package:
+  `user.pwd`, `wpa_supplicant.conf`, `mqtt.conf`, `boot.conf`, `timezone.conf`, `hostname.conf` byte-identical,
+  `autostart/` with `cpu-scaler` and `onvif`; `isp_f23_mipi_2lane.conf` from the old card config (same md5 as
+  `/vendor/isp.conf`, 926b0a2a...).
+- **Result:** up 60 s after `reboot`, same address, `VERSION` 3.5.0-rc1, kernel `6.6.164+`, `/mnt` on the card.
+  Running: `tc100_rtsp` (main H.265 + sub H.264, recording on, 2 clients back, `dropped 0`), `httpfront` :80,
+  `tc100-httpsd` :443, `tc100-onvifd`, `tc100-mdnsd`, `dropbear` (same keys), `wpa_supplicant`; TZ of the services
+  `CET-1CEST,...`. Web: HTTP and HTTPS 302 to the login page, `state.cgi` 401 without a login. **Flash: md5 of the 9
+  partitions (`/dev/mtdNro`) identical before and after.**
+- **Failed:** MQTT (`mqtt-bridge`): restarted every minute by the service watchdog, no `tc100-mqttd` process, no log.
+  Started by hand with other paths, `tc100-mqttd` connects to the broker at once: the daemon is fine, the start is not.
+  Cause: SD-BUSYBOX.
+- **Side note:** `fsck.fat -a` on the 64 GB card from the camera was killed by the OOM killer (17 MB RSS, the camera
+  had ~17 MB free): the other services were not touched. The card had only its dirty flag (removed without eject); it
+  mounts and works. Checking a card that large is a job for a computer, not the camera.
+
+### SD-BUSYBOX `/mnt/bin/busybox` on the card cannot run on 3.x: MQTT, Telegram, FTP, syslog forward, memory guard and some web actions fail in SD mode — `to fix` (found 2026-12-08, IPCAM1, 3.5.0-rc1 SD trial)
+
+- **What:** the SD package ships `bin/busybox`, the uClibc busybox of the 2.x era (1,108,856 bytes, interpreter
+  `/lib/ld-uClibc.so.0`): the stock firmware needs it for the SD hook. The 3.x system has only `/lib/ld-musl-arm.so.1`,
+  so in SD mode `/mnt/bin/busybox` gives `not found`. `get_busybox_bin` (`scripts/common_functions.sh`) picks
+  `/mnt/bin/busybox` first because it is executable (`-x`), and `mqtt-bridge` runs `"$BB" nohup tc100-mqttd`, which
+  fails with 127. From the flash the file is not in `stack.sqfs` (`/mnt/bin/busybox` is a link to `/bin/busybox`), so
+  3.4.0 from the flash is not affected.
+- **Users of `get_busybox_bin` or `/mnt/bin/busybox` (13 files on the card):** `controlscripts/mqtt-bridge`,
+  `telegram-bot`, `ftp-server`, `syslog-forward`, `memory-guard`; `scripts/action.d/setup.sh`, `system.sh`,
+  `common_functions.sh`; `www/cgi-bin/action.cgi`, `devinfo.cgi`, `func.cgi`, `network.cgi`, `scripts.cgi`.
+- **Since when:** the SD packages of v3.2.2 and v3.4.0 ship the same uClibc `bin/busybox`, and their initramfs has no
+  uClibc loader either: SD mode is probably affected since then (to confirm on one of them); the 12-05 DEV SD trials
+  did not check MQTT.
+- **Fix to make (implementer, owner's OK):** `get_busybox_bin` keeps a candidate only if it runs (`"$x" true`), so
+  `/bin/busybox` is used in SD mode; the file stays on the card for the stock hook. A host test with a non-runnable
+  `/mnt/bin/busybox`. Then re-run SD-BOOT on IPCAM1 with MQTT, Telegram and the web actions.
+- **Workaround on a card (test only):** none applied; renaming `bin/busybox` on the card would break the stock hook of
+  a camera that still has its stock firmware.
+
 ### SDFORMAT-AU19C SD format refuses stock per-partition backups (`[au19c]`, branch `DEV`) - `to test` (one camera, SD card; nothing is written to the flash)
 - What: `sd-format.sh` refuses a card with a `tc100-3/backup/{vendor,stack,kernel,initrd}-*.bin` that holds no 3.x data
   (kernel: uImage name `Linux-6*`, initrd: xz stream, stack/vendor: squashfs xz with `mkfs_time` >= 2026-01-01). No switch: the check is part of the format.
