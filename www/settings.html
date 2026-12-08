@@ -475,6 +475,11 @@
                             <div class="column is-half"><label class="label is-small" for="notify_cooldown">Seconds between two alerts of the same kind</label><input class="input is-small" name="notify_cooldown" id="notify_cooldown" type="number" min="0" max="3600" step="1"></div>
                             <div class="column is-half"><div class="field mt-4"><input class="switch is-small" id="notify_attach_snapshot" name="notify_attach_snapshot" type="checkbox"><label for="notify_attach_snapshot">Send the picture</label></div></div>
                         </div>
+                        <div class="columns">
+                            <div class="column is-half"><div class="field mt-4"><input class="switch is-small" id="notify_clip" name="notify_clip" type="checkbox"><label for="notify_clip">Send a short video after a motion alert</label></div></div>
+                            <div class="column is-half"><label class="label is-small" for="notify_clip_min_s">Seconds between two videos</label><input class="input is-small" name="notify_clip_min_s" id="notify_clip_min_s" type="number" min="60" max="3600" step="1"></div>
+                        </div>
+                        <p class="help mb-3">The video (4 s, secondary stream 640×360) follows the picture to Telegram, and to the webhook when it takes pictures. Not to Ntfy.</p>
                         <div class="is-divider" data-content="Telegram"></div>
                         <div class="field"><input class="switch is-small" id="telegram_notify_enable" name="telegram_notify_enable" type="checkbox"><label for="telegram_notify_enable">Send alerts to Telegram</label> <small id="telegram_notify_ready"></small></div>
                         <p class="help">Uses the bot token and chat id of Integrations, Telegram. <a href="javascript: void(0)" data-goto-tab="tab-integrations" data-goto-focus="telegram_token">Open the Telegram token and chat</a></p>
@@ -1232,6 +1237,7 @@
                     put('notify_event_motion', ev.indexOf(' motion ') >= 0); put('notify_event_sound', ev.indexOf(' sound ') >= 0);
                     put('notify_event_tamper', ev.indexOf(' tamper ') >= 0);
                     put('notify_cooldown', n.cooldown); put('notify_attach_snapshot', n.attach);
+                    put('notify_clip', n.clip); put('notify_clip_min_s', n.clip_min_s);
                     put('telegram_notify_enable', n.telegram_enable);
                     put('ntfy_enable', n.ntfy_enable); put('ntfy_url', n.ntfy_url); put('ntfy_topic', n.ntfy_topic); put('ntfy_priority', n.ntfy_priority);
                     put('webhook_enable', n.webhook_enable); put('webhook_url', n.webhook_url); put('webhook_method', n.webhook_method);
@@ -2324,6 +2330,8 @@
             "rec_segment_min": "Length of each file. Shorter files open sooner and lose less if the card is pulled out.",
             "notify_cooldown": "No second alert of the same kind before this many seconds.",
             "notify_attach_snapshot": "Adds the camera picture to each alert.",
+            "notify_clip": "About 5 s after a motion alert, sends a 4 s video cut from the secondary stream, without re-encoding.",
+            "notify_clip_min_s": "No second video before this many seconds (60 at least): a video weighs 5 to 10 pictures.",
             "ntfy_enable": "Sends the alerts to an ntfy server (ntfy.sh or your own); the ntfy phone app shows them.",
             "ntfy_topic": "Topic the phone app subscribes to. On ntfy.sh anyone who knows it can read it: choose a long, unguessable one.",
             "ntfy_priority": "ntfy priority: the higher, the more insistent the alert on the phone.",

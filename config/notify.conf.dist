@@ -38,3 +38,10 @@ NOTIFY_BURST_EVENTS="tamper"
 # upload address; empty = off), as <camera>_<date>_<event>_<n>.jpg. NOTIFY_UPLOAD_AUTH="user:password" (optional).
 NOTIFY_UPLOAD_URL=""
 NOTIFY_UPLOAD_AUTH=""
+
+# Short video after a motion alert (roadmap 3.5.0 R3; 0 = off, the default): a 3-5 s MP4 of the H.264 sub stream
+# (640x360, cut from the frames already encoded, no re-encoding) follows the picture as a second message, to Telegram and
+# to the webhook when WEBHOOK_ATTACH_IMAGE=1 (part "clip"). Not to Ntfy. At most one clip every NOTIFY_CLIP_MIN_S seconds
+# (60-3600). The clip is made in RAM (at most 2 MB, refused below 8 MB of free memory) and removed after the send.
+NOTIFY_CLIP=0
+NOTIFY_CLIP_MIN_S=60

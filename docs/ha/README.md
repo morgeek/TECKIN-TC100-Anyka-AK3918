@@ -17,6 +17,9 @@ unless you pick a cloud provider.
    `WEBHOOK_ATTACH_IMAGE=0` (default) it sends the JSON body without a picture. The same cooldown (`NOTIFY_COOLDOWN_SECONDS`)
    and event filter (`NOTIFY_EVENTS`) as the other alerts apply. Home Assistant's own webhook trigger cannot read a
    file part, so use the MQTT path above for Home Assistant.
+   With `NOTIFY_CLIP=1` (Settings -> Alerts, roadmap 3.5.0 R3) a motion alert is followed, about 5 s later, by a second
+   POST of the same form with the file part `clip` (`video/mp4`, 4 s of the 640x360 sub stream, under 2 MB) instead of
+   `image`; at most one every `NOTIFY_CLIP_MIN_S` seconds (60 at least).
 
 ## 2. In Home Assistant
 1. Install the **LLM Vision** custom integration (HACS) and add a provider. **Ollama** on a machine of your network with a

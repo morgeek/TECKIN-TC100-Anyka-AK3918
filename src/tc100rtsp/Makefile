@@ -8,7 +8,7 @@ CROSS ?= arm-linux-gnueabi-
 SYSROOT ?= /usr/arm-linux-gnueabi
 CFLAGS ?= -I../jpegenc -I../h265enc -O2 -Wall -std=gnu11 -U_FORTIFY_SOURCE -fno-stack-protector -fno-pie -march=armv5te -mtune=arm926ej-s -mfloat-abi=soft \
 	-U_TIME_BITS -D_FILE_OFFSET_BITS=32 -U_LARGEFILE64_SOURCE
-OBJS = tc100_rtsp.o rec.o mp4box.o aacenc.o livemp4.o talk.o alisten.o acap.o adsp.o aec.o apb.o
+OBJS = tc100_rtsp.o rec.o mp4box.o aacenc.o livemp4.o clip.o talk.o alisten.o acap.o adsp.o aec.o apb.o
 
 all: tc100_rtsp
 
@@ -17,14 +17,14 @@ musl: tc100_rtsp-musl
 
 include ../musl.mk
 
-tc100_rtsp-musl.dbg: tc100_rtsp.c rec.c mp4box.c aacenc.c livemp4.c talk.c alisten.c acap.c adsp.c aec.c apb.c ../libakuio/libakuio.c Makefile ../musl.mk | $(MUSL)/bin/musl-gcc
+tc100_rtsp-musl.dbg: tc100_rtsp.c rec.c mp4box.c aacenc.c livemp4.c clip.c talk.c alisten.c acap.c adsp.c aec.c apb.c ../libakuio/libakuio.c Makefile ../musl.mk | $(MUSL)/bin/musl-gcc
 	$(MUSL_CC) $(MUSL_CFLAGS) -Wno-unused -I../jpegenc -I../h265enc -I../libakuio $(MUSL_LDFLAGS) -Wl,--export-dynamic \
-		tc100_rtsp.c rec.c mp4box.c aacenc.c livemp4.c talk.c alisten.c acap.c adsp.c aec.c apb.c ../libakuio/libakuio.c -o $@
+		tc100_rtsp.c rec.c mp4box.c aacenc.c livemp4.c clip.c talk.c alisten.c acap.c adsp.c aec.c apb.c ../libakuio/libakuio.c -o $@
 
 tc100_rtsp-musl: tc100_rtsp-musl.dbg
 	$(CROSS)strip --strip-unneeded -R .comment -o $@ $<
 
-tc100_rtsp.o: tc100_rtsp.c rec.h util.h sndq.h talk.h alisten.h livemp4.h acap.h adsp.h aec.h apb.h
+tc100_rtsp.o: tc100_rtsp.c rec.h util.h sndq.h talk.h alisten.h livemp4.h clip.h acap.h adsp.h aec.h apb.h
 	$(CROSS)gcc $(CFLAGS) -c tc100_rtsp.c -o $@
 
 acap.o: acap.c acap.h
@@ -50,6 +50,9 @@ mp4box.o: mp4box.c mp4box.h
 
 livemp4.o: livemp4.c livemp4.h mp4box.h
 	$(CROSS)gcc $(CFLAGS) -Os -c livemp4.c -o $@
+
+clip.o: clip.c clip.h mp4box.h
+	$(CROSS)gcc $(CFLAGS) -Os -c clip.c -o $@
 
 aacenc.o: aacenc.c aacenc.h aacenc_tab.h
 	$(CROSS)gcc $(CFLAGS) -Os -c aacenc.c -o $@
@@ -93,12 +96,12 @@ tc100_rtsp.dbg: start.o $(OBJS) libpthread.so.0 libc.so.0 libdl.so.0
 		$$($(CROSS)gcc -print-libgcc-file-name)
 
 # host tests of the pure parts (util.h, rec.c): gcc of the build host, no camera needed
-test: test_util test_rec test_livemp4 test_rtsp test_adsp test_aec test_aacenc test_sndq
+test: test_util test_rec test_livemp4 test_clip test_rtsp test_adsp test_aec test_aacenc test_sndq
 	./test_util
 
 # the whole server without camera and encoder (RTSP, audio, backchannel, listeners): tests/test_tc100rtsp.py runs it
-test_rtsp: tc100_rtsp.c rec.c mp4box.c aacenc.c livemp4.c talk.c alisten.c acap.c adsp.c aec.c apb.c rec.h mp4box.h aacenc.h aacenc_tab.h livemp4.h talk.h alisten.h util.h sndq.h acap.h adsp.h aec.h apb.h ../h265enc/freeenc.h
-	gcc -O1 -Wall -Wno-unused -std=gnu11 -DTC100_HOST_TEST -DCONF='"conf/"' -I../jpegenc -I../h265enc -o $@ tc100_rtsp.c rec.c mp4box.c aacenc.c livemp4.c talk.c alisten.c acap.c adsp.c aec.c apb.c -ldl -lpthread -lm
+test_rtsp: tc100_rtsp.c rec.c mp4box.c aacenc.c livemp4.c clip.c talk.c alisten.c acap.c adsp.c aec.c apb.c rec.h mp4box.h aacenc.h aacenc_tab.h livemp4.h clip.h talk.h alisten.h util.h sndq.h acap.h adsp.h aec.h apb.h ../h265enc/freeenc.h
+	gcc -O1 -Wall -Wno-unused -std=gnu11 -DTC100_HOST_TEST -DCONF='"conf/"' -I../jpegenc -I../h265enc -o $@ tc100_rtsp.c rec.c mp4box.c aacenc.c livemp4.c clip.c talk.c alisten.c acap.c adsp.c aec.c apb.c -ldl -lpthread -lm
 
 # the frame queue of the sender thread alone (RTSP_SENDER_THREAD): tests/test_tc100rtsp.py runs it
 test_sndq: test_sndq.c sndq.h
@@ -126,5 +129,9 @@ test_aacenc: test_aacenc.c aacenc.c aacenc.h aacenc_tab.h
 test_livemp4: test_livemp4.c livemp4.c livemp4.h mp4box.c mp4box.h
 	gcc -O2 -Wall -Wextra -o $@ test_livemp4.c livemp4.c mp4box.c
 
+# the notification clip alone: requests, frames in, the MP4 out (tests/test_clip.py checks it, ffprobe when present)
+test_clip: test_clip.c clip.c clip.h mp4box.c mp4box.h
+	gcc -O2 -Wall -Wextra -o $@ test_clip.c clip.c mp4box.c
+
 clean:
-	rm -f tc100_rtsp tc100_rtsp.dbg *.o stubs.c stub_pthread.c defined.txt imports.txt libc.so.0 libpthread.so.0 libdl.so.0 test_util test_rec test_livemp4 test_rtsp test_adsp test_aec test_aacenc test_sndq
+	rm -f tc100_rtsp tc100_rtsp.dbg *.o stubs.c stub_pthread.c defined.txt imports.txt libc.so.0 libpthread.so.0 libdl.so.0 test_util test_rec test_livemp4 test_clip test_rtsp test_adsp test_aec test_aacenc test_sndq

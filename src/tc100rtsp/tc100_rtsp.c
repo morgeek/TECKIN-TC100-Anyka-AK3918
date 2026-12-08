@@ -59,6 +59,7 @@
 #include "../libakuio/ak39_venc.h"
 #include "alisten.h"
 #include "livemp4.h"
+#include "clip.h"
 #include "jpeg_hw.h"
 #include "freeenc.h"
 #include "rec.h"
@@ -4905,6 +4906,14 @@ int main(int argc, char **argv)
 
 			lis_scan(nus / 1000);
 			live_scan(nus / 1000);
+			{	/* R3 clip (clip.c): pre-roll = the sub stream's GOP cache when it starts at an IDR young enough */
+				uint32_t pre = clip_scan(nus / 1000, S[1].on && !S[1].hevc);
+				struct strm *cs = &S[1];
+
+				if (pre && cs->cache_ok && cs->ncache && cs->cache[cs->ncache - 1].ts - cs->cache[0].ts < pre)
+					for (int ci = 0; ci < cs->ncache; ci++) clip_frame(cs->cache[ci].d, (uint32_t)cs->cache[ci].len, cs->cache[ci].ts);
+				else if (pre) want_idr(1);
+			}
 #ifdef TC100_HOST_TEST
 			rtp_test_feed();
 #endif
@@ -5153,7 +5162,7 @@ int main(int argc, char **argv)
 			rsi = rec_sub && S[1].on ? 1 : 0;
 			for (k = 0; k < 2; k++) {
 				struct strm *s = &S[k];
-				int want = s->on && (np[k] || !HAVE_PS(s) || (rec_on && k == rsi) || live_wants(k));
+				int want = s->on && (np[k] || !HAVE_PS(s) || (rec_on && k == rsi) || live_wants(k) || (k == 1 && clip_wants()));
 
 				if (s->active && !want) {
 					s->active = 0;
@@ -5363,6 +5372,7 @@ int main(int argc, char **argv)
 						if (!k) md_enc_frame(len, idr, t_frame);
 						if (rec_on && k == rsi) { rec_frame(d, len, ts_us, idr, s->hevc); if (idr) rec_idr = 1; }
 						live_frame(k, d, len, ts_us, idr);
+						if (k == 1) clip_frame(d, len, ts);
 					}
 					s->nfr++;
 					if (own && !kept) free(own);
