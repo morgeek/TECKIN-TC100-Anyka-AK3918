@@ -501,7 +501,7 @@ static void lock_note(u32 ip, long t)
 		 * would give unlimited guesses. Middle way: the addresses outside the table are not tracked one by one,
 		 * they SHARE one bucket of LOCK_FAILS failures per OV_WINDOW, and only when it is spent are they refused,
 		 * for OV_S (short, renewed only while failures go on). Guessing through them is capped at 10 tries per
-		 * ~2 min in all; an attacker that keeps failing can still refuse the others, but only as long as it keeps
+		 * 60 s in all; an attacker that keeps failing can still refuse the others, but only as long as it keeps
 		 * failing. Two words of memory. 127/8 is never counted nor refused, so the camera itself (and an ssh
 		 * tunnel to it) always gets in; ssh/telnet stay; the entries already in the table are untouched. */
 		if (free_i < 0 && old < 0) {

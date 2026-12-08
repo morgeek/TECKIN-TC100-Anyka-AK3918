@@ -712,7 +712,7 @@ static inline void httpsd_lockout_fail(struct httpsd_lockout *l, uint32_t host_i
 		 * everybody). So the addresses outside the table are not tracked one by one: they SHARE one bucket of
 		 * HTTPSD_LOCK_FAILS failures per HTTPSD_OV_WIN, and only when it is spent are they refused, for
 		 * HTTPSD_OV_SEC (short, renewed only while failures go on). Trade-off: with a full table a quiet user is
-		 * served, and guessing through the untracked addresses is capped at 10 tries per ~2 min in all (the
+		 * served, and guessing through the untracked addresses is capped at 10 tries per 60 s in all (the
 		 * per-address rule gives 10 per 5 min to each of 64 addresses); an attacker who keeps failing can still
 		 * refuse the others, but only as long as it keeps failing, no longer for 5 min after the 65th address
 		 * appears. Fixed memory: two words. 127/8 is never counted nor refused. */

@@ -63,13 +63,16 @@ Rules that apply to every entry:
 - **What:** `httpsd_lockout_*` (`src/httpsd/httpsd_http.h`) and `lock_note` (`src/httpfront/httpfront.c`): when the 64-entry table
   holds only locked addresses, the other addresses used to be refused for 300 s. Now a locked address is still never
   evicted, but the others share one bucket of 10 failures per 60 s and are refused for 60 s only once it is spent
-  (renewed only while failures go on). Loopback is exempt. Host tests: `httpsd_test.c` (`test_lockout_no_eviction`),
+  (renewed only while failures go on); steady state 10 tries per 60 s for all untracked addresses together. Loopback is
+  exempt. Also: `conn_reset_ka` re-checks the lockout before the next request of a kept-alive HTTPS connection (it was
+  checked only at accept: one TLS connection could send unlimited wrong logins); a blocked address is closed. Host tests: `httpsd_test.c` (`test_lockout_no_eviction`),
   `tests/test_httpfront_auth.py`.
 - **Switch off:** none; `TC100_WEB_LOCKOUT=0` (httpfront) or no `-L` (httpsd) turns the whole lockout off.
 - **Test:** from a LAN host with many source addresses (ip aliases, 65+) send 10 wrong logins from each to
   `https://<cam>/` (and `http://`); then from a 66th address log in correctly: served (before: refused). Then 10 more
   wrong logins from other new addresses within a minute: those are refused ~60 s, then served again. A locked address stays
-  refused until its 5 min end.
+  refused until its 5 min end. Also on one TLS keep-alive connection (`curl -k -u x:bad` repeated with `--next`, or a
+  browser tab) send wrong logins: after the 10th the connection is closed and the address is refused.
 - **Pass:** the 66th address with the right password gets the page; locked addresses stay locked 300 s; the camera's own
   127.0.0.1 is never refused. Result:
 
