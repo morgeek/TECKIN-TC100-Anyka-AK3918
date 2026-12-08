@@ -15,6 +15,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   per second), resumes after a failure where it stopped, marks the day `.exported` and never deletes a picture.
   `TIMELAPSE_EXPORT_AUTH` (user:password) is write-only in Settings and `timelapse.conf` joins the secret files (mode 600);
   an over-long credential is refused once. Six languages.
+- **Wi-Fi by QR code (roadmap 3.5.0 R3, `[qrwifi-3.5]`, test-queue `QR-01`):** show the camera a phone's *Share Wi-Fi*
+  QR code during a 60 s window, opened by the reset button held 3-7 s (the same press as the rescue access point) and,
+  on a camera with no network configured, at boot (then after about 5 and 30 minutes; never because a configured network
+  is down, never in safe mode or during an update). `tc100_rtsp` writes its 640x360 luma to `/tmp/qr-luma.y` once a
+  second only while `/tmp/qr_scan` exists; the new `tc100-qrscan` (`src/qrscan`, quirc ISC vendored at a pinned commit
+  with per-file SHA-256) decodes it as the unprivileged `tc100net` user at nice 19 and parses `WIFI:` strictly in C
+  (WPA/WPA2 with a password only; open, WPA3-only, WEP and EAP networks, quotes and backslashes refused; 200-byte cap).
+  `scripts/qr-wifi.sh` applies the code as the web page does (`wifi-txt.sh` + `wifi-apply`) and adds a rollback: no link
+  with an address within 60 s puts the previous `wpa_supplicant.conf` back byte for byte. A code that replaces a network
+  that worked sends an MQTT event and a notification (`notify.sh` event `wifi_qr`, never with a picture). Beeps
+  (`sounds/qr-*`) and the blue LED tell what happens; the password never reaches a log, an argument or a notification.
+  `QR_WIFI=1` in `boot.conf` (0 = off). Parser fuzz target `qrwifi`.
 - **One-click signed update from the web UI (roadmap 3.5.0 R3, `[ota-3.5]`, test-queue `OTA-01`):** Settings -> Update &
   backup -> *Check for update* shows the latest GitHub release, and *Download and verify* lets the camera download its
   `tc100-<version>-update.tar` (`update.cgi` `check`, `fetch`, `fetchstatus`) into the same path as a manual upload:

@@ -60,8 +60,9 @@ message="${2:-TC100 Camera Alert}"
 snapshot_path="$3"
 detail="$4"
 
-# Check event filter
-case " $NOTIFY_EVENTS " in
+# Check event filter. [qrwifi-3.5] wifi_qr (a QR code replaced a working Wi-Fi network, scripts/qr-wifi.sh) is a security
+# event: it is always sent when a channel is on, and never with a picture (the picture would show the code, the password).
+case " $NOTIFY_EVENTS wifi_qr " in
   *" $event_type "*) ;;
   *) exit 0 ;;
 esac
@@ -102,6 +103,7 @@ _snap() {
 
 # Check snapshot availability; an event without one (tamper) gets a fresh one
 has_snap=0
+[ "$event_type" = wifi_qr ] && NOTIFY_ATTACH_SNAPSHOT=0 && snapshot_path=""
 if [ "${NOTIFY_ATTACH_SNAPSHOT:-1}" = "1" ]; then
   if [ -n "$snapshot_path" ] && [ -f "$snapshot_path" ]; then
     has_snap=1
@@ -227,6 +229,7 @@ fi
 _burst=0
 case " $NOTIFY_BURST_EVENTS " in *" $event_type "*) _burst="${NOTIFY_BURST:-0}" ;; esac
 case "$_burst" in ''|*[!0-9]*) _burst=0 ;; esac
+[ "$event_type" = wifi_qr ] && _burst=0	# never a picture of the code
 [ "$_burst" -gt 5 ] && _burst=5
 _i=1
 while [ "$_i" -le "$_burst" ]; do

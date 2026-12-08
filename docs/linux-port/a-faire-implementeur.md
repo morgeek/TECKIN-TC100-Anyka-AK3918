@@ -45,7 +45,9 @@ changement.
   - [x] générateur Scrypted / HomeKit et go2rtc autonome à côté de Frigate (Diagnostics), fait sur DEV, à tester (`SCRYPTED-01`) ;
   - [x] webhook et blueprint HA pour l'IA locale : fait sur DEV, à tester (`AIVISION-01`) ; image de l'événement MQTT = meilleure
     image, `WEBHOOK_ATTACH_IMAGE=1`, `docs/ha/tc100-ai-vision.yaml` ;
-  - configuration Wi-Fi par QR code (`quirc`, ~25 Ko, seulement hors réseau ou sur appui volontaire du bouton).
+  - [x] configuration Wi-Fi par QR code (`quirc`, seulement sur une caméra sans réseau configuré ou sur appui volontaire du
+    bouton) : fait sur DEV (`[qrwifi-3.5]`), à tester (`QR-01`) ; `scripts/qr-wifi.sh`, `src/qrscan` (`tc100-qrscan`, quirc
+    épinglé), vidage de la luminance dans `tc100_rtsp` seulement pendant la fenêtre, retour arrière si pas de lien en 60 s.
   Déjà faits : `metrics.cgi`, pré-enregistrement en RAM (`REC_RING_KB`), photos en WebDAV. (L'ancienne capture timelapse avait été retirée en 15d25d4b ; la nouvelle, plus légère, est faite sur DEV, à tester : `TIMELAPSE-01`.)
 **Décisions du propriétaire du 07/12 (R3) :**
 - **Mise à jour en un clic :** adresse du dépôt figée dans le firmware ; bouton refusé si `UPDATE_REQUIRE_SIG=0` ou sans

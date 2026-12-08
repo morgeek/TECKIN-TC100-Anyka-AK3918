@@ -85,5 +85,11 @@ What changes for a tester of a DEV build:
 - **New, off by default or opt-in:** timelapse (SD card only, never flash or RAM), local AI vision for Home Assistant
   (best shot over MQTT, blueprint in [ha/](ha/)), installable web app (PWA), ready-to-paste go2rtc and Scrypted snippets
   in Diagnostics.
+- **Wi-Fi by QR code** (test-queue `QR-01`): the reset button held 3-7 s (with the rescue access point) or the boot of a
+  camera with no network configured opens a 60 s window; show a phone's *Share Wi-Fi* QR code to the lens. Limits of
+  this first version: WPA/WPA2 with a password only (open and WPA3-only networks are refused; a WPA2/WPA3 mixed network
+  works), no `"` or `\` in the SSID or password (as the web page), 2.4 GHz only (a 5 GHz-only network fails and is undone
+  after 60 s), the 640x360 sub picture limits long codes (fill the phone screen, 20-40 cm, lit room; the IR light at
+  night washes out a screen). `QR_WIFI=0` in `boot.conf` turns it off.
 - **Kernel:** the memory guards are removed and patch `0013` is dropped.
 - **Telegram** works through `tc100-fetch` (this fix is also on `main`).

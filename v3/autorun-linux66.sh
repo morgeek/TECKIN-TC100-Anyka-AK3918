@@ -509,6 +509,12 @@ for n in sound-detection syslog-forward memory-guard wifi-rescue telegram-bot; d
   sh $CS/$n start </dev/null >/dev/null 2>&1 &
   sleep 0.2 2>/dev/null || usleep 200000 2>/dev/null || true   # light spacing between backgrounded starts
 done
+# 12b (cont.) [qrwifi-3.5] Wi-Fi by QR code (roadmap 3.5.0 R3): a camera with no network configured listens for a Wi-Fi QR code
+#       60 s now, after ~5 min and after ~30 min (scripts/qr-wifi.sh boot; never when a network is configured, never with
+#       QR_WIFI=0 in boot.conf). The reset button held 3-7 s opens a window too (scripts/wifi-rescue.sh start-ap).
+if [ "$SAFE" != 1 ] && [ -f /mnt/scripts/qr-wifi.sh ]; then
+  ( sh /mnt/scripts/qr-wifi.sh boot </dev/null >/dev/null 2>&1 & )
+fi
 if [ "$SAFE" != 1 ] && svc_on https-server && [ -f $CS/https-server ]; then
   sh $CS/https-server start </dev/null >/dev/null 2>&1 &
 fi
