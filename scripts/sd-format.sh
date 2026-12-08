@@ -8,8 +8,9 @@
 #     (stock) firmware that the stock-firmware hook saves (v3/install/stock-hook.sh): tc100-3/backup/flash-stock.bin
 #     (the whole flash, the only way back to the stock firmware: v3/install/restore-stock.sh) and
 #     tc100-3/backup/env-stock.bin (its U-Boot environment), or a flash-stock.bin at the root or in tc100-3/ (AU-11).
-#     The partition backups of the installs and updates (tc100-3/backup/<partition>-<date>.bin) do not block: they are
-#     erased with the rest (the page warns that everything on the card is deleted).
+#     The partition backups of the installs and updates (tc100-3/backup/<partition>-<date>.bin) do not block when they
+#     hold 3.x data: they are erased with the rest (the page warns that everything on the card is deleted). One that
+#     holds anything else (the stock partitions saved by the first install, AU-19 c) blocks like flash-stock.bin.
 #   - The card is checked where it is mounted (vfat or exfat on /mnt/sd). When it is not (ejected, never mounted, a
 #     file system the camera does not mount there), its partition (else the whole device) is mounted read-only on a
 #     private directory under /tmp for the check, then unmounted (trap: never left behind). A card that does not mount
@@ -76,7 +77,34 @@ card_stock_backup() {
       return 0
     fi
   done
+  # AU-19 (c): the partition backups of the first installation (flashw -b, when flash-stock.bin was deleted) are the
+  # only copy of the stock firmware left. They are named like our own update backups, so the content decides: a
+  # backup is ours only when it carries what 3.x writes there (kernel: uImage named Linux-6.x; initrd: gzip; stack and
+  # vendor: squashfs). Anything else (stock data, blank, unreadable, too short) counts as stock: err on the safe side.
+  for f in "$1"/tc100-3/backup/vendor-*.bin "$1"/tc100-3/backup/stack-*.bin "$1"/tc100-3/backup/kernel-*.bin \
+    "$1"/tc100-3/backup/initrd-*.bin; do
+    [ -e "$f" ] || continue
+    bn=${f##*/}
+    if ! backup_is_ours "${bn%%-*}" "$f"; then
+      echo "tc100-3/backup/$bn"
+      return 0
+    fi
+  done
   return 1
+}
+
+# backup_is_ours PARTITION FILE: 0 when the partition backup carries 3.x data (see card_stock_backup)
+backup_is_ours() {
+  _hex=$(dd if="$2" bs=1 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+  case "$1" in
+    kernel)
+      [ "$_hex" = 27051956 ] || return 1
+      case "$(dd if="$2" bs=1 skip=32 count=8 2>/dev/null | tr -d '\000')" in Linux-6*) return 0 ;; esac
+      return 1 ;;
+    initrd) case "$_hex" in 1f8b*) return 0 ;; esac; return 1 ;;
+    stack|vendor) [ "$_hex" = 68737173 ] ;;
+    *) return 1 ;;
+  esac
 }
 
 # card_boot_file DIR: a boot or install file of the card mounted at DIR, if any

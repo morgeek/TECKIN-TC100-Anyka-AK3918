@@ -377,13 +377,55 @@ class SdFormat(unittest.TestCase):
         self.assertFalse(mkfs)
         self.assertIn('(tc100-3/backup/env-stock.bin)', res['error'])
 
+    # AU-19 (c): content of a partition backup, 3.x or not
+    UIMAGE_6 = b'\x27\x05\x19\x56' + b'\0' * 28 + b'Linux-6.6.163'.ljust(32, b'\0') + b'\0' * 64
+    UIMAGE_34 = b'\x27\x05\x19\x56' + b'\0' * 28 + b'Linux-3.4.35'.ljust(32, b'\0') + b'\0' * 64
+    OURS = {'stack': b'hsqs' + b'\0' * 64, 'vendor': b'hsqs' + b'\0' * 64, 'kernel': UIMAGE_6,
+            'initrd': b'\x1f\x8b\x08' + b'\0' * 64}
+
+    def put_bin(self, name, data):
+        f = self.card / 'tc100-3/backup' / name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(data)
+
     def test_update_backups_alone_do_not_block(self):
-        # what every web update / reinstall with a card leaves (flashw -b): erased with the rest
-        self.put('tc100-3/backup/stack-20261203-101010.bin', 'tc100-3/backup/kernel-20261203-101010.bin',
-                 'tc100-3/backup/initrd-20261203-101010.bin', 'tc100-3/backup/vendor-20261203-101010.bin')
+        # what every web update / reinstall with a card leaves (flashw -b): 3.x data, erased with the rest
+        for p, data in self.OURS.items():
+            self.put_bin('%s-20261203-101010.bin' % p, data)
+        self.put('tc100-3/backup/flash-stock.bin.md5')
         res, mkfs = self.run_fmt()
         self.assertTrue(res['ok'], res)
         self.assertTrue(mkfs)
+
+    def test_stock_partition_backups_are_refused(self):
+        # the first install's per-partition backups (flash-stock.bin deleted): stock data, blank, unreadable or short
+        cases = [('kernel', self.UIMAGE_34), ('initrd', b'\xff' * 64), ('stack', b'\xff' * 64), ('vendor', b'x'),
+                 ('stack', b'')]
+        for p, data in cases:
+            with self.subTest(p=p, data=data[:4]):
+                name = '%s-20261101-101010.bin' % p
+                self.put_bin(name, data)
+                res, mkfs = self.run_fmt()
+                self.assertFalse(res['ok'], res)
+                self.assertFalse(mkfs)
+                self.assertIn('(tc100-3/backup/%s)' % name, res['error'])
+                self.assertIn('only way back', res['error'])
+                (self.card / 'tc100-3/backup' / name).unlink()
+
+    def test_one_stock_backup_among_ours_is_refused(self):
+        for p, data in self.OURS.items():
+            self.put_bin('%s-20261203-101010.bin' % p, data)
+        self.put_bin('initrd-20261101-101010.bin', b'\0' * 64)
+        res, mkfs = self.run_fmt()
+        self.assertFalse(res['ok'])
+        self.assertFalse(mkfs)
+        self.assertIn('initrd-20261101-101010.bin', res['error'])
+
+    def test_stock_partition_backup_on_an_unmounted_card_is_refused(self):
+        self.unmounted(files=['tc100-3/backup/kernel-20261101-101010.bin'])
+        res, mkfs = self.run_fmt()
+        self.assertFalse(res['ok'])
+        self.assertFalse(mkfs)
 
     def test_flash_stock_at_the_root_is_refused(self):
         self.put('flash-stock.bin')
@@ -420,6 +462,7 @@ class SdFormat(unittest.TestCase):
 
     def test_unmounted_fat_card_without_backup_is_checked_unmounted_then_formatted(self):
         self.unmounted(['DCIM/a.mp4', 'tc100-3/backup/stack-20261203-101010.bin'])
+        (self.image / 'tc100-3/backup/stack-20261203-101010.bin').write_bytes(self.OURS['stack'])   # a 3.x backup
         res, mkfs = self.run_fmt()
         self.assertTrue(res['ok'], res)
         self.assertTrue(mkfs)
