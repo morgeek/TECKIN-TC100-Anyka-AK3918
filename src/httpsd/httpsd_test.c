@@ -154,7 +154,7 @@ static void test_acl_and_lockout_and_san(void)
 	       der[n - 4] == 192 && der[n - 3] == 168 && der[n - 2] == 1 && der[n - 1] == 24);
 }
 
-/* AU-03: a locked address is never evicted, a table full of locked addresses refuses new ones (httpfront lock_note) */
+/* AU-03: a locked address is never evicted, a full table gives new addresses a shared, short-lived budget (AU-19 d, httpfront lock_note) */
 static void test_lockout_no_eviction(void)
 {
 	static struct httpsd_lockout lo;
@@ -174,25 +174,75 @@ static void test_lockout_no_eviction(void)
 	for (i = 0; i < HTTPSD_NLOCK; i++) assert(lo.e[i].ip != unlocked);
 	assert(httpsd_lockout_blocked(&lo, newcomer, 1010) == 0 && lo.full_until == 0);
 
-	/* the old rotation: 65 addresses x 10 wrong logins. Before, the 65th evicted the oldest (locked) entry and it
-	 * could guess again at once; now every one of the first 64 stays locked and the 65th is refused */
+	/* 65 addresses x 10 wrong logins (AU-19 d). The first 64 stay locked (never evicted); the 65th is not tracked,
+	 * it goes to the shared overflow bucket: a new address is still served, not refused for 300 s */
 	httpsd_lockout_init(&lo);
 	for (i = 0; i < HTTPSD_NLOCK; i++)
 		for (k = 0; k < HTTPSD_LOCK_FAILS; k++) httpsd_lockout_fail(&lo, base + (uint32_t)i, 2000 + (uint64_t)i);
 	assert(lo.full_until == 0);
 	httpsd_lockout_fail(&lo, newcomer, 2100);
-	assert(lo.full_until == 2100 + HTTPSD_LOCK_SEC);
-	for (i = 0; i < HTTPSD_NLOCK; i++) assert(httpsd_lockout_blocked(&lo, base + (uint32_t)i, 2100) == 1);
 	for (i = 0; i < HTTPSD_NLOCK; i++) assert(lo.e[i].ip != newcomer);
-	assert(httpsd_lockout_blocked(&lo, newcomer, 2100) == 1);		/* not in the table, table full: refused */
-	assert(httpsd_lockout_blocked(&lo, newcomer + 7, 2101) == 1);
-	assert(httpsd_lockout_blocked(&lo, (127U << 24) | 1U, 2101) == 0);	/* loopback never refused */
-	/* both ends expire: the locks (2000+i+300) and the refusal of new addresses (2100+300) */
-	assert(httpsd_lockout_blocked(&lo, base, 2000 + HTTPSD_LOCK_SEC) == 0);
-	assert(httpsd_lockout_blocked(&lo, newcomer, 2100 + HTTPSD_LOCK_SEC) == 0);
-	httpsd_lockout_fail(&lo, newcomer, 2100 + HTTPSD_LOCK_SEC);	/* entries unlocked again: evictable */
+	for (i = 0; i < HTTPSD_NLOCK; i++) assert(httpsd_lockout_blocked(&lo, base + (uint32_t)i, 2100) == 1);
+	assert(lo.full_until == 0 && lo.ov_fails == 1);
+	assert(httpsd_lockout_blocked(&lo, newcomer, 2100) == 0);	/* not in the table, table full: served */
+	assert(httpsd_lockout_blocked(&lo, newcomer + 7, 2101) == 0);
+	assert(httpsd_lockout_blocked(&lo, (127U << 24) | 1U, 2101) == 0);
+	/* the untracked addresses together spend LOCK_FAILS failures: refused for HTTPSD_OV_SEC only */
+	for (k = 1; k < HTTPSD_LOCK_FAILS; k++) httpsd_lockout_fail(&lo, newcomer + (uint32_t)k, 2102);
+	assert(lo.full_until == 2102 + HTTPSD_OV_SEC);
+	assert(httpsd_lockout_blocked(&lo, newcomer, 2103) == 1);
+	assert(httpsd_lockout_blocked(&lo, (127U << 24) | 1U, 2103) == 0);
+	for (i = 0; i < HTTPSD_NLOCK; i++) assert(httpsd_lockout_blocked(&lo, base + (uint32_t)i, 2103) == 1);
+	assert(httpsd_lockout_blocked(&lo, newcomer, 2102 + HTTPSD_OV_SEC) == 0);	/* short refusal ends */
+	/* the locked ones are still locked and still never evicted, even after the overflow refusal ended */
+	for (i = 0; i < HTTPSD_NLOCK; i++) assert(httpsd_lockout_blocked(&lo, base + (uint32_t)i, 2200) == 1);
+	httpsd_lockout_fail(&lo, newcomer, 2200);
+	for (i = 0; i < HTTPSD_NLOCK; i++) assert(lo.e[i].ip == base + (uint32_t)i);
+	/* a slow trickle of failures (under the budget per window) never refuses anybody */
+	httpsd_lockout_init(&lo);
+	for (i = 0; i < HTTPSD_NLOCK; i++)
+		for (k = 0; k < HTTPSD_LOCK_FAILS; k++) httpsd_lockout_fail(&lo, base + (uint32_t)i, 3000);
+	for (k = 0; k < 4; k++) httpsd_lockout_fail(&lo, newcomer + (uint32_t)k, 3000 + (uint64_t)k * HTTPSD_OV_WIN);
+	assert(lo.full_until == 0 && httpsd_lockout_blocked(&lo, newcomer, 3000 + 4 * HTTPSD_OV_WIN) == 0);
+	httpsd_lockout_init(&lo);
+	for (i = 0; i < HTTPSD_NLOCK; i++)
+		for (k = 0; k < HTTPSD_LOCK_FAILS; k++) httpsd_lockout_fail(&lo, base + (uint32_t)i, 3000);
+	/* the locks expire after LOCK_SEC; the freed entries are evictable again */
+	assert(httpsd_lockout_blocked(&lo, base, 3000 + HTTPSD_LOCK_SEC) == 0);
+	httpsd_lockout_fail(&lo, newcomer, 3000 + HTTPSD_LOCK_SEC);
 	for (k = 0, i = 0; i < HTTPSD_NLOCK; i++) k += lo.e[i].ip == newcomer;
-	assert(k == 1 && lo.e[0].ip == newcomer);			/* the oldest (base + 0) went */
+	assert(k == 1 && lo.e[0].ip == newcomer);
+}
+
+/* AU-19 d renewal: after the overflow refusal ends, it is armed again only by a new budget of failures; and AU-19 keep-alive:
+ * a connection that sends wrong logins is cut by the re-check conn_reset_ka makes before the next request */
+static void test_lockout_overflow_renewal_and_keepalive(void)
+{
+	static struct httpsd_lockout lo;
+	uint32_t base = (10U << 24) | (1U << 16), nc = (10U << 24) | (2U << 16) | 1U, ip = (10U << 24) | (3U << 16) | 9U;
+	uint64_t t;
+	int i, k, forwarded;
+
+	httpsd_lockout_init(&lo);
+	for (i = 0; i < HTTPSD_NLOCK; i++)
+		for (k = 0; k < HTTPSD_LOCK_FAILS; k++) httpsd_lockout_fail(&lo, base + (uint32_t)i, 5000);
+	for (k = 0; k < HTTPSD_LOCK_FAILS; k++) httpsd_lockout_fail(&lo, nc + (uint32_t)k, 5001);
+	assert(httpsd_lockout_blocked(&lo, nc, 5002) == 1);
+	t = 5001 + HTTPSD_OV_SEC;
+	assert(httpsd_lockout_blocked(&lo, nc, t) == 0);
+	for (k = 0; k < HTTPSD_LOCK_FAILS - 1; k++) httpsd_lockout_fail(&lo, nc + (uint32_t)k, t);	/* 9: not enough */
+	assert(httpsd_lockout_blocked(&lo, nc, t + 1) == 0);
+	httpsd_lockout_fail(&lo, nc, t + 1);							/* the 10th: refused again */
+	assert(httpsd_lockout_blocked(&lo, nc, t + 2) == 1 && lo.full_until == t + 1 + HTTPSD_OV_SEC);
+	assert(httpsd_lockout_blocked(&lo, nc, t + 1 + HTTPSD_OV_SEC) == 0);			/* and not for longer */
+
+	/* one kept-alive connection, wrong logins: each is forwarded only if the address is not blocked */
+	httpsd_lockout_init(&lo);
+	for (forwarded = 0; forwarded < 100; forwarded++) {
+		if (httpsd_lockout_blocked(&lo, ip, 6000)) break;
+		httpsd_lockout_fail(&lo, ip, 6000);
+	}
+	assert(forwarded == HTTPSD_LOCK_FAILS);
 }
 
 /* AU-15: chunked request bodies are refused (411), never half forwarded */
@@ -366,6 +416,7 @@ int main(void)
 	test_resp_rewriting();
 	test_acl_and_lockout_and_san();
 	test_lockout_no_eviction();
+	test_lockout_overflow_renewal_and_keepalive();
 	test_chunked_request_refused();
 	test_header_deadline_and_share();
 	test_full_table_reclaim();

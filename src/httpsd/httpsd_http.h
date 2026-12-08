@@ -29,6 +29,8 @@ _Static_assert(HTTPSD_TXBUF >= HTTPSD_MAX_HDR + 160, "txbuf must hold the larges
 #define HTTPSD_LOCK_WIN   300
 #define HTTPSD_LOCK_SEC   300
 #define HTTPSD_NLOCK      64
+#define HTTPSD_OV_WIN     60	/* shared budget of the addresses outside a full table: HTTPSD_LOCK_FAILS failures per window ... */
+#define HTTPSD_OV_SEC     60	/* ... then those addresses are refused this long (AU-19 d) */
 #define HTTPSD_MAXNET     16
 
 enum {
@@ -75,8 +77,10 @@ struct httpsd_lock_ent {
 
 struct httpsd_lockout {
 	struct httpsd_lock_ent e[HTTPSD_NLOCK];
-	uint64_t full_until;	/* every entry was locked when a new address failed: addresses not in the table are refused
-				 * until then (AU-03, the rule of httpfront lock_note) */
+	uint64_t full_until;	/* table full of locked entries and the shared overflow budget spent: addresses not in the
+				 * table are refused until then (AU-03, AU-19 d) */
+	uint64_t ov_start;	/* overflow bucket: one shared failure counter for every address not in a full table */
+	int ov_fails;
 };
 
 static inline int httpsd_lc(int c) { return (c >= 'A' && c <= 'Z') ? c + 32 : c; }
@@ -702,9 +706,25 @@ static inline void httpsd_lockout_fail(struct httpsd_lockout *l, uint32_t host_i
 	}
 	i = (free_idx >= 0) ? free_idx : oldest_idx;
 	if (i < 0) {
-		/* every entry is locked: fail closed as httpfront does, no address outside the table gets in for
-		 * HTTPSD_LOCK_SEC (the entries already there are untouched; 127/8 is never counted nor refused) */
-		l->full_until = now_s + HTTPSD_LOCK_SEC;
+		/* AU-19 d. Every entry is locked. A locked entry is never evicted (an address must not unlock itself by
+		 * making others fail), and a new address must neither guess without limit nor be refused for the whole
+		 * HTTPSD_LOCK_SEC because 64 other addresses misbehaved (65 hosts on the LAN used to shut HTTPS for
+		 * everybody). So the addresses outside the table are not tracked one by one: they SHARE one bucket of
+		 * HTTPSD_LOCK_FAILS failures per HTTPSD_OV_WIN, and only when it is spent are they refused, for
+		 * HTTPSD_OV_SEC (short, renewed only while failures go on). Trade-off: with a full table a quiet user is
+		 * served, and guessing through the untracked addresses is capped at 10 tries per 60 s in all (the
+		 * per-address rule gives 10 per 5 min to each of 64 addresses); an attacker who keeps failing can still
+		 * refuse the others, but only as long as it keeps failing, no longer for 5 min after the 65th address
+		 * appears. Fixed memory: two words. 127/8 is never counted nor refused. */
+		if (now_s >= l->ov_start + HTTPSD_OV_WIN) {
+			l->ov_start = now_s;
+			l->ov_fails = 0;
+		}
+		if (++l->ov_fails >= HTTPSD_LOCK_FAILS) {
+			l->full_until = now_s + HTTPSD_OV_SEC;
+			l->ov_fails = 0;
+			l->ov_start = now_s + HTTPSD_OV_SEC;	/* the next window starts when the refusal ends */
+		}
 		return;
 	}
 	l->e[i].ip = host_ip;
