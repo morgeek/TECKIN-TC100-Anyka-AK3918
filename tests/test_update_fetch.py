@@ -490,7 +490,7 @@ class OneClickUpdate(unittest.TestCase):
         cgi = (ROOT / "www/cgi-bin/update.cgi").read_text(encoding="utf-8")
         i = cgi.index("read -r _wp _ < /proc/self/stat")
         self.assertLess(i, cgi.index("( fetch_run )"))
-        self.assertIn('flock_pid "$_wp" || exit 0', cgi[i:i + 80])
+        self.assertIn('flock_pid "$_wp" w || exit 0', cgi[i:i + 80])
         (self.t / "hold").write_text("")
         self.assertTrue(self.cgi("POST", "fetch")["ok"])
         pid = int((self.t / "tmp/update66.fetching/pid").read_text())
@@ -503,8 +503,10 @@ class OneClickUpdate(unittest.TestCase):
         cgi = (ROOT / "www/cgi-bin/update.cgi").read_text(encoding="utf-8")
         fp = cgi[cgi.index("flock_pid() {"):cgi.index("\n", cgi.index("flock_pid() {"))]
         self.assertIn("pid.new", fp)
-        self.assertIn('mv -f "$FLOCK/pid.new" "$FLOCK/pid"', fp)
-        self.assertNotIn('> "$FLOCK/pid"', cgi.replace('mv -f "$FLOCK/pid.new" "$FLOCK/pid"', ""))
+        self.assertIn('mv -f "$_ft" "$FLOCK/pid"', fp)
+        self.assertNotIn('> "$FLOCK/pid"', cgi)
+        # the worker and the CGI write through different temporary names (one shared pid.new was a race)
+        self.assertIn('flock_pid "$_wp" w', cgi)
         # while a download runs, the pid file is always a whole live pid
         (self.t / "hold").write_text("")
         self.assertTrue(self.cgi("POST", "fetch")["ok"])

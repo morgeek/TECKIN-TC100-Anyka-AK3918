@@ -287,7 +287,9 @@ status_json() {
 # package is being written, and nothing writes the folder an install reads (review of c903a4cf). Released on exit,
 # except by fetch, whose worker keeps it.
 # The pid file is replaced atomically (flock_pid): a reader sees the whole old or the whole new pid, never an empty file.
-flock_pid() { echo "$1" > "$FLOCK/pid.new" 2>/dev/null && mv -f "$FLOCK/pid.new" "$FLOCK/pid" 2>/dev/null; }
+# FLOCK_PID_TMP: the temporary name of the writer; the CGI and its worker both write the pid file, so each has its own
+# (one shared pid.new let the second writer find it moved away: the worker then stopped as if the lock were reaped)
+flock_pid() { _ft="$FLOCK/pid.new${2:+.$2}"; echo "$1" > "$_ft" 2>/dev/null && mv -f "$_ft" "$FLOCK/pid" 2>/dev/null; }
 take_flock() {
 	mkdir "$FLOCK" 2>/dev/null || { echo '{"ok":false,"error":"fetching","message":"A download of the firmware is under way."}'; exit 0; }
 	read -r _up _r < /proc/uptime; echo "${_up%.*}" > "$FLOCK/ts"
@@ -329,7 +331,7 @@ POST:fetch)
 	# The worker writes its own pid into the lock first thing (/proc/self/stat read by the subshell itself): a CGI killed
 	# between the fork and the line below left its dead pid in the lock, and fetch_alive could reap it under a live
 	# worker. A worker that finds the lock already reaped (flock_pid fails) stops before touching anything.
-	( trap '' HUP; read -r _wp _ < /proc/self/stat; flock_pid "$_wp" || exit 0
+	( trap '' HUP; read -r _wp _ < /proc/self/stat; flock_pid "$_wp" w || exit 0
 	  ( fetch_run ) > "$FRES.new" 2>/dev/null; mv -f "$FRES.new" "$FRES"; rm -rf "$FLOCK" ) </dev/null >/dev/null 2>&1 &
 	flock_pid $!		# same pid, normally already there: the CGI keeps it for a worker slow to start
 	printf '{"ok":true,"started":"fetch","version":"%s","size":%s}\n' "$(js "$OTA_TAG")" "$OTA_SIZE" ;;
