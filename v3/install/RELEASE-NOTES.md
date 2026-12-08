@@ -1,8 +1,71 @@
+# 3.5.0
+
+> **`3.5.0-rcN` builds are pre-releases, for testing.** The stable release is still 3.4.0: do not run an rc on a camera
+> you depend on. 3.5.0 is final only when the last camera tests have passed and the release is signed.
+
 Free firmware for the **TECKIN TC100** camera: Linux 6.6, RTSP H.264 / H.265 for Frigate or any NVR, MQTT / Home
 Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
 [README](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918#is-it-safe) first.
 
-## What is new in 3.4.0
+## What is new in 3.5.0
+**Updating from 3.4.0 or 3.3.0 keeps all settings.** New features are off by default unless noted.
+
+- **Short video clips in alerts:** 4 s MP4 sent to Telegram and to the webhook about 5 s after the motion picture
+  (*Settings -> Alerts*).
+- **Wi-Fi by QR code:** hold the reset button 3-7 s, then show your phone's *Share Wi-Fi* code to the lens. A network
+  that does not work is rolled back after 60 s. WPA/WPA2 with a password, 2.4 GHz only. `QR_WIFI=0` turns it off.
+- **One-click signed update:** *Settings -> Update & backup -> Check for update*, then *Download and verify*. You still
+  confirm the install. Only the signed package of this project is accepted.
+  The web update now also keeps the flash backups on the install card when it is in place.
+- **Timelapse** to the microSD card with an accelerated player in the browser, and an optional daily export to a
+  WebDAV / Nextcloud server.
+- **MQTT 5:** the camera speaks MQTT 5 and falls back to 3.1.1 by itself (`MQTT_PROTOCOL` = `auto` (default), `5` or
+  `3.1.1`).
+- **Home Assistant and NVR:** a *Recording Failover* entity, a blueprint for local AI vision, ready-to-paste go2rtc and
+  Scrypted snippets, a read-only API token for Prometheus and scripts.
+- **Six web UI languages:** English, French, Spanish, German, Brazilian Portuguese, Simplified Chinese (the new
+  translations are machine-made: tell us what reads badly).
+- **Newer base:** Linux 6.6.164, Mbed TLS 4.1 LTS (supported until 2029). **`curl` is removed**: `/mnt/bin/curl` is a small
+  built-in client, and the `FETCH_CURL` setting no longer exists.
+- **Fixes:** installable web app (PWA) with a password set; a full login-lockout table no longer locks everybody out;
+  SD-card mode (trial) runs MQTT, Telegram, FTP and the periodic jobs again; update check handles `-rc` versions;
+  Home Assistant switches no longer show "Unknown".
+
+## Upgrade
+- **From 3.4.0 (or 3.3.0 / 3.2.x / 3.0.x):** *Settings -> Update & backup -> Firmware update* with the signed
+  `tc100-3.5.0-update.tar` (about 2 minutes, the camera restarts by itself). On a camera that has the previous release you
+  can use *Check for update* instead, once the signed file is attached to the release. With an SD card in the camera each
+  partition is saved to it first; without a card the page asks you to confirm "install without a backup".
+- **Try it without touching the flash:** unzip `tc100-3.5.0-sd.zip` on a FAT32 card, add `ESSAI.txt` (rename
+  `ESSAI.txt.example`) at its root, power on. Take the card out and the camera starts its original firmware.
+  Guide: [docs/install.md](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/DEV/docs/install.md).
+- **The way back** is the same page with an older update file (3.4.0).
+
+## Files in this release
+- `tc100-3.5.0-update.tar`: the package for the web update, **signed**. Use this one. It is attached once the project
+  has signed the release; until then cameras are not offered the update.
+- `tc100-3.5.0-update-unsigned.tar`: the same build before signing. **Do not install it**: a camera that requires
+  signatures (the default) refuses it.
+- `tc100-3.5.0-sd.zip`: the install / trial package for the SD card. `tc100-3.5.0-inventory.zip`: only reads what your
+  camera is made of.
+- `SHA256SUMS.txt`, `MD5SUMS.txt`: checksums of the files. `sbom.cdx.json`, `sbom.md`, `cve-report.md`,
+  `cve-report.json`: the components of the firmware and their known CVEs.
+
+## Known issues
+- The Mbed TLS 4.1 migration (HTTPS, WebRTC live view, downloads), the QR code and the clips are new and have had
+  little time on cameras: report anything odd with Diagnostics attached.
+- Without `curl`, anything that needs real curl (`rtsp://`, `mqtt://`, `-F` uploads in your own scripts) now fails with
+  exit code 2 and one line in `/tmp/logs/tc100-fetch.log`.
+- QR code: no `"` or `\` in the Wi-Fi name or password; a 5 GHz-only network fails and is undone after 60 s; the IR
+  light at night washes out a phone screen.
+- Only the JX-F23 / RTL8188FU hardware variant is validated; the TECKIN TS100 stays in trial mode.
+- The web password is public until you change it. Full list: [known issues](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/DEV/docs/known-issues.md).
+
+Full details, version by version: [CHANGELOG.md](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/DEV/CHANGELOG.md).
+
+# Earlier releases
+
+### What is new in 3.4.0
 3.4.0 builds on 3.3.0 with two validated kernel improvements, a much smaller flash image (~1.46 MiB), stricter web
 security defaults, night HEVC bitrate savings on by default, and web UI polish. **Updating from 3.3.0 / 3.2.x keeps
 all settings.**
@@ -25,117 +88,8 @@ all settings.**
     buffer trimming, Multi-View *Stop all* + JSON export/import, one-click *Copy* on Logs & Diagnostics, and playback
     keyboard shortcuts (`Space`, `←`, `→`).
 
-## What is new in 3.3.0
-3.3.0 unifies the `3.2.3` reliability/security fixes and the `DEV` flash, kernel, and userspace upgrades into one
-release. **Updating from 3.2.x keeps all the settings** and works directly from the web UI (`STACK_MAX` stays at
-`2.70 MiB` in this release so every existing `3.2.x` camera upgrades cleanly).
-
-- **More flash room (layout F6 + ~475 KB smaller `stack.sqfs`):**
-  - Fresh SD installs (`install66.sh`) use the F6 flash layout (`stack` 3.57 MiB, `vendor` 128 KiB at `0x7ce000`).
-    Cameras updated via the web UI keep mounting `/vendor` transparently from its previous slot until their next web
-    update moves it automatically with full read-back verification.
-  - `stack.sqfs` drops `hostapd` (~245 KB, replaced by `wpa_supplicant` AP mode) and `alsa-utils` + `libasound`
-    (~230 KB, replaced by `tc100-pcm`), leaving nearly 1 MiB of free margin even on the pre-F6 partition. Both stay in
-    the SD card package as fallbacks (`WIFI_RESCUE_HOSTAPD=1`, `PCM_ALSA_UTILS=1`).
-- **Faster, cleaner video & kernel (Linux 6.6.163, patches `0027`–`0030`):**
-  - **Privacy mode in the ISP (`W1-PRIVFILL`):** full-frame ISP black mask keeps full 25 fps with ~0 ms CPU fill
-    (instead of halving the frame rate).
-  - **Faster stream restarts (`ISP-PAUSE`):** removes the 1–2 s pause wait and `request irq set isp pause fail`
-    warnings.
-  - **Driver hardening:** automatic I2C controller reset on timeout (`I2C-RESET`), Wi-Fi TX A-MPDU off by default in
-    the kernel (`AMPDU-DEFAULT`), and `AK39_VI_G_PHYS` non-MMAP guard (`VI-GPHYS`).
-- **Security & reliability (`AU-02`–`AU-18`):**
-  - `tc100-httpsd` slow-header/body timeouts, monotonic lockout without eviction, real client IP forwarding
-    (`X-Forwarded-For`), and lower resident RAM per slot.
-  - Per-file configuration locking (`cfg-lock.sh`), atomic flash-write locking across `update66.sh`/`install66.sh`/
-    `restore-stock.sh`, pre-backup of all target partitions (`stack`, `kernel`, `initrd`) before erasing the first
-    (`flashw -B`), single `RTSP_USER` source, and `NIGHT_720P` / alarm-tone / MQTT-off fixes.
-- **TECKIN TS100 & compatibility diagnostics:** automatic sensor reset, read-only `isp-from-stock` extraction on SD
-  trials, and fixed ARM MMIO probing in `gpio-check.sh`.
-
-## What is new in 3.2.3-rc2 (test build)
-A test build for the **TECKIN TS100** (issue #18), which has the same board as the TC100, and for the TC100 itself.
-**Updating keeps all the settings.** On the TS100 of issue #18 the picture works from the SD card once the sensor is
-reset and its tuning file is present; this build does both by itself, with no manual step.
-
-- **rc2:** the sensor tuning file is now really found in the original firmware: rc1 read too little of the flash and
-  could not open it.
-
-- **Sensor reset:** the camera now resets the image sensor before using it, as the original firmware does. The TS100
-  needs it (without it: no sensor, no picture); on the TC100 nothing changes.
-- **Sensor tuning taken from the original firmware:** when the card has no copy of the camera's sensor tuning file, the
-  trial from the card now takes it from the original firmware still in the flash (read only) and keeps it on the card.
-  Without that file the sensor sends no picture.
-
-## What is new in 3.2.2
-3.2.2 follows 3.2.1 (2026-11-28). **Updating keeps all the settings.**
-
-- **HTTPS on by default** (`https://<camera>/`, port 443; the browser warns once about the self-signed certificate,
-  which you can download from *Diagnostics*). Plain HTTP on port 80 stays available, and *Services → HTTPS* (or
-  `HTTPS=0` in `boot.conf`) turns HTTPS off. A camera whose settings already say `HTTPS=0` or `HTTPS=1` keeps its
-  choice after the update; a camera born on 3.0 (no such line) gets HTTPS on.
-- **More cameras accepted for a trial from the SD card** (issues #17 and #18): other common 8 MiB flash chips, and the
-  U-Boot environment format used by some other Anyka AK3918EV300 cameras. Those cameras run from the card only: the system
-  stays as it was, only the boot settings are changed (saved to the card first) so that the camera starts from the
-  card, and without the card it starts its own firmware. The card now writes a detailed report, `tc100-3/tc100-trial-report.txt`, to send
-  with an issue.
-- **Optional night encoder map** (`RTSP_QP_SKIP` in `rtsp.env`, off by default): spends fewer bits on the parts of the
-  picture that do not move. `1` = at night only, `2` = day and night.
-- Fixes: some web pages could answer `502` over HTTPS; the U-Boot commands written on a first install from the stock
-  firmware are now each short enough for U-Boot's 256-character limit.
-
-Tested on both test cameras (2026-11-29): the full acceptance bench, HTTPS, MQTT, two-way audio over HTTPS, and the
-night encoder map. Not tested yet on the hardware of issues #17 / #18 themselves.
-
-## Coming from 3.0.x: what 3.2.1 brought
-3.2.1 is a major upgrade over 3.0.1 (the last 3.0 release). It gathers the 3.0.2, 3.2.0 and 3.2.1 test builds.
-**Updating from 3.0.x keeps all the settings** (Wi-Fi, password, video, MQTT, ONVIF, night settings, ssh keys):
-checked file by file on a test camera updated from 3.0.2-rc8 to 3.2.0-rc4, then to 3.2.1-rc1.
-
-**System**
-- **Linux 6.6.163** (three years of stable kernel fixes) and an up-to-date base system: BusyBox 1.37, Dropbear
-  (ssh), wpa_supplicant / hostapd, curl, and Mbed TLS 3.6 LTS for the WebRTC live view.
-- **Signed updates:** a package can carry a signature that the camera checks before writing anything
-  (`UPDATE_REQUIRE_SIG` in `boot.conf`; unsigned packages are accepted with a warning by default).
-- **Less root:** ONVIF and WebRTC run as `tc100svc`, mDNS and log forwarding as `tc100net` (`PRIVDROP=0` turns it off).
-  Files holding a password, a token or the Wi-Fi key are readable by root only (or by `tc100svc` for the camera
-  password).
-- **Built-in HTTPS proxy** (`tc100-httpsd`, TLS 1.2+, ChaCha20-Poly1305, one connection per tab, about 0.2 % CPU and
-  1 MB of memory) in front of the web server, with a certificate made on the camera.
-
-**Video**
-- **Night bit rate capped at 900 kbit/s** by default: in a dark room the sensor noise used to fill the 1600 kbit/s
-  all night; the night picture is a little softer (accepted after two nights). `RTSP_NIGHT_KBPS=0` in `rtsp.env`
-  removes the ceiling.
-- Night white balance back to the ISP's automatic mode, no more day / night flip-flop in a dim room, white balance
-  that starts from its saved gains after a restart.
-
-**Reliability and security**
-- Initramfs rescue mode when the user space cannot start; USB host and encoder interrupt fixes in the kernel.
-- Web login lockout fixed, ONVIF no longer accepts an old password after a change, ONVIF anti-replay, atomic
-  settings writes, `MQTT_ADMIN_CMDS=0` to refuse reboot / telnet / ftp sent over MQTT.
-- Wi-Fi rescue: no false "no Wi-Fi" verdict any more when the access point and the station share `wlan0` (the
-  rescue access point no longer takes the camera off the network every 25 minutes when it is switched on).
-- Lighter Wi-Fi quality job, privacy mode and polling; the support bundle works with the new BusyBox.
-
-**SD card**
-- Plug and play: the card carries a `wifi.txt` template and an `ESSAI.txt.example`; a trial from the card (`ESSAI.txt`)
-  on a camera already on 3.x reuses its Wi-Fi and its sensor tuning from the flash (read only) and keeps the same
-  ssh host key across reboots. On a trial card the web login is `root` / `pass`.
-
-**Known limits:** the 128 KB sub-stream buffer and the echo cancellation (`RTSP_AUDIO_AEC=1`) stay off; on the SD
-trial the card's FAT file system cannot protect the secret files (they are protected once installed in the flash).
-Still being measured: 48 h runs on the flash and the second test camera.
-
-Full details, version by version: [CHANGELOG.md](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/main/CHANGELOG.md).
-
-## Update a camera already on 3.0.x or 3.2.x
-Settings → Update & backup → Firmware update with `tc100-<version>-update.tar` (about 2 minutes, the camera restarts by
-itself), or *Check for update* then *Download and verify* on 3.5.0 and later. `tc100-<version>-update.tar` is the package
-signed by the project's key; `tc100-<version>-update-unsigned.tar` is the same build before the signature, do not use it
-(a camera that requires signatures refuses it). Until the signed file is attached below, the cameras do not offer this
-release. With an SD card in the camera each partition is saved to the card first; without a card the page asks you
-to confirm "install without a backup". The way back is the same page with an older update file.
+### Older releases
+3.3.0, 3.2.x and 3.0.x are described in the [changelog](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/main/CHANGELOG.md).
 
 ## Install (copy to a card, power on)
 

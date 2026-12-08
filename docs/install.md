@@ -34,7 +34,8 @@ Contents: [1. What you need](#1-what-you-need) · [2. Download and prepare the c
 
 1. **Download** `tc100-<version>-sd.zip` from the
    [releases page](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases) (`MD5SUMS.txt` and `SHA256SUMS.txt`
-   list the checksums). The release also holds `tc100-<version>-update.tar` (for later updates from the web page) and
+   list the checksums). The release also holds `tc100-<version>-update.tar` (the signed package, for later updates from the web page; ignore
+   `-update-unsigned.tar`, the same build before signing) and
    `tc100-<version>-inventory.zip` (only reads what your camera is made of).
 2. **Format the card FAT32** (see step 1).
 3. **Unzip the package into the root of the card.** On Windows, "Extract all" proposes a folder name: remove it.
@@ -151,7 +152,7 @@ card for recordings (FAT32 or exFAT). Insert it with the camera switched off: a 
 detected.
 
 **Updating later (no SD card needed):**
-1. Download `tc100-<version>-update.tar` from the [releases page](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases)
+1. Download `tc100-<version>-update.tar` (not `-update-unsigned.tar`) from the [releases page](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases)
    (`SHA256SUMS.txt` and `MD5SUMS.txt` list the package checksums).
 2. Open **Settings → Update & backup → Firmware update**, press **Choose...**, pick the file, then **Upload & check**
    (the page shows the package signature status: *Signed*, *Unsigned: accepted (warning)*, or *Refused*).

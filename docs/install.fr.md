@@ -35,7 +35,7 @@ Sommaire : [1. Ce qu'il faut](#1-ce-quil-faut) · [2. Télécharger et préparer
 
 1. **Téléchargez** `tc100-<version>-sd.zip` depuis la
    [page des versions](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases) (`MD5SUMS.txt` et `SHA256SUMS.txt`
-   donnent les sommes de contrôle). La version contient aussi `tc100-<version>-update.tar` (pour les mises à jour ultérieures depuis la page web)
+   donnent les sommes de contrôle). La version contient aussi `tc100-<version>-update.tar` (le paquet signé, pour les mises à jour ultérieures depuis la page web ; ignorez `-update-unsigned.tar`, la même version avant signature)
    et `tc100-<version>-inventory.zip` (ne fait que lire de quoi est faite votre caméra).
 2. **Formatez la carte en FAT32** (voir l'étape 1).
 3. **Décompressez le paquet à la racine de la carte.** Sous Windows, « Extraire tout » propose un nom de dossier : enlevez-le.
@@ -160,7 +160,7 @@ d'installation comme retour arrière et utilisez une deuxième carte pour les en
 caméra éteinte : une carte insérée pendant que la caméra fonctionne n'est pas détectée.
 
 **Mettre à jour plus tard (sans carte SD) :**
-1. Téléchargez `tc100-<version>-update.tar` depuis la [page des versions](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases)
+1. Téléchargez `tc100-<version>-update.tar` (pas `-update-unsigned.tar`) depuis la [page des versions](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases)
    (`SHA256SUMS.txt` et `MD5SUMS.txt` donnent les empreintes des paquets).
 2. Ouvrez **Réglages → Mise à jour et sauvegarde → Mise à jour du firmware**, appuyez sur **Choisir…**, prenez le
    fichier, puis **Envoyer et vérifier** (la page affiche l'état de signature du paquet : *Signé*, *Non signé :

@@ -23,6 +23,23 @@ rebinding) and many web UI improvements. A camera on 3.0.x, 3.2.x or 3.3.0 updat
 its settings. What changed:
 [release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
 
+**Next release: 3.5.0 (pre-release, testing).** Release candidates (`3.5.0-rcN`) are published as pre-releases for people
+who want to help test. They are **not for production yet**: the 3.4.0 line stays the one to run. What 3.5.0 brings:
+
+- **Short video clips** (4 s) in the motion alerts to Telegram and the webhook (off by default).
+- **Wi-Fi by QR code:** show your phone's *Share Wi-Fi* code to the camera, no typing.
+- **One-click update from the web page:** *Check for update*, then *Download and verify* (signed package, you confirm the install).
+- **Timelapse** to the microSD card, with a daily export to a WebDAV / Nextcloud server (optional).
+- **MQTT 5** with automatic fallback to MQTT 3.1.1 (`MQTT_PROTOCOL` = `auto`, `5` or `3.1.1`).
+- **Newer base:** Linux 6.6.164, Mbed TLS 4.1 LTS (supported until 2029); `curl` is gone from the image.
+- **Six web UI languages** and an installable app that also works with a password set.
+- **Fixes:** a full login-lockout table no longer locks everybody out, the SD-card mode runs MQTT, Telegram and FTP
+  again, and the web update keeps the flash backups on the install card when it is in place.
+
+To try it **without touching the flash**, use the SD card in trial mode (`ESSAI.txt`, see step 3 below and
+[the installation guide](docs/install.md#3-first-start-trial-mode-only-the-boot-settings-are-changed-after-a-backup)):
+take the card out and the camera starts its original firmware again. Then tell us how it went in an issue.
+
 ---
 
 ## What you get
@@ -47,7 +64,7 @@ its settings. What changed:
   not receiving the video (a backup for network cuts), or all the time, or on motion.
 - **Timelapse** (off until you switch it on in Services): pictures to the microSD card at an interval, with an accelerated player in the browser.
 - **Day and night** with IR LEDs, privacy masks, motion zones, live image tuning.
-- **Kept up to date and hardened**: Linux 6.6.163 LTS, current BusyBox, Dropbear (ssh) and Mbed TLS; signed updates
+- **Kept up to date and hardened**: Linux 6.6 LTS (6.6.163 in 3.4.0), current BusyBox, Dropbear (ssh) and Mbed TLS; signed updates
   (required by default since 3.4.0), checked before anything is written; ONVIF, WebRTC, mDNS and log forwarding run without root; each
   release lists its components and their known CVEs.
 - **HTTPS on by default** (since 3.2.2; `https://CAMERA-IP/`, port 443; `tc100-httpsd`, TLS 1.2+, ChaCha20-Poly1305, ~0.2 % CPU /
@@ -89,7 +106,8 @@ each step, in the **[installation guide](docs/install.md)** ([en français](docs
    backup → *Install to flash*). From then on the camera runs without the card and updates from the web page.
 
 **Already on 3.0.x, 3.2.x or 3.3.0?** Settings → Update & backup → Firmware update with `tc100-3.4.0-update.tar`: about 2
-minutes, all settings kept. On a trial card (`ESSAI.txt`) the web login is `root` / `pass`.
+minutes, all settings kept. Use only the file named `tc100-<version>-update.tar` (the signed package); a file ending in
+`-update-unsigned.tar` is the same build before signing and a camera refuses it. On a trial card (`ESSAI.txt`) the web login is `root` / `pass`.
 
 ---
 
