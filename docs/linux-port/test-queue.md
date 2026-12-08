@@ -58,6 +58,34 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### UPDATE-INSTALLCARD Web update with the install card in place: the backups of the flash go to that card (`[update-installcard]`, branch `main`) — `to test` (one flash camera, web update; writes the flash: owner's agreement)
+
+- **Fix:** in flash mode a card with `wifitest/` (or the vendor boot files) at its root is not mounted for recordings,
+  so `update66.sh apply` found no card and asked for an install **without** a backup (FLASH-RC2, 2026-12-08: the
+  backups were made by a hand mount). Now, when no card is mounted at `/mnt/sd`, `update66.sh` mounts such a card on
+  `/tmp/update66.card` (never `/mnt/sd`): read-only, boot file checked, then read-write, `tc100-3/backup` created; the
+  backups (`flashw -B`, read back) and the log of the run (`tc100-3/backup/update66.log`) go there, then the card is
+  unmounted on every exit (failure before or after the writes, and before the final restart). Nothing else on the card
+  is written. Any failure (no card, mount or read-write refused, card mounted elsewhere) = the existing "install
+  without a backup?" question; `apply-ram` refuses too when the card is gone before anything is stopped. `update.cgi`
+  probes the card (`update66.sh cardprobe`: read-only at upload, read-write at install, unmounted again) and the
+  *Update* page says "Before writing, the firmware now in the flash is saved to the install card (tc100-3/backup), then
+  the card is unmounted." No switch (removing the card gives the old behaviour); host tests
+  `tests/test_update_installcard.py`.
+- **Test (flash camera, owner's agreement for the partition writes; take the package of the next release or a signed
+  test package):** put the 3.x install card (with `wifitest/`) in the camera, start from the flash, check
+  `grep mmcblk /proc/mounts` shows nothing. *Settings -> Update & backup*: upload the package: the page shows the
+  install-card line and does **not** ask "Install without a backup?" at install. During the run `cat
+  /tmp/update66.status` says "saved to the install card", `grep update66.card /proc/mounts` shows it `vfat rw`. After
+  the restart: `grep mmcblk /proc/mounts` empty again (card not mounted, not used for recordings), the Recording page
+  unchanged. Take the card to a computer: `tc100-3/backup/` holds `stack-*.bin`, `kernel-*.bin`, `initrd-*.bin` of the
+  previous firmware and `update66.log`; `wifitest/` and the other files untouched; the card still boots the camera.
+  Then once with the card's lock switch on (write-protected, if the slot honours it): the page asks "Install without a
+  backup?" (cancel), and the card is not left mounted.
+- **Pass:** backups on the install card, card unmounted after the update (and after a refused one), flash written and
+  the new version running; no "without a backup" question with the card in place; a card without `wifitest/` and a
+  recording card behave as before.
+
 ### SD-BUSYBOX `/mnt/bin/busybox` on the card cannot run on 3.x: MQTT, Telegram, FTP, syslog forward, memory guard and some web actions fail in SD mode — `fixed on main, to test` (found 2026-12-08, IPCAM1, 3.5.0-rc1 SD trial)
 
 - **Fix (`[sd-busybox]`, branch `main`; the full entry with the diagnosis comes with the merge into `DEV`):** in SD mode

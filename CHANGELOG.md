@@ -8,6 +8,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **Web update with the install card in the camera asked to install without a backup (`update66.sh`, `update.cgi`):**
+  a card with `wifitest/` at its root is not mounted for recordings in flash mode, so the update found no card for the
+  backups of the flash. The update now mounts that card on a folder of its own for the backups only
+  (`tc100-3/backup`, read back by `flashw`), unmounts it on every exit, and the *Update* page says so; when the card
+  cannot be mounted read-write, the usual "install without a backup?" question comes back. Found on 2026-12-08
+  (FLASH-RC2). Test-queue `UPDATE-INSTALLCARD`.
 - **SD mode: MQTT, Telegram, FTP, syslog forward, memory guard, NTP sync and periodic jobs failed (`/mnt/bin/busybox`):**
   on the SD card that file is the uClibc busybox of the 2.x era (the stock firmware's helper), which 3.x cannot run
   (`not found`); in flash it is a link to `/bin/busybox`, so the flash was never affected. Present in the SD mode of every
