@@ -242,6 +242,11 @@ class SafetyGuards(unittest.TestCase):
         self.assertNotIn('auto-night-detection restart', self.bench())
         self.assertNotIn('auto-night-detection stop', self.bench())
 
+    def test_preflight_card_is_a_vfat_mount(self):
+        # an unmounted card leaves a tmpfs placeholder on /mnt/sd: only the vfat line is a card
+        self.assertIn("grep -q ' /mnt/sd vfat ' /proc/mounts", self.bench())
+        self.assertNotIn("grep -q ' /mnt/sd ' /proc/mounts", self.bench())
+
     def test_no_sigstop_in_the_bench(self):
         # SIGSTOP does not simulate a capture stall (tc100_rtsp.c discounts a stopped process): the check is manual
         self.assertNotIn('kill -STOP', self.bench())

@@ -112,6 +112,7 @@ struct ts { long sec, nsec; };
 #include "md5crypt.h"
 #include "sha256.h"
 #include "bearer.h"
+#include "openpaths.h"
 
 __attribute__((noreturn)) static void _exit_(int c) { for (;;) sc(SYS_exit, c, 0, 0, 0, 0); }
 static void sigset(int sig, long h) { struct ksigaction a = { h, 0, 0, { 0, 0 } }; sc(SYS_rt_sigaction, sig, (long)&a, 0, 8, 0); }
@@ -549,6 +550,7 @@ static int locked(u32 ip)
 
 static const char *httpd_bin = "/usr/sbin/httpd";	/* TC100_HTTPD_BIN: tests */
 static const char *api_token_file = "/mnt/config/api-token.hash";	/* TC100_API_TOKEN_FILE: tests */
+static const char *open_conf = "/etc/httpd-open.conf";	/* media types, no login line: the PWA files (openpaths.h; TC100_HTTPD_OPEN_CONF: tests) */
 static const char *api_conf = "/dev/null";	/* httpd configuration of a bearer request: no login line (TC100_HTTPD_API_CONF: tests) */
 static int native_status;	/* TC100_NATIVE_STATUS=1: GET /cgi-bin/statusline.cgi answered here (status.h) */
 
@@ -653,6 +655,7 @@ static void serve(int c, const char *home, const char *target, char **envp, u32 
 			_exit_(0);
 		}
 	}
+	if (open_route(b)) run_httpd(c, home, envp, open_conf);	/* PWA-AUTH: manifest and icons, no login (openpaths.h) */
 	{
 		/* item 55: the status line, natively, for a complete request whose Basic login is right (no login, a wrong
 		 * one, anything the native code cannot answer exactly: httpd as before, which answers 401 or the CGI) */
@@ -720,6 +723,7 @@ int run(int argc, char **argv, char **envp)
 		if ((f = getenv_(envp, "TC100_HTTPD_CONF"))) httpd_conf = f;	/* tests */
 		if ((f = getenv_(envp, "TC100_API_TOKEN_FILE"))) api_token_file = f;	/* tests */
 		if ((f = getenv_(envp, "TC100_HTTPD_API_CONF"))) api_conf = f;	/* tests */
+		if ((f = getenv_(envp, "TC100_HTTPD_OPEN_CONF"))) open_conf = f;	/* tests */
 		if ((f = getenv_(envp, "TC100_LOCK_DIR"))) {
 			static char ff[128], of[128];
 			int l = 0, m = 0;

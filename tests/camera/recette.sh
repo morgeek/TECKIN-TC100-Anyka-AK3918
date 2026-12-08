@@ -458,7 +458,7 @@ c_preflight() {
   ev "cmdline $(cat /proc/cmdline 2>/dev/null)"
   ev "version $(cat /mnt/VERSION 2>/dev/null | head -n 1)"
   ev "uptime $(upt) s; rtsp pid $(rtsp_pid); dropbear $(cat /var/run/dropbear.pid 2>/dev/null)"
-  if grep -q ' /mnt/sd ' /proc/mounts 2>/dev/null; then ev "card: mounted on /mnt/sd"; else ev "card: none mounted"; fi
+  if grep -q ' /mnt/sd vfat ' /proc/mounts 2>/dev/null; then ev "card: mounted on /mnt/sd"; else ev "card: none mounted"; fi
   wlan_assoc && _w=associated || _w=not-associated
   _e=$(ctr exit3); echo "$_e" > "$OUT/exit3.start"
   ev "wlan0 $_w; counters starts=$(ctr starts) pic_fail=$(ctr pic_fail) exit3=$_e"
