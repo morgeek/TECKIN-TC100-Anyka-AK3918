@@ -230,6 +230,14 @@ class OneClickUpdate(unittest.TestCase):
         self.assertEqual(d["error"], "url", d)
         self.assertEqual(self.downloads(), [])
 
+    def test_status_without_asset_url_is_refused_as_noasset(self):
+        """the guard stays (a status file of another format or planted): no asset_url = refused, nothing downloaded"""
+        (self.t / "tmp/update_status.json").write_text(
+            '{"update_available":1,"latest_version":"v3.5.0","current_version":"3.4.0","last_check":1}\n')
+        d = self.cgi("POST", "fetch")
+        self.assertEqual(d["error"], "noasset", d)
+        self.assertEqual(self.downloads(), [])
+
     # ---- refusals of the owner's decisions
     def test_refused_without_the_signature_policy(self):
         (self.t / "mnt/config/boot.conf").write_text("UPDATE_REQUIRE_SIG=0\n")
@@ -476,6 +484,20 @@ class OneClickUpdate(unittest.TestCase):
         (lock / "ts").write_text("%d\n" % self.uptime())
         self.assertTrue(self.cgi("POST", "discard")["ok"])
         self.assertFalse(lock.exists())
+
+    def test_worker_writes_its_own_pid_first(self):
+        """a CGI killed between the fork and the CGI's own flock_pid must not leave its dead pid under a live worker"""
+        cgi = (ROOT / "www/cgi-bin/update.cgi").read_text(encoding="utf-8")
+        i = cgi.index("read -r _wp _ < /proc/self/stat")
+        self.assertLess(i, cgi.index("( fetch_run )"))
+        self.assertIn('flock_pid "$_wp" || exit 0', cgi[i:i + 80])
+        (self.t / "hold").write_text("")
+        self.assertTrue(self.cgi("POST", "fetch")["ok"])
+        pid = int((self.t / "tmp/update66.fetching/pid").read_text())
+        self.assertTrue(Path("/proc/%d" % pid).exists())
+        self.assertEqual(self.cgi("GET", "fetchstatus")["state"], "running")
+        (self.t / "hold").unlink()
+        self.assertTrue(self.fetch_done()["ok"])
 
     def test_pid_file_is_replaced_atomically(self):
         cgi = (ROOT / "www/cgi-bin/update.cgi").read_text(encoding="utf-8")

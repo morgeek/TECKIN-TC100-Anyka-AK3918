@@ -117,6 +117,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   falls back to polling. Details: `docs/linux-port/upgrade-3.5/mbedtls4.md`.
 
 ### Fixed
+- **One-click update, lock pid and two leftovers (`[ota-leftovers]`, OTA-01):** the download worker writes its own pid
+  into `/tmp/update66.fetching` first thing (and stops if the lock was already reaped), so a CGI killed right after
+  starting it can no longer leave its dead pid for `fetch_alive` to reap under a live worker; the `noasset` refusal of
+  `update.cgi` stays as a guard (a status file of another format or a planted one) and is tested; `tests/test_fetch.py`
+  checks exit 6 with names the resolver refuses itself (no more timeout 28 on a slow DNS).
 - **SD formatting refuses a card whose only stock copy is the per-partition backups (AU-19 c, `[au19c]`, test-queue
   `SDFORMAT-AU19C`):** `scripts/sd-format.sh` now also refuses (same message, same page) when `tc100-3/backup/` holds a
   `vendor|stack|kernel|initrd-<date>.bin` that does not carry 3.x data (kernel: uImage named `Linux-6.x`; initrd: xz;

@@ -466,10 +466,13 @@ class Http(Same):
         self.assertEqual(a.returncode, 7)
         if b:
             self.assertEqual(b.returncode, 7)
-        a, b = both('-s', '-m', '5', 'http://no-such-host.invalid/')
-        self.assertEqual(a.returncode, 6)
-        if b:
-            self.assertEqual(b.returncode, 6)
+        # Names the resolver refuses by itself (an empty label, a label over 63 characters): exit 6 without a DNS query, so a
+        # slow resolver (Docker) cannot turn it into a timeout (28) as 'no-such-host.invalid' did
+        for host in ('bad..invalid', 'a' * 70 + '.invalid'):
+            a, b = both('-s', '-m', '5', 'http://%s/' % host)
+            self.assertEqual(a.returncode, 6, (host, a.stderr))
+            if b:
+                self.assertEqual(b.returncode, 6, host)
 
     def test_connect_timeout_on_a_black_hole(self):
         # a listening socket that never accepts, with a full backlog, makes connect wait
