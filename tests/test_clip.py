@@ -203,8 +203,10 @@ class NotifyClip(unittest.TestCase):
                 return
             time.sleep(0.05)
 
-    def run_notify(self, conf, event='motion', answer='ok 316 4000 640 360 60', mem_kb=60000):
+    def run_notify(self, conf, event='motion', answer='ok 316 4000 640 360 60', mem_kb=60000, uptime=None):
         (self.t / 'notify.conf').write_text(conf, newline='\n')
+        (self.t / 'uptime').write_text('%s 0.00\n' % (uptime if uptime is not None else
+                                                     Path('/proc/uptime').read_text().split()[0]))
         (self.t / 'meminfo').write_text('MemTotal: 57000 kB\nMemAvailable: %d kB\n' % mem_kb)
         seen, stop = [], threading.Event()
         th = threading.Thread(target=self.responder, args=(answer, seen, stop))
@@ -213,7 +215,7 @@ class NotifyClip(unittest.TestCase):
                    NOTIFY_TELEGRAM=str(self.t / 'telegram'), NOTIFY_SNAPSHOT_CMD=str(self.t / 'snap'),
                    NOTIFY_STATE_DIR=str(self.t), NOTIFY_CLIP_DIR=str(self.t / 'clips'),
                    NOTIFY_CLIP_REQ=str(self.t / 'clip_request'), NOTIFY_CLIP_WAIT='5', CAP=str(self.t / 'cap'),
-                   CALLS=str(self.calls), NOTIFY_MEMINFO=str(self.t / 'meminfo'))
+                   CALLS=str(self.calls), NOTIFY_MEMINFO=str(self.t / 'meminfo'), NOTIFY_UPTIME=str(self.t / 'uptime'))
         r = subprocess.run(SH + [str(ROOT / 'scripts/notify.sh'), event, 'Motion detected', str(self.t / 'shot.jpg')],
                            env=env, capture_output=True, text=True, timeout=40)
         stop.set()
@@ -286,14 +288,14 @@ class NotifyClip(unittest.TestCase):
         (self.t / '.notify_clip.lock').mkdir()
         (self.t / '.notify_clip.lock' / 'owner').write_text('999-1\n')
         (self.t / '.notify_clip.last').write_text('1\n')                  # uptime 1 s: older than 60 + 300 s
-        calls, seen = self.run_notify(self.ALL)
+        calls, seen = self.run_notify(self.ALL, uptime=100000)            # (a fresh CI runner has less than 361 s)
         self.assertEqual(len(seen), 1)
         self.assertTrue(any(c.startswith('telegram v') for c in calls))
         self.assertFalse((self.t / '.notify_clip.lock').exists())
         (self.t / '.notify_clip.lock').mkdir()                            # a young lock of another job: no clip, kept
         (self.t / '.notify_clip.lock' / 'owner').write_text('999-2\n')
-        (self.t / '.notify_clip.last').write_text('%d\n' % int(float(Path('/proc/uptime').read_text().split()[0]) - 100))
-        calls, seen = self.run_notify(self.ALL)
+        (self.t / '.notify_clip.last').write_text('%d\n' % (100000 - 100))
+        calls, seen = self.run_notify(self.ALL, uptime=100000)
         self.assertEqual(seen, [])
         self.assertEqual((self.t / '.notify_clip.lock' / 'owner').read_text(), '999-2\n')
 

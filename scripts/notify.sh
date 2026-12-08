@@ -76,7 +76,8 @@ esac
 
 # Read current uptime for cooldown check
 _up=0
-[ -r /proc/uptime ] && read -r _up _ < /proc/uptime
+_upf="${NOTIFY_UPTIME:-/proc/uptime}"	# NOTIFY_UPTIME: tests only (a fresh CI runner has a small uptime)
+[ -r "$_upf" ] && read -r _up _ < "$_upf"
 now_s="${_up%.*}"
 case "$now_s" in ''|*[!0-9]*) now_s=0 ;; esac
 
