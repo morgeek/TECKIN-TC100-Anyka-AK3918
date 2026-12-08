@@ -85,7 +85,7 @@ The 2.x-era notes (remote syslog 2.1.5, reading the camera logs 2.1.2, the 2026 
 
 ## On the development branch (3.5.0-dev, not released)
 
-Everything below is on `DEV` only (`VERSION` `3.5.0-rc1`), **to be tested on a camera**; it is not in 3.4.0. Details:
+Everything below is on `DEV` only (`VERSION` `3.5.0-rc2`), **to be tested on a camera**; it is not in 3.4.0. Details:
 [CHANGELOG.md](../CHANGELOG.md) ([Unreleased]), [linux-port/test-queue.md](linux-port/test-queue.md),
 [linux-port/upgrade-3.5/mbedtls4.md](linux-port/upgrade-3.5/mbedtls4.md).
 
