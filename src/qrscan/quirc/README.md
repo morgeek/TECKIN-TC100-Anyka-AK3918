@@ -9,8 +9,9 @@ QR-code recognition library by Daniel Beer, ISC licence (`LICENSE`, kept as is).
 - Only the library is vendored: `lib/*.c`, `lib/*.h` and `LICENSE` of that commit, byte for byte (`git show
   <commit>:lib/<file>`). The upstream `demo/`, `tests/` and Makefile are not taken.
 - Built with `-DQUIRC_FLOAT_TYPE=float` (the ARM926 has no FPU: single-precision soft-float calls are cheaper) and
-  `-DQUIRC_MAX_REGIONS=65534` (16-bit region labels, about 0.45 MB more while a window is open: with the default 254
-  a textured scene with sensor noise exhausts the region table on false finder candidates and no code is found).
+  `-DQUIRC_MAX_REGIONS=65534` (with the default 254 a textured scene with sensor noise exhausts the region table on
+  false finder candidates and no code is found). Cost while a frame is decoded: the region table in `struct quirc`
+  (65534 x 16 B = 1 MB) and 16-bit labels (460 KB); `tc100-qrscan` peaks at about 2.2 MB during a window, 0 otherwise.
   Assertions are kept.
 
 SHA-256 of the files (checked by `tests/test_qrscan.py`; an update changes the commit above and this table together):

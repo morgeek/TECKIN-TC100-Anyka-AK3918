@@ -5,7 +5,7 @@ Study of 2026-12-07 on branch `qr-study` (from `DEV`). Nothing here changes code
 It touches neither the kernel, U-Boot nor the flash layout. Line numbers are those of `DEV` at the start of the study.
 Upstream facts marked *(memory)* were not checked online.
 
-**Implementation (2026-12-07, branch `qrwifi-3.5` from `DEV`, `[qrwifi-3.5]`):** done as planned below (option B, button option A, boot window on an unconfigured camera, open and WPA3-only refused, notification); test-queue `QR-01`. Differences: quirc is built with `QUIRC_MAX_REGIONS=65534` (with 254 a noisy textured scene exhausts the region table), the decoder reads the frame on standard input and writes the wifi.txt on standard output (root opens the files: the `tc100net` user needs no file access), `QR_ALLOW_OPEN` was not added (open networks refused, owner's decision).
+**Implementation (2026-12-07, branch `qrwifi-3.5` from `DEV`, `[qrwifi-3.5]`):** done as planned below (option B, button option A, boot window on an unconfigured camera, open and WPA3-only refused, notification); test-queue `QR-01`. Differences: quirc is built with `QUIRC_MAX_REGIONS=65534` (with 254 a noisy textured scene exhausts the region table; the price is RAM: `tc100-qrscan` peaks at about 2.2 MB per frame instead of the 0.8 MB of section 5, during a window only), the decoder reads the frame on standard input and writes the wifi.txt on standard output (root opens the files: the `tc100net` user needs no file access), `QR_ALLOW_OPEN` was not added (open networks refused, owner's decision).
 
 **Short answers**
 

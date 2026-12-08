@@ -22,8 +22,11 @@
 # A code read: two beeps, then the network is applied exactly as the web page does (scripts/wifi-txt.sh apply: the new
 # network at priority 2, the previous ones kept as fallbacks; v3/linux66-sd/wifi-apply, which also ends the rescue access
 # point), with a rollback the web page does not have: the previous config/wpa_supplicant.conf is kept byte for byte, and
-# when there is no link with an address after 60 s it is put back (or removed again when there was none) and the
-# station returns to it; low beep, and the window goes on until its end for a second try. A refused code (open network,
+# when there is no link with an address after 60 s it is put back (or removed again when there was none), with the copy
+# /etc/wpa_supplicant.conf, and the station returns to it; a rescue access point that was up (the press) comes back for
+# the rest of its period instead; low beep, and the window goes on until its end for a second try. The settings
+# file is written under its lock (scripts/cfg-lock.sh) and not rolled back if another save changed it meanwhile; the
+# settings saver (cfg-persist) keeps it in the flash as it keeps a web save. A refused code (open network,
 # WPA3 only, WEP, a quote or backslash, sizes): low beep and the reason in the log. When the code replaced a network
 # that worked (WAS_UP=1), an event goes out by MQTT and by notify.sh (ntfy / Telegram / webhook, when configured).
 # Feedback: speaker (sounds/qr-listen, qr-ok, qr-fail) and the front LED (fast blink while listening, 3 s steady on
@@ -39,6 +42,8 @@ LUMA="${QR_LUMA:-/tmp/qr-luma.y}"
 WIFI_TXT="${QR_WIFI_TXT:-/mnt/scripts/wifi-txt.sh}"
 WIFI_APPLY="${QR_WIFI_APPLY:-/mnt/v3/linux66-sd/wifi-apply}"
 RESCUE="${QR_RESCUE:-/mnt/scripts/wifi-rescue.sh}"
+WR_RUN="${QR_WR_RUN:-/tmp/wifi-rescue}"
+CFG_LOCK_SH="${QR_CFG_LOCK:-/mnt/scripts/cfg-lock.sh}"
 SECRET_MODES="${QR_SECRET_MODES:-/mnt/scripts/secret-modes.sh}"
 SPEAKER="${QR_SPEAKER:-/mnt/scripts/speaker-play.sh}"
 SOUNDS="${QR_SOUNDS:-/mnt/sounds}"
@@ -69,6 +74,46 @@ qr_allowed()
 qr_configured() { grep -qs '^[[:space:]]*ssid=' "$WPA" "$ETC_WPA"; }
 
 qr_window_up() { [ -f "$DIR/pid" ] && kill -0 "$(cat "$DIR/pid" 2>/dev/null)" 2>/dev/null; }
+
+# the private directory is someone's: a live window, or a directory without its pid yet that was made less than 5 s ago
+# (another start between its mkdir and its pid write)
+qr_dir_held()
+{
+    qr_window_up && return 0
+    [ -d "$DIR" ] && [ ! -f "$DIR/pid" ] || return 1
+    _m=$(stat -c %Y "$DIR" 2>/dev/null) || return 1
+    [ $(( $(date +%s) - _m )) -lt 5 ]
+}
+
+# _qr_sh SCRIPT ARGS: a helper script with the default signal actions (qr_apply ignores TERM, INT and HUP for itself:
+# the programs wifi-apply and net-apply start must not inherit that)
+_qr_sh() { ( trap - TERM INT HUP; exec sh "$@" ) </dev/null >/dev/null 2>&1; }
+
+# the lock of the settings file (scripts/cfg-lock.sh, the one rwconf, rewrite_config and set_conf take), held only around
+# a write; without the helper (tests, an old image) the write goes on as the web page's does
+_qr_lock() { [ -f "$CFG_LOCK_SH" ] || return 0; . "$CFG_LOCK_SH" 2>/dev/null && cfg_lock "$WPA"; }
+_qr_unlock() { command -v cfg_unlock >/dev/null 2>&1 && cfg_unlock "$WPA"; return 0; }
+
+# _qr_put SAVED TARGET: TARGET back byte for byte with its mode (cp -p), or removed when SAVED does not exist; its time
+# is "now", so the settings saver (cfg-persist, mtime + checksum every 30 s) sees the change as it sees a web save
+_qr_put()
+{
+    if [ -f "$1" ]; then
+        cp -p "$1" "$2.qr.$$" && touch "$2.qr.$$" && mv -f "$2.qr.$$" "$2" || { rm -f "$2.qr.$$"; _qr_log "could not restore $2"; return 1; }
+    else
+        rm -f "$2"
+    fi
+}
+
+# the rescue access point (scripts/wifi-rescue.sh) as it was before the apply: wifi-apply ends it
+_qr_ap_save()
+{
+    _ap_mu=""; _ap_since=""
+    [ -f "$WR_RUN/hostapd.pid" ] && kill -0 "$(cat "$WR_RUN/hostapd.pid" 2>/dev/null)" 2>/dev/null || return 0
+    read -r _ap_mu < "$WR_RUN/manual_until" 2>/dev/null
+    read -r _ap_since < "$WR_RUN/since" 2>/dev/null
+    case "$_ap_mu" in ''|*[!0-9]*) _ap_mu=$(( $(date +%s) + 60 )) ;; esac
+}
 
 qr_link_ok()
 {
@@ -114,17 +159,31 @@ qr_notify()
     return 0
 }
 
-# _qr_restore HAD: the previous settings back, byte for byte (HAD=1), or no settings file again (HAD=0), and the station
-# back on them
+# _qr_restore: the settings as they were before the apply, byte for byte: config/wpa_supplicant.conf and the copy
+# wpa_supplicant runs with (/etc), each put back or removed again. Then the access point the press had opened comes back
+# for the rest of its period, or the station returns to the previous networks, or (no network before) stops trying the
+# network of the code. A settings file changed by someone else meanwhile (a web save) is left alone.
 _qr_restore()
 {
-    if [ "$1" = 1 ]; then
-        cp -p "$DIR/prev.conf" "$WPA.qr.$$" && mv -f "$WPA.qr.$$" "$WPA" || { rm -f "$WPA.qr.$$"; _qr_log "could not restore $WPA"; }
-        sh "$WIFI_APPLY" 0 </dev/null >/dev/null 2>&1
+    if [ -f "$DIR/applied.conf" ] && ! cmp -s "$DIR/applied.conf" "$WPA"; then
+        _qr_log "$WPA changed meanwhile (another save): not rolled back"
+        return 0
+    fi
+    _qr_lock
+    _qr_put "$DIR/prev.conf" "$WPA"
+    _qr_unlock
+    _qr_put "$DIR/prev-etc.conf" "$ETC_WPA"
+    if [ -n "$_ap_mu" ] && [ "$_ap_mu" -gt "$(date +%s)" ]; then
+        # reason qr-rollback: wifi-rescue.sh opens no QR window for it (no recursion)
+        _qr_sh "$RESCUE" start-ap qr-rollback
+        mkdir -p "$WR_RUN" && echo "$_ap_mu" > "$WR_RUN/manual_until"
+        [ -n "$_ap_since" ] && echo "$_ap_since" > "$WR_RUN/since"
+        _qr_log "rescue access point back until its end"
+    elif [ -f "$DIR/prev.conf" ]; then
+        _qr_sh "$WIFI_APPLY" 0
     else
-        rm -f "$WPA"
-        # nothing to go back to: the station stops trying the network of the code (the rescue access point watcher
-        # still opens its access point after WIFI_RESCUE_AFTER_MIN, and the next boot opens a QR window again)
+        # nothing to go back to (the rescue access point watcher still opens its access point after
+        # WIFI_RESCUE_AFTER_MIN, and the boot windows and the next boot listen for a QR code again)
         ${QR_STA_STOP_CMD:-killall wpa_supplicant udhcpc} </dev/null >/dev/null 2>&1
     fi
 }
@@ -137,27 +196,37 @@ qr_apply()
     rm -f "$FLAG" "$LUMA"
     qr_sound ok
     _qr_log "QR code read: trying the network \"$_ssid\""
-    _had=0
-    if [ -f "$WPA" ]; then
-        ( umask 077; cp -p "$WPA" "$DIR/prev.conf" ) || { _qr_log "could not back up $WPA: not applied"; trap 'exit 0' TERM INT HUP; return 1; }
-        _had=1
+    rm -f "$DIR/prev.conf" "$DIR/prev-etc.conf" "$DIR/applied.conf"
+    _bk=0
+    ( umask 077; { [ ! -f "$WPA" ] || cp -p "$WPA" "$DIR/prev.conf"; } && { [ ! -f "$ETC_WPA" ] || cp -p "$ETC_WPA" "$DIR/prev-etc.conf"; } ) || _bk=1
+    if [ "$_bk" = 1 ]; then
+        _qr_log "could not back up the Wi-Fi settings: not applied"
+        rm -f "$DIR/prev.conf" "$DIR/prev-etc.conf"; trap 'exit 0' TERM INT HUP; return 1
     fi
-    # exactly the web page's path (scripts/action.d/network.sh wifi_set_config), the wifi.txt in the private directory
-    if ! sh "$WIFI_TXT" apply "$DIR/wifi.txt" "$WPA" "$ANYKA_INI" >/dev/null 2>&1; then
-        _qr_log "QR Wi-Fi not applied (wifi-txt.sh refused it)"
-        [ "$_had" = 1 ] && ! cmp -s "$DIR/prev.conf" "$WPA" && _qr_restore 1
-        rm -f "$DIR/prev.conf" "$DIR/wifi.txt" "$DIR/wifi-applied.txt" "$DIR/wifi-invalid.txt"
+    _qr_ap_save
+    # exactly the web page's path (scripts/action.d/network.sh wifi_set_config), the wifi.txt in the private directory,
+    # under the lock of the settings file
+    _ok=0
+    if _qr_lock; then
+        _qr_sh "$WIFI_TXT" apply "$DIR/wifi.txt" "$WPA" "$ANYKA_INI" && _ok=1
+        [ "$_ok" = 1 ] && ( umask 077; cp "$WPA" "$DIR/applied.conf" )
+        _qr_unlock
+    fi
+    if [ "$_ok" != 1 ]; then
+        _qr_log "QR Wi-Fi not applied (settings busy or wifi-txt.sh refused it)"
+        [ -f "$DIR/prev.conf" ] && ! cmp -s "$DIR/prev.conf" "$WPA" && { _qr_lock; _qr_put "$DIR/prev.conf" "$WPA"; _qr_unlock; }
+        rm -f "$DIR/prev.conf" "$DIR/prev-etc.conf" "$DIR/applied.conf" "$DIR/wifi.txt" "$DIR/wifi-applied.txt" "$DIR/wifi-invalid.txt"
         qr_sound fail; qr_led_show fail; qr_led_blink_start
         trap 'exit 0' TERM INT HUP
         return 1
     fi
     rm -f "$DIR/wifi.txt" "$DIR/wifi-applied.txt"
-    sh "$WIFI_APPLY" 2 </dev/null >/dev/null 2>&1
+    _qr_sh "$WIFI_APPLY" 2
     _t=0
     while [ "$_t" -lt "$TRY_S" ]; do
         if qr_link_ok; then
             _qr_log "QR Wi-Fi applied: network \"$_ssid\""
-            rm -f "$DIR/prev.conf"
+            rm -f "$DIR/prev.conf" "$DIR/prev-etc.conf" "$DIR/applied.conf"
             qr_sound ok; qr_led_show ok
             [ "$1" = 1 ] && qr_notify "$_ssid"
             trap 'exit 0' TERM INT HUP
@@ -165,8 +234,8 @@ qr_apply()
         fi
         sleep "$POLL_S"; _t=$((_t + POLL_S))
     done
-    _qr_restore "$_had"
-    rm -f "$DIR/prev.conf"
+    _qr_restore
+    rm -f "$DIR/prev.conf" "$DIR/prev-etc.conf" "$DIR/applied.conf"
     _qr_log "QR Wi-Fi failed (no link in $TRY_S s with \"$_ssid\"): previous settings restored"
     qr_sound fail; qr_led_show fail; qr_led_blink_start
     trap 'exit 0' TERM INT HUP
@@ -187,10 +256,10 @@ qr_run()
     _why=${2:-manual}; _was=${3:-0}
     [ -x "$SCAN" ] || { _qr_log "no tc100-qrscan: no QR window"; return 1; }
     if ! mkdir -m 700 "$DIR" 2>/dev/null; then
-        qr_window_up && return 1
+        qr_dir_held && return 1
         rm -rf "$DIR"; mkdir -m 700 "$DIR" || return 1
     fi
-    echo $$ > "$DIR/pid"
+    echo $$ > "$DIR/pid.new" && mv -f "$DIR/pid.new" "$DIR/pid"	# never an empty pid file
     trap 'qr_cleanup' EXIT
     trap 'exit 0' TERM INT HUP
     _pd=""
@@ -233,7 +302,7 @@ qr_boot()
         sleep "$_d"
         qr_configured && return 0
         qr_allowed || return 0
-        qr_window_up && continue
+        qr_dir_held && continue
         qr_run "${QR_BOOT_WINDOW_S:-60}" boot 0 && return 0
     done
     return 0
@@ -244,7 +313,7 @@ case "${0##*/}" in
         case "$1" in
             open)
                 qr_allowed || exit 3
-                qr_window_up && exit 0
+                qr_dir_held && exit 0
                 _w=${4:-}
                 [ -n "$_w" ] || { qr_link_ok && _w=1 || _w=0; }
                 ( sh "$0" run "${2:-60}" "${3:-manual}" "$_w" ) </dev/null >/dev/null 2>&1 &

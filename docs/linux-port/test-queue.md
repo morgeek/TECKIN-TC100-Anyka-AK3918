@@ -89,7 +89,10 @@ Rules that apply to every entry:
      QR of the usual network the same way to come back. A window that ends without a code changes nothing.
   4. Normal boot with Wi-Fi configured: no beep, `pidof tc100-qrscan` empty, `/tmp/qr_scan` absent, no `qr-wifi.sh`
      process after the boot (`ps | grep qr-wifi`), `tc100_rtsp` CPU and `MemAvailable` as before.
-  5. During a window with an RTSP client on 1080p H.265: frame rate kept; `tc100_rtsp` CPU with and without the window;
+  5. During a window with an RTSP client on 1080p H.265 (VLC *Tools -> Codec information* or `ffmpeg -i rtsp://...
+     -f null -` over 60 s): frames per second and `top -b -n 1 | grep -E 'tc100_rtsp|tc100-qrscan'` sampled every 5 s,
+     60 s without a window then 60 s with one (`sh /mnt/scripts/qr-wifi.sh open 60 manual 0`); `MemAvailable` during the
+     window (`tc100-qrscan` peaks at about 2.2 MB);
      per-frame decode time without the script: `touch /tmp/qr_scan; sleep 2; cp /tmp/qr-luma.y /tmp/f.y; rm /tmp/qr_scan;
      time /mnt/bin/tc100-qrscan < /tmp/f.y; rm -f /tmp/f.y` (with and without a QR in view; the estimate is 0.5-1 s);
      at which distance / module size the phones stop being read.

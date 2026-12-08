@@ -46,7 +46,11 @@ class QrWifiScript(unittest.TestCase):
                   '  OPEN*) echo "refused: open network (no password) refused" >&2; exit 4 ;;\n'
                   '  URL*) echo not-wifi >&2; exit 3 ;;\n'
                   '  *) echo none >&2; exit 2 ;;\nesac\n')
-        self.stub('wifi-apply', '#!/bin/sh\necho "wifi-apply $*" >> "$OUT/calls"\n')
+        # wifi-apply: records its signal mask (SigIgn) and, like the real one, makes the running copy from the settings
+        self.stub('wifi-apply', '#!/bin/sh\necho "wifi-apply $* sigign=$(sed -n \'s/^SigIgn:[[:space:]]*//p\' /proc/$$/status)" >> "$OUT/calls"\n'
+                  '[ "$1" = 2 ] && [ -f "$OUT/websave" ] && echo "# another save" >> "$QR_WPA_CONF"\n'
+                  '[ -f "$QR_WPA_CONF" ] && cp "$QR_WPA_CONF" "$QR_ETC_WPA"\nexit 0\n')
+        self.stub('rescue', '#!/bin/sh\necho "rescue $*" >> "$OUT/calls"\n')
         self.stub('link', '#!/bin/sh\n[ -f "$OUT/link-up" ]\n')
         self.stub('logger', '#!/bin/sh\necho "$*" >> "$OUT/log"\n')
         self.stub('speaker', '#!/bin/sh\necho "speaker $*" >> "$OUT/calls"\n')
@@ -64,6 +68,8 @@ class QrWifiScript(unittest.TestCase):
                         QR_MQTT=str(t / 'mqtt'), QR_LEDS=str(t / 'leds'), QR_SCAN_BIN=str(t / 'scan'),
                         QR_LINK_CMD=str(t / 'link'), QR_LOGGER=str(t / 'logger'), QR_STA_STOP_CMD=str(t / 'sta-stop'),
                         QR_UPDATE_FLAG=str(t / 'update66.running'), QR_SAFEMODE=str(t / 'safemode'),
+                        QR_RESCUE=str(t / 'rescue'), QR_WR_RUN=str(t / 'wifi-rescue'), QR_CFG_LOCK=str(ROOT / 'scripts/cfg-lock.sh'),
+                        CFG_LOCK_DIR=str(t), CFG_LOCK_WAIT='1',
                         QR_TRY_S='2', QR_POLL_S='1', QR_FRAME_S='0.2', QR_BOOT_WINDOW_S='1', QR_BOOT_DELAYS='0 0 0')
 
     def tearDown(self):
@@ -108,6 +114,8 @@ class QrWifiScript(unittest.TestCase):
         self.assertIn('scan -D 1002:1002', calls)                  # PRIVDROP: the decoder as tc100net
         self.assertIn('wifi-apply 2', calls)
         self.assertNotIn('wifi-apply 0', calls)
+        mask = int(calls.split('wifi-apply 2 sigign=')[1].split()[0], 16)
+        self.assertEqual(mask & 0x4001, 0, 'wifi-apply must not inherit an ignored TERM / HUP')
         self.assertIn('notify wifi_qr', calls)
         self.assertIn('"qr-test-net"', calls)
         self.assertIn('mqtt publish event {"type":"wifi_qr","ssid":"qr-test-net"', calls)
@@ -131,10 +139,12 @@ class QrWifiScript(unittest.TestCase):
         before = OLD.encode() + b'# a comment kept as is \t\n'
         wpa.write_bytes(before)
         wpa.chmod(0o600)
+        (self.t / 'etc-wpa.conf').write_bytes(before)
         self.frame('OK')                                           # no link-up file: the network never connects
         r = self.run_sh('run', '3', 'button', '1')
         self.assertEqual(r.returncode, 1)
         self.assertEqual(wpa.read_bytes(), before)
+        self.assertEqual((self.t / 'etc-wpa.conf').read_bytes(), before)
         self.assertEqual(stat.S_IMODE(wpa.stat().st_mode), 0o600)
         calls = self.read('calls')
         self.assertLess(calls.index('wifi-apply 2'), calls.index('wifi-apply 0'))
@@ -148,8 +158,79 @@ class QrWifiScript(unittest.TestCase):
         r = self.run_sh('run', '3', 'boot', '0')
         self.assertEqual(r.returncode, 1)
         self.assertFalse((self.t / 'config/wpa_supplicant.conf').exists())   # the boot window can open again
+        self.assertFalse((self.t / 'etc-wpa.conf').exists())                 # the running copy too (wifi-apply made it)
         self.assertIn('sta-stop', self.read('calls'))
         self.assert_no_secret_left()
+
+    def test_failed_boot_window_keeps_the_later_windows(self):
+        """review 1: a rollback on an unconfigured camera leaves no ssid= in /etc either: the next boot windows open"""
+        self.frame('OK')
+        r = self.run_sh('boot', timeout=90)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn('previous settings restored', self.read('log'))
+        self.assertEqual(self.read('log').count('QR window open for 1 s (boot)'), 3)
+        self.assertFalse((self.t / 'etc-wpa.conf').exists())
+        self.assert_no_secret_left()
+
+    def test_rollback_brings_the_rescue_access_point_back(self):
+        """review 2: the press opened the access point, wifi-apply ended it: after a rollback it comes back for the rest
+        of its period (reason qr-rollback: no new QR window), and the station is not restarted in between"""
+        wr = self.t / 'wifi-rescue'
+        wr.mkdir()
+        (wr / 'hostapd.pid').write_text('%d\n' % os.getpid())   # a live pid: the access point is up
+        until = int(time.time()) + 600
+        (wr / 'manual_until').write_text('%d\n' % until)
+        (wr / 'since').write_text('%d\n' % (until - 900))
+        (self.t / 'config/wpa_supplicant.conf').write_text(OLD)
+        self.frame('OK')
+        r = self.run_sh('run', '3', 'button', '1')
+        self.assertEqual(r.returncode, 1)
+        calls = self.read('calls')
+        self.assertIn('rescue start-ap qr-rollback', calls)
+        self.assertNotIn('wifi-apply 0', calls)
+        self.assertEqual((wr / 'manual_until').read_text().strip(), str(until))
+        self.assertEqual((wr / 'since').read_text().strip(), str(until - 900))
+        self.assertEqual((self.t / 'config/wpa_supplicant.conf').read_text(), OLD)
+        self.assert_no_secret_left()
+
+    def test_rollback_skipped_when_another_save_changed_the_file(self):
+        """review 3: a web save between the apply and the rollback is not overwritten"""
+        (self.t / 'config/wpa_supplicant.conf').write_text(OLD)
+        (self.t / 'websave').touch()
+        self.frame('OK')
+        r = self.run_sh('run', '3', 'button', '1')
+        self.assertEqual(r.returncode, 1)
+        conf = (self.t / 'config/wpa_supplicant.conf').read_text()
+        self.assertIn('# another save', conf)
+        self.assertIn('changed meanwhile', self.read('log'))
+
+    def test_settings_lock_busy_means_not_applied(self):
+        """review 3: the apply takes the lock of scripts/cfg-lock.sh; held by another writer = nothing written"""
+        (self.t / 'config/wpa_supplicant.conf').write_text(OLD)
+        lk = self.t / 'cfglock.wpa_supplicant.conf'
+        lk.mkdir()
+        (lk / 'pid').write_text('%d\n' % os.getpid())
+        with open('/proc/uptime') as f:
+            (lk / 'ts').write_text('%d\n' % float(f.read().split()[0]))
+        self.frame('OK')
+        r = self.run_sh('run', '2', 'button', '1')
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual((self.t / 'config/wpa_supplicant.conf').read_text(), OLD)
+        self.assertIn('settings busy', self.read('log'))
+        self.assertNotIn('wifi-apply', self.read('calls'))
+        self.assertTrue(lk.is_dir())                              # someone else's lock is left alone
+
+    def test_directory_without_pid_is_held_for_a_few_seconds(self):
+        """review 3: another start between its mkdir and its pid write is not taken over"""
+        d = self.t / 'qr-scan'
+        d.mkdir()
+        r = self.run_sh('run', '1', 'button', '0')
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn('QR window open', self.read('log'))
+        old = time.time() - 30
+        os.utime(d, (old, old))                                   # a leftover of a killed start: taken over
+        r = self.run_sh('run', '1', 'button', '0')
+        self.assertIn('QR window open', self.read('log'))
 
     def test_refused_and_other_codes_change_nothing(self):
         wpa = self.t / 'config/wpa_supplicant.conf'
@@ -237,6 +318,7 @@ class QrWifiWiring(unittest.TestCase):
         self.assertIn('[ "${2:-manual}" != manual ]', hook)        # the button, not a shell test of the access point
         self.assertIn('sh "$_wr_qr" open 60 button "$_wr_up"', hook)
         self.assertLess(hook.index('exit 3'), hook.index('open 60 button'))   # WIFI_RESCUE=1 still needed
+        self.assertIn('case "${2:-manual}" in manual|qr-*) _wr_qr= ;; esac', hook)   # no window for qr-rollback
         # button-watch.sh and supervisord are untouched: they still only call wifi-rescue.sh start-ap
         self.assertNotIn('qr-wifi', text('scripts/button-watch.sh') + text('src/supervisord/supervisord.c'))
 

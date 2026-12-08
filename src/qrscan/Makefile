@@ -7,10 +7,12 @@ include ../musl.mk
 QUIRC = quirc/quirc.c quirc/decode.c quirc/identify.c quirc/version_db.c
 SRCS = qrscan.c wifi_qr.c $(QUIRC)
 HDRS = wifi_qr.h quirc/quirc.h quirc/quirc_internal.h ../common/priv_drop.h
-# float: the ARM926 has no FPU, single precision soft-float is the cheaper call. QUIRC_MAX_REGIONS=65534 (16-bit region
-# labels, +2 bytes a pixel: about 0.45 MB more for the 60 s of a window): with the default 254, a textured scene with
-# sensor noise uses up the region table on false finder candidates and the code is never found (tests/test_qrscan.py:
-# every noisy frame of the tests failed with 254). quirc's own code is not ours to warn about.
+# float: the ARM926 has no FPU, single precision soft-float is the cheaper call. QUIRC_MAX_REGIONS=65534: with the
+# default 254, a textured scene with sensor noise uses up the region table on false finder candidates and the code is
+# never found (tests/test_qrscan.py: every noisy frame of the tests failed with 254). Its memory, only while a frame is
+# decoded (a window, at most 60 s): struct quirc embeds regions[65534] x 16 B = 1 MB (zeroed by quirc_new), the 16-bit
+# label map 460 KB, the image 230 KB, the input buffer 256 KB: about 2.0 MB, 2.2 MB with the process. quirc's own code
+# is not ours to warn about.
 QFLAGS = -DQUIRC_FLOAT_TYPE=float -DQUIRC_MAX_REGIONS=65534 -Wno-sign-compare -Wno-unused-parameter -Wno-missing-field-initializers
 
 tc100-qrscan.dbg: $(SRCS) $(HDRS) Makefile ../musl.mk | $(MUSL)/bin/musl-gcc
