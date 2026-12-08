@@ -143,6 +143,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `motion_detection`, `night_mode`, `auto_night_mode`, `privacy`, `local_recording`, `flip`, `mirror`, `isp_tune`)
   and seeded initial retained states for `babyphone/state`, `tamper/state`, `alarm/state`, and `update/state` at
   bridge startup.
+- **HTTPS (and web front) lockout table full: 65 addresses could refuse everybody for 300 s (AU-19 d):** with 64
+  locked addresses in the table, every other address was refused for 5 min. Locked addresses are still never evicted, but
+  the addresses outside a full table now share one bucket of 10 failures per minute and are refused for 60 s only when it
+  is spent (`tc100-httpsd` and `httpfront`; loopback exempt, fixed memory). `tc100-httpsd` also re-checks the lockout
+  before each further request on a kept-alive TLS connection (one connection could send unlimited wrong logins). Test-queue `HTTPSD-AU19D`.
 - **SD mode: MQTT, Telegram, FTP, syslog forward, memory guard, NTP sync and periodic jobs failed (`/mnt/bin/busybox`):**
   on the SD card that file is the uClibc busybox of the 2.x era (the stock firmware's helper), which 3.x cannot run
   (`not found`); in flash it is a link to `/bin/busybox`, so the flash was never affected. Present in the SD mode of every

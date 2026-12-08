@@ -33,6 +33,12 @@ class HttpsdCTests(unittest.TestCase):
             run = subprocess.run([str(bin_path)], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
+    def test_keepalive_rechecks_lockout(self):
+        src = read('src/httpsd/tc100_httpsd.c')
+        fn = src[src.index('static void conn_reset_ka('):src.index('static int send_http_err(')]
+        self.assertIn('httpsd_lockout_blocked(&G.lockout, c->ip', fn)
+        self.assertIn('c->state = S_CLOSE', fn)
+
     def test_low_cpu_and_hardening_design(self):
         src = read('src/httpsd/tc100_httpsd.c')
         hdr = read('src/httpsd/httpsd_http.h')

@@ -98,9 +98,55 @@ class LoginCounting(unittest.TestCase):
         src = (ROOT / 'src/httpfront/httpfront.c').read_text(encoding="utf-8")
         ln = src[src.index('static void lock_note('):src.index('#include "status.h"')]
         self.assertIn('lk[i].until <= t && (old < 0', ln)
-        self.assertIn('full_until = t + LOCK_S', ln)      # a full table fails closed
+        self.assertIn('full_until = t + OV_S', ln)        # a full table: shared overflow bucket (AU-19 d)
+        self.assertNotIn('full_until = t + LOCK_S', ln)
         self.assertIn('SYS_rename', ln)
         self.assertNotIn('O_TRUNC', ln)
+
+    def test_lock_note_behaviour_host_harness(self):
+        """AU-19 d: the real lock_note() and the lookup of locked(), compiled with stubs (64 locked addresses, then new
+        ones share a short budget; locked ones stay locked; loopback exempt)."""
+        cc = shutil.which('cc') or shutil.which('gcc') or shutil.which('clang')
+        if cc is None:
+            self.skipTest('C compiler needed')
+        src = (ROOT / 'src/httpfront/httpfront.c').read_text(encoding='utf-8')
+        defs = src[src.index('#define LOCK_FAILS'):src.index('#define FAILFILE')]
+        stat = src[src.index('static struct { u32 ip; long first'):src.index('/* Canonical header block')]
+        note = src[src.index('static void lock_note('):src.index('static int locked(')]
+        marker = '\tif ((ip >> 24) == 127) return 0;\n\tfor (i = 0; i < NLOCK'
+        tail = src[src.index(marker):]
+        tail = tail[:tail.index('\n}\n')]
+        prog = ('#include <assert.h>\n#include <stdio.h>\n#include <fcntl.h>\ntypedef unsigned u32;\n' + defs + stat +
+                'static void cat(char *d, int *l, int max, const char *s) { while (*s && *l < max) d[(*l)++] = *s++; }\n'
+                'static void write_file(const char *p, const void *b, int l, int f) { (void)p; (void)b; (void)l; (void)f; }\n'
+                + note + 'static int blocked(u32 ip, long t)\n{\n\tint i;\n' + tail + '\n}\n' + r'''
+int main(void)
+{
+	u32 base = (10u << 24) | (1u << 16), nc = (10u << 24) | (2u << 16) | 1u, lo = (127u << 24) | 1u;
+	int i, k;
+	for (i = 0; i < NLOCK; i++) for (k = 0; k < LOCK_FAILS; k++) lock_note(base + i, 1000);
+	for (i = 0; i < NLOCK; i++) assert(blocked(base + i, 1001));
+	lock_note(nc, 1002);
+	assert(!blocked(nc, 1002) && !blocked(lo, 1002));          /* a new address is served */
+	for (k = 1; k < LOCK_FAILS; k++) lock_note(nc + k, 1003);  /* the shared budget is spent */
+	assert(blocked(nc, 1004) && !blocked(lo, 1004));
+	for (k = 0; k < 50; k++) lock_note(lo, 1004);              /* loopback never counted */
+	assert(!blocked(nc, 1003 + OV_S));                         /* short refusal ends */
+	for (i = 0; i < NLOCK; i++) assert(blocked(base + i, 1003 + OV_S));  /* locked ones never evicted */
+	lock_note(nc, 1003 + OV_S);
+	assert(!blocked(nc, 1004 + OV_S));                         /* one failure does not renew it */
+	for (i = 0; i < NLOCK; i++) assert(!blocked(base + i, 1000 + LOCK_S));
+	puts("ok");
+	return 0;
+}
+''')
+        with tempfile.TemporaryDirectory() as td:
+            c = Path(td) / 'lk.c'
+            c.write_text(prog, encoding='utf-8')
+            r = subprocess.run([cc, '-O1', '-Wall', '-o', str(Path(td) / 'lk'), str(c)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            r = subprocess.run([str(Path(td) / 'lk')], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_remembered_login_depends_on_the_password_file(self):
         # a new password (web-auth rewrites httpd.conf) must forget the remembered login

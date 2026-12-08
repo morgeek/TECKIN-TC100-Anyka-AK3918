@@ -416,6 +416,13 @@ static void conn_reset_ka(struct conn *c, uint64_t now)
 	c->t_idle = now;
 	c->t_hdr = now;		/* a pipelined tail left in ibuf is the start of the next request */
 	c->state = S_REQ_HDR;
+	/* the lockout was only checked at accept: a kept-alive connection could send wrong logins without limit, even
+	 * from an address locked meanwhile. A blocked address gets no further request on this connection (the pipelined
+	 * tail is dropped with it). */
+	if (G.lockout_on && httpsd_lockout_blocked(&G.lockout, c->ip, now / 1000)) {
+		c->ibuf_len = 0;
+		c->state = S_CLOSE;
+	}
 }
 
 static int send_http_err(struct conn *c, int code, const char *msg)
