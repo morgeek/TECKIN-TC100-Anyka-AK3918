@@ -53,15 +53,12 @@ get_busybox_bin()
     return 0
   fi
 
-  if [ -x /mnt/bin/busybox ]; then
-    BUSYBOX_BIN="/mnt/bin/busybox"
-  elif [ -x /bin/busybox ]; then
-    BUSYBOX_BIN="/bin/busybox"
-  elif command -v busybox >/dev/null 2>&1; then
-    BUSYBOX_BIN="$(command -v busybox)"
-  else
-    BUSYBOX_BIN="busybox"
-  fi
+  # /bin/busybox first. In SD mode /mnt/bin/busybox is the uClibc busybox of the 2.x era (the stock firmware's helper):
+  # it is executable but cannot run on 3.x (no uClibc loader), so a candidate is kept only if it runs (SD-BUSYBOX).
+  BUSYBOX_BIN="busybox"
+  for _bb in /bin/busybox /mnt/bin/busybox "$(command -v busybox 2>/dev/null)"; do
+    [ -n "$_bb" ] && [ -x "$_bb" ] && "$_bb" true >/dev/null 2>&1 && { BUSYBOX_BIN="$_bb"; break; }
+  done
 
   echo "$BUSYBOX_BIN"
 }
@@ -825,8 +822,8 @@ run_strings() {
         run_with_timeout 8 strings "$target" 2>/dev/null
         return
       fi
-      if [ -x /mnt/bin/busybox ]; then
-        run_with_timeout 8 /mnt/bin/busybox strings "$target" 2>/dev/null
+      if [ -x /bin/busybox ]; then
+        run_with_timeout 8 /bin/busybox strings "$target" 2>/dev/null
         return
       fi
       if [ -x /bin/busybox ]; then
@@ -839,8 +836,8 @@ run_strings() {
     strings "$target" 2>/dev/null
     return
   fi
-  if [ -x /mnt/bin/busybox ]; then
-    /mnt/bin/busybox strings "$target" 2>/dev/null
+  if [ -x /bin/busybox ]; then
+    /bin/busybox strings "$target" 2>/dev/null
     return
   fi
   if [ -x /bin/busybox ]; then

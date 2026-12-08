@@ -121,6 +121,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `motion_detection`, `night_mode`, `auto_night_mode`, `privacy`, `local_recording`, `flip`, `mirror`, `isp_tune`)
   and seeded initial retained states for `babyphone/state`, `tamper/state`, `alarm/state`, and `update/state` at
   bridge startup.
+- **SD mode: MQTT, Telegram, FTP, syslog forward, memory guard, NTP sync and periodic jobs failed (`/mnt/bin/busybox`):**
+  on the SD card that file is the uClibc busybox of the 2.x era (the stock firmware's helper), which 3.x cannot run
+  (`not found`); in flash it is a link to `/bin/busybox`, so the flash was never affected. Present in the SD mode of every
+  release since at least 3.2.2. The 3.x scripts now call `/bin/busybox`; `get_busybox_bin` and the cron helper keep a
+  candidate only if it runs; the stock-firmware scripts keep the card's busybox; a saved crontab with
+  `/mnt/bin/busybox run-parts` is rewritten at boot (`config/migrations.log`). Test-queue `SD-BUSYBOX`.
 - **Update check and `-rc` versions (`scripts/update-check.sh`):** the version compare ignored the `-rc` suffix and
   could announce a test build as newer than the release (or miss it); it now uses the same rule as `update.cgi`
   (a release is newer than its own rcN, rc2 < rc10, 3.9 < 3.10). Test-queue `FIX-1208`.

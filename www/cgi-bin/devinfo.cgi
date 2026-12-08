@@ -50,8 +50,8 @@ format_epoch() {
   fi
 
   formatted="$(date -d "@$epoch" '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null)"
-  if [ -z "$formatted" ] && [ -x /mnt/bin/busybox ]; then
-    formatted="$(/mnt/bin/busybox date -d "@$epoch" '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null)"
+  if [ -z "$formatted" ] && [ -x /bin/busybox ]; then
+    formatted="$(/bin/busybox date -d "@$epoch" '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null)"
   fi
   if [ -z "$formatted" ] && [ -x /bin/busybox ]; then
     formatted="$(/bin/busybox date -d "@$epoch" '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null)"

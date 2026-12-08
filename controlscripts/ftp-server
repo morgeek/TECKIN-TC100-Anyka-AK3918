@@ -36,7 +36,7 @@ start()
   else
     stop
     # LAN only (netacl_exec), closed again after REMOTE_SHELL_TIMEOUT_MIN.
-    netacl_exec ftp /mnt/bin/busybox tcpsvd 0 $PORT /mnt/bin/busybox ftpd -w -t 600 / </dev/null >/dev/null 2>&1 &
+    netacl_exec ftp /bin/busybox tcpsvd 0 $PORT /bin/busybox ftpd -w -t 600 / </dev/null >/dev/null 2>&1 &
     # $! is tcpsvd itself (it stays in the foreground); ps|awk also matched
     # ftpd session children and wrote several PIDs.
     echo "$!" > "$PIDFILE"

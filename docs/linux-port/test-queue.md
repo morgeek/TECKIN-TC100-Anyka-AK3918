@@ -80,7 +80,7 @@ Rules that apply to every entry:
   already measures what fsck needs (`fsck_need_kb`), skips it when the memory is short (`dirty-not-checked`) and runs it
   with `oom_score_adj` 1000. The card had only its dirty flag (removed without eject); it mounts and works.
 
-### SD-BUSYBOX `/mnt/bin/busybox` on the card cannot run on 3.x: MQTT, Telegram, FTP, syslog forward, memory guard and some web actions fail in SD mode — `to fix` (found 2026-12-08, IPCAM1, 3.5.0-rc1 SD trial)
+### SD-BUSYBOX `/mnt/bin/busybox` on the card cannot run on 3.x: MQTT, Telegram, FTP, syslog forward, memory guard and some web actions fail in SD mode — `fixed on main, to test` (found 2026-12-08, IPCAM1, 3.5.0-rc1 SD trial)
 
 - **What:** the SD package ships `bin/busybox`, the uClibc busybox of the 2.x era (1,108,856 bytes, interpreter
   `/lib/ld-uClibc.so.0`): the stock firmware needs it for the SD hook. The 3.x system has only `/lib/ld-musl-arm.so.1`,
@@ -109,6 +109,19 @@ Rules that apply to every entry:
   periodic job.
 - **Workaround on a card (test only):** none applied; renaming `bin/busybox` on the card would break the stock hook of
   a camera that still has its stock firmware.
+- **Fix (`[sd-busybox]`, branch `main`):** in SD mode
+  `/mnt/bin/busybox` is the uClibc busybox of the 2.x era (the stock firmware's helper for the SD hook), which 3.x cannot
+  run; in flash it is a link to `/bin/busybox`. The 3.x scripts now call `/bin/busybox`; `get_busybox_bin` and
+  `cron_busybox_bin` keep a candidate only if it runs (`"$x" true`), `/bin/busybox` first; the scripts that run under
+  the stock firmware (`stock-hook.sh`, `hwcheck.sh`, `inventory.sh`, `wifitest/`) keep the card's busybox, and
+  `bin/busybox` stays in the SD package. At boot `scripts/migrate-sd-busybox-crontab.sh` rewrites `/mnt/bin/busybox
+  run-parts` to `/bin/busybox run-parts` in a saved crontab (flash and SD mode, idempotent, logged in
+  `config/migrations.log`). Flash mode is unchanged by design (same binary). No switch: the change is a path.
+- **Test (SD-BOOT on IPCAM1, no flash write):** boot from the card with the settings of the camera, then: MQTT with Home
+  Assistant (`tc100-mqttd` runs, entities appear), Telegram (bot answers, `nohup` starts), time sync (*Settings -> System*
+  and the wizard: `ntpd -q`), a periodic job (`grep run-parts /mnt/config/cron/crontabs/root` shows `/bin/busybox`,
+  `crond` runs, `config/migrations.log` has one line), FTP / syslog forward / memory guard if enabled.
+- **Pass:** all of the above work in SD mode; the same checks on a flash camera are unchanged.
 
 ### SDFORMAT-AU19C SD format refuses stock per-partition backups (`[au19c]`, branch `DEV`) - `to test` (one camera, SD card; nothing is written to the flash)
 - What: `sd-format.sh` refuses a card with a `tc100-3/backup/{vendor,stack,kernel,initrd}-*.bin` that holds no 3.x data
