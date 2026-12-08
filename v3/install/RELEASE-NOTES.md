@@ -19,8 +19,9 @@ Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
   The web update now also keeps the flash backups on the install card when it is in place.
 - **Timelapse** to the microSD card with an accelerated player in the browser, and an optional daily export to a
   WebDAV / Nextcloud server.
-- **MQTT 5:** the camera speaks MQTT 5 and falls back to 3.1.1 by itself (`MQTT_PROTOCOL` = `auto` (default), `5` or
-  `3.1.1`).
+- **MQTT 5:** the camera tries MQTT 5 first and falls back to 3.1.1 by itself when the broker is older
+  (`MQTT_PROTOCOL` = `auto` (default), `5` or `3.1.1`). A refused login keeps its reason on the settings page
+  (134 bad user name or password, 135 not authorized). Test `MQTT5-01`.
 - **Home Assistant and NVR:** a *Recording Failover* entity, a blueprint for local AI vision, ready-to-paste go2rtc and
   Scrypted snippets, a read-only API token for Prometheus and scripts.
 - **Six web UI languages:** English, French, Spanish, German, Brazilian Portuguese, Simplified Chinese (the new
@@ -28,8 +29,9 @@ Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
 - **Newer base:** Linux 6.6.164, Mbed TLS 4.1 LTS (supported until 2029). **`curl` is removed**: `/mnt/bin/curl` is a small
   built-in client, and the `FETCH_CURL` setting no longer exists.
 - **Fixes:** installable web app (PWA) with a password set; a full login-lockout table no longer locks everybody out;
-  SD-card mode (trial) runs MQTT, Telegram, FTP and the periodic jobs again; update check handles `-rc` versions;
-  Home Assistant switches no longer show "Unknown".
+  SD-card mode (trial) runs MQTT, Telegram, FTP and the periodic jobs again; Telegram works again without an SD
+  card; update check handles `-rc` versions; HTTPS certificates are no longer refused by OpenSSL / Go clients 1 time
+  in 256; Home Assistant switches no longer show "Unknown".
 
 ## Upgrade
 - **From 3.4.0 (or 3.3.0 / 3.2.x / 3.0.x):** *Settings -> Update & backup -> Firmware update* with the signed

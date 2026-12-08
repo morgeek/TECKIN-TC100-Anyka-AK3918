@@ -7,208 +7,113 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [3.5.0-rc3] - 2026-12-08 (pre-release)
+
+Release candidate for testing; the stable release is still 3.4.0 (see the [release notes](v3/install/RELEASE-NOTES.md)).
+
+**Highlights**
+- Short video clips in motion alerts, Wi-Fi setup by showing a QR code to the camera, and a one-click signed update
+  from the web page.
+- Timelapse to the SD card (optional daily WebDAV / Nextcloud export), MQTT 5 with automatic fallback to 3.1.1, and a
+  web UI in six languages that can be installed as an app.
+- Newer base: Mbed TLS 4.1 LTS, `curl` removed from the image, Linux 6.6.164.
+- Many fixes: SD-card mode, Telegram without an SD card, HTTPS certificates, login lockout, Home Assistant switches.
+
 ### Added
-- **MQTT 5 (`[mqtt5]`, test-queue `MQTT5-01`, branch `DEV`):** the C MQTT bridge (`tc100-mqttd`) speaks MQTT 5 as
-  well as 3.1.1. New setting `MQTT_PROTOCOL` in `mqtt.conf` (and `mqtt_protocol` of `set_mqtt_config`): `auto`
-  (default) connects with MQTT 5 and falls back to 3.1.1 at once when the broker speaks only 3.1.1 (CONNACK code 1,
-  MQTT 5 reason 0x84; a close or no answer before any CONNACK is only a guess: 3.1.1 for that connection, MQTT 5 again
-  at the next, remembered after 3 such connections); the version that worked is kept until the next reboot. `5` and
-  `3.1.1` force one. A refused login never switches the version and is reported as before, with the MQTT 5 reason
-  codes in the status (Settings -> Integrations: 134 bad user name or password, 135 not authorized, next to 4 / 5 of
-  3.1.1; other refusals show their code). MQTT 5 details: Maximum Packet Size announced (the broker drops a command
-  over 4 KiB instead of sending it), no topic aliases, subscription with No Local and Retain Handling 2 (a retained
-  command is never replayed at a reconnection, as with the 3.1.1 check of R3), Server Keep Alive / Maximum Packet
-  Size / Retain Available of the broker honoured, a DISCONNECT from the broker logged with its reason and followed by
-  a reconnection with a growing delay; every property block is parsed with strict bounds (host test under
-  AddressSanitizer, fuzz target extended). Checked against real brokers by `tests/docker/mqtt5-brokers.sh`
-  (Mosquitto 2 in both versions, Mosquitto 1.4 = 3.1.1 only, NanoMQ). The shell bridge (`MQTT_BRIDGE_IMPL=shell`) and
-  the one-shot publish used when the daemon is not running stay MQTT 3.1.1.
-- **Release signing in one command (`[sign-release]`, implementer list R4c, test-queue `SIGN-RELEASE`):** after the CI
-  has published a `v3*` release, `sh scripts/sign-release.sh <tag>` (`sign_update.py release`) on the owner's machine
-  downloads the unsigned package and `SHA256SUMS.txt` with `gh`, checks the SHA-256, signs with the private key of
-  `~/.tc100-keys/` (never printed, copied or uploaded; `TC100_SIGN_KEY` / `--key` to choose), verifies it as the camera
-  does with `v3/install/update-keys/`, uploads it as `tc100-<version>-update.tar` and updates `SHA256SUMS.txt` /
-  `MD5SUMS.txt` of the release; it ends with `signed, key <id>, ready` and does nothing when run again. The CI now
-  publishes the package as `tc100-<version>-update-unsigned.tar`, and `scripts/update-check.sh` offers a release only
-  once its signed `tc100-<version>-update.tar` exists (until then the camera reports no update: no "package refused" for
-  the users before the owner signs).
-- **Timelapse: optional daily export to WebDAV / HTTP PUT (roadmap 3.5.0 R3, `[timelapse-3.5]`, test-queue `TIMELAPSE-01`
-  step 7):** with `TIMELAPSE_EXPORT_URL` set (Settings -> Detection -> Timelapse, `config/timelapse.conf`, off by default),
-  the first picture of a new day starts a low-priority background job that sends each finished day to
-  `<URL>/<camera>/<YYYY-MM-DD>/<HHMMSS>.jpg` (MKCOL of the folders as Nextcloud needs, then one PUT per picture, about one
-  per second), resumes after a failure where it stopped, marks the day `.exported` and never deletes a picture.
-  `TIMELAPSE_EXPORT_AUTH` (user:password) is write-only in Settings and `timelapse.conf` joins the secret files (mode 600);
-  an over-long credential is refused once. Six languages.
-- **Wi-Fi by QR code (roadmap 3.5.0 R3, `[qrwifi-3.5]`, test-queue `QR-01`):** show the camera a phone's *Share Wi-Fi*
-  QR code during a 60 s window, opened by the reset button held 3-7 s (the same press as the rescue access point) and,
-  on a camera with no network configured, at boot (then after about 5 and 30 minutes; never because a configured network
-  is down, never in safe mode or during an update). `tc100_rtsp` writes its 640x360 luma to `/tmp/qr-luma.y` once a
-  second only while `/tmp/qr_scan` exists; the new `tc100-qrscan` (`src/qrscan`, quirc ISC vendored at a pinned commit
-  with per-file SHA-256) decodes it as the unprivileged `tc100net` user at nice 19 and parses `WIFI:` strictly in C
-  (WPA/WPA2 with a password only; open, WPA3-only, WEP and EAP networks, quotes and backslashes refused; 200-byte cap).
-  `scripts/qr-wifi.sh` applies the code as the web page does (`wifi-txt.sh` + `wifi-apply`) and adds a rollback: no link
-  with an address within 60 s puts the previous `wpa_supplicant.conf` back byte for byte. A code that replaces a network
-  that worked sends an MQTT event and a notification (`notify.sh` event `wifi_qr`, never with a picture). Beeps
-  (`sounds/qr-*`) and the blue LED tell what happens; the password never reaches a log, an argument or a notification.
-  `QR_WIFI=1` in `boot.conf` (0 = off). Parser fuzz target `qrwifi`.
-- **Short video clips in the motion alerts (roadmap 3.5.0 R3, `[clips-3.5]`, test-queue `CLIP-01`, off by default):**
-  `notify.conf` `NOTIFY_CLIP=1` (Settings -> Alerts) sends, about 5 s after the picture of a motion alert, a 4 s MP4 of the
-  H.264 sub stream (640x360) cut by `tc100_rtsp` from its GOP cache and the live frames without re-encoding
-  (`src/tc100rtsp/clip.c`, the live view's muxer; `/tmp/clips`, 2 MB cap, refused below 8 MB of `MemAvailable`, removed
-  after the send). To Telegram (`bin/telegram v` = `sendVideo`, multipart built by the script) and to the webhook when
-  `WEBHOOK_ATTACH_IMAGE=1` (part `clip`, `video/mp4`); not to Ntfy. At most one clip every `NOTIFY_CLIP_MIN_S` seconds
-  (60-3600, default 60). Six languages.
-- **One-click signed update from the web UI (roadmap 3.5.0 R3, `[ota-3.5]`, test-queue `OTA-01`):** Settings -> Update &
-  backup -> *Check for update* shows the latest GitHub release, and *Download and verify* lets the camera download its
-  `tc100-<version>-update.tar` (`update.cgi` `check`, `fetch`, `fetchstatus`) into the same path as a manual upload:
-  unpacked as it arrives, services stopped to make room when there is no SD card (camera restarts if refused or not
-  installed within 15 min), `update66.sh check` (Ed25519 signature first). The repository is fixed in the firmware (only
-  the exact release download address of `morgeek/TECKIN-TC100-Anyka-AK3918`), the button is refused when
-  `UPDATE_REQUIRE_SIG` is not 1 or no public key is installed, the package must be signed by a key of the camera and carry
-  the version of its tag, and the install stays the existing confirmed button (the download never installs). Six
-  languages. `update66.sh sigpolicy` (read only) gives the policy and key count. Upload, discard and download take one package
-  lock (then look for an install; the install takes its lock, then looks for the package lock), and `tc100-fetch -L` now
-  refuses a redirect from https to http (exit 1). `-devN` versions compare before `-rcN`.
-- **Linux 6.18 LTS series, built next to 6.6 (roadmap 3.5.0 R4, `[kernel-6.18]`, test-queue `KERNEL-6.18-A`,
-  `KERNEL-6.18-DCE`, `DEV` only):** `patches/kernel-6.18/` ports the 31 patches to `v6.18.67` (`LINUX618_TAG` in
-  `.github/ci-pins.sh`) with the same numbers: serial kfifo, timer and `.remove` renames, `strscpy()`, the rtl8xxxu file
-  rename with the counters rebased by hand, and videobuf2 6.8 with the camera kept at 3 capture buffers
-  (`min_queued_buffers = slots - 1`). `CONFIG_LD_DEAD_CODE_DATA_ELIMINATION` (its own commit) brings the uImage from
-  59.6 KB over the 0x1ce000 limit to about 137 KB under. A second CI job (`build-kernel-linux618.yml`, artifact
-  `tc100-linux618-kernel`, the 0x1ce000 gate applies) and `local-ci.sh kernel618` build it. 6.6 stays the shipped
-  kernel: the 6.6 job and the release package are unchanged.
-- **"Recording Failover" entity for Home Assistant (roadmap 3.5.0 R3 remainder, `[failover-3.5]`, test-queue `FAILOVER-01`):** a
-  binary sensor (device class `problem`) is On while the camera records to its SD card because the recorder (Frigate / NVR)
-  is not receiving the stream (`REC_WHEN=offline`), plus a "Last Change" timestamp sensor. `/var/run/tc100rec` gains
-  `failover`, `failover_since`, `failover_count` (written with the state, nothing per frame); `tc100_rtsp` runs
-  `scripts/rec-failover-event.sh` at each change, which publishes retained MQTT topics (nothing when MQTT is off). The
-  Recordings page shows a warning banner during a failover (six languages). The optional upload to a NAS stays undecided.
-- **Fuzz harness for `tc100-fetch` (roadmap R2, tests):** `tests/fuzz/fuzz_fetch.c` (targets `fetch_resp`, `fetch_url`, `fetch_args`, `fetch.dict`, generated seeds) feeds the shipped `src/fetch/tc100_fetch.c` (built `FETCH_NO_TLS`, no socket to a peer, no TLS): the server response (status line, Content-Length / Transfer-Encoding / Location, length, chunked and until-close bodies, 1xx blocks), the redirect resolution (`parse_url` + `resolve`) and the command line with `build_request`. The only change to the client is behaviour-identical: the response loop of `transact()` is now `read_response()`. `FUZZ_TARGETS="..."` selects targets in `local-ci.sh fuzz`.
-- **Read-only API token (roadmap 3.5.0 R3, `[apitoken-3.5]`, test-queue `APITOKEN-01`):** off by default; Settings ->
-  Update & backup -> Security creates, regenerates or revokes a token (32 bytes of `/dev/urandom`, shown once, only its
-  SHA-256 kept in `config/api-token.hash`, mode 600, in `SECRET_FILES`, erased by the factory reset, never in the support
-  bundle or the settings export). `Authorization: Bearer <token>` (header only, HTTP or HTTPS) may GET
-  `/cgi-bin/metrics.cgi`, `/cgi-bin/currentpic.cgi` and the read commands of `/cgi-bin/state.cgi` that print no secret;
-  `httpfront` checks it (`src/httpfront/bearer.h`, freestanding SHA-256 `sha256.h`, constant-time compare) and runs
-  busybox httpd with a configuration without login (`-c /dev/null`) for those requests only, so the admin credential is
-  never used. A right token elsewhere is a 403; a wrong one a 401 counted by the login lockout. `action.cgi`
-  `set_api_token` (POST + CSRF), `security_status` reports `api_token`. Docs: `docs/api.md` "Read-only API token".
-- **Web UI in six languages (roadmap 3.5.0 R3, `I18N-6`):** English, French, Spanish, German, Brazilian Portuguese and Simplified Chinese. A compact language selector (`<select id="lang_select">`, index page and setup wizard) replaces the EN/FR toggle; the first visit follows `navigator.languages` (first supported prefix, else English), the choice is kept in `localStorage` (`tc100_lang`), `<html lang>` follows, and only the chosen dictionary `www/i18n/<code>.js` (~120-130 KB, ~38 KB xz each) is loaded. One language list (`LANGS` in `www/scripts/i18n.js`); `stamp-assets.sh` stamps every dictionary; `src/webui/i18n-strings.py --missing/--unused/--check` and `tests/test_ui_r20.py` / `test_regressions.py` fail on a missing or dead key, a bad regex rule or an unused capture group in any language. The new translations are machine-made: native review welcome. Time-zone group names stay English outside French.
-- **VI-GPHYS probe (tests/tools, AU-19 (e)):** `v3/dev/vi_gphys_probe.c` (`tc100test/vi-gphys-probe` in the CI test pack, never in the flash image) checks that `AK39_VI_G_PHYS` is refused with `EINVAL` on a USERPTR/DMABUF queue (kernel patch 0030) and works on MMAP (`--mmap`); step 3 of the VI-GPHYS test-queue entry uses it.
-- **Timelapse with an in-browser accelerated player (roadmap 3.5.0 R3, `TIMELAPSE-01`):** service `timelapse` (Services page, off by
-  default; `controlscripts/timelapse`, `scripts/timelapse.sh`) copies the live picture the video server already keeps in
-  `/tmp/stream.jpg` to the SD card (`/mnt/sd/timelapse/YYYY-MM-DD/HHMMSS.jpg`) every N seconds inside a time window and days of the week;
-  never to the flash or RAM (no card: it only reports `no_card`), oldest days deleted above a day count or a size limit (never the folder in progress; nothing is written before the clock is set: state `no_time`; the capture stops at 64 MB free, `disk_full`, without deleting more)
-  One setting file, `config/timelapse.conf` (Settings -> Detection, `timelapse_info` / `set_timelapse_config`, validated by
-  `config-transaction.sh`). The Recordings page plays a day sped up (5/10/25 fps, preloaded, no video made; `cgi-bin/timelapse.cgi`
-  with strict name checks). A housekeeper job, no process of its own between two pictures. The daily export is not included.
-  The leftover `timelapse` fields of `state.cgi` (from the 2.x timelapse, removed in 15d25d4b) now read this file. Tests: `tests/test_timelapse.py`.
-- **Installable web app (PWA, roadmap 3.5.0 R3):** `www/manifest.webmanifest`, two generated icons `www/icons/icon-192.png`
-  / `icon-512.png` (`src/webui/make-icons.py`, ~5.6 KB in all), `<link rel="manifest">`, `apple-touch-icon` and
-  `theme-color` in `index.html`, `.webmanifest` media type in `web-auth`. No service worker (no stale UI after an update).
-- **Scrypted / HomeKit and standalone go2rtc snippets (roadmap 3.5.0 R3):** Diagnostics shows a ready-to-paste `go2rtc.yaml` and a Scrypted
-  sheet (RTSP Camera / ONVIF Camera values, Rebroadcast + HomeKit steps, H.265 main vs H.264 sub advice) next to the Frigate YAML, with copy
-  buttons (`state.cgi?cmd=go2rtcyaml` / `cmd=scryptedcfg`; no password in either). Test `SCRYPTED-01`.
-- **Local AI vision for Home Assistant (roadmap 3.5.0 R3):** `docs/ha/tc100-ai-vision.yaml` blueprint (motion sensor + camera
-  entity -> LLM Vision `image_analyzer`, provider/model chosen by the user, Ollama recommended -> notification with the
-  description and the picture), guide `docs/ha/README.md`. The MQTT event picture (`MQTT_SNAPSHOT_ON_EVENT=1`) is now the
-  best shot when `motion_best_shot=1`; new `WEBHOOK_ATTACH_IMAGE=1` (`notify.conf`, default 0) sends the webhook as
-  multipart with the picture. Test `AIVISION-01`.
+- **MQTT 5** (`MQTT_PROTOCOL` = `auto` (default), `5` or `3.1.1` in `mqtt.conf`; `mqtt_protocol` of `set_mqtt_config`;
+  `[mqtt5]`, `MQTT5-01`): `tc100-mqttd` tries MQTT 5 first and falls back to 3.1.1 at once when the broker only speaks
+  3.1.1; the working version is kept until reboot. A refused login never switches version and shows its reason code in
+  Settings -> Integrations (134 bad user name or password, 135 not authorized). Strict parsing of every property block
+  (fuzzed); checked against Mosquitto 1 and 2 and NanoMQ (`tests/docker/mqtt5-brokers.sh`). The shell bridge
+  (`MQTT_BRIDGE_IMPL=shell`) and the one-shot publish stay on 3.1.1.
+- **Short video clips in motion alerts** (`NOTIFY_CLIP=1`, `NOTIFY_CLIP_MIN_S`, off by default; `[clips-3.5]`, `CLIP-01`):
+  a 4 s MP4 of the sub stream, cut without re-encoding about 5 s after the alert picture, sent to Telegram and to the
+  webhook (`WEBHOOK_ATTACH_IMAGE=1`); not to Ntfy. Kept in RAM only (2 MB cap, removed after sending).
+- **Wi-Fi by QR code** (`QR_WIFI=1` in `boot.conf`, 0 = off; `[qrwifi-3.5]`, `QR-01`): hold the reset button 3-7 s (or at
+  boot on a camera with no network) and show a phone's *Share Wi-Fi* code for 60 s. WPA/WPA2 with a password only; the
+  password never reaches a log or notification; no link within 60 s restores the previous `wpa_supplicant.conf`.
+  Beeps and the blue LED report progress (`tc100-qrscan`, `scripts/qr-wifi.sh`).
+- **One-click signed update from the web UI** (Settings -> Update & backup; `[ota-3.5]`, `OTA-01`, `[sign-release]`,
+  `SIGN-RELEASE`): *Check for update* shows the latest GitHub release and *Download and verify* fetches the signed
+  package (only this project's release address; Ed25519 signature required; the install stays the confirmed button).
+  On the maintainer side `sh scripts/sign-release.sh <tag>` signs and uploads a release; CI publishes
+  `tc100-<version>-update-unsigned.tar` and the camera offers a release only once its signed `-update.tar` exists.
+- **Timelapse** (service `timelapse`, off by default; `config/timelapse.conf`; `TIMELAPSE-01`): pictures to the SD card
+  at a set interval, window and weekdays, old days pruned, never written to flash or RAM; the Recordings page plays a
+  day at 5/10/25 fps. Optional daily export to WebDAV / Nextcloud or HTTP PUT (`TIMELAPSE_EXPORT_URL`,
+  `TIMELAPSE_EXPORT_AUTH`, write-only; `[timelapse-3.5]`, step 7), resumable, never deletes a picture.
+- **Web UI in six languages** (`I18N-6`): English, French, Spanish, German, Brazilian Portuguese, Simplified Chinese;
+  a language selector replaces the EN/FR toggle, first visit follows the browser, only the chosen dictionary is loaded.
+  New translations are machine-made: native review welcome.
+- **Installable web app (PWA):** manifest and icons, no service worker (no stale UI after an update).
+- **Home Assistant and NVR:** "Recording Failover" binary sensor plus "Last Change" (`[failover-3.5]`, `FAILOVER-01`)
+  and a banner on the Recordings page; local AI vision blueprint `docs/ha/tc100-ai-vision.yaml` (`AIVISION-01`; the
+  MQTT event picture is the best shot when `motion_best_shot=1`); ready-to-paste go2rtc and Scrypted / HomeKit
+  snippets in Diagnostics (`SCRYPTED-01`).
+- **Read-only API token** (off by default; Settings -> Update & backup -> Security; `[apitoken-3.5]`, `APITOKEN-01`):
+  `Authorization: Bearer` may read `metrics.cgi`, `currentpic.cgi` and the read-only `state.cgi` commands; only its
+  SHA-256 is stored, shown once, erased by the factory reset. See `docs/api.md`.
+- **Linux 6.18 LTS patch series** built next to 6.6, `DEV` only, not shipped (`[kernel-6.18]`, `KERNEL-6.18-A`,
+  `KERNEL-6.18-DCE`).
 
 ### Changed
-- **Time-zone group names translated (`[i18n-3.5]`, test-queue `I18N-6`):** the group labels of the time-zone list (Europe, America, Asia, Australia and Pacific, Africa) follow all six UI languages, English fallback; `www/scripts/tzlist.js` only.
-- **Linux kernel 6.6.163 -> 6.6.164 (`[kernel-6.6.164]`, test-queue `KERNEL-6.6.164`, `DEV` only):** `LINUX_TAG` and
-  `LINUX_COMMIT` of `.github/ci-pins.sh` move to `v6.6.164`; the 31 patches apply; 0020 and 0023 (rtl8xxxu debug counters) were re-hooked on the reworked RX URB code of stable (counters only). The released `3.4.x` line on `main`
-  stays on 6.6.163. SD kernel first on one camera.
-- **Mbed TLS 4.1 LTS in the image, curl removed (roadmap 3.5.0 R2, `[mbedtls4]`, test-queue `MBEDTLS4-A`,
-  `MBEDTLS4-HTTPS/-WHEP/-FETCH/-RAM`):** the base image builds Mbed TLS 4.1.2 with TF-PSA-Crypto (supported until March
-  2029) from our package `v3/buildroot/package/mbedtls4` instead of Buildroot's Mbed TLS 3.6 (end of support March 2027):
-  the AU-23 slim configuration translated to the 4.x names, DTLS-SRTP on, and a configure check that stops the build on a
-  stale option name or a missing mechanism. `tc100-httpsd`, `tc100-whep` and `tc100-fetch` use the PSA API through
-  `src/common/tc100_tls.h` (they still build on 3.6 for the host tests) and refuse at build time a library without
-  ChaCha20-Poly1305, X25519, AES-GCM or P-256. `curl`, `libcurl` and the `FETCH_CURL` switch of `boot.conf` are gone:
-  `/mnt/bin/curl` runs `tc100-fetch`, which refuses what it does not implement with exit code 2 (logged once in
-  `/tmp/logs/tc100-fetch.log`); the legacy curl `mqtt://` subscription of the MQTT bridge (`MQTT_PERSISTENT_SUBSCRIBE=0`)
-  falls back to polling. Details: `docs/linux-port/upgrade-3.5/mbedtls4.md`.
+- **Mbed TLS 4.1.2 LTS replaces 3.6, `curl` removed** (`[mbedtls4]`, `MBEDTLS4-*`): `tc100-httpsd`, `tc100-whep` and
+  `tc100-fetch` use the PSA API. `/mnt/bin/curl` now runs `tc100-fetch` (exit code 2 and one log line for anything it
+  does not implement); the `FETCH_CURL` setting is gone; the legacy curl `mqtt://` subscription falls back to polling.
+  Details: `docs/linux-port/upgrade-3.5/mbedtls4.md`.
+- **Linux kernel 6.6.163 -> 6.6.164** (`DEV` only, `KERNEL-6.6.164`; patches 0020 and 0023 re-hooked); 3.4.x stays on 6.6.163.
+- **Time-zone group names** follow the six UI languages (`I18N-6`).
 
 ### Fixed
-- **Installable web app with a password set (`[pwa-auth]`, test-queue `PWA-01`):** the whole site is behind the web login,
-  and browsers fetch the manifest without credentials and the icons without them whatever the link says, so the install
-  failed on a 401. The manifest link now carries `crossorigin="use-credentials"`, and `httpfront` serves exactly
-  `/manifest.webmanifest`, `/icons/icon-192.png` and `/icons/icon-512.png` (GET and HEAD, no query string, no other path)
-  without the login (`src/httpfront/openpaths.h`, busybox httpd run with `/etc/httpd-open.conf`: media types, no login
-  line, written by `web-auth`). They hold no private data. Everything else still asks for the login.
-- **`tests/camera/recette.sh` preflight:** "card: mounted" now tests the vfat line of `/proc/mounts` (`' /mnt/sd vfat '`),
-  not any mount on `/mnt/sd` (the tmpfs placeholder of an unmounted card was reported as a card).
-- **One-click update, lock pid and two leftovers (`[ota-leftovers]`, OTA-01):** the download worker writes its own pid
-  into `/tmp/update66.fetching` first thing (and stops if the lock was already reaped), so a CGI killed right after
-  starting it can no longer leave its dead pid for `fetch_alive` to reap under a live worker; the `noasset` refusal of
-  `update.cgi` stays as a guard (a status file of another format or a planted one) and is tested; `tests/test_fetch.py`
-  checks exit 6 with names the resolver refuses itself (no more timeout 28 on a slow DNS).
-- **SD formatting refuses a card whose only stock copy is the per-partition backups (AU-19 c, `[au19c]`, test-queue
-  `SDFORMAT-AU19C`):** `scripts/sd-format.sh` now also refuses (same message, same page) when `tc100-3/backup/` holds a
-  `vendor|stack|kernel|initrd-<date>.bin` that does not carry 3.x data (kernel: uImage named `Linux-6.x`; initrd: xz;
-  stack, vendor: squashfs with xz and a `mkfs_time` after 2026-01-01, since the stock partitions are squashfs too), i.e. the stock partitions saved by the first install after `flash-stock.bin` was deleted.
-  Blank, short or unknown content counts as stock. Backups of our own updates still do not block.
-- **Wi-Fi save from the web and the QR apply never interleave (`[followups-3.5]`):** the settings page and the first-start wizard take the lock of `wpa_supplicant.conf` that `qr-wifi.sh` takes; a busy lock answers `CONFIG_BUSY` (nothing written) instead of racing.
-- **The three Wi-Fi QR beeps (`qr-listen`, `qr-ok`, `qr-fail`) are no longer offered as alert sounds** in Settings -> Sounds (`sounds.cgi` hides built-in `qr-*`; they still play).
-- **One-click update, package lock (`[followups-3.5]`):** the pid file of `/tmp/update66.fetching` is replaced atomically (never an empty file for a reader), the lock records its start time, and a live but hung worker is stopped and the lock taken over after 30 min, so a killed or hung download can no longer block later updates.
-- **Home Assistant MQTT switches showing "Unknown" (`src/mqttd/mqttd.c`, `scripts/mqtt-bridge.sh`):** added
-  `"stat_on":"ON","stat_off":"OFF"` to all 11 MQTT switch discovery payloads (`ir_led`, `front_led`, `red_led`,
-  `motion_detection`, `night_mode`, `auto_night_mode`, `privacy`, `local_recording`, `flip`, `mirror`, `isp_tune`)
-  and seeded initial retained states for `babyphone/state`, `tamper/state`, `alarm/state`, and `update/state` at
-  bridge startup.
-- **HTTPS (and web front) lockout table full: 65 addresses could refuse everybody for 300 s (AU-19 d):** with 64
-  locked addresses in the table, every other address was refused for 5 min. Locked addresses are still never evicted, but
-  the addresses outside a full table now share one bucket of 10 failures per minute and are refused for 60 s only when it
-  is spent (`tc100-httpsd` and `httpfront`; loopback exempt, fixed memory). `tc100-httpsd` also re-checks the lockout
-  before each further request on a kept-alive TLS connection (one connection could send unlimited wrong logins). Test-queue `HTTPSD-AU19D`.
-- **Web update with the install card in the camera asked to install without a backup (`update66.sh`, `update.cgi`):**
-  a card with `wifitest/` at its root is not mounted for recordings in flash mode, so the update found no card for the
-  backups of the flash. The update now mounts that card on a folder of its own for the backups only
-  (`tc100-3/backup`, read back by `flashw`), unmounts it on every exit, and the *Update* page says so; when the card
-  cannot be mounted read-write, the usual "install without a backup?" question comes back. Found on 2026-12-08
-  (FLASH-RC2). Test-queue `UPDATE-INSTALLCARD`.
-- **Release workflow failed when a tag was pushed again (`build-kernel-linux66.yml`):** after the history rewrite the
-  rerun of the `v3.4.0` tag failed at "Publish the GitHub release" because the release existed. The step now publishes
-  nothing when the release exists (no asset replaced, the signed update package included) and passes; the VERSION /
-  tag check and the wait for a passed CI run still come first.
-- **SD mode: MQTT, Telegram, FTP, syslog forward, memory guard, NTP sync and periodic jobs failed (`/mnt/bin/busybox`):**
-  on the SD card that file is the uClibc busybox of the 2.x era (the stock firmware's helper), which 3.x cannot run
-  (`not found`); in flash it is a link to `/bin/busybox`, so the flash was never affected. Present in the SD mode of every
-  release since at least 3.2.2. The 3.x scripts now call `/bin/busybox`; `get_busybox_bin` and the cron helper keep a
-  candidate only if it runs; the stock-firmware scripts keep the card's busybox; a saved crontab with
-  `/mnt/bin/busybox run-parts` is rewritten at boot (`config/migrations.log`). Test-queue `SD-BUSYBOX`.
-- **Update check and `-rc` versions (`scripts/update-check.sh`):** the version compare ignored the `-rc` suffix and
-  could announce a test build as newer than the release (or miss it); it now uses the same rule as `update.cgi`
-  (a release is newer than its own rcN, rc2 < rc10, 3.9 < 3.10). Test-queue `FIX-1208`.
-- **Long ntfy notifications lost silently (`scripts/notify.sh`):** a title or message making a header over 2 KB, or a
-  credential over the limits of `tc100-fetch`, made the request fail with nothing in the log. Title and message are now
-  cut (never inside a UTF-8 character) and an over-long credential is refused once with a log line.
-- **Telegram notifications and bot replies failed on a camera without an SD card since 3.4.0 (`bin/telegram`):**
-  the script used `curl -F` and `--data-urlencode`, which `tc100-fetch` hands over to the real curl, and 3.4.0 took curl
-  out of the flash. Messages are now sent as JSON and pictures / files as a multipart body built by the script
-  (`--data-binary @file`), all handled by `tc100-fetch`. Found by the 3.5.0 R3 study. Test-queue `TELEGRAM-FETCH`.
-- **HTTPS certificate refused by OpenSSL and Go clients, 1 time in 256 (`tc100-httpsd`):** the random serial number
-  could start with a zero byte that DER does not allow (non-minimal INTEGER). Mbed TLS accepted it, so the camera kept
-  serving that certificate for 820 days while Python, curl and go2rtc refused it. Serials are now always minimal, and a
-  stored certificate with such a serial is made again at the next start (a new certificate to accept in the browser).
-  Present since 3.2.1-rc1. Test-queue `HTTPSD-SERIAL`.
+- **SD-card mode:** MQTT, Telegram, FTP, syslog forward, memory guard, NTP sync and periodic jobs failed because the
+  card's old 2.x `/mnt/bin/busybox` cannot run; scripts now use `/bin/busybox` and a saved crontab is rewritten at boot
+  (present since at least 3.2.2; flash mode was never affected; `SD-BUSYBOX`).
+- **Update from the web with the install card in place:** no longer asks to install without a backup; the card is
+  mounted for the flash backups only and unmounted on every exit (`UPDATE-INSTALLCARD`).
+- **One-click update robustness** (`OTA-01`, `[ota-leftovers]`, `[followups-3.5]`): no dead-pid lock, a hung download is
+  taken over after 30 min, refusal of an https-to-http redirect, `-devN` sorts before `-rcN`, upload / download /
+  install locks cannot deadlock.
+- **Update check and `-rc` versions:** same rule as `update.cgi` (a release is newer than its rcN, rc2 < rc10, 3.9 < 3.10;
+  `FIX-1208`).
+- **Installable web app with a password set:** the manifest and the two icons are served without login (exact paths
+  only) and the manifest link uses credentials (`[pwa-auth]`, `PWA-01`).
+- **Telegram without an SD card** (broken since 3.4.0 by the removal of curl): messages as JSON, files as a multipart
+  body built by the script (`TELEGRAM-FETCH`).
+- **Home Assistant MQTT switches showing "Unknown":** `stat_on` / `stat_off` added to all 11 switches and initial
+  retained states seeded for babyphone, tamper, alarm and update.
+- **Long ntfy notifications lost silently:** title and message are cut safely, an over-long credential is refused once
+  with a log line.
+- **HTTPS certificate refused by OpenSSL and Go clients, 1 time in 256:** serial numbers are always minimal DER; a stored
+  bad one is regenerated at start (a new certificate to accept; present since 3.2.1-rc1; `HTTPSD-SERIAL`).
+- **SD formatting** also refuses a card whose only stock copy is the per-partition backups (`SDFORMAT-AU19C`).
+- **Wi-Fi:** saving from the web and the QR apply never interleave (`CONFIG_BUSY`, nothing written); the three QR beeps
+  are no longer offered as alert sounds.
+- **Lockout** (see Security).
 
-- Tests on Windows (AU-48): `tests/_platform.py` turns every launch of a POSIX tool (sh, busybox, gcc, QEMU...) into one skip "POSIX tools needed: run sh tests/docker/local-ci.sh tests" (no more WinError 2 errors, no `C:Users...` junk files); text reads in tests use `encoding='utf-8'`; `src/webui/i18n-strings.py` prints UTF-8 safely. Linux runs are unchanged.
+### Security
+- **Login lockout table full (AU-19 d, `HTTPSD-AU19D`):** with 64 locked addresses the others were refused for 5 min;
+  they now share one bucket (10 failures per minute) and are refused for 60 s only when it is spent
+  (`tc100-httpsd`, `httpfront`; loopback exempt).
+- **Keep-alive re-check:** `tc100-httpsd` re-checks the lockout before each further request on a kept-alive TLS
+  connection (one connection could send unlimited wrong logins).
+- **`tc100-httpsd` certificate serial fix** (above) and **Mbed TLS 4.1.2** (supported until March 2029; 3.6 ends 2027).
+- **Signed updates:** one-click download accepts only this project's release address and a package signed by a key of
+  the camera, with the version of its tag.
+- **PWA exact open paths:** only `/manifest.webmanifest` and the two icons skip the login (GET / HEAD, no query).
+- **API token:** read-only, header only, never sent to the admin login; a wrong token counts toward the lockout.
 
 ### Removed
-- **`RTSP_FE_FPS` and `RTSP_OSD_NIBBLE` switches of `tc100_rtsp` (AU-41, `[au41]`):** only their non-default paths are gone (capture rate always given to the free encoders; OSD first pixel always in the low nibble); default behaviour unchanged, no test-queue entry.
-- **Kernel memory guards (AU-42, owner's decision of 25/11, `[kernel-guards]`, branch `DEV`):** the stray-DMA hunt is
-  closed (the corruption was the 640 MHz clock). Patch 0006 loses `ak39_vi.guard` (off by default: buffer tails filled
-  with 0xA5 and checked each frame); patch 0008 loses the encoder pool guard zones (`ak39_venc.guard`, its work item and
-  `GUARD:` messages), unreachable since the device tree gave the zones back on 2026-10-29 and patch 0015 made the pool a
-  CMA area. Capture buffer sizes (with their 4 KiB slack) are unchanged. Patches 0011, 0012, 0015, 0016, 0017, 0025,
-  0026, 0027, 0030: line numbers and context only. Test-queue `GUARDS-OFF` (SD kernel first, alone in its boot test).
-- **Kernel patch 0013 (`otg_hs.fifo32`, AU-42, `[kernel-0013]`, branch `DEV`):** the optional 32-bit FIFO access of the
-  Wi-Fi USB host (off by default, no gain measured in rc7) is dropped; the USB host source is the one before 0013 again.
-  The number stays a gap (31 patches, `0001`-`0032`); 0021, 0022, 0024: line numbers and context only. Test-queue
-  `USB-0013-DROP`.
+- **Kernel memory guards** (AU-42, `[kernel-guards]`, `DEV`, `GUARDS-OFF`): `ak39_vi.guard` (patch 0006) and the encoder
+  pool guard zones `ak39_venc.guard` (patch 0008); the stray-DMA hunt is closed (it was the 640 MHz clock).
+- **Kernel patch 0013** (`otg_hs.fifo32`, `[kernel-0013]`, `USB-0013-DROP`): no gain measured; the number stays a gap.
+- **`RTSP_FE_FPS` and `RTSP_OSD_NIBBLE`** switches of `tc100_rtsp` (AU-41): default behaviour unchanged.
+
+### Internal
+- Fuzz harness for `tc100-fetch` (`tests/fuzz/fuzz_fetch.c`); VI-GPHYS probe (`vi_gphys_probe.c`, AU-19 e).
+- `tests/camera/recette.sh` preflight tests the vfat mount line; tests skip cleanly on Windows (AU-48).
+- Release workflow no longer fails when a tag is pushed again (no asset replaced).
 
 ## [3.4.0] - 2026-12-06
 
