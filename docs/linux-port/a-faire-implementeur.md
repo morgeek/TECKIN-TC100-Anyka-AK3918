@@ -181,14 +181,26 @@ changement.
     que d'enregistrement, avec les sauvegardes de la flash (`tc100-3/backup`, dont la 3.4.0 d'avant la mise à jour,
     et `backup-legacy`).
 
-- [ ] **R5. Sortie :** trier `test-queue.md` (79 entrées « to test » le 07/12, dont une partie déjà validée en 3.3.0 /
-  3.4.0 : à confirmer) ; vérifier le premier passage de la CI GitHub (cache du noyau, étape CVE, artefact réduit) ;
-  dernières versions correctives au moment de la sortie (Buildroot 2025.02.x, Mbed TLS 4.1.x, noyau) ; relecture des
-  traductions si possible ; réécriture des deux commits du 30/11 (décision du 07/12, une fois les branches fusionnées) ;
-  relever `STACK_MAX` à la taille F6 (3,57 Mio) une fois toutes les caméras passées par 3.4.x ;
-  passer les entrées `to test` de `DEV` ; essai long de 24 h sur les deux caméras ; fusion `DEV` -> `main` (décision
-  du propriétaire) ; tag `v3.5.0` ; **une fois la release publiée par la CI : `sh scripts/sign-release.sh v3.5.0` sur le
+- [ ] **R5. Sortie & consolidation pré-3.5.0 :** trier `test-queue.md` (archiver les anciennes entrées 3.2.x–3.4.0 déjà
+  validées pour garder la file centrée sur 3.5.0) ; vérifier le premier passage de la CI GitHub (cache du noyau, étape
+  CVE, artefact réduit) ; dernières versions correctives au moment de la sortie (Buildroot 2025.02.x, Mbed TLS 4.1.x,
+  noyau) ; relever `STACK_MAX` à la taille F6 (3,57 Mio) une fois toutes les caméras passées par 3.4.x ; passer les
+  entrées `to test` de `DEV` ; essai long de 24 h sur les deux caméras ; fusion `DEV` -> `main` (décision du
+  propriétaire) ; tag `v3.5.0` ; **une fois la release publiée par la CI : `sh scripts/sign-release.sh v3.5.0` sur le
   Mac** (R4c ; tant que ce n'est pas fait, les caméras ne proposent pas la version).
+  - [ ] **Automatiser les vérifications `3.5.0` dans `tests/camera/recette.sh` (08/12) :** ajouter les contrôles
+    scriptables (`APITOKEN-01` jeton Bearer lecture seule, `PWA-01` routes ouvertes sans login, `I18N-6` dictionnaires,
+    `SCRYPTED-01` snippets, `MBEDTLS4-HTTPS`/`FETCH`/`RAM`, `SD-BUSYBOX`, `HTTPSD-AU19D`) pour valider en une commande
+    la majorité de la file `test-queue.md` et ne laisser à la main que les essais physiques (QR code, soak 24 h 6.18,
+    clips Telegram).
+  - [ ] **Accélérer la CI GitHub (08/12) :** paralléliser `Host regression tests` (aujourd'hui ~18–22 min en séquentiel)
+    en 2–3 shards / workers Python pour ramener le retour CI autour de 6–7 min par push à couverture identique.
+  - [ ] **Synchroniser `main` -> `DEV` et finaliser `6.18-DCE` + WireGuard (08/12) :** fusionner `update-installcard`
+    (`d2b781af`) depuis `main` dans `DEV` ; après validation 24 h de `KERNEL-6.18-A` et `KERNEL-6.18-DCE` (≈137 Ko sous
+    `0x1ce000`), évaluer l'ajout optionnel de `CONFIG_WIREGUARD` (~70 Ko).
+  - [ ] **Documentation & communauté `3.5.0` (08/12) :** rafraîchir les captures d'écran (`docs/screenshots/`) et le
+    `README.md` (6 langues, PWA, Timelapse, QR Wi-Fi, OTA 1-clic) + ajouter un court guide `docs/translating.md` pour
+    faciliter la relecture humaine des traductions `ES`/`DE`/`PT`/`ZH`.
 
 ## Audit détaillé du 2026-12-03 (demande du propriétaire)
 
