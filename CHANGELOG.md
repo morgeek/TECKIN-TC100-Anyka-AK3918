@@ -8,6 +8,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **MQTT 5 (`[mqtt5]`, test-queue `MQTT5-01`, branch `DEV`):** the C MQTT bridge (`tc100-mqttd`) speaks MQTT 5 as
+  well as 3.1.1. New setting `MQTT_PROTOCOL` in `mqtt.conf` (and `mqtt_protocol` of `set_mqtt_config`): `auto`
+  (default) connects with MQTT 5 and falls back to 3.1.1 at once when the broker speaks only 3.1.1 (CONNACK code 1,
+  MQTT 5 reason 0x84, or a close before any CONNACK); the version that worked is kept until the next reboot. `5` and
+  `3.1.1` force one. A refused login never switches the version and is reported as before, with the MQTT 5 reason
+  codes in the status (Settings -> Integrations: 134 bad user name or password, 135 not authorized, next to 4 / 5 of
+  3.1.1; other refusals show their code). MQTT 5 details: Maximum Packet Size announced (the broker drops a command
+  over 4 KiB instead of sending it), no topic aliases, subscription with No Local and Retain Handling 2 (a retained
+  command is never replayed at a reconnection, as with the 3.1.1 check of R3), Server Keep Alive / Maximum Packet
+  Size / Retain Available of the broker honoured, a DISCONNECT from the broker logged with its reason and followed by
+  a reconnection with a growing delay; every property block is parsed with strict bounds (host test under
+  AddressSanitizer, fuzz target extended). Checked against real brokers by `tests/docker/mqtt5-brokers.sh`
+  (Mosquitto 2 in both versions, Mosquitto 1.4 = 3.1.1 only, NanoMQ). The shell bridge (`MQTT_BRIDGE_IMPL=shell`) and
+  the one-shot publish used when the daemon is not running stay MQTT 3.1.1.
 - **Release signing in one command (`[sign-release]`, implementer list R4c, test-queue `SIGN-RELEASE`):** after the CI
   has published a `v3*` release, `sh scripts/sign-release.sh <tag>` (`sign_update.py release`) on the owner's machine
   downloads the unsigned package and `SHA256SUMS.txt` with `gh`, checks the SHA-256, signs with the private key of

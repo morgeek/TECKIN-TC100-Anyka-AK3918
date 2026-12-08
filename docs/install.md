@@ -116,7 +116,8 @@ wizard later (*Restart setup wizard* in Settings).
 - **Frigate:** Live view → More tools → Diagnostics gives a configuration to paste. It never holds the camera password:
   set the `FRIGATE_RTSP_PASSWORD` variable in Frigate's environment. Give every camera its own name (Settings → Network →
   Hostname).
-- **Home Assistant:** with the MQTT profile, the camera appears by itself through MQTT discovery.
+- **Home Assistant:** with the MQTT profile, the camera appears by itself through MQTT discovery (MQTT 5 or 3.1.1,
+  chosen by itself: any current broker works, including the Home Assistant Mosquitto add-on).
 - **ONVIF (UniFi Protect, Synology, Blue Iris, go2rtc...):** turn ONVIF on in *Settings → Services*, then add the
   camera using `CAMERA-IP`, ONVIF port `8081`, user `root` and your password (verified with UniFi Protect).
 

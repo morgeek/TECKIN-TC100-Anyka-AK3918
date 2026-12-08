@@ -2247,11 +2247,17 @@
                             mqBadge.className = 'tag is-small is-success';
                             mqBadge.textContent = 'Connected (OK)';
                             mqText.textContent = 'MQTT broker connection verified (last publish ' + ageStr + ').';
-                        } else if (st.mqtt_last_pub_ok === 0 && st.mqtt_refused >= 4) {
+                        } else if (st.mqtt_last_pub_ok === 0 && [4, 5, 134, 135].indexOf(st.mqtt_refused) >= 0) {
+                            // login refused: MQTT 3.1.1 codes 4 / 5, MQTT 5 reason codes 134 / 135 (same meaning)
                             mqBadge.className = 'tag is-small is-danger';
                             mqBadge.textContent = 'Login Refused (Code ' + st.mqtt_refused + ')';
                             mqText.textContent = 'Broker refused connection (CONNACK code ' + st.mqtt_refused + ': ' +
-                                (st.mqtt_refused === 4 ? 'bad user name or password' : 'not authorized') + ', ' + ageStr + '). Check username/password.';
+                                (st.mqtt_refused === 4 || st.mqtt_refused === 134 ? 'bad user name or password' : 'not authorized') + ', ' + ageStr + '). Check username/password.';
+                        } else if (st.mqtt_last_pub_ok === 0 && st.mqtt_refused > 0) {
+                            // other refusals (3.1.1 codes 1-3, MQTT 5 reason codes 128-255): the MQTT log says more
+                            mqBadge.className = 'tag is-small is-danger';
+                            mqBadge.textContent = 'Refused (Code ' + st.mqtt_refused + ')';
+                            mqText.textContent = 'Broker refused connection (CONNACK code ' + st.mqtt_refused + ', ' + ageStr + '). The MQTT log in Logs gives the reason.';
                         } else if (st.mqtt_last_pub_ok === 0) {
                             mqBadge.className = 'tag is-small is-danger';
                             mqBadge.textContent = 'Connection Failed';

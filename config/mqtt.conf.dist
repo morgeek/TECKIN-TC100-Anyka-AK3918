@@ -21,6 +21,12 @@ MQTT_TOPIC_ROOT=tc100/camera
 MQTT_TOPIC_COMMAND=
 MQTT_QOS=0
 
+# MQTT protocol version of the C bridge (tc100-mqttd): "auto" (default) connects with MQTT 5 and falls back to 3.1.1 at
+# once when the broker speaks only 3.1.1 (the version that worked is kept until the next reboot); "5" or "3.1.1" force
+# one. Mosquitto 2, the Home Assistant Mosquitto add-on, EMQX, HiveMQ and NanoMQ accept both. A refused login shows
+# code 4/5 with 3.1.1 and 134/135 with MQTT 5 (bad user name or password / not authorized).
+MQTT_PROTOCOL=auto
+
 # Which program talks to the broker: shell = scripts/mqtt-bridge.sh run (four shell processes, ~5.7 MB),
 # c = tc100-mqttd (one small process, src/mqttd). Same topics, same payloads, same commands; takes effect at the
 # next start of the MQTT bridge service. Falls back to shell when the binary is not installed.

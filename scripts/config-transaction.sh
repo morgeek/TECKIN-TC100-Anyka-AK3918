@@ -114,6 +114,7 @@ tc_normalize_and_validate()
     disk_mb) tc_uint_range "$_tc_value" 0 65535 ;;
     positive_interval) tc_uint_range "$_tc_value" 1 86400 ;;
     qos) tc_uint_range "$_tc_value" 0 2 ;;
+    mqtt_protocol) case "$_tc_value" in auto|5|3.1.1) ;; *) return 1 ;; esac ;;
     nonnegative) tc_uint_range "$_tc_value" 0 9999999 ;;
     # Ranges written in the table itself: u:MIN:MAX (unsigned integer).
     u:*:*) _tc_r="${_tc_type#u:}"; tc_uint_range "$_tc_value" "${_tc_r%%:*}" "${_tc_r#*:}" ;;
@@ -576,6 +577,7 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" MQTT_ENABLE bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" MQTT_PORT port "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" MQTT_QOS qos "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" MQTT_PROTOCOL mqtt_protocol "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" MQTT_HEALTH_INTERVAL_SECONDS positive_interval "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" MQTT_HA_DISCOVERY_ENABLE bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" MQTT_ADMIN_CMDS bool "$_tc_rel" || return 1

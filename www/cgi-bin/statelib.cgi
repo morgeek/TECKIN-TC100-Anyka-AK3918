@@ -286,7 +286,8 @@ get_security_and_mqtt_flags() {
     case "$_mq_result" in
       ok)   mqtt_last_pub_ok=1 ;;
       fail) mqtt_last_pub_ok=0
-            case "$_mq_code" in [1-5]) mqtt_refused=$_mq_code ;; esac ;;
+            # CONNACK refusal: MQTT 3.1.1 return code 1-5, MQTT 5 reason code 128-255 (134 bad login, 135 not authorized)
+            case "$_mq_code" in [1-5]|12[89]|1[3-9][0-9]|2[0-4][0-9]|25[0-5]) mqtt_refused=$_mq_code ;; esac ;;
     esac
     mqtt_last_pub_ts="$_mq_ts"
   fi

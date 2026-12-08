@@ -1,7 +1,19 @@
 /* tc100-mqttd: the MQTT side of the camera in one small process (replaces the four shell processes of
  * scripts/mqtt-bridge.sh run, which forged packets into nc).
  *
- * What it does (MQTT 3.1.1 over plain TCP, QoS 0, one connection, one poll loop):
+ * What it does (MQTT 5 or 3.1.1 over plain TCP, QoS 0, one connection, one poll loop):
+ *   - MQTT_PROTOCOL (print-config, mqtt.conf): "auto" (default) sends an MQTT 5 CONNECT and, when the broker answers
+ *     that it speaks only 3.1.1 (3.1.1 CONNACK with code 1, or any 3.1.1-style CONNACK, MQTT 5 reason 0x84, or a close
+ *     before any CONNACK), tries 3.1.1 at once; the level that worked is kept for this process and in a hint file
+ *     (-V, /tmp: a restart starts with it, a reboot probes MQTT 5 again). "5" and "3.1.1" force one level. A refused
+ *     login (3.1.1 codes 4/5, MQTT 5 reasons 134/135) never switches the level: it is reported and retried with the
+ *     backoff, as before. MQTT 5 details: the CONNECT announces Maximum Packet Size = what parse_in accepts (the
+ *     broker drops bigger messages instead of sending them) and no Topic Alias Maximum (a topic alias received is a
+ *     protocol error); the subscription asks No Local and Retain Handling 2 (the broker does not replay a retained
+ *     command at each connection: same outcome as the RETAIN check below in 3.1.1); the CONNACK's Server Keep Alive,
+ *     Maximum Packet Size and Retain Available are honoured; a DISCONNECT from the broker is logged with its reason and
+ *     followed by a reconnection with a growing delay; AUTH (enhanced authentication) is not supported. Every property
+ *     block is walked with its length checked against the packet (props_parse);
  *   - CONNECT as "<client id>-sub" with a retained Will "<root>/availability" = offline, publishes "online" and
  *     subscribes the command topic; reconnects with the backoff / circuit breaker of config/mqtt.conf;
  *   - every payload it receives on the command topic is handed to `mqtt-bridge.sh command <payload> mqtt`
@@ -20,9 +32,10 @@
  *   - `mqtt-bridge.sh publish ...` called by the other scripts (motion, sound, tamper...) writes the same records to
  *     the FIFO this program reads (a record is below PIPE_BUF: atomic), instead of opening a connection of its own;
  *   - the live status read by the web UI is /tmp/mqtt_last_pub.status: "<time> ok", "<time> fail", or
- *     "<time> fail <CONNACK code>" when the broker refuses the login.
+ *     "<time> fail <CONNACK code>" when the broker refuses the connection (3.1.1 return code 1-5, or MQTT 5 reason
+ *     code in decimal, e.g. 134 bad user name or password, 135 not authorized).
  *
- * usage: tc100-mqttd [-s SCRIPT] [-l LOG] [-t STATUS] [-f FIFO] [-p PIDFILE] [-D FILE]
+ * usage: tc100-mqttd [-s SCRIPT] [-l LOG] [-t STATUS] [-f FIFO] [-p PIDFILE] [-V HINT] [-D FILE]
  * -D FILE (tests): write the discovery records of the C implementation to FILE and exit, no connection.
  * The connection settings come from `SCRIPT print-config` (KEY=VALUE lines, defaults and auto-detection already
  * applied by load_config): this program never reads mqtt.conf itself and never logs the password.
@@ -67,10 +80,11 @@ static const char *g_log = "/tmp/log/mqtt-bridge.log";
 static const char *g_status = "/tmp/mqtt_last_pub.status";
 static const char *g_fifo = "/tmp/mqtt-bridge.pub";
 static const char *g_pidfile = "/var/run/tc100-mqttd.pid";
+static const char *g_hint = "/tmp/tc100-mqttd.proto";	/* the protocol level that worked last ("5" or "3.1.1") */
 static const char *g_dump;
 
 static struct {
-	char host[128], port[8], user[128], pass[128], cid[140], root[160], cmd[256];
+	char host[128], port[8], user[128], pass[128], cid[140], root[160], cmd[256], proto[8];
 	char dprefix[128], node[140], devname[256], sw[64];	/* discovery (print-config HA_*) */
 	int disc_c, ha_on, ha_camera, ha_isp, ha_noadmin;
 	int enable, health_s, ping_s, bo_init, bo_max, bo_mul, cb_thresh, cb_cool;
@@ -94,6 +108,20 @@ static pid_t g_child;
 static int g_cpipe = -1;
 static long long g_child_deadline;
 static int g_pend_warned;
+
+/* protocol level: 4 = MQTT 3.1.1, 5 = MQTT 5 */
+static int g_pmode;		/* MQTT_PROTOCOL: 0 = auto, 4 or 5 = forced */
+static int g_lvl = 5;		/* level of the current / next CONNECT */
+static int g_lvl0 = 5;		/* where a round of attempts starts: the forced level, else the hint, else 5 */
+static int g_lvl_known;		/* a CONNACK of this process came at g_lvl: the broker speaks it */
+static int g_switched;		/* auto: the other level was already tried at once in this round */
+static int g_hint_lvl;		/* content of the hint file (0 = none) */
+static int g_noretain;		/* MQTT 5 broker without retained messages (Retain Available 0, or CONNACK 0x9A) */
+static unsigned long g_srv_maxpkt;	/* MQTT 5 CONNACK Maximum Packet Size, 0 = none */
+static long long g_ping_ms = 30000;	/* PINGREQ period (MQTT_KEEPALIVE_PING_SECONDS, or half the Server Keep Alive) */
+static long long g_up_since;
+static int g_srv_disc;		/* server DISCONNECTs in a row: the delay before the next attempt grows */
+static int g_sub_warned;
 
 static long long now_ms(void)
 {
@@ -204,7 +232,90 @@ static void bfree(struct buf *b)	/* give the memory back: these buffers are empt
 	b->len = b->cap = 0;
 }
 
-/* ---- MQTT 3.1.1 packets ---- */
+/* ---- MQTT 3.1.1 / 5 packets ---- */
+
+static const char *lvl_name(int l) { return l == 5 ? "5" : "3.1.1"; }
+
+/* variable byte integer at p[0..n): at most 4 bytes; returns the bytes it takes, 0 when it is cut or longer */
+static size_t get_varint(const unsigned char *p, size_t n, size_t *v)
+{
+	size_t i = 0, mult = 1, r = 0;
+
+	for (;;) {
+		if (i >= n || i >= 4) return 0;
+		r += (p[i] & 127) * mult;
+		mult *= 128;
+		if (!(p[i++] & 128)) break;
+	}
+	*v = r;
+	return i;
+}
+
+/* what the camera keeps of the MQTT 5 properties of a packet from the broker */
+struct props { unsigned long maxpkt; int keep, alias, retain_av; char reason[72]; };
+
+/* walks the n bytes of properties at p (n already checked against the packet): -1 on an unknown identifier or a
+ * property that overruns, else 0. The broker controls every byte: nothing is read past p + n. */
+static int props_parse(const unsigned char *p, size_t n, struct props *o)
+{
+	size_t i = 0;
+
+	memset(o, 0, sizeof *o);
+	o->keep = -1;
+	o->retain_av = 1;
+	while (i < n) {
+		unsigned id = p[i++];
+		size_t len, v;
+
+		switch (id) {
+		case 0x01: case 0x17: case 0x19: case 0x24: case 0x25: case 0x28: case 0x29: case 0x2A:	/* byte */
+			len = 1; break;
+		case 0x13: case 0x21: case 0x22: case 0x23:	/* two-byte integer */
+			len = 2; break;
+		case 0x02: case 0x11: case 0x18: case 0x27:	/* four-byte integer */
+			len = 4; break;
+		case 0x0B:	/* Subscription Identifier: variable byte integer */
+			len = get_varint(p + i, n - i, &v);
+			if (!len) return -1;
+			break;
+		case 0x03: case 0x08: case 0x09: case 0x12: case 0x15: case 0x16: case 0x1A: case 0x1C: case 0x1F:	/* string, binary */
+			if (n - i < 2) return -1;
+			len = 2 + ((size_t)p[i] << 8 | p[i + 1]);
+			break;
+		case 0x26:	/* User Property: string pair */
+			if (n - i < 2) return -1;
+			len = 2 + ((size_t)p[i] << 8 | p[i + 1]);
+			if (n - i < len + 2) return -1;
+			len += 2 + ((size_t)p[i + len] << 8 | p[i + len + 1]);
+			break;
+		default:
+			return -1;
+		}
+		if (n - i < len) return -1;
+		if (id == 0x27) o->maxpkt = (unsigned long)p[i] << 24 | (unsigned long)p[i + 1] << 16 | p[i + 2] << 8 | p[i + 3];
+		else if (id == 0x13) o->keep = p[i] << 8 | p[i + 1];
+		else if (id == 0x23) o->alias = 1;
+		else if (id == 0x25) o->retain_av = p[i];
+		else if (id == 0x1F) {	/* Reason String: for the log, printable ASCII only */
+			size_t k = 0;
+
+			for (size_t j = 2; j < len && k + 1 < sizeof o->reason; j++)
+				o->reason[k++] = p[i + j] >= 32 && p[i + j] < 127 && p[i + j] != '%' ? p[i + j] : '?';
+			o->reason[k] = 0;
+		}
+		i += len;
+	}
+	return 0;
+}
+
+/* property block (length, then the properties) at p[0..n): the bytes it takes, 0 when malformed */
+static size_t props_block(const unsigned char *p, size_t n, struct props *o)
+{
+	size_t v, k = get_varint(p, n, &v);
+
+	if (!k || v > n - k || props_parse(p + k, v, o)) return 0;
+	return k + v;
+}
 
 static void put_varint(unsigned char *o, size_t *n, size_t v)
 {
@@ -228,13 +339,15 @@ static void pkt_connect(struct buf *b)
 {
 	char cid[160], will[200];
 	struct buf p = { 0 };
-	unsigned char h[16] = { 0x10 };
+	unsigned char h[24] = { 0x10 };
 	size_t n = 1;
-	unsigned char flags = 0x02 | 0x04 | 0x20;	/* clean session + will + retained will, QoS 0 */
+	int v5 = g_lvl == 5;
+	unsigned char flags = 0x02 | 0x04 | (g_noretain ? 0 : 0x20);	/* clean session/start + will + retained will, QoS 0 */
 
 	snprintf(cid, sizeof cid, "%s-sub", C.cid);
 	snprintf(will, sizeof will, "%s/availability", C.root);
 	put_str(&p, cid);
+	if (v5) bput(&p, "", 1, MAX_OUT);	/* Will Properties: none */
 	put_str(&p, will);
 	put_str(&p, "offline");
 	if (*C.user) {
@@ -242,12 +355,22 @@ static void pkt_connect(struct buf *b)
 		put_str(&p, C.user);
 		put_str(&p, C.pass);
 	}
-	put_varint(h, &n, 10 + p.len);
-	memcpy(h + n, "\x00\x04MQTT\x04", 7);
-	n += 7;
+	/* MQTT 5: 6 bytes of properties, Maximum Packet Size = the biggest packet parse_in takes (fixed header of a
+	 * MAX_FRAME packet included); no Topic Alias Maximum (= 0: the broker must not send aliases), no Session Expiry
+	 * Interval (= 0: with Clean Start, the 3.1.1 clean session) */
+	put_varint(h, &n, (v5 ? 16 : 10) + p.len);
+	memcpy(h + n, "\x00\x04MQTT", 6);
+	n += 6;
+	h[n++] = v5 ? 5 : 4;
 	h[n++] = flags;
 	h[n++] = 0;
 	h[n++] = KEEPALIVE;
+	if (v5) {
+		static const unsigned char pr[6] = { 5, 0x27, 0, 0, (MAX_FRAME + 3) >> 8, (MAX_FRAME + 3) & 255 };
+
+		memcpy(h + n, pr, 6);
+		n += 6;
+	}
 	bput(b, h, n, MAX_OUT);
 	bput(b, p.p, p.len, MAX_OUT);
 	free(p.p);
@@ -257,42 +380,81 @@ static void pkt_subscribe(struct buf *b, const char *topic)
 {
 	unsigned char h[8] = { 0x82 };
 	size_t n = 1, l = strlen(topic);
+	int v5 = g_lvl == 5;
 
-	put_varint(h, &n, 2 + 2 + l + 1);
+	put_varint(h, &n, 2 + v5 + 2 + l + 1);
 	h[n++] = 0; h[n++] = 1;		/* packet id 1 */
+	if (v5) h[n++] = 0;		/* properties: none */
 	bput(b, h, n, MAX_OUT);
 	put_str(b, topic);
-	bput(b, "\0", 1, MAX_OUT);	/* QoS 0 */
+	/* QoS 0; MQTT 5 subscription options: No Local (0x04: never our own publishes back), Retain As Published 0 (a
+	 * live message always comes with RETAIN clear), Retain Handling 2 (0x20: no retained message replayed at the
+	 * subscription, so a retained command does not run again at each connection, audit R3) */
+	bput(b, v5 ? "\x24" : "\0", 1, MAX_OUT);
 }
 
-/* encoded PUBLISH (QoS 0); returns -1 when it does not fit */
-static int pkt_publish(struct buf *b, int retain, const char *topic, const void *pl, size_t pn, size_t max)
+/* encoded PUBLISH (QoS 0) of a topic of tl bytes; returns -1 when it does not fit the buffer, -2 when it is over the
+ * broker's Maximum Packet Size */
+static int pkt_pub(struct buf *b, int retain, const char *topic, size_t tl, const void *pl, size_t pn, size_t max)
 {
-	unsigned char h[8] = { 0x30 | (retain ? 1 : 0) };
-	size_t n = 1, tl = strlen(topic);
+	unsigned char h[8] = { 0x30 | (retain && !g_noretain ? 1 : 0) };
+	size_t n = 1, v5 = g_lvl == 5;
 	unsigned char t[2] = { tl >> 8, tl & 255 };
 
 	if (tl > 65535) return -1;	/* the topic length field has 16 bits (audit M1: it was truncated) */
-	if (b->len + 7 + tl + pn > max) return -1;
-	put_varint(h, &n, 2 + tl + pn);
+	if (b->len + 8 + tl + pn > max) return -1;
+	put_varint(h, &n, 2 + tl + v5 + pn);
+	if (g_srv_maxpkt && n + 2 + tl + v5 + pn > g_srv_maxpkt) return -2;
 	bput(b, h, n, max);
 	bput(b, t, 2, max);
 	bput(b, topic, tl, max);
+	if (v5) bput(b, "", 1, max);	/* properties: none */
 	return bput(b, pl, pn, max);
 }
 
-/* publish: straight into the send buffer when connected, else kept for the next connection */
+static int pkt_publish(struct buf *b, int retain, const char *topic, const void *pl, size_t pn, size_t max)
+{
+	return pkt_pub(b, retain, topic, strlen(topic), pl, pn, max);
+}
+
+static void pub_failed(int r, const char *topic, size_t tl, size_t pn)
+{
+	if (r == -2) logf_("publish of %.*s dropped (%zu bytes, over the broker's maximum packet size %lu)", (int)tl, topic, pn, g_srv_maxpkt);
+	else if (r) logf_("publish of %.*s dropped (%zu bytes, buffer full)", (int)tl, topic, pn);
+}
+
+/* publish: straight into the send buffer when connected, else kept for the next connection. The waiting ones are
+ * kept as records (retain, topic length, payload length, topic, payload) and encoded after the CONNACK, when the
+ * protocol level and the broker's limits are known */
 static void send_publish(int retain, const char *topic, const void *pl, size_t pn)
 {
+	size_t tl = strlen(topic);
 	int r;
 
 	if (g_state == UP) {
-		r = pkt_publish(&g_out, retain, topic, pl, pn, MAX_OUT);
+		r = pkt_pub(&g_out, retain, topic, tl, pl, pn, MAX_OUT);
 	} else {
-		r = pkt_publish(&g_pend, retain, topic, pl, pn, MAX_PEND);
+		unsigned char h[7] = { retain ? 1 : 0, tl >> 8, tl & 255, pn >> 24, pn >> 16, pn >> 8, pn };
+
+		r = tl > 65535 || g_pend.len + 7 + tl + pn > MAX_PEND ? -1 : 0;
+		if (!r) { bput(&g_pend, h, 7, MAX_PEND); bput(&g_pend, topic, tl, MAX_PEND); r = bput(&g_pend, pl, pn, MAX_PEND); }
 		if (r && !g_pend_warned) { g_pend_warned = 1; logf_("publish queue full while disconnected: dropping"); }
 	}
-	if (r) logf_("publish of %s dropped (%zu bytes, buffer full)", topic, pn);
+	pub_failed(r, topic, tl, pn);
+}
+
+static void pend_flush(void)
+{
+	for (size_t i = 0; i + 7 <= g_pend.len; ) {
+		const unsigned char *r = g_pend.p + i;
+		size_t tl = (size_t)r[1] << 8 | r[2], pn = (size_t)r[3] << 24 | (size_t)r[4] << 16 | (size_t)r[5] << 8 | r[6];
+
+		if (i + 7 + tl + pn > g_pend.len) break;	/* cannot happen: written above */
+		pub_failed(pkt_pub(&g_out, r[0], (const char *)r + 7, tl, r + 7 + tl, pn, MAX_OUT), (const char *)r + 7, tl, pn);
+		i += 7 + tl + pn;
+	}
+	bfree(&g_pend);
+	g_pend_warned = 0;
 }
 
 /* ---- jobs: the shell script as a worker, one at a time ---- */
@@ -640,6 +802,10 @@ static void schedule_retry(int was_up)
 
 	conn_close();
 	g_state = DISC;
+	/* a new round of attempts: auto may switch the level once again; while no CONNACK has told the level, the round
+	 * starts again at the first level (an early close taken for a 3.1.1 broker was perhaps only a broker restarting) */
+	g_switched = 0;
+	if (!g_lvl_known) g_lvl = g_lvl0;
 	if (was_up) {	/* a connection that lasted: start again quickly */
 		g_failures = 0;
 		g_backoff = C.bo_init;
@@ -697,10 +863,68 @@ static int broker_addr(void)
 	return 0;
 }
 
+/* auto: the broker said (or showed) it does not speak g_lvl; try the other level at once, once per round */
+static int proto_switch(const char *why)
+{
+	if (g_pmode || g_switched) return 0;
+	logf_("MQTT broker %s at MQTT %s: trying MQTT %s", why, lvl_name(g_lvl), lvl_name(g_lvl == 5 ? 4 : 5));
+	g_lvl = g_lvl == 5 ? 4 : 5;
+	g_switched = 1;
+	g_lvl_known = 0;
+	return 1;
+}
+
+/* a new attempt at once, not counted as a failure (protocol switch, broker without retained messages) */
+static void retry_now(void)
+{
+	conn_close();
+	g_state = DISC;
+	g_next_try = now_ms();
+}
+
+/* the broker sent DISCONNECT: reconnect, with a delay that grows while it keeps doing so (two cameras with the same
+ * client id, session taken over: 0x8E) and resets once a connection lasted a minute */
+static void srv_disc_retry(void)
+{
+	long long d;
+
+	schedule_retry(1);
+	if (g_srv_disc < 8) g_srv_disc++;
+	d = (long long)C.bo_init << g_srv_disc;
+	if (d > C.bo_max) d = C.bo_max;
+	g_next_try = now_ms() + d * 1000;
+}
+
+static int hint_read(void)
+{
+	char s[8] = "";
+	int f = open(g_hint, O_RDONLY);
+
+	if (f < 0) return 0;
+	if (read(f, s, sizeof s - 1) < 0) s[0] = 0;
+	close(f);
+	return s[0] == '5' ? 5 : s[0] == '3' ? 4 : 0;
+}
+
+static void hint_write(int l)
+{
+	char s[8];
+	int f, n;
+
+	if (g_pmode || l == g_hint_lvl) return;
+	f = open(g_hint, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+	if (f < 0) return;
+	n = snprintf(s, sizeof s, "%s\n", lvl_name(l));
+	if (write(f, s, n) == n) g_hint_lvl = l;
+	close(f);
+}
+
 static void conn_start(void)
 {
 	int r, fl;
 
+	g_srv_maxpkt = 0;	/* the limits of the previous CONNACK do not hold for this connection */
+	g_ping_ms = C.ping_s * 1000LL;
 	if (broker_addr()) {
 		status(0, 0, 0);
 		schedule_retry(0);
@@ -732,17 +956,21 @@ static void on_up(void)
 	long long n = now_ms();
 
 	g_state = UP;
+	g_up_since = n;
+	g_lvl_known = 1;
+	g_switched = 0;
+	hint_write(g_lvl);
 	pkt_subscribe(&g_out, C.cmd);
 	snprintf(t, sizeof t, "%s/availability", C.root);
 	pkt_publish(&g_out, 1, t, "online", 6, MAX_OUT);	/* paired with this session's Will */
-	if (g_pend.len) { bput(&g_out, g_pend.p, g_pend.len, MAX_OUT); bfree(&g_pend); g_pend_warned = 0; }
+	if (g_pend.len) pend_flush();
 	if (g_failures > 0) logf_("MQTT connection recovered after %d error(s)", g_failures);
 	g_failures = 0;
 	g_backoff = C.bo_init;
-	g_next_ping = n + C.ping_s * 1000LL;
+	g_next_ping = n + g_ping_ms;
 	g_pong_due = 0;
 	status(1, 0, 0);
-	logf_("MQTT connected host=%s:%s root=%s command topic=%s", C.host, C.port, C.root, C.cmd);
+	logf_("MQTT connected host=%s:%s protocol=%s root=%s command topic=%s", C.host, C.port, lvl_name(g_lvl), C.root, C.cmd);
 	if (!g_started) {	/* first connection of this run: manifest, discovery, start event, then health */
 		g_started = 1;
 		if (C.disc_c && C.ha_on) discovery_publish();
@@ -752,53 +980,149 @@ static void on_up(void)
 	}
 }
 
-/* returns 0 to go on, -1 when the connection must be dropped */
+/* what on_packet asks of the loop */
+enum { PK_OK = 0, PK_DROP = -1, PK_REFUSED = -2, PK_NOW = -3, PK_SRVDISC = -4 };
+
+static void refused(int code, int status_code, const char *reason)
+{
+	logf_("MQTT broker refused the connection (CONNACK %d, MQTT %s%s%s)", code, lvl_name(g_lvl),
+	      reason && *reason ? ": " : "", reason ? reason : "");
+	status(0, status_code, 0);
+}
+
+/* the CONNACK, at either level; p[0..rem) */
+static int on_connack(const unsigned char *p, size_t rem)
+{
+	struct props pr;
+	size_t k;
+
+	if (rem < 2) return PK_DROP;
+	if (rem == 2) {	/* a 3.1.1 CONNACK */
+		if (g_lvl == 5) {	/* to our MQTT 5 CONNECT: a 3.1.1 broker (code 1, or one that took it for 3.1.1) */
+			if (proto_switch(p[1] == 1 ? "speaks only 3.1.1 (CONNACK 1)" : "answered with a 3.1.1 CONNACK")) return PK_NOW;
+			if (g_pmode == 5) logf_("MQTT broker speaks only MQTT 3.1.1 (MQTT_PROTOCOL=5 forbids it)");
+			refused(p[1], p[1] >= 1 && p[1] <= 5 ? p[1] : 0, NULL);
+			return PK_REFUSED;
+		}
+		if (p[1] == 0) { on_up(); return PK_OK; }
+		if (p[1] == 1 && proto_switch("refused MQTT 3.1.1 (CONNACK 1)")) return PK_NOW;
+		g_lvl_known = p[1] != 1;	/* 4 / 5 (login): the broker speaks 3.1.1, the level stays */
+		refused(p[1], p[1] >= 1 && p[1] <= 5 ? p[1] : 0, NULL);
+		return PK_REFUSED;
+	}
+	if (g_lvl != 5) {	/* an MQTT 5 CONNACK to our 3.1.1 CONNECT: an MQTT 5 broker refusing 3.1.1 (0x84) */
+		if (proto_switch("refused MQTT 3.1.1 (MQTT 5 CONNACK)")) return PK_NOW;
+		refused(p[1], p[1], NULL);
+		return PK_REFUSED;
+	}
+	k = props_block(p + 2, rem - 2, &pr);
+	if ((p[0] & 0xFE) || !k || 2 + k != rem) { logf_("MQTT broker sent a malformed CONNACK"); return PK_DROP; }
+	if (p[1] == 0) {
+		if (pr.maxpkt) g_srv_maxpkt = pr.maxpkt;
+		if (!pr.retain_av && !g_noretain) { g_noretain = 1; logf_("MQTT broker keeps no retained messages: availability and discovery are sent without RETAIN"); }
+		if (pr.keep > 0 && pr.keep * 500LL < g_ping_ms) {	/* Server Keep Alive: ping at half of it */
+			g_ping_ms = pr.keep < 2 ? 1000 : pr.keep * 500LL;
+			logf_("MQTT broker asks for a keep alive of %ds", pr.keep);
+		}
+		on_up();
+		return PK_OK;
+	}
+	if (p[1] == 0x84 && proto_switch("refused MQTT 5 (reason 132)")) return PK_NOW;
+	if (p[1] == 0x9A && !g_noretain) {	/* Retain not supported: the retained Will was refused, again without */
+		g_noretain = 1;
+		logf_("MQTT broker keeps no retained messages (CONNACK 154): connecting again without them");
+		return PK_NOW;
+	}
+	g_lvl_known = p[1] != 0x84;	/* 134 / 135 (login) and the others: the broker speaks MQTT 5 */
+	refused(p[1], p[1], pr.reason);
+	return PK_REFUSED;
+}
+
+/* returns PK_OK to go on, else what the loop must do with the connection */
 static int on_packet(int type, int flags, const unsigned char *p, size_t rem)
 {
+	struct props pr;
+
 	if (g_state == CONNACKWAIT) {
-		if (type != 2 || rem != 2) return -1;
-		if (p[1] == 0) { on_up(); return 0; }
-		logf_("MQTT broker refused the connection (CONNACK %d)", p[1]);
-		status(0, p[1] >= 1 && p[1] <= 5 ? p[1] : 0, 0);
-		return -2;
+		if (type != 2) return PK_DROP;
+		return on_connack(p, rem);
 	}
 	switch (type) {
 	case 3: {	/* PUBLISH: only QoS 0 can arrive (that is all we subscribed to) */
-		size_t tl, pn;
+		size_t tl, pn, off;
 		char pay[MAX_FRAME + 1];
 
-		if (((flags >> 1) & 3) != 0 || rem < 2) return -1;
+		if (((flags >> 1) & 3) != 0 || rem < 2) return PK_DROP;
 		tl = (p[0] << 8) | p[1];
-		if (tl < 1 || 2 + tl > rem) return -1;
+		if (tl < 1 || 2 + tl > rem) return PK_DROP;
+		off = 2 + tl;
+		if (g_lvl == 5) {	/* properties before the payload */
+			size_t k = props_block(p + off, rem - off, &pr);
+
+			if (!k) { logf_("MQTT frame rejected (malformed properties)"); return PK_DROP; }
+			if (pr.alias) { logf_("MQTT broker sent a topic alias (none was allowed): reconnecting"); return PK_DROP; }
+			off += k;
+		}
 		/* audit 2026-11-24 R3: RETAIN set = a message from the broker's retained store, sent because we just
 		 * subscribed (MQTT 3.1.1 3.3.1.3; a live message to an existing subscription always has it clear, even when
 		 * it was published retained). A retained {"cmd":"reboot"} ran again at every connection: a reboot loop.
-		 * Not executed, one line without the payload (it may carry settings). */
+		 * Not executed, one line without the payload (it may carry settings). MQTT 5 asks Retain Handling 2: the
+		 * broker does not send them at all; a broker that does anyway meets the same check. */
 		if (flags & 1) {
 			logf_("MQTT retained command ignored (%u bytes): clear it with an empty retained message on %s",
-			      (unsigned)(rem - 2 - tl), C.cmd);
-			return 0;
+			      (unsigned)(rem - off), C.cmd);
+			return PK_OK;
 		}
-		pn = rem - 2 - tl;
-		memcpy(pay, p + 2 + tl, pn);
+		pn = rem - off;
+		memcpy(pay, p + off, pn);
 		for (size_t i = 0; i < pn; i++) {
-			if (pay[i] == 0) { logf_("MQTT command frame rejected (invalid or over 4 KiB)"); return -1; }
+			if (pay[i] == 0) { logf_("MQTT command frame rejected (invalid or over 4 KiB)"); return PK_DROP; }
 			if (pay[i] == '\r' || pay[i] == '\n') pay[i] = ' ';	/* one record per packet, also for pretty-printed JSON */
 		}
 		pay[pn] = 0;
 		for (size_t i = 0; i < pn; i++)
 			if (pay[i] != ' ' && pay[i] != '\t') { queue_job(J_COMMAND, pay, NULL); break; }
-		return 0;
+		return PK_OK;
 	}
-	case 9:
-		if (rem >= 3 && p[2] == 0x80) logf_("MQTT broker refused the subscription to %s", C.cmd);
-		return 0;
+	case 9: {	/* SUBACK: 3.1.1 return code 0x80, MQTT 5 reason codes from 0x80 = refused */
+		size_t off = 2;
+
+		if (g_lvl == 5) {
+			size_t k = rem >= 2 ? props_block(p + 2, rem - 2, &pr) : 0;
+
+			if (!k) { logf_("MQTT broker sent a malformed SUBACK"); return PK_DROP; }
+			off += k;
+		}
+		if (off >= rem) return PK_OK;
+		if (p[off] < 0x80) { g_sub_warned = 0; return PK_OK; }
+		if (!g_sub_warned) {	/* once, not at every connection: publishing still works, only the commands are lost */
+			char m[400];
+
+			g_sub_warned = 1;
+			snprintf(m, sizeof m, "MQTT broker refused the subscription to %s (code %d): MQTT commands will not arrive, check the broker's access rules", C.cmd, p[off]);
+			logf_("%s", m);
+			queue_job(J_LOGEVENT, "error", m);
+		}
+		return PK_OK;
+	}
 	case 13:	/* PINGRESP */
 		g_pong_due = 0;
 		status(1, 0, 1);
-		return 0;
+		return PK_OK;
+	case 14: {	/* DISCONNECT from the broker (MQTT 5): reason code, then properties */
+		int rc = rem >= 1 ? p[0] : 0;
+
+		pr.reason[0] = 0;
+		if (rem >= 2 && !props_block(p + 1, rem - 1, &pr)) pr.reason[0] = 0;
+		logf_("MQTT broker closed the connection (DISCONNECT %d%s%s)%s", rc, *pr.reason ? ": " : "", pr.reason,
+		      rc == 0x8C || rc == 0x9C || rc == 0x9D ? ": server moved, connecting again to the configured one" : "");
+		return PK_SRVDISC;
+	}
+	case 15:	/* AUTH: enhanced authentication was not asked for */
+		logf_("MQTT broker sent AUTH (enhanced authentication is not supported): disconnecting");
+		return PK_DROP;
 	default:
-		return 0;
+		return PK_OK;
 	}
 }
 
@@ -835,7 +1159,7 @@ static void cfg_set(const char *k, const char *v)
 #define S(name, field) if (!strcmp(k, name)) { snprintf(C.field, sizeof C.field, "%s", v); return; }
 #define I(name, field) if (!strcmp(k, name)) { C.field = n; return; }
 	S("MQTT_HOST", host) S("MQTT_PORT", port) S("MQTT_USER", user) S("MQTT_PASSWORD", pass)
-	S("MQTT_CLIENT_ID", cid) S("MQTT_TOPIC_ROOT", root) S("MQTT_TOPIC_COMMAND", cmd)
+	S("MQTT_CLIENT_ID", cid) S("MQTT_TOPIC_ROOT", root) S("MQTT_TOPIC_COMMAND", cmd) S("MQTT_PROTOCOL", proto)
 	S("HA_DISCOVERY_PREFIX", dprefix) S("HA_NODE_ID", node) S("HA_DEVICE_NAME", devname) S("HA_SW", sw)
 	if (!strcmp(k, "HA_ADMIN_CMDS")) { C.ha_noadmin = !n; return; }	/* MQTT_ADMIN_CMDS=0: no reboot button */
 	I("HA_DISCOVERY", ha_on) I("HA_CAMERA", ha_camera) I("HA_ISP", ha_isp)
@@ -947,11 +1271,12 @@ int main(int argc, char **argv)
 			case 't': dst = &g_status; break;
 			case 'f': dst = &g_fifo; break;
 			case 'p': dst = &g_pidfile; break;
+			case 'V': dst = &g_hint; break;
 			case 'D': dst = &g_dump; break;
 			}
 		}
 		if (!dst) {
-			static const char u[] = "usage: tc100-mqttd [-s SCRIPT] [-l LOG] [-t STATUS] [-f FIFO] [-p PIDFILE] [-D FILE]\n";
+			static const char u[] = "usage: tc100-mqttd [-s SCRIPT] [-l LOG] [-t STATUS] [-f FIFO] [-p PIDFILE] [-V HINT] [-D FILE]\n";
 
 			if (write(2, u, sizeof u - 1) < 0) { /* nothing to do */ }
 			return 2;
@@ -992,12 +1317,20 @@ int main(int argc, char **argv)
 	if (C.cb_thresh < 1) C.cb_thresh = 50;
 	if (C.cb_cool < 1) C.cb_cool = 300;
 	g_backoff = C.bo_init;
+	g_ping_ms = C.ping_s * 1000LL;
+	/* MQTT_PROTOCOL: auto (default, also for an empty or unknown value), 5, 3.1.1 */
+	if (!strcmp(C.proto, "5")) g_pmode = 5;
+	else if (!strcmp(C.proto, "3.1.1") || !strcmp(C.proto, "4")) g_pmode = 4;
+	else if (*C.proto && strcmp(C.proto, "auto")) logf_("MQTT_PROTOCOL=%s is not auto, 5 or 3.1.1: auto", C.proto);
+	if (!g_pmode) g_hint_lvl = hint_read();
+	g_lvl0 = g_lvl = g_pmode ? g_pmode : g_hint_lvl ? g_hint_lvl : 5;
 
 	unlink(g_fifo);
 	if (mkfifo(g_fifo, 0600) == 0) g_fifofd = open(g_fifo, O_RDWR | O_NONBLOCK | O_CLOEXEC);
 	if (g_fifofd < 0) logf_("cannot create %s: other scripts will publish over their own connections", g_fifo);
 	write_pidfile();
-	logf_("MQTT bridge started (tc100-mqttd) host=%s:%s root=%s", C.host, C.port, C.root);
+	logf_("MQTT bridge started (tc100-mqttd) host=%s:%s root=%s protocol=%s%s%s", C.host, C.port, C.root,
+	      g_pmode ? lvl_name(g_pmode) : "auto", g_pmode ? "" : ", first try MQTT ", g_pmode ? "" : lvl_name(g_lvl));
 	queue_job(J_LOGEVENT, "info", "MQTT bridge started");
 
 	for (;;) {
@@ -1016,9 +1349,10 @@ int main(int argc, char **argv)
 			schedule_retry(0);
 		}
 		if (g_state == UP) {
+			if (g_srv_disc && t - g_up_since > 60000) g_srv_disc = 0;	/* this connection lasted */
 			if (t >= g_next_ping) {
 				bput(&g_out, "\xc0\x00", 2, MAX_OUT);
-				g_next_ping = t + C.ping_s * 1000LL;
+				g_next_ping = t + g_ping_ms;
 				if (!g_pong_due) g_pong_due = t + PONG_TIMEOUT_MS;
 			}
 			if (g_pong_due && t >= g_pong_due) {
@@ -1088,15 +1422,22 @@ int main(int argc, char **argv)
 
 					bput(&g_in, tmp, n, 8 * MAX_FRAME);
 					r = parse_in();
-					if (r == -2) { schedule_retry(0); }	/* refused: the status says why */
+					if (r == PK_REFUSED) { schedule_retry(0); }	/* refused: the status says why */
+					else if (r == PK_NOW) retry_now();
+					else if (r == PK_SRVDISC) { status(0, 0, 0); srv_disc_retry(); }
 					else if (r < 0) {
 						if (was_up) { status(0, 0, 0); logf_("MQTT connection lost"); }
 						schedule_retry(was_up);
 					}
 				} else if (n == 0 || (errno != EAGAIN && errno != EINTR)) {
-					if (was_up) { status(0, 0, 0); logf_("MQTT connection lost"); }
-					else status(0, 0, 0);
-					schedule_retry(was_up);
+					/* closed after our MQTT 5 CONNECT, before any CONNACK: what some 3.1.1 brokers do (auto) */
+					if (g_state == CONNACKWAIT && g_lvl == 5 && !g_lvl_known && proto_switch("closed the connection before any CONNACK"))
+						retry_now();
+					else {
+						if (was_up) { status(0, 0, 0); logf_("MQTT connection lost"); }
+						else status(0, 0, 0);
+						schedule_retry(was_up);
+					}
 				}
 			}
 			if (g_sock >= 0 && g_out.len && g_state != CONNECTING) {

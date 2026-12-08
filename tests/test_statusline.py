@@ -155,7 +155,9 @@ class StatuslineCgi(unittest.TestCase):
         # mqtt-bridge.sh writes "<time> fail <CONNACK code>" when the broker refuses the login (rc7, IPCAM2: code 5)
         for status, ok, refused in (('1700000100 ok\n', 1, 0), ('1700000100 fail\n', 0, 0),
                                     ('1700000100 fail 5\n', 0, 5), ('1700000100 fail 4\n', 0, 4),
-                                    ('1700000100 fail x\n', 0, 0)):
+                                    ('1700000100 fail x\n', 0, 0), ('1700000100 fail 134\n', 0, 134),
+                                    ('1700000100 fail 135\n', 0, 135), ('1700000100 fail 99\n', 0, 0),
+                                    ('1700000100 fail 256\n', 0, 0)):
             with self.subTest(status), tempfile.TemporaryDirectory() as b:
                 base = build(b, 'full', ['statelib.cgi', 'statusline.cgi'])
                 (base / 'tmp/mqtt_last_pub.status').write_text(status)

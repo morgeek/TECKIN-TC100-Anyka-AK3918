@@ -849,6 +849,7 @@ Configures the MQTT bridge. Changes take effect after an async MQTT service rest
 | `mqtt_topic_root` | Root topic prefix (e.g. `homeassistant/camera/tc100`) |
 | `mqtt_topic_command` | Command topic suffix |
 | `mqtt_qos` | QoS level 0–2 |
+| `mqtt_protocol` | `auto` (default: MQTT 5, falls back to 3.1.1 when the broker speaks only 3.1.1), `5` or `3.1.1` |
 | `mqtt_health_interval_seconds` | Health publish interval |
 | `ha_discovery_enable` | `1`/`0` — enable HA discovery |
 | `ha_discovery_prefix` | HA discovery prefix (default `homeassistant`) |

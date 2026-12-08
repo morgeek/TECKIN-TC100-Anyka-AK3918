@@ -635,7 +635,13 @@ static int st_json(const char *root)
 		p = tmp; ts = tok(&p); res = tok(&p); code = rest(&p);
 		if (isdig(ts, slen(ts))) { if (slen(ts) >= (int)sizeof mqts) st_bail = __LINE__; else scpy(mqts, ts); }
 		if (!slen_eq(res, "ok")) mq_ok = 1;
-		else if (!slen_eq(res, "fail")) { mq_ok = 0; if (code[0] >= '1' && code[0] <= '5' && !code[1]) mq_ref = code[0] - '0'; }
+		else if (!slen_eq(res, "fail")) {	/* CONNACK refusal: 3.1.1 code 1-5, MQTT 5 reason 128-255 (statelib.cgi) */
+			int v = 0, k;
+
+			mq_ok = 0;
+			for (k = 0; k < 3 && code[k] >= '0' && code[k] <= '9'; k++) v = v * 10 + code[k] - '0';
+			if (k && !code[k] && code[0] != '0' && ((v >= 1 && v <= 5) || (v >= 128 && v <= 255))) mq_ref = v;
+		}
 	}
 
 	st_sd();

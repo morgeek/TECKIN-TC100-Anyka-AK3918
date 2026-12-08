@@ -63,13 +63,14 @@ _integ_san_topic() {
       install_config /mnt/config/mqtt.conf
 
       _mc_pw=""; _mc_cid=""; _mc_qos=""; _mc_hi=""; _mc_ttl=""; _mc_cw=""; _mc_crw=""
-      _mc_sbi=""; _mc_sbm=""; _mc_sbx=""; _mc_hap=""; _mc_pe=""; _mc_pb=""; _mc_pc=""; _mc_pi=""; _mc_psp=""
+      _mc_sbi=""; _mc_sbm=""; _mc_sbx=""; _mc_hap=""; _mc_pe=""; _mc_pb=""; _mc_pc=""; _mc_pi=""; _mc_psp=""; _mc_pro=""
       if [ -r /mnt/config/mqtt.conf ]; then
         while IFS= read -r _mc_l || [ -n "$_mc_l" ]; do
           case "$_mc_l" in
             MQTT_PASSWORD=*)                        [ -z "$_mc_pw" ]  && _mc_pw="${_mc_l#*=}" ;;
             MQTT_CLIENT_ID=*)                       [ -z "$_mc_cid" ] && _mc_cid="${_mc_l#*=}" ;;
             MQTT_QOS=*)                             [ -z "$_mc_qos" ] && _mc_qos="${_mc_l#*=}" ;;
+            MQTT_PROTOCOL=*)                        [ -z "$_mc_pro" ] && _mc_pro="${_mc_l#*=}" ;;
             MQTT_HEALTH_INTERVAL_SECONDS=*)         [ -z "$_mc_hi" ]  && _mc_hi="${_mc_l#*=}" ;;
             MQTT_HEALTH_SLOW_CACHE_TTL_SECONDS=*)   [ -z "$_mc_ttl" ] && _mc_ttl="${_mc_l#*=}" ;;
             MQTT_COMMAND_WAIT_SECONDS=*)            [ -z "$_mc_cw" ]  && _mc_cw="${_mc_l#*=}" ;;
@@ -100,6 +101,9 @@ _integ_san_topic() {
       mqtt_topic_root="$F_mqtt_topic_root"
       mqtt_topic_command="${F_mqtt_topic_command:-}"
       mqtt_qos=$(sanitize_int_range "${F_mqtt_qos:-${_mc_qos:-0}}" 0 2 0)
+      # MQTT protocol of tc100-mqttd: auto (MQTT 5, else 3.1.1), 5 or 3.1.1; not in the settings form
+      mqtt_protocol="${F_mqtt_protocol:-${_mc_pro:-auto}}"
+      case "$mqtt_protocol" in auto|5|3.1.1) ;; *) mqtt_protocol=auto ;; esac
       mqtt_health_interval_seconds=$(sanitize_int_range "${F_mqtt_health_interval_seconds:-${_mc_hi:-120}}" 10 86400 120)
       mqtt_health_slow_cache_ttl_seconds=$(sanitize_int_range "${_mc_ttl:-180}" 10 86400 180)
       mqtt_command_wait_seconds=$(sanitize_int_range "${F_mqtt_command_wait_seconds:-${_mc_cw:-12}}" 3 120 12)
@@ -154,6 +158,7 @@ _integ_san_topic() {
       rewrite_config /mnt/config/mqtt.conf MQTT_TOPIC_ROOT "$mqtt_topic_root"
       rewrite_config /mnt/config/mqtt.conf MQTT_TOPIC_COMMAND "$mqtt_topic_command"
       rewrite_config /mnt/config/mqtt.conf MQTT_QOS "$mqtt_qos"
+      rewrite_config /mnt/config/mqtt.conf MQTT_PROTOCOL "$mqtt_protocol"
       rewrite_config /mnt/config/mqtt.conf MQTT_HEALTH_INTERVAL_SECONDS "$mqtt_health_interval_seconds"
       rewrite_config /mnt/config/mqtt.conf MQTT_HEALTH_SLOW_CACHE_TTL_SECONDS "$mqtt_health_slow_cache_ttl_seconds"
       rewrite_config /mnt/config/mqtt.conf MQTT_COMMAND_WAIT_SECONDS "$mqtt_command_wait_seconds"
@@ -182,7 +187,7 @@ _integ_san_topic() {
       fi
 
       echo "MQTT bridge configuration saved.<br/>"
-      echo "Enabled=$mqtt_enable, broker=${mqtt_host}:${mqtt_port}, topic_root=${mqtt_topic_root}, command_topic=${mqtt_topic_command}, qos=${mqtt_qos}, dedupe_window=${mqtt_command_repeat_window_seconds}s<br/>"
+      echo "Enabled=$mqtt_enable, broker=${mqtt_host}:${mqtt_port}, topic_root=${mqtt_topic_root}, command_topic=${mqtt_topic_command}, qos=${mqtt_qos}, protocol=${mqtt_protocol}, dedupe_window=${mqtt_command_repeat_window_seconds}s<br/>"
       echo "Retry backoff: initial=${mqtt_subscribe_backoff_initial_seconds}s, max=${mqtt_subscribe_backoff_max_seconds}s, multiplier=x${mqtt_subscribe_backoff_multiplier}<br/>"
       echo "HA discovery=${mqtt_ha_discovery_enable} (prefix=${mqtt_ha_discovery_prefix}), power_estimate=${power_estimate_enable}, base=${power_estimate_base_mw}mW, cpu_scale=${power_estimate_cpu_scale_mw}mW, ir_led=${power_estimate_ir_led_mw}mW<br/>"
       rm -f /tmp/health_snapshot.cache 2>/dev/null || true

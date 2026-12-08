@@ -259,6 +259,19 @@ An interrupted update leaves the flash system unable to start: keep the 3.0 SD c
 Home Assistant can drive the camera (LEDs, day / night, profile, snapshot, motion) by publishing on
 `<topic>/command`. Results come back on `<topic>/command/result`. More: [docs/api.md](../api.md).
 
+**MQTT 3.1.1 and 5, auto by default.** The camera's MQTT bridge (`tc100-mqttd`) connects with MQTT 5 and falls back
+to 3.1.1 by itself when the broker speaks only 3.1.1 (`MQTT_PROTOCOL=auto` in `mqtt.conf`; `5` or `3.1.1` force one;
+the version in use is in the MQTT log: `MQTT connected ... protocol=5`). Mosquitto 2, the Home Assistant Mosquitto
+add-on, EMQX, HiveMQ and NanoMQ accept both, so nothing needs to change on the broker; a broker set up for MQTT 5
+only works too. Checked with `tests/docker/mqtt5-brokers.sh` (Mosquitto 2 with both versions, Mosquitto 1.4 = 3.1.1
+only, NanoMQ): availability, discovery and a command round trip, seen by MQTT 5 and 3.1.1 clients alike.
+When the broker refuses the login, Settings -> Integrations shows its code: **4** (3.1.1) or **134** (MQTT 5) = bad
+user name or password, **5** or **135** = not authorized (Mosquitto answers a wrong password with 5 / 135 too: check
+both the login and the broker's access rules). Other MQTT 5 codes (e.g. 133 client identifier not valid, 138 banned,
+159 connection rate exceeded) are shown as they are; the MQTT log gives the reason. A retained message on the command
+topic is never run at a reconnection (MQTT 5 asks the broker not to replay it; with 3.1.1 the camera ignores it and
+logs how to clear it). The shell bridge (`MQTT_BRIDGE_IMPL=shell`) stays 3.1.1.
+
 ---
 
 
