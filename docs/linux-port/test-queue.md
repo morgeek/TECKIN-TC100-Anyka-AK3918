@@ -58,6 +58,30 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### SIGN-RELEASE Release signed with one command, cameras offer it only once signed (`[sign-release]`, R4c, branch `DEV`) — `to test` (on the rc2 release; the owner's Mac; one camera; the install itself is the usual web update and writes the flash only with the owner's agreement)
+
+- **What:** the CI publishes the package of a `v3*` tag as `tc100-<version>-update-unsigned.tar` (SD zip and other files
+  unchanged; `SHA256SUMS.txt` / `MD5SUMS.txt` list the unsigned name). On the owner's Mac, `sh scripts/sign-release.sh
+  <tag>` downloads it with `gh`, checks it against `SHA256SUMS.txt`, signs it with the key of `~/.tc100-keys/`, verifies
+  it as the camera does with `v3/install/update-keys/`, uploads it as `tc100-<version>-update.tar` and updates the
+  checksum lists. `scripts/update-check.sh` offers a release only when that canonical asset exists. Detail:
+  [upgrade-3.2/sign.md](upgrade-3.2/sign.md) step 3.
+- **Switch to turn it off:** none needed on the camera (an unsigned-only release is simply not offered; manual upload
+  unchanged). Way back for the release: upload a package by hand (`gh release upload <tag> <file>`), or sign by hand with
+  `sign_update.py sign`.
+- **Test:** (1) After the CI published `v3.5.0-rc2`: the release page shows `tc100-3.5.0-rc2-update-unsigned.tar`, no
+  `tc100-3.5.0-rc2-update.tar`; `SHA256SUMS.txt` lists the unsigned name. (2) On the Mac, from the repository:
+  `sh scripts/sign-release.sh v3.5.0-rc2`: one line `signed, key b0b2065e, ready`, no question asked, nothing about the key
+  file in the terminal. (3) The release now has `tc100-3.5.0-rc2-update.tar`; `SHA256SUMS.txt` and `MD5SUMS.txt` have its
+  line (`shasum -a 256` of the downloaded file matches). (4) Run the command again: `already signed, key b0b2065e, ready`,
+  nothing uploaded. (5) IPCAM1 (.24, `UPDATE_REQUIRE_SIG=1`): Settings -> Update & backup -> manual upload of
+  `tc100-3.5.0-rc2-update.tar`: "Signed (key b0b2065e)" and the install button (install only with the owner's
+  agreement). (6) One-click: `releases/latest` skips pre-releases, so this part waits for a full release (or a test
+  release marked latest): before signing *Check for update* says the camera has the latest release and
+  `/tmp/update_status.json` has `"update_available":0`; after signing it offers the version and *Download and verify*
+  ends with "Signed (key b0b2065e)" (see OTA-01).
+- **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
+
 ### SD-BOOT-RC1 3.5.0-rc1 starts from the SD card with the settings of a 3.4.0 flash camera — passed (boot, settings, no flash write) on IPCAM1, 2026-12-08; MQTT failed: see SD-BUSYBOX
 
 - **What:** the CI SD package `tc100-3.5.0-rc1-sd.zip` (run `48014356638`, commit `1c505add`, SHA256SUMS checked) on the

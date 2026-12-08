@@ -412,8 +412,12 @@ jobs:
           done
           [ "$r" = "completed success" ] || { echo "no passed CI run for $GITHUB_SHA (last seen: $r)"; exit 1; }
           cd output/release
+          # [sign-release] R4c: the web update package goes out as tc100-<version>-update-unsigned.tar. The canonical
+          # name tc100-<version>-update.tar, the only one the cameras offer and download, is added by the owner's
+          # signing step on his own machine (scripts/sign-release.sh <tag>): the CI never holds the private key
+          mv "tc100-$V-update.tar" "tc100-$V-update-unsigned.tar"
           md5sum *.zip *.tar > MD5SUMS.txt
-          [ -s SHA256SUMS.txt ] || sha256sum *.zip *.tar > SHA256SUMS.txt
+          sha256sum *.zip *.tar > SHA256SUMS.txt
           # [up-sbom] the SBOM and the CVE report go with the release (the CVE ones may be missing: the step is non-blocking)
           EXTRA=; for f in sbom.cdx.json sbom.md cve-report.md cve-report.json; do [ -f "$f" ] && EXTRA="$EXTRA $f"; done
           PRE=; case "$GITHUB_REF_NAME" in *-rc*|*-beta*|*-alpha*) PRE=--prerelease ;; esac

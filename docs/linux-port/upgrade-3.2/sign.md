@@ -103,8 +103,8 @@ a new key is first shipped in an image signed with the old one.
 | updater | `v3/install/update66.sh` (`verify_sig`, `check`) |
 | web | `www/cgi-bin/update.cgi`, `www/settings.html`, `www/i18n/fr.js` |
 | package | `v3/build-release.sh` (`SHA256SUMS`, never the signature) |
-| owner's tool | `scripts/sign_update.py` |
-| tests | `tests/test_update_sig.py` (+ the ARM build under qemu in `tests/test_musl_programs_qemu.py`, flags in `tests/test_harden.py`) |
+| owner's tool | `scripts/sign_update.py`, `scripts/sign-release.sh` (one command per release, R4c) |
+| tests | `tests/test_sign_release.py` (release command, CI publish step), `tests/test_update_sig.py` (+ the ARM build under qemu in `tests/test_musl_programs_qemu.py`, flags in `tests/test_harden.py`) |
 
 Monocypher: release tarball `monocypher-4.0.2.tar.gz` from monocypher.org, SHA-256
 `38d07179738c0c90677dba3ceb7a7b8496bcfea758ba1a53e803fed30ae0879c`. Its `src/` files are identical to the GitHub tag `4.0.2`
@@ -116,17 +116,43 @@ except for the version line in the first line of each file (checked). Dual licen
 Needs `python3` and a C compiler (`cc`, `gcc` or `clang`) on the owner's machine; the tool compiles `src/sigcheck` itself.
 
 1. **Make the key pair, once**, on his own machine, outside the repository:
-   `python3 scripts/sign_update.py keygen ~/tc100-keys/owner` writes `owner.key` (PRIVATE) and `owner.pub` and prints the
+   `python3 scripts/sign_update.py keygen ~/.tc100-keys/owner` writes `owner.key` (PRIVATE) and `owner.pub` and prints the
    key id. Back up `owner.key` (an offline copy). Never put it in the repository, a chat or a synchronised folder.
 2. **Publish the public key**: copy `owner.pub` to `v3/install/update-keys/<keyid>.pub` and commit it (public key only).
    It reaches the cameras with the next image.
-3. **Sign a release**: download the CI artifact `tc100-3-release`, take `tc100-<version>-update.tar`, then
-   `python3 scripts/sign_update.py sign ~/tc100-keys/owner.key tc100-<version>-update.tar -o tc100-<version>-update-signed.tar`.
-   The tool re-checks `SHA256SUMS` against the files first, signs it, checks its own signature, and rebuilds the tar with the
-   same members, order and times plus `SHA256SUMS.sig` (the same input gives the same bytes). Upload that tar in the web
-   page.
-4. **Check** (optional): `python3 scripts/sign_update.py verify tc100-<version>-update-signed.tar owner.pub` does what
-   the camera does.
+3. **Sign a release, one command** (R4c, owner's request of 2026-12-08). The CI publishes the release of a `v3*` tag
+   with the package as `tc100-<version>-update-unsigned.tar`; the name the cameras look for, `tc100-<version>-update.tar`,
+   does not exist yet, so no camera offers the release (`scripts/update-check.sh` reports no update) and nobody gets a
+   "package refused". Once the release is published, on the owner's Mac (`gh` logged in, `python3`, a C compiler):
+
+   ```sh
+   sh scripts/sign-release.sh v3.5.0
+   ```
+
+   It downloads the unsigned package and `SHA256SUMS.txt` of the release (`gh release download`), checks the package
+   against the SHA-256 the CI published, signs `SHA256SUMS` with the private key, verifies the result as the camera does
+   (signature against the public keys of the repository `v3/install/update-keys/`, then every file against `SHA256SUMS`),
+   uploads it as `tc100-<version>-update.tar` (`gh release upload --clobber`), downloads it back to compare, and updates
+   `SHA256SUMS.txt` and `MD5SUMS.txt` of the release (the unsigned file and its lines stay). It ends with one line:
+   `signed, key b0b2065e, ready`. From then on the cameras offer the release (*Check for update*, one-click update) and
+   the manual upload of `tc100-<version>-update.tar` shows "Signed (key b0b2065e)".
+   - The key: the first `*.key` of `~/.tc100-keys/` (then `~/tc100-keys/`) whose key id is one of the repository's public
+     keys; `TC100_SIGN_KEY=<file or folder>` or `--key` chooses another. The key file is only read by the local signing
+     tool: it is never printed, copied, uploaded or logged, and never goes into a GitHub secret (an access to the
+     repository would then be enough to publish an update every camera accepts).
+   - Run again, it does nothing: `already signed, key b0b2065e, ready` (after an interrupted run it fixes the checksum
+     lists). A release published before R4c (unsigned package under the canonical name) is signed in place.
+   - It stops, without uploading anything, when: `gh` is not logged in (`gh auth login`), the release has no unsigned
+     package or no `SHA256SUMS.txt` (the CI has not finished), the downloaded file does not match `SHA256SUMS.txt`, the
+     package files do not match its own `SHA256SUMS` or carry another version than the tag, no private key is found, or
+     the key is not one of `v3/install/update-keys/`. `--force` re-signs a canonical package signed by another key
+     (rotation). `--repo OWNER/NAME` for a fork (its cameras still only download from the fixed repository).
+   - By hand, for a package outside a release (the CI artifact `tc100-3-release`):
+     `python3 scripts/sign_update.py sign ~/.tc100-keys/owner.key tc100-<version>-update.tar -o tc100-<version>-update-signed.tar`.
+     The tool re-checks `SHA256SUMS` against the files first, signs it, checks its own signature, and rebuilds the tar
+     with the same members, order and times plus `SHA256SUMS.sig` (the same input gives the same bytes).
+4. **Check** (optional): `python3 scripts/sign_update.py verify tc100-<version>-update.tar v3/install/update-keys` does
+   what the camera does.
 5. **Rotation**: make a second key, commit its `.pub` next to the first, release an image signed with the first key; once
    cameras run it, sign with the second and remove the first `.pub` in a later image. During the overlap both verify.
 6. **Key lost or leaked**: a lost key means no more signed packages can be made, not a brick. With

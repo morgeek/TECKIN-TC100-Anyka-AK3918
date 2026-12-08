@@ -111,7 +111,9 @@ changement.
   - **Essai après correctif :** refaire `SD-BOOT-RC1` sur la .24 (carte déjà prête : remplacer les fichiers du paquet,
     garder `config/`), avec MQTT / Home Assistant, Telegram, l'heure (*Système* -> synchroniser), une tâche périodique.
 
-- [ ] **R4c. Signature des releases en une commande (demande du propriétaire du 08/12 : « il faut que cela soit simple
+- [x] **R4c. (fait le 08/12 sur `DEV`, `[sign-release]`, à tester sur la rc2 : `SIGN-RELEASE` ; commande
+  `sh scripts/sign-release.sh v3.5.0-rc2`, détail dans [upgrade-3.2/sign.md](upgrade-3.2/sign.md) étape 3) Signature des
+  releases en une commande (demande du propriétaire du 08/12 : « il faut que cela soit simple
   sinon c'est trop lourd comme process »).** Aujourd'hui la CI publie `tc100-<version>-update.tar` **non signé** (elle ne
   signe jamais : la clé privée ne quitte pas le Mac du propriétaire, à garder). Or la mise à jour en un clic (`OTA-01`)
   télécharge exactement cet asset et **refuse un paquet non signé** ; l'envoi manuel aussi quand `UPDATE_REQUIRE_SIG=1`
@@ -141,7 +143,8 @@ changement.
   traductions si possible ; réécriture des deux commits du 30/11 (décision du 07/12, une fois les branches fusionnées) ;
   relever `STACK_MAX` à la taille F6 (3,57 Mio) une fois toutes les caméras passées par 3.4.x ;
   passer les entrées `to test` de `DEV` ; essai long de 24 h sur les deux caméras ; fusion `DEV` -> `main` (décision
-  du propriétaire) ; tag `v3.5.0`.
+  du propriétaire) ; tag `v3.5.0` ; **une fois la release publiée par la CI : `sh scripts/sign-release.sh v3.5.0` sur le
+  Mac** (R4c ; tant que ce n'est pas fait, les caméras ne proposent pas la version).
 
 ## Audit détaillé du 2026-12-03 (demande du propriétaire)
 
