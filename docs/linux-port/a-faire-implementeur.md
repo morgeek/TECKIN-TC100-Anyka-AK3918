@@ -159,7 +159,7 @@ changement.
     et un compilateur C (présents). Le clone du propriétaire sur le Mac date d'avant la réécriture de l'historique : à
     recloner (pas de `git pull`). Pour un paquet de test qui n'est pas une release (artefact de `DEV`) :
     `sign_update.py sign KEY PACKAGE.tar -o ...-signed.tar` (fait ainsi le 08/12 pour la rc2).
-  - [ ] **PWA-AUTH (défaut de la rc2, trouvé le 08/12) : l'application installable ne s'installera pas quand un mot de
+  - [x] **PWA-AUTH (défaut de la rc2, trouvé le 08/12) : l'application installable ne s'installera pas quand un mot de
     passe est défini.** Tout le site est derrière la connexion HTTP de busybox httpd (`/:root:<hash>` écrit par
     `v3/linux66-sd/web-auth`) ; un navigateur récupère le manifeste **sans identifiants** sauf avec
     `crossorigin="use-credentials"` sur la balise. Correctif : `www/index.html` (et toute page qui porte le lien)
@@ -167,6 +167,9 @@ changement.
     (Chrome les récupère à part), laisser `manifest.webmanifest` et `icons/` hors connexion dans `httpfront` (aucune
     donnée sensible : nom, couleurs, deux PNG). Test hôte (la balise porte l'attribut) puis PWA-01 dans Chrome et
     Safari avec un mot de passe défini.
+    **Fait (`[pwa-auth]`, branche `pwa-auth`) :** lien `crossorigin="use-credentials"` et `httpfront` sert sans connexion exactement
+    `manifest.webmanifest` et `icons/icon-192.png`, `icon-512.png` (`src/httpfront/openpaths.h`, `/etc/httpd-open.conf`) ;
+    reste le test navigateur (test-queue `PWA-01`).
   - [ ] **`tests/camera/recette.sh` preflight :** affiche « card: mounted on /mnt/sd » alors que `/mnt/sd` est le tmpfs
     de remplacement (carte démontée) : tester la ligne vfat (`' /mnt/sd vfat '`). Outil de test seulement.
   - [x] **Essais faits le 08/12 sur la .24 en rc2 flash** (test-queue `FLASH-RC2`, `MBEDTLS4-*`, `PWA-01`) : recette

@@ -7,6 +7,7 @@
 # Media types: recordings (fragmented MP4, older MKV) so that browsers play them; the PWA manifest
 # (.png and .json are in the httpd built-in table).
 CONF=/etc/httpd.conf
+OPEN=/etc/httpd-open.conf
 PW=$1
 [ $# -ge 1 ] || PW=$(head -n 1 /mnt/config/user.pwd 2>/dev/null)
 PW=${PW%"$(printf '\r')"}
@@ -17,8 +18,14 @@ if [ -n "$PW" ]; then
 else
 	echo "web-auth: no camera password, web interface open" > /dev/console
 fi
+MT='.mp4:video/mp4
+.mkv:video/x-matroska
+.m4s:video/iso.segment
+.webmanifest:application/manifest+json'
 ( umask 077
   { [ -n "$H" ] && printf '/:root:%s\n' "$H"
-    printf '%s\n' .mp4:video/mp4 .mkv:video/x-matroska .m4s:video/iso.segment \
-      .webmanifest:application/manifest+json
+    printf '%s\n' "$MT"
   } > "$CONF.tmp" ) && mv -f "$CONF.tmp" "$CONF"
+# Media types only, no login line: httpfront runs httpd with it for the PWA manifest and icons (src/httpfront/openpaths.h),
+# which a browser fetches without credentials. Written even without a password.
+( umask 077; printf '%s\n' "$MT" > "$OPEN.tmp" ) && mv -f "$OPEN.tmp" "$OPEN"

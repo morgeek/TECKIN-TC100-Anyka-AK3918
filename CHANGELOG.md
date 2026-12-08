@@ -117,6 +117,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   falls back to polling. Details: `docs/linux-port/upgrade-3.5/mbedtls4.md`.
 
 ### Fixed
+- **Installable web app with a password set (`[pwa-auth]`, test-queue `PWA-01`):** the whole site is behind the web login,
+  and browsers fetch the manifest without credentials and the icons without them whatever the link says, so the install
+  failed on a 401. The manifest link now carries `crossorigin="use-credentials"`, and `httpfront` serves exactly
+  `/manifest.webmanifest`, `/icons/icon-192.png` and `/icons/icon-512.png` (GET and HEAD, no query string, no other path)
+  without the login (`src/httpfront/openpaths.h`, busybox httpd run with `/etc/httpd-open.conf`: media types, no login
+  line, written by `web-auth`). They hold no private data. Everything else still asks for the login.
 - **One-click update, lock pid and two leftovers (`[ota-leftovers]`, OTA-01):** the download worker writes its own pid
   into `/tmp/update66.fetching` first thing (and stops if the lock was already reaped), so a CGI killed right after
   starting it can no longer leave its dead pid for `fetch_alive` to reap under a live worker; the `noasset` refusal of

@@ -452,6 +452,16 @@ Rules that apply to every entry:
   **without credentials** unless the link says `crossorigin="use-credentials"` (MDN, Web app manifest; Chromium
   discussion "manifest.json can't be retrieved ... from behind http auth"); `www/index.html` line 9 has a plain
   `<link rel="manifest" href="manifest.webmanifest">`. Fix: implementer item `PWA-AUTH` in `a-faire-implementeur.md`.
+- **Fix `[pwa-auth]` (branch `pwa-auth`, to test): re-test with a password set, Chrome and Safari.** The link is now
+  `<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">` (the browser sends the login it
+  already has), and `httpfront` answers exactly `/manifest.webmanifest`, `/icons/icon-192.png`, `/icons/icon-512.png`
+  (GET/HEAD, no query string) without the login, through httpd with `/etc/httpd-open.conf` (written by `web-auth`);
+  nothing else is open. There is no service worker (by design), so nothing else to register. Test with a password set:
+  (a) `curl -sI http://CAM/manifest.webmanifest` and both icons: 200, `application/manifest+json` / `image/png`, no login;
+  (b) `curl -sI http://CAM/index.html`, `/icons/`, `/manifest.webmanifest?x=1`, `/cgi-bin/state.cgi`: still 401;
+  (c) Chrome desktop and Android (HTTPS front, trusted certificate): log in, the Install entry appears and the app opens
+  standalone; (d) Safari iOS: Add to Home Screen shows the TC100 icon. Pass: (a)-(d); a wrong `Authorization` on the
+  open paths is not counted by the lockout (nothing to guess there). Host tests: `tests.test_httpfront_open`, `test_pwa`.
 
 ### FAILOVER-01 "Recording failover" entity: the card records because the recorder is away (`[failover-3.5]`, roadmap 3.5.0 R3 remainder (b1), branch `DEV`) — `to test` (one camera with an SD card, Frigate or any RTSP recorder, Home Assistant; no flash write)
 - What: `REC_WHEN=offline` already records to the card when `REC_CLIENT` (else the Frigate host) stops receiving the stream. New: the recorder status file `/var/run/tc100rec` gains `failover=0|1`, `failover_since=<epoch>`, `failover_count=`; on each change tc100_rtsp runs `scripts/rec-failover-event.sh on|off`, which publishes retained `<root>/rec_failover/state` (ON/OFF) and `<root>/rec_failover/last` (UTC time). HA discovery: binary_sensor "Recording Failover" (device class `problem`: ON = the recorder is away, something is wrong elsewhere; the camera itself is fine) and sensor "Recording Failover Last Change" (timestamp), both diagnostic. The Recordings page shows a warning banner while it is on. Off switch: `REC_WHEN` other than `offline`, or MQTT off (the entities then do not exist; the banner still works).

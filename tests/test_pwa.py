@@ -39,7 +39,7 @@ class PwaTest(unittest.TestCase):
 
     def test_index_links(self):
         h = read("www/index.html")
-        self.assertIn('<link rel="manifest" href="manifest.webmanifest">', h)
+        self.assertIn('<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">', h)
         self.assertRegex(h, r'<link rel="apple-touch-icon" href="icons/icon-192\.png">')
         self.assertIn('<meta name="theme-color" content="%s">' % self.m["theme_color"], h)
 
