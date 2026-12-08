@@ -348,8 +348,9 @@ class Http(Same):
         self.assertIn(b'Date: Thu, 05 Nov 2026 09:30:00 GMT\r\n', a.stdout)
         self.assertTrue(a.stdout.endswith(b'\r\n\r\n'))
         if b:
-            # what time-fallback.sh reads: the Date line, the same in both
-            pick = lambda r: [l for l in r.stdout.split(b'\r\n') if l.startswith(b'Date:')]
+            # what time-fallback.sh reads: the Date line of the server, the same in both (the test server also sends a
+            # Date of "now", which can move by one second between the two requests: not compared)
+            pick = lambda r: [l for l in r.stdout.split(b'\r\n') if l.startswith(b'Date:') and b' 09:30:00 ' in l]
             self.assertEqual(pick(a), pick(b))
 
     def test_dump_header_file(self):

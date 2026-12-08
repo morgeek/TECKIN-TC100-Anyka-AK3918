@@ -156,9 +156,10 @@ class OneClickUpdate(unittest.TestCase):
         return {"PATH": os.environ["PATH"], "REQUEST_METHOD": method, "QUERY_STRING": f"cmd={cmd}",
                 "CONTENT_LENGTH": "0", "HTTP_X_CSRF_TOKEN": CSRF}
 
-    def cgi(self, method, cmd, data=b""):
+    def cgi(self, method, cmd, data=b"", **extra):
         e = self.env(method, cmd)
         e["CONTENT_LENGTH"] = str(len(data))
+        e.update(extra)
         r = subprocess.run([ASH, "ash", str(self.cgi_path)], input=data, capture_output=True, env=e, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return body_json(r.stdout)
@@ -439,8 +440,10 @@ class OneClickUpdate(unittest.TestCase):
         (lock / "ts").write_text("%d\n" % self.uptime())
         self.assertEqual(self.cgi("GET", "fetchstatus")["state"], "running")
         self.assertEqual(self.cgi("POST", "discard")["error"], "fetching")
-        (lock / "ts").write_text("%d\n" % (self.uptime() - 4000))
-        r = self.cgi("GET", "fetchstatus")
+        # older than the limit: a limit of 0 s and a lock made at uptime 0 (a fresh CI runner has less than 4000 s of
+        # uptime: "uptime - 4000" was negative there, not a number for the CGI, and the lock was kept)
+        (lock / "ts").write_text("0\n")
+        r = self.cgi("GET", "fetchstatus", UPDATE66_FLOCK_MAX_S="0")
         self.assertEqual((r["state"], r["result"]["error"]), ("done", "interrupted"), r)
         self.assertFalse(lock.exists())
         self.assertTrue(self.cgi("POST", "discard")["ok"])
