@@ -233,8 +233,7 @@ class OneClickUpdate(unittest.TestCase):
     def test_status_without_asset_url_is_refused_as_noasset(self):
         """the guard stays (a status file of another format or planted): no asset_url = refused, nothing downloaded"""
         (self.t / "tmp/update_status.json").write_text(
-            '{"update_available":1,"latest_version":"v3.5.0","current_version":"3.4.0","last_check":1}
-')
+            '{"update_available":1,"latest_version":"v3.5.0","current_version":"3.4.0","last_check":1}\n')
         d = self.cgi("POST", "fetch")
         self.assertEqual(d["error"], "noasset", d)
         self.assertEqual(self.downloads(), [])
