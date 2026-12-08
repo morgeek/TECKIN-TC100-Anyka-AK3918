@@ -8,6 +8,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Release signing in one command (`[sign-release]`, implementer list R4c, test-queue `SIGN-RELEASE`):** after the CI
+  has published a `v3*` release, `sh scripts/sign-release.sh <tag>` (`sign_update.py release`) on the owner's machine
+  downloads the unsigned package and `SHA256SUMS.txt` with `gh`, checks the SHA-256, signs with the private key of
+  `~/.tc100-keys/` (never printed, copied or uploaded; `TC100_SIGN_KEY` / `--key` to choose), verifies it as the camera
+  does with `v3/install/update-keys/`, uploads it as `tc100-<version>-update.tar` and updates `SHA256SUMS.txt` /
+  `MD5SUMS.txt` of the release; it ends with `signed, key <id>, ready` and does nothing when run again. The CI now
+  publishes the package as `tc100-<version>-update-unsigned.tar`, and `scripts/update-check.sh` offers a release only
+  once its signed `tc100-<version>-update.tar` exists (until then the camera reports no update: no "package refused" for
+  the users before the owner signs).
 - **Timelapse: optional daily export to WebDAV / HTTP PUT (roadmap 3.5.0 R3, `[timelapse-3.5]`, test-queue `TIMELAPSE-01`
   step 7):** with `TIMELAPSE_EXPORT_URL` set (Settings -> Detection -> Timelapse, `config/timelapse.conf`, off by default),
   the first picture of a new day starts a low-priority background job that sends each finished day to

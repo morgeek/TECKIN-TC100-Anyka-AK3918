@@ -8,6 +8,8 @@
 # only when it is exactly https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/download/<tag>/tc100-<version>-update.tar
 # (the repository is fixed in the firmware, owner's decision of 2026-12-07; a fork needs an SD or manual update).
 # update.cgi cmd=fetch checks the same again before it downloads anything, and the package signature decides in the end.
+# A release without that asset (the CI publishes tc100-<version>-update-unsigned.tar, the owner's signing step adds the
+# canonical name, R4c) is not offered: update_available 0 and latest_version = the current version.
 
 VERSION_FILE="/mnt/VERSION"
 CACHE_FILE="/tmp/update_status.json"
@@ -103,8 +105,14 @@ _rel=$(printf '%s\n' "$_asset" | awk -F '\t' '$1 == "REL" { print $2; exit }')
 case "$_size" in ''|*[!0-9]*) _size=0 ;; esac
 if [ "$_url" = "$_want" ] && [ "$_size" -gt 0 ]; then
     _extra=",\"asset_url\":\"$_url\",\"asset_size\":$_size"
+    case "$_rel" in "https://github.com/$REPO/releases/"*) case "$_rel" in *[!0-9A-Za-z._/:-]*) ;; *) _extra="$_extra,\"release_url\":\"$_rel\"" ;; esac ;; esac
+else
+    # [sign-release] R4c: the CI publishes tc100-<version>-update-unsigned.tar; tc100-<version>-update.tar only exists
+    # once the owner has signed it (scripts/sign-release.sh). Until then the release is not offered at all: the camera
+    # reports its own version as the latest (no "update available", no "package refused" for the users)
+    UPDATE_AVAILABLE=0
+    LATEST_TAG=$CURRENT_VERSION
 fi
-case "$_rel" in "https://github.com/$REPO/releases/"*) case "$_rel" in *[!0-9A-Za-z._/:-]*) ;; *) _extra="$_extra,\"release_url\":\"$_rel\"" ;; esac ;; esac
 
 # Output JSON to cache file (whole, then renamed: a reader never sees half a line)
 printf '{"update_available":%s,"latest_version":"%s","current_version":"%s","last_check":%s%s}\n' \

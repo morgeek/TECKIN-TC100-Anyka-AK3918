@@ -199,8 +199,27 @@ class OneClickUpdate(unittest.TestCase):
             self.release(url=url)
             d = self.cgi("POST", "check")
             self.assertNotIn("asset_url", (self.t / "tmp/update_status.json").read_text(), url)
-            self.assertEqual(d["ota"], "noasset", (url, d))
-            self.assertEqual(self.cgi("POST", "fetch")["error"], "noasset")
+            # [sign-release] R4c: a release without its canonical asset is not offered at all
+            self.assertEqual(d["ota"], "noupdate", (url, d))
+            self.assertEqual(self.cgi("POST", "fetch")["error"], "noupdate")
+        self.assertEqual(self.downloads(), [])
+
+    def test_release_not_offered_before_the_owner_signs_it(self):
+        """[sign-release] R4c: the CI publishes tc100-<version>-update-unsigned.tar; until the owner's signing step adds
+        tc100-<version>-update.tar the cameras see no update (no "package refused"); once it is there, it is offered"""
+        self.release(name="tc100-3.5.0-update-unsigned.tar")
+        d = self.cgi("POST", "check")
+        st = json.loads((self.t / "tmp/update_status.json").read_text())
+        self.assertEqual((st["update_available"], st["latest_version"]), (0, "3.4.0"), st)
+        self.assertNotIn("asset_url", st)
+        self.assertNotIn("release_url", st)
+        self.assertEqual(d["ota"], "noupdate", d)
+        self.assertEqual(self.cgi("POST", "fetch")["error"], "noupdate")
+        self.release()		# signed: the canonical name now exists
+        d = self.cgi("POST", "check")
+        st = json.loads((self.t / "tmp/update_status.json").read_text())
+        self.assertEqual((st["update_available"], st["latest_version"], d["ota"]), (1, "v3.5.0", "ok"), (st, d))
+        self.assertEqual(st["asset_url"], PREFIX + "v3.5.0/tc100-3.5.0-update.tar")
         self.assertEqual(self.downloads(), [])
 
     def test_planted_status_file_cannot_redirect_the_download(self):

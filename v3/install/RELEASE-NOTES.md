@@ -130,8 +130,11 @@ Still being measured: 48 h runs on the flash and the second test camera.
 Full details, version by version: [CHANGELOG.md](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/main/CHANGELOG.md).
 
 ## Update a camera already on 3.0.x or 3.2.x
-Settings → Update & backup → Firmware update with `tc100-3.2.2-update.tar` (about 2 minutes, the camera restarts by
-itself). With an SD card in the camera each partition is saved to the card first; without a card the page asks you
+Settings → Update & backup → Firmware update with `tc100-<version>-update.tar` (about 2 minutes, the camera restarts by
+itself), or *Check for update* then *Download and verify* on 3.5.0 and later. `tc100-<version>-update.tar` is the package
+signed by the project's key; `tc100-<version>-update-unsigned.tar` is the same build before the signature, do not use it
+(a camera that requires signatures refuses it). Until the signed file is attached below, the cameras do not offer this
+release. With an SD card in the camera each partition is saved to the card first; without a card the page asks you
 to confirm "install without a backup". The way back is the same page with an older update file.
 
 ## Install (copy to a card, power on)

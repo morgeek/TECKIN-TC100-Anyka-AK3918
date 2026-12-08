@@ -106,14 +106,14 @@ class FlashImage(unittest.TestCase):
         exc = set(excluded())
         for rel in (
             'scripts/sbom.py', 'scripts/cve-report.py', 'scripts/cve-report.sh',
-            'scripts/sign_update.py', 'v3/install/update-keys/README.txt',
+            'scripts/sign_update.py', 'scripts/sign-release.sh', 'v3/install/update-keys/README.txt',
         ):
             self.assertIn(rel, exc)
         rel_sh = (ROOT / 'v3/build-release.sh').read_text(encoding="utf-8")
         for rel in (
             '$C/scripts/build-kernel-docker.sh', '$C/scripts/flash_budget.py', '$C/scripts/generate_sounds.py',
             '$C/scripts/pcm2alaw.py', '$C/scripts/sbom.py', '$C/scripts/cve-report.py', '$C/scripts/cve-report.sh',
-            '$C/scripts/sign_update.py', '$C/v3/install/envtool.c', '$C/v3/install/RELEASE-NOTES.md',
+            '$C/scripts/sign_update.py', '$C/scripts/sign-release.sh', '$C/v3/install/envtool.c', '$C/v3/install/RELEASE-NOTES.md',
             '$C/v3/install/README-SD.txt', '$C/v3/install/LISEZ-MOI.txt', '$C/v3/install/LISEZ-MOI-INVENTAIRE.txt',
             '$C/v3/install/stock-hook.sh', '$C/v3/install/wifi.txt.dist', '$C/v3/install/known-stock.txt',
             '$C/v3/install/update-keys/README.txt', '$C/sounds/test-1k-m6.pcm', '$C/www/css/ui.css',
