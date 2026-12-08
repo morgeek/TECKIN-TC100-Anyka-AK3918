@@ -100,6 +100,7 @@ Rules that apply to every entry:
      and `QR code refused: <reason>` in `logread`, nothing changed. A hidden SSID, an SSID with `;`, a 63-character
      password: accepted.
   7. The button's 8 s reboot and 20 s restore still work (no regression of `button-watch`).
+- **Follow-up (`[followups-3.5]`):** (8) while a QR window is open, save a Wi-Fi network from Settings -> Network at the same moment: one of the two waits for the other's lock (never interleaved); if the page's save is refused it says "The Wi-Fi settings are being changed by another action" and nothing is written; try again after the window. (9) Settings -> Sounds: `qr-listen`, `qr-ok`, `qr-fail` are not in the list (the three beeps of step 1 still play).
 - **Pass:** the QR network joined within 60 s in at least 9 of 10 tries with phones in a lit room at 20-40 cm; rollback
   restores the previous settings in every failure; the password in no log, no notification, no `ps` line and no file
   under `/tmp` after the window; streaming loses no more than 1 frame in 100 during a window; nothing running and no

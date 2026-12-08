@@ -101,6 +101,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   falls back to polling. Details: `docs/linux-port/upgrade-3.5/mbedtls4.md`.
 
 ### Fixed
+- **Wi-Fi save from the web and the QR apply never interleave (`[followups-3.5]`):** the settings page and the first-start wizard take the lock of `wpa_supplicant.conf` that `qr-wifi.sh` takes; a busy lock answers `CONFIG_BUSY` (nothing written) instead of racing.
+- **The three Wi-Fi QR beeps (`qr-listen`, `qr-ok`, `qr-fail`) are no longer offered as alert sounds** in Settings -> Sounds (`sounds.cgi` hides built-in `qr-*`; they still play).
 - **One-click update, package lock (`[followups-3.5]`):** the pid file of `/tmp/update66.fetching` is replaced atomically (never an empty file for a reader), the lock records its start time, and a live but hung worker is stopped and the lock taken over after 30 min, so a killed or hung download can no longer block later updates.
 - **Home Assistant MQTT switches showing "Unknown" (`src/mqttd/mqttd.c`, `scripts/mqtt-bridge.sh`):** added
   `"stat_on":"ON","stat_off":"OFF"` to all 11 MQTT switch discovery payloads (`ir_led`, `front_led`, `red_led`,
