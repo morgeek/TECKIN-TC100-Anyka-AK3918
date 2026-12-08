@@ -187,9 +187,14 @@ changement.
     (`/proc/sys/vm/compact_memory`) avant de quitter, ou que `rtsp-h26x start` / le chien de garde relance plus tôt.
     Mesures : `cma_alloc_fail` de `/proc/vmstat` et `CmaFree` avant chaque démarrage (déjà dans `memory.csv`).
     Pas de retour en arrière possible par réglage aujourd'hui : à prévoir avec le correctif.
-  - [ ] **IRQ-SAMPLE à 10 i/s :** `irq-sample` de la recette échoue à 10 i/s (856 interruptions pour 607 images,
-    rapport 1,41) alors qu'il passe à 25 i/s (1,17). Distinguer les interruptions JPEG ou autres de l'encodeur
-    vidéo, ou ajuster le seuil du contrôle selon la cadence ; vérifier qu'il n'y a pas d'interruption en trop.
+  - [ ] **IRQ-SAMPLE (seuil du contrôle, pas un défaut vu) :** sur les trois recettes du 08/12 il y a toujours
+    environ 250 interruptions de plus que d'images par minute, quelle que soit la cadence (rc2 flash 25 i/s : 1728
+    pour 1474 ; rc3 SD 10 i/s : 856 pour 607 ; rc3 flash 10 i/s : 841 pour 607) : une source fixe (captures JPEG,
+    ~4/s ?). Le rapport passe à 25 i/s et échoue à 10 i/s. Compter le surplus en absolu (par minute) ou retirer les
+    interruptions JPEG du compte ; confirmer la source.
+  - [ ] **CMA-FRAG, précision :** en flash (rc3, même jour) `stream-cycles` 20/20 et `cma_alloc_fail 0` ; les échecs
+    n'ont été vus qu'en mode carte (rc3 SD : 4/20). Chercher ce que le mode carte change (cache de pages du FAT de la
+    carte, `/mnt` sur `mmcblk0p1`, mémoire libre) avant de corriger.
   - [ ] **Carte de la .24 :** nettoyée le 08/12 à la demande du propriétaire (voir `FLASH-RC2`) ; elle ne sert plus
     que d'enregistrement, avec les sauvegardes de la flash (`tc100-3/backup`, dont la 3.4.0 d'avant la mise à jour,
     et `backup-legacy`).

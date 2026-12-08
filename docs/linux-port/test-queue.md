@@ -119,6 +119,33 @@ Rules that apply to every entry:
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
 
+### FLASH-RC3 rc2 -> 3.5.0-rc3 by the camera's web-update path, signed, settings kept; recette 26/1/49 — passed, IPCAM1, 2026-12-08
+
+- **Package:** the rc3 update tar of the same CI run as SD-BOOT-RC3, signed on the owner's Mac (`sign_update.py sign`,
+  key `b0b2065e`, `verify` ok). Card boot switched off (`tc100test/c66.img` renamed `c66.img.rc3-trial`), restart on
+  the rc2 flash, card mounted by hand on `/mnt/sd` (the rc2 updater predates the install-card backups of rc3).
+  `update66.sh check`: `ok`, `signed b0b2065e`. `apply`: backups of stack, kernel, initrd to `tc100-3/backup`, writes
+  of stack (1,699,840), kernel (1,805,452), initrd (2,012,654), `DONE` 15:31:24, restart.
+- **After:** `VERSION` 3.5.0-rc3, kernel `6.6.164+`; 11 service processes; MQTT connected, **protocol 5**
+  (`tc100-mqttd.proto`); 2 RTSP clients, `dropped 0`; `/mnt/bin/busybox -> /bin/busybox`. Settings byte-identical to
+  the rc2 copy on the card (`user.pwd`, `wpa_supplicant.conf`, `mqtt.conf`, `boot.conf`, `timezone.conf`,
+  `hostname.conf`); the same nine services in `autostart/`.
+- **Flash md5 before -> after:** `boot`, `kernel` (rc2 and rc3 kernels identical), `mac`, `env`, `vendor` unchanged;
+  `initrd`, `stack` changed; `cfga` / `cfgb` changed (`cfg-persist`).
+- **HTTPS and PWA:** ChaCha20-Poly1305 + X25519, session resumed, same certificate; `/manifest.webmanifest` and the two
+  icons 200 without a login, `/index.html` and `/cgi-bin/state.cgi` 401. `update-check.sh --force`: GitHub reached,
+  `latest v3.4.0, current 3.5.0-rc3, update_available 0`; `expired.badssl.com` refused (exit 60).
+- **`recette.sh --disruptive`, 15:34-15:59: 26 PASS, 1 FAIL, 49 SKIP.** `kill-loop` 50/50, **`stream-cycles` 20/20**
+  (no `cma_alloc` failure: `cma_alloc_fail 0` in `/proc/vmstat`; CMA-FRAG was seen in SD mode only so far),
+  `irq-follows-kills` 50/50, `counters-term` 50/50, `pp-privacy`, `night-cycles`, `smash-illegal`, GLOBAL
+  `config-unchanged`. FAIL `irq-sample`: `irq +841 for 607 pictures` at 10 fps. Across the three runs of the day the
+  surplus is the same, about 250 interrupts a minute whatever the frame rate (rc2 flash 25 fps: 1728 for 1474; rc3 SD
+  10 fps: 856 for 607; rc3 flash 10 fps: 841 for 607): a fixed source (JPEG snapshots, about 4 a second?), so the
+  ratio passes at 25 fps and fails at 10 fps. A check threshold to fix (implementer item IRQ-SAMPLE), not a defect
+  seen in the video (`pic_fail 0`).
+- **Left on the camera:** 3.5.0-rc3 from the flash, running; the card holds the rc3 package (boot switched off), the
+  updates of the day and the flash backups.
+
 ### SD-BOOT-RC3 3.5.0-rc3 from the SD card with the settings of the rc2 flash — passed except the video memory (CMA-FRAG), IPCAM1, 2026-12-08
 
 - **Package:** CI artifact of `DEV` `32fd8a0b` (run `48080036414`, SHA256SUMS checked). Card of IPCAM1 (cleaned the
