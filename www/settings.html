@@ -866,6 +866,7 @@
                     <p class="is-size-7 mb-3" id="fwuSig" style="display:none"></p>
                     <p class="is-size-7 mb-2">Or let the camera download the latest signed release from GitHub: it is checked the same way, and installed only when you confirm.</p>
                     <p class="is-size-7 mb-2" id="fwuLatest" style="display:none"></p>
+                    <p class="is-size-7 mb-3" id="fwuBackup" style="display:none"></p>
                     <div class="file is-small is-fullwidth mb-2">
                         <label class="file-label" style="width:100%">
                             <input class="file-input" type="file" id="fwuFile" accept=".tar,.bin">
@@ -1660,6 +1661,14 @@
                 el.className = 'is-size-7 mb-3 ' + (d.sig === 'signed' ? 'has-text-success' : d.sig === 'refused' ? 'has-text-danger' : 'has-text-warning-dark');
                 show(el, true);
             }
+            // UPDATE-INSTALLCARD: the install card (wifitest/, not used for recordings) is mounted for the backups only
+            function showBackup(d) {
+                var el = document.getElementById('fwuBackup');
+                if (!el) return;
+                var on = !!(d && d.backup === 'installcard');
+                if (on) el.textContent = 'Before writing, the firmware now in the flash is saved to the install card (tc100-3/backup), then the card is unmounted.';
+                show(el, on);
+            }
             // "· built 2026-10-18T09:40Z · 0b8365d7aa": tells two packages of
             // the same version apart (the build script of the 2.x branch, since 2.1.5).
             function buildInfo(built, commit) {
@@ -1718,6 +1727,7 @@
             // the answer of upload, and the result of a download (fetchstatus): the same states, the same install button after
             function showResult(d, http) {
                 showSig(d);
+                showBackup(d);
                 if (d && d.restarting) {
                     // refused after the services were stopped to make room (no SD card): the camera restarts to bring them back
                     up.disabled = true;

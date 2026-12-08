@@ -568,6 +568,7 @@ window.tc100I18nZh = {
     "Firmware:": "固件：",
     "Firmware update": "固件更新",
     "Unsigned: accepted (warning)": "未签名：已接受（警告）",
+    "Before writing, the firmware now in the flash is saved to the install card (tc100-3/backup), then the card is unmounted.": "写入前，当前闪存中的固件会先备份到安装卡（tc100-3/backup），然后卸载该卡。",
     "Refused: the package is damaged or changed (sha256)": "已拒绝：软件包已损坏或被修改（sha256）",
     "Refused: SHA256SUMS does not list the files of the package": "已拒绝：SHA256SUMS 中没有列出软件包的文件",
     "Firmware version": "固件版本",

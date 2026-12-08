@@ -411,6 +411,11 @@ jobs:
             sleep 30
           done
           [ "$r" = "completed success" ] || { echo "no passed CI run for $GITHUB_SHA (last seen: $r)"; exit 1; }
+          # [update-installcard] a re-pushed tag (history rewrite: run 48035338475, 2026-12-08) finds its release published:
+          # nothing is created nor replaced (the signed tc100-<V>-update.tar the owner uploaded stays), the step passes
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $GITHUB_REF_NAME already exists: nothing published, its assets are kept as they are"; exit 0
+          fi
           cd output/release
           # [sign-release] R4c: the web update package goes out as tc100-<version>-update-unsigned.tar. The canonical
           # name tc100-<version>-update.tar, the only one the cameras offer and download, is added by the owner's

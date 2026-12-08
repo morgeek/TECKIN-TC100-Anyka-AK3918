@@ -568,6 +568,7 @@ window.tc100I18nEs = {
     "Firmware:": "Firmware:",
     "Firmware update": "Actualización del firmware",
     "Unsigned: accepted (warning)": "Sin firmar: aceptado (aviso)",
+    "Before writing, the firmware now in the flash is saved to the install card (tc100-3/backup), then the card is unmounted.": "Antes de escribir, el firmware que está ahora en la flash se guarda en la tarjeta de instalación (tc100-3/backup) y luego se desmonta la tarjeta.",
     "Refused: the package is damaged or changed (sha256)": "Rechazado: el paquete está dañado o modificado (sha256)",
     "Refused: SHA256SUMS does not list the files of the package": "Rechazado: SHA256SUMS no incluye los archivos del paquete",
     "Firmware version": "Versión del firmware",
