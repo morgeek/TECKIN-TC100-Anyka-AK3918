@@ -71,7 +71,16 @@ Rules that apply to every entry:
   probes the card (`update66.sh cardprobe`: read-only at upload, read-write at install, unmounted again) and the
   *Update* page says "Before writing, the firmware now in the flash is saved to the install card (tc100-3/backup), then
   the card is unmounted." No switch (removing the card gives the old behaviour); host tests
-  `tests/test_update_installcard.py`.
+  `tests/test_update_installcard.py`. Review fixes: nothing on the install card is ever pruned (its `tc100-3/backup`
+  may hold the SD install's per-partition backups, the stock firmware when there is no verified `flash-stock.bin`);
+  without room for the backups the card counts as absent (the no-backup question); probes and mounts are serialized by
+  a lock (`/tmp/update66.card.lock`, holder pid, a dead holder's lock taken over); a pre-existing `/tmp/update66.card`
+  that is a link, not a directory, not empty or not root's is refused (made with mode 700); after the three backups
+  are verified the card is synced and remounted read-only before the first erase, so the log on the card stops there
+  (the status line and `/tmp/upd66/flashw.log` go on). **Residual risk:** a power cut or a kill between the read-write
+  remount and the end of the backups (about a minute) can leave the card's FAT dirty (the vendor U-Boot still reads
+  it; a computer offers to repair it); the EXIT trap does not run on SIGKILL, so a killed run leaves the card mounted
+  read-only on `/tmp/update66.card` until the restart (later probes then answer "no card").
 - **Test (flash camera, owner's agreement for the partition writes; take the package of the next release or a signed
   test package):** put the 3.x install card (with `wifitest/`) in the camera, start from the flash, check
   `grep mmcblk /proc/mounts` shows nothing. *Settings -> Update & backup*: upload the package: the page shows the

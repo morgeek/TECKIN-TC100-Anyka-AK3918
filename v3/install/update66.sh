@@ -97,9 +97,41 @@ icard_umount() {
 	rmdir "$ICARD_MNT" 2>/dev/null
 	return 0
 }
-# icard_mount ro|rw: 0 = an install card is mounted on ICARD_MNT (rw: read-write, with tc100-3/backup), 1 = none (nothing
-# left mounted). Flash mode only, and only when no card is mounted at /mnt/sd and the card is mounted nowhere else.
+# one prober / mounter at a time (update.cgi upload and install, apply): an atomic mkdir with the holder's pid; a lock
+# whose holder is dead (or that has no pid after 2 s) is taken over; 1 = not obtained within 15 s
+ICARD_LOCK=$ICARD_MNT.lock
+icard_lock() {
+	n=0
+	while ! mkdir "$ICARD_LOCK" 2>/dev/null; do
+		p=$(cat "$ICARD_LOCK/pid" 2>/dev/null)
+		if { [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; } || { [ -z "$p" ] && [ $n -ge 2 ]; }; then
+			rm -rf "$ICARD_LOCK"; continue
+		fi
+		n=$((n + 1)); [ $n -ge 15 ] && return 1
+		sleep 1
+	done
+	echo $$ > "$ICARD_LOCK/pid"
+}
+icard_unlock() { [ "$(cat "$ICARD_LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$ICARD_LOCK"; return 0; }
+# room for the backups (each whole partition, ~7 MB, margin 1 MiB). Nothing on the install card is ever pruned: its
+# tc100-3/backup may hold the per-partition backups of the SD install (install66.sh), the stock firmware when there is
+# no verified flash-stock.bin. UPDATE66_SD_FREE_KB is a test hook.
+icard_room() {
+	need=1024; for p in stack kernel initrd vendor; do need=$((need + $(part_size $p) / 1024)); done
+	free=${UPDATE66_SD_FREE_KB:-$(df -k "$ICARD_MNT" 2>/dev/null | tail -n 1 | awk '{ print $(NF - 2) }')}
+	case "$free" in ''|*[!0-9]*) return 1 ;; esac
+	[ "$need" -le "$free" ]
+}
+# icard_mount ro|rw: 0 = an install card is mounted on ICARD_MNT (rw: read-write, with tc100-3/backup and room for the
+# backups), 1 = none (nothing left mounted). Flash mode only, and only when no card is mounted at /mnt/sd and the card
+# is mounted nowhere else. Under the lock.
 icard_mount() {
+	icard_lock || return 1
+	icard_mount_locked "$1"; _imr=$?
+	icard_unlock
+	return $_imr
+}
+icard_mount_locked() {
 	[ -f /tmp/flashmode ] || return 1
 	grep -qE ' /mnt/sd (vfat|exfat) ' /proc/mounts && return 1
 	# the folder or the card mounted already (a run under way, a probe at the same time): never touched, no card
@@ -107,7 +139,14 @@ icard_mount() {
 	for d in $ICARD_DEVS; do
 		awk -v d="$d" '$1 == d { f = 1 } END { exit !f }' /proc/mounts && return 1
 	done
-	mkdir -p "$ICARD_MNT" 2>/dev/null || return 1
+	# the folder: made here (mode 700); one that exists must be an empty directory of this user (root), not a link
+	if [ -L "$ICARD_MNT" ]; then return 1
+	elif [ -e "$ICARD_MNT" ]; then
+		[ -d "$ICARD_MNT" ] && [ -z "$(ls -A "$ICARD_MNT" 2>/dev/null)" ] &&
+		[ "$(ls -ldn "$ICARD_MNT" 2>/dev/null | awk '{ print $3 }')" = "$(id -u)" ] || return 1
+	else
+		mkdir -m 700 "$ICARD_MNT" 2>/dev/null || return 1
+	fi
 	for d in $ICARD_DEVS; do
 		mount -t vfat -o ro,noatime,nodiratime,shortname=mixed "$d" "$ICARD_MNT" 2>/dev/null && break
 	done
@@ -115,12 +154,16 @@ icard_mount() {
 	icard_bootfile || { icard_umount; return 1; }
 	[ "$1" = rw ] || return 0
 	if mount -o remount,rw "$ICARD_MNT" 2>/dev/null && grep -qF " $ICARD_MNT vfat rw" /proc/mounts &&
-	   mkdir -p "$ICARD_MNT/tc100-3/backup" 2>/dev/null; then
+	   mkdir -p "$ICARD_MNT/tc100-3/backup" 2>/dev/null && icard_room; then
 		return 0
 	fi
 	icard_umount; return 1
 }
-icard_end() { [ -z "$ICARD" ] || icard_umount; return 0; }
+icard_end() {
+	[ -n "$ICARD" ] || return 0
+	icard_lock; icard_umount; icard_unlock
+	return 0
+}
 # END installcard
 # apply-ram of a run that mounted the install card ("apply" below): the same folder, which must still be mounted read-write
 if [ "$1" = apply-ram ] && [ "${UPDATE66_ICARD:-}" = 1 ]; then
@@ -242,7 +285,9 @@ sigcheck) pkg_auth "$2"; exit $? ;;
 # cardprobe [rw]: "installcard" (0) when the backups of an update would go to an install card (icard_mount, then
 # unmounted again: rw also checks that it mounts read-write and creates tc100-3/backup), else "none" (1). For update.cgi.
 cardprobe)
-	if icard_mount "${2:-ro}" && icard_umount; then echo installcard; exit 0; fi
+	icard_lock || { echo none; exit 1; }
+	trap icard_unlock EXIT
+	if icard_mount_locked "${2:-ro}" && icard_umount; then echo installcard; exit 0; fi
 	echo none; exit 1 ;;
 apply) ;;
 apply-ram) ;;
@@ -272,8 +317,9 @@ if [ "$1" = apply ]; then
 		need=1024; for p in stack kernel initrd vendor; do need=$((need + $(part_size $p) / 1024)); done
 		free=${UPDATE66_SD_FREE_KB:-$(df -k "$CARD" 2>/dev/null | tail -n 1 | awk '{ print $(NF - 2) }')}
 		# the prune below deletes the older backups (all but the newest of each partition) before this run writes its own:
-		# what it will free counts as free; the newest of each stay, so the set a failed run may need is never touched
-		case "$free" in ''|*[!0-9]*) ;; *)
+		# what it will free counts as free; the newest of each stay, so the set a failed run may need is never touched.
+		# The install card is never pruned (icard_room checked its room without counting its files).
+		[ -z "$ICARD" ] && case "$free" in ''|*[!0-9]*) ;; *)
 			for p in stack kernel initrd; do
 				for f in $(ls -1 "$CARD"/tc100-3/backup/$p-*.bin 2>/dev/null | sort -r | sed 1d); do
 					free=$((free + $(wc -c < "$f") / 1024))
@@ -346,8 +392,9 @@ for p in $(pidof watchdog); do echo -1000 > /proc/$p/oom_score_adj 2>/dev/null; 
 BK=; [ -n "$CARD" ] && BK="-b $CARD/tc100-3/backup"
 if [ -n "$BK" ]; then
 	# B6: the backups of the previous update stay (with this one: two), older ones go (about 7 MB each)
-	# vendor-*.bin (128 KiB, the camera's own sensor tuning) are never pruned
-	for p in stack kernel initrd; do
+	# vendor-*.bin (128 KiB, the camera's own sensor tuning) are never pruned, nor anything on the install card (its
+	# backups of the SD install may be the only copy of the stock firmware)
+	[ -z "$ICARD" ] && for p in stack kernel initrd; do
 		ls -1 "$CARD"/tc100-3/backup/$p-*.bin 2>/dev/null | sort -r | sed 1d | while read -r f; do rm -f "$f"; done
 	done
 else
@@ -438,6 +485,13 @@ if [ -n "$BK" ]; then
 		fi
 	done
 	BK=
+	# the install card is not written any more in this run: flushed and read-only before the first erase, so that a power
+	# cut or a kill during the writes leaves its FAT clean (the log of the run stops here; the status line goes on)
+	if [ -n "$ICARD" ]; then
+		say "backups verified on the install card; it is read-only from now on"
+		sync
+		mount -o remount,ro "$ICARD_MNT" 2>/dev/null && LOG=
+	fi
 fi
 for p in stack:stack.sqfs kernel:c66.img initrd:c66rd.gz; do
 	f=$D/${p#*:}

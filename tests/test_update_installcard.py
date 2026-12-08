@@ -57,7 +57,8 @@ class ApplyWithInstallCard(unittest.TestCase):
             f'echo "flashw $*" >> {self.calls}\n'
             'if [ "$1" = -B ]; then\n'
             '  [ "$3" = "$BKFAIL" ] && exit 7\n'
-            '  mkdir -p "$2" && echo backup > "$2/$3-20261208-120000.bin"; exit $?\n'
+            f'  n=$(cat {t}/fwn 2>/dev/null || echo 0); n=$((n + 1)); echo $n > {t}/fwn\n'
+            '  mkdir -p "$2" && echo backup > "$2/$3-20261208-12000$n.bin"; exit $?\n'
             'fi\nexit 0\n')
         # mount / umount: the card is the folder t/card, linked at the mount point while "mounted"
         prelude = f'''
@@ -66,6 +67,7 @@ mount() {{
 	echo "mount $*" >> $CALLS
 	case "$1" in
 	-t) [ -n "$MOUNT_FAIL" ] && return 32
+	    [ -z "$MOUNT_DELAY" ] || command sleep "$MOUNT_DELAY"
 	    [ "$5" = "{DEV}" ] && [ -d "$6" ] || return 32
 	    rmdir "$6" && ln -s "$CARDDIR" "$6" || return 32
 	    echo "$5 $6 $2 ro,noatime 0 0" >> $MOUNTS ;;
@@ -84,7 +86,7 @@ umount() {{
 	return 0
 }}
 reboot() {{ echo reboot >> $CALLS; }}
-sleep() {{ :; }}
+sleep() {{ [ -z "$REAL_SLEEP" ] || command sleep "$@"; return 0; }}
 killall() {{ :; }}
 crond() {{ :; }}
 pidof() {{ :; }}
@@ -131,10 +133,12 @@ pidof() {{ :; }}
         self.assertEqual(order[0], f"mount -t vfat -o ro,noatime,nodiratime,shortname=mixed {DEV} {m}")
         self.assertEqual(order[1], f"mount -o remount,rw {m}")
         self.assertEqual(order[2:5], [f"flashw -B {bk} stack", f"flashw -B {bk} kernel", f"flashw -B {bk} initrd"])
-        writes = order[5:8]
+        # flushed and read-only before the first erase (review: a power cut during the writes leaves its FAT clean)
+        self.assertEqual(order[5], f"mount -o remount,ro {m}")
+        writes = order[6:9]
         self.assertEqual([w.split()[3] for w in writes], ["stack", "kernel", "initrd"])
         self.assertTrue(all(w.startswith("flashw -m " + "a" * 32) and " -b " not in w for w in writes), writes)
-        self.assertEqual(order[8], f"umount {m}")
+        self.assertEqual(order[9], f"umount {m}")
         self.assertEqual(order[-1], "reboot")
         self.assertLess(order.index(f"umount {m}"), order.index("reboot"))
         self.assert_card_released()
@@ -142,7 +146,7 @@ pidof() {{ :; }}
         files = self.card_files()
         self.assertEqual([f for f in files if not f.startswith(("wifitest", "tc100-3/backup"))], ["tc100-3"])
         for p in ("stack", "kernel", "initrd"):
-            self.assertIn(f"tc100-3/backup/{p}-20261208-120000.bin", files)
+            self.assertTrue([f for f in files if f.startswith(f"tc100-3/backup/{p}-20261208-")], files)
         log = (self.t / "card/tc100-3/backup/update66.log").read_text()
         self.assertIn("install card", log)
         self.assertIn("DONE: 3.4.1 written", self.status())
@@ -209,6 +213,62 @@ pidof() {{ :; }}
         self.assertEqual(r.returncode, 1)
         self.assertIn("FAILED: the card for the backup of the flash is gone", self.status())
         self.assertFalse([c for c in calls if c.startswith("flashw")])
+
+    def test_install_card_is_never_pruned(self):
+        # the per-partition backups of the SD install (install66.sh -b): the stock firmware without a flash-stock.bin
+        bk = self.t / "card/tc100-3/backup"
+        bk.mkdir(parents=True)
+        stock = [f"{p}-20261101-0000{i}0.bin" for p in ("stack", "kernel", "initrd") for i in (1, 2)]
+        for f in stock:
+            (bk / f).write_text("stock")
+        for _ in range(2):
+            r, calls = self.run_u("apply", str(self.t / "pkg"))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("reboot", calls)
+            self.calls.unlink()
+        left = sorted(f.name for f in bk.iterdir())
+        for f in stock:
+            self.assertIn(f, left)
+        self.assertEqual(len([f for f in left if "-20261208-" in f]), 6)		# both runs' backups kept too
+        self.assert_card_released()
+
+    def test_install_card_without_room_is_the_no_backup_question(self):
+        r, calls = self.run_u("apply", str(self.t / "pkg"), UPDATE66_SD_FREE_KB="100")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no SD card for the backup of the flash; confirm the install without a backup", self.status())
+        self.assertFalse([c for c in calls if c.startswith("flashw")])
+        self.assert_card_released()
+        r, _ = self.run_u("cardprobe", "rw", UPDATE66_SD_FREE_KB="100")
+        self.assertEqual((r.returncode, r.stdout.strip()), (1, "none"))
+        self.assert_card_released()
+
+    def test_concurrent_probes_never_stack_mounts(self):
+        e = {"PATH": os.environ["PATH"], "UPDATE66_SD_FREE_KB": "999999", "MOUNT_DELAY": "0.4", "REAL_SLEEP": "1"}
+        procs = [subprocess.Popen([ASH, "ash", str(self.script), "cardprobe", "rw"], stdout=subprocess.PIPE, text=True,
+                                  env=e) for _ in range(2)]
+        outs = [pr.communicate(timeout=60)[0].strip() for pr in procs]
+        self.assertEqual(outs, ["installcard", "installcard"])		# one after the other, under the lock
+        mounts = [c.split()[0] for c in self.calls.read_text().splitlines() if c.startswith(("mount -t", "umount"))]
+        self.assertEqual(mounts, ["mount", "umount", "mount", "umount"])
+        self.assert_card_released()
+        self.assertFalse((self.t / "tmp/update66.card.lock").exists())
+
+    def test_folder_that_is_a_link_or_not_empty_is_refused(self):
+        (self.t / "elsewhere").mkdir()
+        self.mnt.symlink_to(self.t / "elsewhere")
+        r, calls = self.run_u("cardprobe", "rw")
+        self.assertEqual((r.returncode, r.stdout.strip()), (1, "none"))
+        self.assertFalse([c for c in calls if c.startswith("mount")])
+        self.assertTrue(self.mnt.is_symlink())
+        self.mnt.unlink()
+        self.mnt.mkdir()
+        (self.mnt / "x").write_text("")
+        r, calls = self.run_u("cardprobe")
+        self.assertEqual((r.returncode, r.stdout.strip()), (1, "none"))
+        self.assertFalse([c for c in calls if c.startswith("mount")])
+        (self.mnt / "x").unlink()
+        r, _ = self.run_u("cardprobe")						# an empty folder of this user is fine
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "installcard"))
 
     def test_cardprobe(self):
         r, calls = self.run_u("cardprobe")
