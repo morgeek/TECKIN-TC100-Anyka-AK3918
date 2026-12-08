@@ -79,8 +79,9 @@ card_stock_backup() {
   done
   # AU-19 (c): the partition backups of the first installation (flashw -b, when flash-stock.bin was deleted) are the
   # only copy of the stock firmware left. They are named like our own update backups, so the content decides: a
-  # backup is ours only when it carries what 3.x writes there (kernel: uImage named Linux-6.x; initrd: gzip; stack and
-  # vendor: squashfs). Anything else (stock data, blank, unreadable, too short) counts as stock: err on the safe side.
+  # backup is ours only when it carries what 3.x writes there. The stock flash holds a squashfs at the start of initrd,
+  # stack and vendor (its partitions A, B, C), so a squashfs magic alone proves nothing (see backup_is_ours). Anything
+  # else (stock data, blank, unreadable, too short) counts as stock: err on the safe side.
   for f in "$1"/tc100-3/backup/vendor-*.bin "$1"/tc100-3/backup/stack-*.bin "$1"/tc100-3/backup/kernel-*.bin \
     "$1"/tc100-3/backup/initrd-*.bin; do
     [ -e "$f" ] || continue
@@ -93,16 +94,26 @@ card_stock_backup() {
   return 1
 }
 
-# backup_is_ours PARTITION FILE: 0 when the partition backup carries 3.x data (see card_stock_backup)
+# backup_is_ours PARTITION FILE: 0 when the partition backup carries 3.x data. What 3.x writes: kernel = a uImage named
+# Linux-6.x (stock: Linux-3.4); initrd = an xz stream, fd377a585a00 (stock: a squashfs, which flashcheck relies on);
+# stack and vendor = a squashfs built with -comp xz (compression id 4 at offset 20) whose mkfs_time (offset 8, LE32) is
+# after 2026-01-01 (1767225600): our images carry the build or commit time (build-stack.sh -mkfs-time, install66.sh
+# builds vendor now); the stock images are older and may be squashfs too.
 backup_is_ours() {
-  _hex=$(dd if="$2" bs=1 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+  _hex=$(dd if="$2" bs=1 count=22 2>/dev/null | od -An -tx1 | tr -d ' \n')
   case "$1" in
     kernel)
-      [ "$_hex" = 27051956 ] || return 1
+      case "$_hex" in 27051956*) ;; *) return 1 ;; esac
       case "$(dd if="$2" bs=1 skip=32 count=8 2>/dev/null | tr -d '\000')" in Linux-6*) return 0 ;; esac
       return 1 ;;
-    initrd) case "$_hex" in 1f8b*) return 0 ;; esac; return 1 ;;
-    stack|vendor) [ "$_hex" = 68737173 ] ;;
+    initrd) case "$_hex" in fd377a585a00*) return 0 ;; esac; return 1 ;;
+    stack|vendor)
+      [ ${#_hex} -eq 44 ] || return 1
+      case "$_hex" in 68737173*) ;; *) return 1 ;; esac
+      [ "${_hex#????????????????????????????????????????}" = 0400 ] || return 1    # compression id at offset 20: xz
+      _t=${_hex#????????????????}; _t=${_t%????????????????????}                     # bytes 8-11, little-endian
+      _b0=${_t%??????}; _b1=${_t#??}; _b1=${_b1%????}; _b2=${_t#????}; _b2=${_b2%??}; _b3=${_t#??????}
+      [ "$((0x$_b3$_b2$_b1$_b0))" -ge 1767225600 ] ;;
     *) return 1 ;;
   esac
 }

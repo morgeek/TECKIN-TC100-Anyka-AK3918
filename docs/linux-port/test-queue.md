@@ -60,7 +60,7 @@ Rules that apply to every entry:
 
 ### SDFORMAT-AU19C SD format refuses stock per-partition backups (`[au19c]`, branch `DEV`) - `to test` (one camera, SD card; nothing is written to the flash)
 - What: `sd-format.sh` refuses a card with a `tc100-3/backup/{vendor,stack,kernel,initrd}-*.bin` that holds no 3.x data
-  (kernel: uImage name `Linux-6*`, initrd: gzip, stack/vendor: squashfs). No switch: the check is part of the format.
+  (kernel: uImage name `Linux-6*`, initrd: xz stream, stack/vendor: squashfs xz with `mkfs_time` >= 2026-01-01). No switch: the check is part of the format.
 - Test: on a card with only `tc100-3/backup/*-<date>.bin` made by a real web update, Settings -> format must work; with a
   per-partition backup of a stock flash (or `dd` of a blank file named `stack-20260101-000000.bin`) it must be refused.
 - Pass: the first formats, the second shows the "backup of the original firmware" refusal and the card is untouched.

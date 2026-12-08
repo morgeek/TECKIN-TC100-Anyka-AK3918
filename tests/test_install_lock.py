@@ -380,8 +380,15 @@ class SdFormat(unittest.TestCase):
     # AU-19 (c): content of a partition backup, 3.x or not
     UIMAGE_6 = b'\x27\x05\x19\x56' + b'\0' * 28 + b'Linux-6.6.163'.ljust(32, b'\0') + b'\0' * 64
     UIMAGE_34 = b'\x27\x05\x19\x56' + b'\0' * 28 + b'Linux-3.4.35'.ljust(32, b'\0') + b'\0' * 64
-    OURS = {'stack': b'hsqs' + b'\0' * 64, 'vendor': b'hsqs' + b'\0' * 64, 'kernel': UIMAGE_6,
-            'initrd': b'\x1f\x8b\x08' + b'\0' * 64}
+    @staticmethod
+    def sqfs(mkfs_time, comp=4):
+        """a squashfs superblock: magic, inodes, mkfs_time (offset 8), block size, fragments, compression id (offset 20)"""
+        return (b'hsqs' + (1).to_bytes(4, 'little') + mkfs_time.to_bytes(4, 'little') + (131072).to_bytes(4, 'little')
+                + (0).to_bytes(4, 'little') + comp.to_bytes(2, 'little') + b'\0' * 64)
+
+    GZIP64 = bytes([0x1f, 0x8b, 8]) + bytes(64)
+    OURS = {'stack': sqfs.__func__(1796000000), 'vendor': sqfs.__func__(1767225600), 'kernel': UIMAGE_6,
+            'initrd': b'\xfd7zXZ\0' + b'\0' * 64}
 
     def put_bin(self, name, data):
         f = self.card / 'tc100-3/backup' / name
@@ -400,7 +407,12 @@ class SdFormat(unittest.TestCase):
     def test_stock_partition_backups_are_refused(self):
         # the first install's per-partition backups (flash-stock.bin deleted): stock data, blank, unreadable or short
         cases = [('kernel', self.UIMAGE_34), ('initrd', b'\xff' * 64), ('stack', b'\xff' * 64), ('vendor', b'x'),
-                 ('stack', b'')]
+                 ("stack", b""), ("initrd", self.GZIP64),      # gzip is not ours (xz is)
+                 ('initrd', self.sqfs(1796000000)),                        # the stock initrd area is a squashfs
+                 ('stack', self.sqfs(1500000000, 4)),                      # stock-like: old mkfs_time, even xz
+                 ('stack', self.sqfs(1796000000, 1)),                      # gzip squashfs (stock-like compression)
+                 ('vendor', self.sqfs(1767225599)),                        # just before 2026-01-01
+                 ('vendor', self.sqfs(1796000000)[:20])]                   # truncated superblock
         for p, data in cases:
             with self.subTest(p=p, data=data[:4]):
                 name = '%s-20261101-101010.bin' % p
