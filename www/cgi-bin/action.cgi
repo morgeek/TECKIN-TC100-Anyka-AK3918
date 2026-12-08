@@ -364,14 +364,13 @@ play_audio_test_source() {
 }
 
 cron_busybox_bin() {
-  if [ -x /mnt/bin/busybox ]; then
-    echo /mnt/bin/busybox
-    return 0
-  fi
-  if [ -x /bin/busybox ]; then
-    echo /bin/busybox
-    return 0
-  fi
+  # a candidate is kept only if it runs: on the SD card /mnt/bin/busybox is the uClibc busybox of 2.x (SD-BUSYBOX)
+  for _cb in /bin/busybox /mnt/bin/busybox; do
+    if [ -x "$_cb" ] && "$_cb" true >/dev/null 2>&1; then
+      echo "$_cb"
+      return 0
+    fi
+  done
   echo busybox
 }
 

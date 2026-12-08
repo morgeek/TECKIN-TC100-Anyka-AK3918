@@ -47,7 +47,8 @@ class FlashImage(unittest.TestCase):
     def test_busybox_link_has_the_applets(self):
         calls = set()
         for f, text in runtime_files():
-            for m in re.finditer(r'(?:/mnt/bin/busybox|run_busybox)\s+([a-z][a-z0-9_.-]*)', text):
+            code = '\n'.join(l for l in text.splitlines() if not l.lstrip().startswith('#'))     # not the comments
+            for m in re.finditer(r'(?:/bin/busybox|/mnt/bin/busybox|run_busybox)\s+([a-z][a-z0-9_.-]*)', code):
                 calls.add(m.group(1))
         calls -= {'return', 'then', 'else', 'fi', 'do', 'done', 'esac'}
         self.assertTrue(calls)

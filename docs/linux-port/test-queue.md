@@ -58,6 +58,22 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### SD-BUSYBOX `/mnt/bin/busybox` on the card cannot run on 3.x: MQTT, Telegram, FTP, syslog forward, memory guard and some web actions fail in SD mode � `fixed on main, to test` (found 2026-12-08, IPCAM1, 3.5.0-rc1 SD trial)
+
+- **Fix (`[sd-busybox]`, branch `main`; the full entry with the diagnosis comes with the merge into `DEV`):** in SD mode
+  `/mnt/bin/busybox` is the uClibc busybox of the 2.x era (the stock firmware's helper for the SD hook), which 3.x cannot
+  run; in flash it is a link to `/bin/busybox`. The 3.x scripts now call `/bin/busybox`; `get_busybox_bin` and
+  `cron_busybox_bin` keep a candidate only if it runs (`"$x" true`), `/bin/busybox` first; the scripts that run under
+  the stock firmware (`stock-hook.sh`, `hwcheck.sh`, `inventory.sh`, `wifitest/`) keep the card's busybox, and
+  `bin/busybox` stays in the SD package. At boot `scripts/migrate-sd-busybox-crontab.sh` rewrites `/mnt/bin/busybox
+  run-parts` to `/bin/busybox run-parts` in a saved crontab (flash and SD mode, idempotent, logged in
+  `config/migrations.log`). Flash mode is unchanged by design (same binary). No switch: the change is a path.
+- **Test (SD-BOOT on IPCAM1, no flash write):** boot from the card with the settings of the camera, then: MQTT with Home
+  Assistant (`tc100-mqttd` runs, entities appear), Telegram (bot answers, `nohup` starts), time sync (*Settings -> System*
+  and the wizard: `ntpd -q`), a periodic job (`grep run-parts /mnt/config/cron/crontabs/root` shows `/bin/busybox`,
+  `crond` runs, `config/migrations.log` has one line), FTP / syslog forward / memory guard if enabled.
+- **Pass:** all of the above work in SD mode; the same checks on a flash camera are unchanged.
+
 ### DEV-3.4.0 — 3.4.0-dev1 bundle on branch `DEV` (`AU-01`, `AU-25`, `F3`, `AU-23`, `AU-49`, `AU-17`, `AU-45`) — `passed (2026-12-05, IPCAM1/.24 SD trial, run 47549342460)`
 - **`AU01-I2C-CLK` (kernel patch `0031`, branch `DEV`):** fixes `i2c_val |= ~AK39_I2C_CLR_DELAY` -> `&= ~AK39_I2C_CLR_DELAY` in `drivers/i2c/busses/i2c-ak39.c`. **Switch:** `i2c_ak39.legacy_sda_mask=1` (0644) restores the old `|=` behaviour. **Result (2026-12-05, `.24` SD):** **PASS** — `devmem 0x20150000 32` dropped from `0x000383FF` (~7.3 kHz) to **`0x000083F0`** (`NOSTOP=0`, `NACKEN=0`, `TX_CLK_DIV=0` -> 117 kHz, 16x faster); `legacy_sda_mask=N`; `sensor id 0xf23` probed cleanly, 0 I2C timeouts.
 - **`AU25-SIMD-LUMA` (`tc100_rtsp.c`, branch `DEV`):** 128-byte AWB grid step and aligned 32-bit luma reads in `qp_skip_update`. **Result (2026-12-05, `.24` SD):** **PASS** — `STAT cap 51 enc 51 clients 2 dropped 0 pic_fail 0`, AWB converged (`rex=256 bex=256 u=-6 v=6`).

@@ -74,7 +74,7 @@
 
       rewrite_config /mnt/config/boot.conf ENABLE_NTP "$wizard_enable_ntp"
       if [ "$wizard_enable_ntp" = "1" ]; then
-        if /mnt/bin/busybox ntpd -q -n -p "$wizard_ntp_srv" >/dev/null 2>&1; then
+        if /bin/busybox ntpd -q -n -p "$wizard_ntp_srv" >/dev/null 2>&1; then
           echo "NTP sync successful.<br/>"
         else
           echo "NTP sync failed (check server/network).<br/>"
