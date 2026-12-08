@@ -31,6 +31,9 @@ changement.
     (4.1.2 + TF-PSA-Crypto, configuration réduite vérifiée à la construction), `mbedtls` de Buildroot, `curl`, `libcurl`
     et `FETCH_CURL` retirés, `stack.sqfs` mesuré (mbedtls4.md section 9).
   - [ ] Caméra : `MBEDTLS4-HTTPS`, `-WHEP`, `-FETCH`, `-RAM`, puis l'essai d'une nuit (test-queue.md), carte SD d'abord.
+    **08/12 (.24, rc2 et rc3, carte puis flash) :** HTTPS conforme (ChaCha20-Poly1305 + X25519, reprise de session,
+    certificat gardé, `tc100net`) ; FETCH conforme (GitHub, refus exit 60) ; RAM partielle (httpsd 910 Ko) ; restent
+    les navigateurs, WHEP, la mesure sous charge et la nuit.
 - [ ] **R3. Fonctions sans noyau (en parallèle de R1-R2, un chantier par fonction) :**
   - [x] interface en 6 langues (ES, ZH, DE, PT en plus de FR ; sélecteur, `navigator.languages`, tests de couverture) : fait sur DEV, à tester (`I18N-6`) ; traductions faites par machine (ES, DE, PT-BR, ZH-CN), relecture par des locuteurs bienvenue ;
   - [x] application installable (PWA, `manifest.webmanifest` + icônes), fait sur DEV, à tester (`PWA-01`) ;
@@ -78,7 +81,7 @@ changement.
   ajouter) ; second job de CI `build-kernel-linux618.yml` (artefact `tc100-linux618-kernel`, `no_dce` pour l'essai SD
   sans) et `local-ci.sh kernel618`. Reste : les essais caméra `KERNEL-6.18-A` puis `KERNEL-6.18-DCE` (test-queue),
   le soak 24 h, puis la bascule (chemins `patches/kernel-6.6` des scripts, tests et docs) une fois validé.
-- [ ] **R4b. Correctif avant la rc2 : SD-BUSYBOX (trouvé le 08/12 sur la .24 en essai SD de la rc1 ; détail et
+- [x] **R4b. (fait `ee90511f`, vérifié le 08/12 en essai SD de la rc3 sur la .24 : MQTT connecté depuis la carte, `SD-BOOT-RC3`) Correctif avant la rc2 : SD-BUSYBOX (trouvé le 08/12 sur la .24 en essai SD de la rc1 ; détail et
   preuves : test-queue.md `SD-BUSYBOX`).** En mode carte, `/mnt/bin/busybox` est le busybox uClibc de l'ère 2.x (celui
   dont le firmware d'origine a besoin pour lancer l'installation depuis la carte) ; le système 3.x n'a que le chargeur
   musl, donc ce fichier ne s'exécute pas (`not found`). En flash, `/mnt/bin/busybox` est un lien vers `/bin/busybox`
@@ -138,23 +141,24 @@ changement.
     rc2 : une commande, puis la .24 accepte le paquet par la page web et par le bouton en un clic).
 
 - [ ] **Suites des essais du 08/12 sur la .24 (session de test ; détail : test-queue.md `SD-BOOT-RC1`, `SD-BUSYBOX`,
-  `FLASH-RC2`).** État : la .24 tourne en **3.5.0-rc2 depuis la flash** depuis le 08/12 12:16 (mise à jour web,
-  paquet signé `b0b2065e`, réglages gardés, MQTT connecté) ; le propriétaire veut la laisser tourner (essai long).
-  - [x] SD-BUSYBOX corrigé (R4b, `ee90511f`) et R4c fait (`549664bd`) : merci. **Reste :** refaire `SD-BOOT` en mode
-    carte avec le paquet SD de la rc2 (MQTT, Telegram, synchronisation de l'heure, une tâche cron) sur une caméra libre
-    (.11 de préférence, la .24 étant en essai long).
-  - [ ] **Mise à jour web avec la carte d'installation en place : pas de sauvegarde possible.** En flash, une carte qui
+  `FLASH-RC2`, `SD-BOOT-RC3`, `FLASH-RC3`).** État au 08/12 16:00 : la .24 tourne en **3.5.0-rc3 depuis la flash**
+  (mise à jour web 15:31, paquet signé `b0b2065e`, réglages gardés, MQTT 5 connecté, recette 26 PASS / 1 FAIL).
+  - [x] SD-BUSYBOX corrigé (R4b, `ee90511f`) et R4c fait (`549664bd`). `SD-BOOT` refait le 08/12 en mode carte avec la
+    **rc3** sur la .24 (`SD-BOOT-RC3`) : MQTT connecté depuis la carte. Restent Telegram (non configuré sur la .24),
+    la synchronisation de l'heure par la page et une tâche cron (aucune tâche sur la .24) : sur une caméra qui les a.
+  - [x] **(fait `468ee47d` / `99557a78` sur `main`, dans `DEV` par `73d4136d` ; à vérifier à la prochaine mise à jour de
+    la .24, carte d'installation en place, sans montage à la main : `UPDATE-INSTALLCARD`) Mise à jour web avec la carte d'installation en place : pas de sauvegarde possible.** En flash, une carte qui
     porte `wifitest/` à sa racine n'est pas montée (`sd-diag` : « Boot or install card ... not used for
     recordings ») ; or `update66.sh apply` ne sauvegarde les partitions que sur `/mnt/sd` monté : sans action manuelle
     (le 08/12, montage à la main pour les sauvegardes), l'utilisateur qui a gardé sa carte d'essai se voit demander une
     mise à jour **sans** sauvegarde. Proposition : `update.cgi` / `update66.sh` montent la carte d'installation en
     lecture-écriture le temps des sauvegardes (`tc100-3/backup`), puis la démontent ; ou la page *Mise à jour* dit
     « retirez `wifitest/` de la carte » avec un bouton. Test hôte + entrée test-queue.
-  - [ ] **Après une réécriture de l'historique, le workflow du tag `v3.4.0` relancé échoue** à l'étape « Publish the
+  - [x] **(fait `9ac9d466`) Après une réécriture de l'historique, le workflow du tag `v3.4.0` relancé échoue** à l'étape « Publish the
     GitHub release » (la release existe : run `48035338475`, 08/12). Sans conséquence (la release du 06/12 est
     intacte), mais rendre l'étape idempotente (release existante : ne rien publier, ou mettre à jour les assets avec
     `--clobber` sauf le `update.tar` signé) évite une CI rouge à chaque push forcé des tags.
-  - [ ] **Signature :** la clé du propriétaire est `~/.tc100-keys/tc100-release.key` (publique = `b0b2065e`, dans
+  - [x] **Signature (notes ; utilisé le 08/12 pour la rc2 et la rc3) :** la clé du propriétaire est `~/.tc100-keys/tc100-release.key` (publique = `b0b2065e`, dans
     `v3/install/update-keys/`) : le dossier par défaut de `sign-release.sh` est le bon. Sur le Mac il faut `python3`
     et un compilateur C (présents). Le clone du propriétaire sur le Mac date d'avant la réécriture de l'historique : à
     recloner (pas de `git pull`). Pour un paquet de test qui n'est pas une release (artefact de `DEV`) :
@@ -177,8 +181,12 @@ changement.
     `tc100-fetch` vers GitHub et refus des mauvais certificats (exit 60) conformes. **Restent pour le propriétaire
     (navigateur ou présence) :** I18N-6, PWA-01 (après PWA-AUTH), OTA-01 (avec une release signée), WHEP, CLIP-01,
     QR-01, APITOKEN-01, TIMELAPSE-01, FAILOVER-01, AIVISION-01, SCRYPTED-01, la nuit et les 24 h.
-  - [ ] **CMA-FRAG (trouvé le 08/12, rc3 en essai SD sur la .24, test-queue `SD-BOOT-RC3`) : le serveur vidéo ne
-    redémarre pas toujours.** Dans `stream-cycles` (arrêt, 2 s, démarrage), 4 cycles sur 20 : `cma_alloc: reserved:
+  - [x] **(correctif le 08/12 sur `DEV`, `[cma-irq]`, à tester : `CMA-FRAG-FIX`) CMA-FRAG (trouvé le 08/12, rc3 en essai SD sur la .24, test-queue `SD-BOOT-RC3`) : le serveur vidéo ne
+    redémarre pas toujours.** **Fait :** `reqbufs_retry()` dans `tc100_rtsp.c` : sur `ENOMEM`, compactage
+    (`/proc/sys/vm/compact_memory`), puis à partir du 2e essai `sync` + `drop_caches=1`, attentes 1, 2, 3 s, au plus
+    3 nouveaux essais (`RTSP_REQBUFS_RETRY=0..10`, `0` = comportement rc3) ; `EBUSY` (autre instance) n'est pas
+    réessayé ; test hôte `tests/test_cma_frag.py` (faux pilote). Si ça ne suffit pas en mode carte : la piste du
+    tampon de capture gardé entre deux démarrages reste ouverte. Constat d'origine : Dans `stream-cycles` (arrêt, 2 s, démarrage), 4 cycles sur 20 : `cma_alloc: reserved:
     alloc failed, req-size: 845 pages, ret: -16` ou `-12`, `dma alloc of size 3461120 failed`, `REQBUFS: Out of
     memory`, `tc100_rtsp` sort ; la vidéo revient seule au démarrage suivant (~90 s). `CmaFree` 11,8 Mo sur 30 Mo :
     c'est la contiguïté des 3,4 Mo du tampon de capture qui manque. Probablement la cause du 19/20 inexpliqué du 30/11.
@@ -187,20 +195,26 @@ changement.
     (`/proc/sys/vm/compact_memory`) avant de quitter, ou que `rtsp-h26x start` / le chien de garde relance plus tôt.
     Mesures : `cma_alloc_fail` de `/proc/vmstat` et `CmaFree` avant chaque démarrage (déjà dans `memory.csv`).
     Pas de retour en arrière possible par réglage aujourd'hui : à prévoir avec le correctif.
-  - [ ] **IRQ-SAMPLE (seuil du contrôle, pas un défaut vu) :** sur les trois recettes du 08/12 il y a toujours
+  - [x] **(fait le 08/12 sur `DEV`, `[cma-irq]`, à tester : `CMA-FRAG-FIX`) IRQ-SAMPLE (seuil du contrôle, pas un défaut vu) :** source confirmée dans le code : `stream.jpg` est
+    refait toutes les 0,25 s tant que quelqu'un le lit (page web, entité caméra de Home Assistant) et le JPEG passe
+    par la même interruption de l'encodeur. **Fait :** champ `jpeg` (par fenêtre de 5 s) en fin de ligne STAT,
+    compté par `irq-sample` avec `enc` et `sub_enc` ; tampon de `LOG` porté à 400 octets (la ligne STAT pouvait
+    dépasser 300 octets dans le pire cas). Constat d'origine : sur les trois recettes du 08/12 il y a toujours
     environ 250 interruptions de plus que d'images par minute, quelle que soit la cadence (rc2 flash 25 i/s : 1728
     pour 1474 ; rc3 SD 10 i/s : 856 pour 607 ; rc3 flash 10 i/s : 841 pour 607) : une source fixe (captures JPEG,
     ~4/s ?). Le rapport passe à 25 i/s et échoue à 10 i/s. Compter le surplus en absolu (par minute) ou retirer les
     interruptions JPEG du compte ; confirmer la source.
-  - [ ] **CMA-FRAG, précision :** en flash (rc3, même jour) `stream-cycles` 20/20 et `cma_alloc_fail 0` ; les échecs
+  - [x] **CMA-FRAG, précision (prise en compte dans le correctif : `drop_caches` au 2e essai vise le cache de pages de la carte) :** en flash (rc3, même jour) `stream-cycles` 20/20 et `cma_alloc_fail 0` ; les échecs
     n'ont été vus qu'en mode carte (rc3 SD : 4/20). Chercher ce que le mode carte change (cache de pages du FAT de la
     carte, `/mnt` sur `mmcblk0p1`, mémoire libre) avant de corriger.
-  - [ ] **Carte de la .24 :** nettoyée le 08/12 à la demande du propriétaire (voir `FLASH-RC2`) ; elle ne sert plus
-    que d'enregistrement, avec les sauvegardes de la flash (`tc100-3/backup`, dont la 3.4.0 d'avant la mise à jour,
-    et `backup-legacy`).
+  - [ ] **Carte de la .24 :** nettoyée le 08/12 à midi ; depuis l'essai SD de la rc3 elle porte de nouveau le paquet
+    (`wifitest/`, démarrage coupé : `tc100test/c66.img.rc3-trial`), la copie des réglages, les mises à jour du jour et
+    les sauvegardes de la flash : carte d'installation, donc pas d'enregistrement dessus. À nettoyer de nouveau quand
+    les essais de rc seront finis (demande du propriétaire).
 
 - [x] **R4d. MQTT 5 (demande du propriétaire du 08/12 : « essentiel ») — fait sur `DEV` (`[mqtt5]`), à tester :
-  `MQTT5-01`.** `tc100-mqttd` parle MQTT 5 et 3.1.1, `MQTT_PROTOCOL=auto` par défaut (MQTT 5, repli immédiat sur
+  `MQTT5-01`. Vu le 08/12 sur la .24 (rc3, carte puis flash) : protocole 5 négocié avec le broker du propriétaire
+  (`tc100-mqttd.proto` = 5), publications ok ; entités Home Assistant à regarder par le propriétaire.** `tc100-mqttd` parle MQTT 5 et 3.1.1, `MQTT_PROTOCOL=auto` par défaut (MQTT 5, repli immédiat sur
   3.1.1), codes 134/135 dans la page ; vérifié contre Mosquitto 2 / 1.4 et NanoMQ (`tests/docker/mqtt5-brokers.sh`).
 
 - [ ] **R5. Sortie & consolidation pré-3.5.0 :** trier `test-queue.md` (archiver les anciennes entrées 3.2.x–3.4.0 déjà
@@ -1297,4 +1311,4 @@ contredise.
 
 
 ---
-Les sections historiques antérieures au 2026-11-15 ont été archivées dans [archive/a-faire-implementeur-history.md](archive/a-faire-implementeur-history.md).
+Les sections historiques antérieures au 2026-11-15 ont été archivées dans `archive/a-faire-implementeur-history.md` (retiré du dépôt le 07/12 par `882a7a69` ; dans l'historique git, `git show 882a7a69^:docs/linux-port/archive/a-faire-implementeur-history.md`).

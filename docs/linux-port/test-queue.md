@@ -119,6 +119,21 @@ Rules that apply to every entry:
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
 
+### CMA-FRAG-FIX REQBUFS retried after memory compaction; JPEG counted in STAT (`[cma-irq]`, branch `DEV`) — `to test` (IPCAM1, SD mode first)
+
+- **What:** `src/tc100rtsp/tc100_rtsp.c`: `reqbufs_retry()` replaces the single `VIDIOC_REQBUFS`: on `ENOMEM` it writes
+  `1` to `/proc/sys/vm/compact_memory` (from the second retry also `sync` and `1` to `/proc/sys/vm/drop_caches`) and
+  tries again after 1, 2, 3 s; log lines `REQBUFS: Out of memory, compacting memory and trying again (try N of M)` and
+  `REQBUFS: capture buffers allocated at try N (after memory compaction)`. `EBUSY` is not retried. The STAT line ends
+  with `jpeg N` (JPEG pictures of the window: `stream.jpg`, snapshots, thumbnails); `tests/camera/recette.sh`
+  `irq-sample` counts them with `enc` and `sub_enc`. `LOG` buffer 300 -> 400 bytes.
+- **Switch:** `RTSP_REQBUFS_RETRY=0` in `/mnt/config/rtsp.env` (the rc3 behaviour); `1`..`10` extra tries.
+- **Test:** on IPCAM1 in SD mode (where 4/20 failed) `recette.sh --disruptive`: `stream-cycles` 20/20, and any
+  `cma_alloc` failure in `dmesg` followed by `allocated at try` in the video log (no cycle without a STAT line);
+  `irq-sample` PASS at 10 fps with `jpeg` about 240 a minute while the dashboard is open. Then the same from the flash.
+  Host test: `tests/test_cma_frag.py` (retry run with a fake driver; STAT and bench checks).
+- **Pass:** no lost restart in SD mode, `irq-sample` PASS at 10 and 25 fps, nothing else changed in the recette.
+
 ### FLASH-RC3 rc2 -> 3.5.0-rc3 by the camera's web-update path, signed, settings kept; recette 26/1/49 — passed, IPCAM1, 2026-12-08
 
 - **Package:** the rc3 update tar of the same CI run as SD-BOOT-RC3, signed on the owner's Mac (`sign_update.py sign`,

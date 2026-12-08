@@ -110,7 +110,7 @@ struct video_stream {
 	unsigned int rest[10];
 };
 
-#define LOG(...) do { char _b[300]; int _n = snprintf(_b, sizeof _b, __VA_ARGS__); \
+#define LOG(...) do { char _b[400]; int _n = snprintf(_b, sizeof _b, __VA_ARGS__); \
 	_n = _n > (int)sizeof _b - 1 ? (int)sizeof _b - 1 : _n; if (_n > 0) (void)!write(2, _b, _n); } while (0)
 
 static void *(*p_open)(const struct venc_param *);
@@ -272,10 +272,17 @@ static int fe_setup(void)
 	return 0;
 }
 
+/* IRQ-SAMPLE (2026-12-08): JPEG pictures go through the same encoder core and interrupt as the video but are not in
+ * enc / sub_enc; the STAT line counts them ("jpeg", per window) so that a bench can match interrupts with pictures
+ * (stream.jpg alone is 4 a second while somebody reads it: the 250 interrupts a minute the bench could not place) */
+static unsigned long n_jpeg;
+
 /* encode one NV12 picture (physical addresses) -> jbuf + TABLES_SIZE, returns the length or 0 */
 static uint32_t jpeg_run(uint32_t y, uint32_t uv, int w, int h, int q)
 {
 	uint32_t c[11], st[3];
+
+	n_jpeg++;
 
 	build_tables_cached(jbuf + JSTREAM, q);
 	ctrl_words(c, w, h, y, uv, jpaddr + JSTREAM, jpaddr, JSTREAM);
@@ -434,6 +441,55 @@ static time_t mono_t(void)
 	clock_gettime(CLOCK_MONOTONIC, &t);
 	return t.tv_sec;
 }
+
+/* CMA-FRAG (2026-12-08, IPCAM1, 3.5.0-rc3 from the SD card): the capture buffers (2 x 1.7 MB at 1080p) are contiguous
+ * CMA allocations; in 4 stop / start cycles of 20 the kernel could not place them (cma_alloc ret -12 or -16, "dma
+ * alloc of size 3461120 failed") although 11.8 MB of CMA were free, REQBUFS gave ENOMEM and the server left: no video
+ * until the next start, about 90 s later. Before giving up: compact memory and try again, the second time after
+ * dropping the clean page cache too (in SD mode the card's files sit in page cache, some of it in the CMA area).
+ * RTSP_REQBUFS_RETRY=<n> extra tries (0 to 10, default 3: waits of 1, 2, 3 s), 0 = the 3.5.0-rc3 behaviour. */
+#ifndef TC100_HOST_TEST	/* the host test build has no V4L2 header (capture code is camera-only) */
+static void vm_poke(const char *path, const char *v)
+{
+	int f = open(path, O_WRONLY | O_CLOEXEC);
+
+	if (f < 0) return;
+	if (write(f, v, strlen(v)) < 0) { /* best effort */ }
+	close(f);
+}
+
+static int reqbufs_tries(void)
+{
+	const char *e = getenv("RTSP_REQBUFS_RETRY");
+	int n = 3;
+
+	if (e && *e >= '0' && *e <= '9') { n = 0; for (; *e >= '0' && *e <= '9' && n <= 10; e++) n = n * 10 + (*e - '0'); }
+	return n > 10 ? 10 : n;
+}
+
+/* VIDIOC_REQBUFS with the retries above; only ENOMEM is retried (EBUSY is another instance owning the device) */
+static int reqbufs_retry(int fd, struct v4l2_requestbuffers *rq)
+{
+	struct v4l2_requestbuffers want = *rq;
+	int tries = reqbufs_tries(), err = 0;
+
+	for (int i = 0; ; i++) {
+		*rq = want;
+		if (ioctl(fd, VIDIOC_REQBUFS, rq) == 0) {
+			if (i) LOG("REQBUFS: capture buffers allocated at try %d (after memory compaction)\n", i + 1);
+			return 0;
+		}
+		err = errno;
+		if (err != ENOMEM || i >= tries) break;
+		LOG("REQBUFS: %s, compacting memory and trying again (try %d of %d)\n", strerror(err), i + 2, tries + 1);
+		if (i) { sync(); vm_poke("/proc/sys/vm/drop_caches", "1"); }
+		vm_poke("/proc/sys/vm/compact_memory", "1");
+		sleep((unsigned)(i + 1));
+	}
+	errno = err;
+	return -1;
+}
+#endif
 
 static int atoi_(const char *s)	/* no atoi/strtol: they pull C2x symbols the camera's uClibc does not have */
 {
@@ -4711,7 +4767,7 @@ int main(int argc, char **argv)
 		if (tables && !(ce && ce[0])) LOG("capture buffers: cached (live image tuning on: tables over the picture)\n");
 
 		if (cached) rq.flags = V4L2_MEMORY_FLAG_NON_COHERENT;
-		if (ioctl(fd, VIDIOC_REQBUFS, &rq) < 0) { LOG("REQBUFS: %s\n", strerror(errno)); return 1; }
+		if (reqbufs_retry(fd, &rq) < 0) { LOG("REQBUFS: %s\n", strerror(errno)); return 1; }
 		/* Reset the encoder core only after owning the capture device, so a second instance failing REQBUFS does not disrupt the running one. */
 		if (free_enc) fe_hw_init(&fe_env);
 		if (cached)
@@ -4959,11 +5015,12 @@ int main(int argc, char **argv)
 				  long thr_us = snd_thr_us - thr_last;
 
 				  if (sndr_on) sndq_stats(&snd_q, &sq_max, &sq_drop, &sq_now);
-				  LOG("STAT cap %lu enc %lu bytes %lu enc_ms %ld snd_ms %ld clients %d dropped %lu sub_enc %lu sub_bytes %lu rec %d pp_ms %ld sub_ms %ld snd_q %d snd_qdrop %lu snd_thr_ms %ld snd_wait %ld starts %lu pic_fail %lu enc_reopen %lu cap_stall %lu dq_err %lu sub_off %lu exit3 %lu\n",
+				  LOG("STAT cap %lu enc %lu bytes %lu enc_ms %ld snd_ms %ld clients %d dropped %lu sub_enc %lu sub_bytes %lu rec %d pp_ms %ld sub_ms %ld snd_q %d snd_qdrop %lu snd_thr_ms %ld snd_wait %ld starts %lu pic_fail %lu enc_reopen %lu cap_stall %lu dq_err %lu sub_off %lu exit3 %lu jpeg %lu\n",
 				      ncap, S[0].nfr, S[0].nbytes, enc_us / 1000, snd_us / 1000, np[0] + np[1], dr, S[1].nfr, S[1].nbytes,
 				      rec_active(), pp_us / 1000, sub_us / 1000, sq_max, sq_drop, thr_us / 1000, snd_wait_us / 1000,
 				      ct_tot(CT_STARTS), ct_tot(CT_PIC_FAIL), ct_tot(CT_ENC_REOPEN), ct_tot(CT_CAP_STALL), ct_tot(CT_DQ_ERR),
-				      ct_tot(CT_SUB_OFF), ct_tot(CT_EXIT3));
+				      ct_tot(CT_SUB_OFF), ct_tot(CT_EXIT3), n_jpeg);
+				  n_jpeg = 0;
 				  ct_save();
 				  thr_last += thr_us; snd_wait_us = 0;
 				  abr_tick(drm);

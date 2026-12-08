@@ -21,6 +21,14 @@ Release candidate for testing; the stable release is still 3.4.0 (see the [relea
 - Newer base: Mbed TLS 4.1 LTS, `curl` removed from the image, Linux 6.6.164.
 - Many fixes: SD-card mode, Telegram without an SD card, HTTPS certificates, login lockout, Home Assistant switches.
 
+### Fixed (CMA-FRAG / IRQ-SAMPLE, 2026-12-08)
+- **Video server restart, SD mode:** when the kernel could not place the 3.4 MB capture buffers (`cma_alloc` -12 / -16,
+  seen 4 times in 20 restarts on a camera running from its card), `tc100_rtsp` left and video came back only at the
+  next start, about 90 s later. It now compacts memory and tries again (at most 3 times, 6 s); `RTSP_REQBUFS_RETRY=0`
+  restores the old behaviour.
+- **STAT line:** a `jpeg` field at the end counts the JPEG pictures of each 5 s window (they share the encoder
+  interrupt with the video); the field bench uses it. The log line buffer is 400 bytes (the STAT line could be cut).
+
 ### Added
 - **MQTT 5** (`MQTT_PROTOCOL` = `auto` (default), `5` or `3.1.1` in `mqtt.conf`; `mqtt_protocol` of `set_mqtt_config`;
   `[mqtt5]`, `MQTT5-01`): `tc100-mqttd` tries MQTT 5 first and falls back to 3.1.1 at once when the broker only speaks

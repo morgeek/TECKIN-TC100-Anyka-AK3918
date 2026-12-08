@@ -558,13 +558,17 @@ c_irq_sample() {
   # two single lines: enc (main) and sub_enc (sub stream, same encoder interrupt) are summed over the window
   _is_w=$((_is_n1 - _is_n0))
   _is_e=$(stat_sum enc "$_is_n0" "$_is_n1"); _is_s=$(stat_sum sub_enc "$_is_n0" "$_is_n1")
-  _dv=$((_is_v1 - _is_v0)); _de=$((_is_e + _is_s))
-  ev "60 s: irq +$_dv; $_is_w STAT windows: enc +$_is_e, sub_enc +$_is_s, pictures +$_de; picture failed +$((_is_pf1 - _is_pf0)). JPEG snapshots are not in STAT and not counted"
+  # JPEG pictures (stream.jpg 4 a second while read, snapshots, thumbnails) use the same encoder interrupt: the "jpeg"
+  # field of the STAT line (3.5.0-rc4, IRQ-SAMPLE) counts them; an older server has no such field: then JPEG is not
+  # counted and a fixed surplus of about 4 a second is expected (2026-12-08: about 250 a minute at 10 and 25 fps)
+  _is_j=$(stat_sum jpeg "$_is_n0" "$_is_n1"); _is_j=${_is_j:-0}
+  _dv=$((_is_v1 - _is_v0)); _de=$((_is_e + _is_s + _is_j))
+  ev "60 s: irq +$_dv; $_is_w STAT windows: enc +$_is_e, sub_enc +$_is_s, jpeg +$_is_j, pictures +$_de; picture failed +$((_is_pf1 - _is_pf0))"
   if [ "$_is_pf1" != "$_is_pf0" ]; then res FAIL "picture failed lines in 60 s"
   elif [ "$_is_w" -lt 1 ]; then res SKIP "no STAT line in 60 s"
-  elif [ "$_de" -gt 0 ] && [ "$_dv" -gt 0 ] && [ "$_dv" -le $((_de * 12 / 10 + 10)) ]; then res PASS "irq +$_dv for $_de encoded pictures (enc + sub_enc of $_is_w STAT windows) in 60 s, no failed picture"
+  elif [ "$_de" -gt 0 ] && [ "$_dv" -gt 0 ] && [ "$_dv" -le $((_de * 12 / 10 + 10)) ]; then res PASS "irq +$_dv for $_de encoded pictures (enc + sub_enc + jpeg of $_is_w STAT windows) in 60 s, no failed picture"
   elif [ "$_de" -eq 0 ]; then res SKIP "no picture encoded in 60 s (no viewer?)"
-  else res FAIL "irq +$_dv for $_de pictures (enc + sub_enc of $_is_w STAT windows): a replay or a lost interrupt"
+  else res FAIL "irq +$_dv for $_de pictures (enc + sub_enc + jpeg of $_is_w STAT windows): a replay or a lost interrupt"
   fi
 }
 

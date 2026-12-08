@@ -903,20 +903,20 @@ class FailCounters(unittest.TestCase):
             w = stat.split()
             old = ['cap', 'enc', 'bytes', 'enc_ms', 'snd_ms', 'clients', 'dropped', 'sub_enc', 'sub_bytes', 'rec', 'pp_ms',
                    'sub_ms', 'snd_q', 'snd_qdrop', 'snd_thr_ms', 'snd_wait']
-            new = ['starts', 'pic_fail', 'enc_reopen', 'cap_stall', 'dq_err', 'sub_off', 'exit3']
+            new = ['starts', 'pic_fail', 'enc_reopen', 'cap_stall', 'dq_err', 'sub_off', 'exit3', 'jpeg']	# jpeg: IRQ-SAMPLE, 12-08
             self.assertEqual(w[1:1 + 2 * len(old):2], old)
             self.assertEqual(w[1 + 2 * len(old)::2], new)
-            self.assertEqual(w[2 + 2 * len(old)::2], ['1', '0', '0', '0', '0', '0', '0'])
+            self.assertEqual(w[2 + 2 * len(old)::2], ['1', '0', '0', '0', '0', '0', '0', '0'])
 
     def test_totals_survive_a_restart_and_starts_counts_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             c = Path(tmp) / 'tc100_rtsp.counters'
             c.write_text('starts=4 pic_fail=17 enc_reopen=2 cap_stall=1 dq_err=0 sub_off=3 exit3=2\n')
             stat = self.run_once(tmp, c)
-            self.assertTrue(stat.endswith('starts 5 pic_fail 17 enc_reopen 2 cap_stall 1 dq_err 0 sub_off 3 exit3 2'), stat)
+            self.assertTrue(stat.endswith('starts 5 pic_fail 17 enc_reopen 2 cap_stall 1 dq_err 0 sub_off 3 exit3 2 jpeg 0'), stat)
             self.assertEqual(c.read_text(encoding="utf-8"), 'starts=5 pic_fail=17 enc_reopen=2 cap_stall=1 dq_err=0 sub_off=3 exit3=2\n')
             stat = self.run_once(tmp, c)        # a kill -TERM and a start again: starts +1, the rest kept
-            self.assertTrue(stat.endswith('starts 6 pic_fail 17 enc_reopen 2 cap_stall 1 dq_err 0 sub_off 3 exit3 2'), stat)
+            self.assertTrue(stat.endswith('starts 6 pic_fail 17 enc_reopen 2 cap_stall 1 dq_err 0 sub_off 3 exit3 2 jpeg 0'), stat)
             self.assertEqual(c.read_text(encoding="utf-8").split()[0], 'starts=6')
             self.assertFalse(Path(str(c) + '.tmp').exists())
 
@@ -925,7 +925,7 @@ class FailCounters(unittest.TestCase):
             c = Path(tmp) / 'c'
             c.write_bytes(b'starts=x pic_fail=-5 bogus=9 enc_reopen=3\n\x00\xff')
             stat = self.run_once(tmp, c)
-            self.assertTrue(stat.endswith('starts 1 pic_fail 0 enc_reopen 3 cap_stall 0 dq_err 0 sub_off 0 exit3 0'), stat)
+            self.assertTrue(stat.endswith('starts 1 pic_fail 0 enc_reopen 3 cap_stall 0 dq_err 0 sub_off 0 exit3 0 jpeg 0'), stat)
 
     def test_every_failure_path_is_counted_where_it_happens(self):
         src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
@@ -2450,7 +2450,7 @@ class IspAwbHysteresis(unittest.TestCase):
         src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding="utf-8")
         fe_setup_body = src[src.index('static int fe_setup(void)'):src.index('static uint32_t jpeg_run(')]
         self.assertNotIn('fe_hw_init', fe_setup_body)
-        req_pos = src.index('if (ioctl(fd, VIDIOC_REQBUFS, &rq) < 0)')
+        req_pos = src.index('if (reqbufs_retry(fd, &rq) < 0)')	# CMA-FRAG: REQBUFS with retries
         hw_pos = src.index('if (free_enc) fe_hw_init(&fe_env);')
         self.assertLess(req_pos, hw_pos)
         self.assertLess(hw_pos, src.index('S[0].enc = p_open('))
