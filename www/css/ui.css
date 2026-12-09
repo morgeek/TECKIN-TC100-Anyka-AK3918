@@ -403,6 +403,15 @@ input[type="checkbox"][switch]:focus-visible { outline: 3px solid var(--v2-accen
 .sec32-facts dd { margin: 0; font-size: 0.85rem; font-weight: 600; }
 .lang-select { font-size: 12px; font-weight: 600; font-family: inherit; color: inherit; background: transparent; border: 1px solid var(--v2-rule); border-radius: 6px; padding: .2rem .35rem; max-width: 9rem; cursor: pointer; }
 .lang-select option { color: #1d2129; background: #fff; }
+/* Wide nav: with Recordings and the SD trial badge the bar is longer than a 1280 px window, which pushed the language
+   selector (empty, clipped) and the theme toggle out of it. Only then, the menu icons go and the links are tightened. */
+@media (min-width: 1024px) and (max-width: 1480px) {
+  .navbar:has(#viewrecordspage:not([hidden]), .sd-trial-badge:not([hidden])) .navbar-start .nav-ico { display: none; }
+  .navbar:has(#viewrecordspage:not([hidden]), .sd-trial-badge:not([hidden])) .navbar-start > a.navbar-item,
+  .navbar:has(#viewrecordspage:not([hidden]), .sd-trial-badge:not([hidden])) .navbar-start .navbar-link { padding-left: 0.45rem; padding-right: 0.45rem; }
+  .navbar:has(#viewrecordspage:not([hidden]), .sd-trial-badge:not([hidden])) .navbar-start .navbar-link:not(.is-arrowless) { padding-right: 1.6rem; }
+  .navbar-end { flex-shrink: 0; }
+}
 
 /* Tools menu: section label */
 .navbar-item.nav-section-label { text-transform: uppercase; letter-spacing: .06em; padding-bottom: .25rem; cursor: default; }
@@ -674,7 +683,7 @@ input.switch[type="checkbox"]:checked, .services-autorun-cell input.autostart:ch
   }
   .settings-nav::-webkit-scrollbar { display: none; }
   .settings-nav-group { display: none; }
-  .settings-search { flex: 0 0 9.5rem; margin: 0; }
+  .settings-search { flex: 0 0 12.5rem; min-width: 12.5rem; margin: 0; }
   .settings-empty { display: none; }
   .settings-nav a { flex: none; white-space: nowrap; border: 1px solid var(--v2-rule); border-left-width: 1px; padding: 0.3rem 0.7rem; font-size: 0.85rem; }
   .settings-nav a.is-active { border-color: var(--v2-accent-fill); }

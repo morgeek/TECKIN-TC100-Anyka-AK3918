@@ -21,6 +21,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `tests/test_ci_shards.py`) instead of one 18-22 min job; the root, qemu-arm and Node steps are their own job, and the
   check "Host regression tests" stays as the summary of both. Same tests, about 6-7 min per push.
 
+### Fixed (ui-polish, 2026-12-09)
+- **Web UI:** the Update & backup card no longer says "Firmware 3.0 (Linux 6.6)" (wrong for 3.5.0; version-neutral
+  wording, the installed version is on the next line); the language selector and theme toggle stay inside the top bar
+  on the SD-mode pages (wide menu at 1280 px); the Settings search box is no longer clipped at phone width; the
+  screenshot mock answers `rtsp_server_info` (no more "port undefined"); the five affected screenshots are re-shot.
+
 ### Fixed (HOSTNAME-SD, 2026-12-08)
 - **SD mode:** the camera's name from the settings was replaced by `tc100` at boot (and sent to the router), and a few
   early boot steps (Wi-Fi country, memory tuning, `WIFI_AMPDU_TX`, privilege hardening) were skipped, because the

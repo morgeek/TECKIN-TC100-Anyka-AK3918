@@ -341,7 +341,7 @@ window.tc100I18nZh = {
     "The Wi-Fi country could not be read.": "无法读取 Wi-Fi 的国家/地区。",
     "Saved. Applying…": "已保存。正在应用…",
     "When the camera cannot join its Wi-Fi for 10 minutes, it opens its own Wi-Fi network for 15 minutes: join it with a phone and open http://10.42.0.1/ to fix the settings. Switch it on or off in Services (wifi-rescue, Boot).": "当摄像头连续 10 分钟无法连接其 Wi-Fi 时，会开启自己的 Wi-Fi 网络 15 分钟：请用手机连接该网络并打开 http://10.42.0.1/ 来修正设置。可在“服务”（wifi-rescue，启动）中开启或关闭。",
-    "Firmware 3.0 (Linux 6.6) running from the flash memory: upload": "固件 3.0（Linux 6.6）正从闪存运行：请上传",
+    "This firmware, running from the flash memory: upload": "本固件正从闪存运行：请上传",
     "from the release page; the system, kernel and boot image are written to the flash, read back, and the camera restarts. Settings, Wi-Fi and the camera's own libraries are kept.": "，该文件可从发布页面获取；系统、内核和启动镜像将写入闪存并回读校验，然后摄像头重启。设置、Wi-Fi 和摄像头自带库会被保留。",
     "MP4 clips. H.264 plays in every browser; H.265 only where the browser decodes it (Safari, Edge): otherwise use Download and open the file in VLC.": "MP4 片段。H.264 可在所有浏览器中播放；H.265 仅在浏览器支持解码时可播放（Safari、Edge）：否则请使用“下载”并用 VLC 打开文件。",
     "MP4 clips. H.264 plays in every browser; H.265 only where the browser decodes it (Safari, Edge): otherwise use Download and open the file in VLC. The sound (G.711 A-law) is played by VLC; browsers usually show the picture only.": "MP4 片段。H.264 可在所有浏览器中播放；H.265 仅在浏览器支持解码时可播放（Safari、Edge）：否则请使用“下载”并用 VLC 打开文件。声音（G.711 A-law）由 VLC 播放；浏览器通常只显示画面。",
