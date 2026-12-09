@@ -16,6 +16,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The `DEV` branch (3.5.0-rc4) is merged into `main` on the owner's order: `main` now carries the 3.5.0 release
   candidates; the stable download stays the 3.4.0 release. `DEV` goes on with the Linux 6.18 LTS kernel for 3.5.0-rc5.
 
+### Internal (ci-shard, 2026-12-09)
+- GitHub CI: the Python regressions run in 4 parallel shards (`tests/ci_shard.py`, durations in `tests/ci-durations.json`,
+  `tests/test_ci_shards.py`) instead of one 18-22 min job; the root, qemu-arm and Node steps are their own job, and the
+  check "Host regression tests" stays as the summary of both. Same tests, about 6-7 min per push.
+
 ### Fixed (HOSTNAME-SD, 2026-12-08)
 - **SD mode:** the camera's name from the settings was replaced by `tc100` at boot (and sent to the router), and a few
   early boot steps (Wi-Fi country, memory tuning, `WIFI_AMPDU_TX`, privilege hardening) were skipped, because the
