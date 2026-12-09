@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed (p36-04, 2026-12-09)
+- **ONVIF motion events for strict NVRs (P36-04):** the PullPoint events of `tc100-onvifd` (since 2026-11-05:
+  `tns1:VideoSource/MotionAlarm` and `tns1:RuleEngine/CellMotionDetector/Motion`) now answer with the WS-Addressing
+  header ONVIF uses for the Events service: `wsa:Action` of each answer (WSDL output actions, the SOAP fault action for a
+  fault) and `wsa:RelatesTo` = the request's `MessageID`, also for a PullMessages answered late. The Device and Media
+  services answer as before. Test-queue entry `P36-04`.
 ### Added (wireguard, 2026-12-09)
 - **WireGuard VPN (off by default, rc7):** the 6.18 kernel has WireGuard built in (`CONFIG_WIREGUARD=y`, +25.5 KB, the
   image stays 131 KB under the 0x1ce000 limit; the 6.6 series is unchanged and the service then says the kernel has no

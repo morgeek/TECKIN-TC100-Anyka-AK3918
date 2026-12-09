@@ -637,6 +637,42 @@ class OnvifD(unittest.TestCase):
         sub3 = self.subscribe()
         self.assertEqual({m[3] for m in self.pull(sub3)}, {'true'})
 
+    def test_events_answers_carry_ws_addressing(self):
+        """[p36-04] the Events service answers name their wsa:Action and relate to the request's MessageID (strict NVRs
+        match on them); a late PullMessages answer too; the other services answer without a header, as before"""
+        WSA = 'http://www.w3.org/2005/08/addressing'
+        hdr = lambda mid: '<wsa:MessageID xmlns:wsa="%s">%s</wsa:MessageID>' % (WSA, mid)
+
+        def header(raw):
+            h = ET.fromstring(raw).find('s:Header', NS)
+            if h is None:
+                return None
+            return (h.findtext('{%s}Action' % WSA), h.findtext('{%s}RelatesTo' % WSA))
+
+        self.motion(0)
+        self.start()
+        st, n, raw = self.soap('<tev:GetEventProperties %s/>' % self.EV, 'event_service', header=hdr('urn:uuid:1111'))
+        self.assertEqual(header(raw), ('http://www.onvif.org/ver10/events/wsdl/EventPortType/GetEventPropertiesResponse', 'urn:uuid:1111'))
+        st, n, raw = self.soap('<tev:CreatePullPointSubscription %s/>' % self.EV, 'event_service', header=hdr('urn:uuid:2222'))
+        self.assertEqual(header(raw)[0], 'http://www.onvif.org/ver10/events/wsdl/EventPortType/CreatePullPointSubscriptionResponse')
+        sub = n.find('tev:SubscriptionReference/{%s}Address' % WSA, NS).text.split('/onvif/')[1]
+        body = '<tev:PullMessages %s><tev:Timeout>PT0S</tev:Timeout><tev:MessageLimit>10</tev:MessageLimit></tev:PullMessages>' % self.EV
+        st, n, raw = self.soap(body, sub, header=hdr('urn:uuid:3333'))
+        self.assertEqual(header(raw), ('http://www.onvif.org/ver10/events/wsdl/PullPointSubscription/PullMessagesResponse', 'urn:uuid:3333'))
+        res = {}
+        th = threading.Thread(target=lambda: res.update(r=self.soap(body.replace('PT0S', 'PT5S'), sub, header=hdr('urn:uuid:4444'))))
+        th.start()
+        time.sleep(0.4)
+        self.motion(1)
+        th.join(8)
+        self.assertEqual(header(res['r'][2]), ('http://www.onvif.org/ver10/events/wsdl/PullPointSubscription/PullMessagesResponse', 'urn:uuid:4444'))
+        st, n, raw = self.soap('<wsnt:Renew xmlns:wsnt="%s"><wsnt:TerminationTime>PT60S</wsnt:TerminationTime></wsnt:Renew>' % NS['wsnt'], sub)
+        self.assertEqual(header(raw), ('http://docs.oasis-open.org/wsn/bw-2/SubscriptionManager/RenewResponse', None))
+        st, n, raw = self.soap('<tev:Nonsense %s/>' % self.EV, 'event_service')
+        self.assertEqual(header(raw)[0], 'http://www.w3.org/2005/08/addressing/soap/fault')
+        st, n, raw = self.soap('<tds:GetSystemDateAndTime/>', auth=False, header=hdr('urn:uuid:5555'))
+        self.assertIsNone(header(raw))
+
     def test_motion_file_read_only_with_a_subscription(self):
         """W7 (audit 2026-11-24): no PullPoint subscription, no read of /tmp/rec_control; a new subscription reads it
         at once, so its Initialized state is the current one (no 500 ms poll to wait for)"""

@@ -58,6 +58,20 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### P36-04 ONVIF motion events with the WS-Addressing header, for NVRs (`[p36-04]`, branch `DEV`, rc7) — `to test` (IPCAM1 with ONVIF on; one NVR or ONVIF client; no flash write)
+
+- **What:** the Events service of `tc100-onvifd` (PullPoint, two motion topics, present since 2026-11-05) adds
+  `<s:Header><wsa:Action>` (the WSDL output action of each answer) and `wsa:RelatesTo` (the request MessageID), also on
+  a PullMessages answered after its wait; faults of that service carry the SOAP fault action. Other services unchanged.
+- **Switch / way back:** ONVIF itself is off by default (Services); with it off nothing changes. The rc6 `tc100-onvifd`
+  is the way back.
+- **Test:** ONVIF on, motion detection on. (1) Home Assistant ONVIF integration (already used): the motion binary sensor
+  still follows a hand waved in front of the lens. (2) One NVR the owner has (Synology Surveillance Station, Blue Iris,
+  ONVIF Device Manager): add the camera as ONVIF, enable its motion event, wave a hand: the NVR logs a motion event
+  within ~2 s; idle 10 min: no false event. (3) ONVIF Device Manager "Events" view: messages arrive, no SOAP error.
+- **Pass:** (1) unchanged; (2) or (3) sees the motion events. Host: `tests/test_onvifd.py`
+  (`test_events_answers_carry_ws_addressing`), fuzz `onvif` 90 s clean.
+
 ### WIREGUARD-01 WireGuard VPN: kernel 6.18 built in, `wgctl`, Settings -> Network -> VPN (`[wireguard]`, branch `DEV`, rc7) — `to test` (IPCAM1, SD card first; off by default; a phone with the WireGuard app; no flash write by the change itself)
 
 - **What:** `CONFIG_WIREGUARD=y` in `patches/kernel-6.18/defconfig` (+25.5 KB; local zImage 1,761,120 bytes, limit

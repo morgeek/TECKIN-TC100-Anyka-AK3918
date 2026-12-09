@@ -372,7 +372,9 @@ Améliorations neuves à traiter après la sortie stable de `v3.5.0` (une branch
   et les micro-impulsions d'une seule cellule (< 0,5 s). (code sur DEV, éteint par défaut, à tester : P36-03)
 - [ ] **P36-04. Événements ONVIF Motion natifs (`PullPoint` / `CellMotionDetector`) dans `tc100-onvifd` :** remonter
   les détections de mouvement directement aux NVR standards (Synology Surveillance Station, Blue Iris, Shinobi, NVR
-  matériels) sans nécessiter MQTT.
+  matériels) sans nécessiter MQTT. (09/12 : déjà en place depuis le 05/11, `e7ac59b6` : PullPoint, `MotionAlarm` et
+  `CellMotionDetector`, 4 abonnements ; ajouté pour la rc7 l'en-tête WS-Addressing des réponses Events, entrée P36-04.
+  Pas de notification « push » `Subscribe` (WS-BaseNotification) : à faire seulement si un NVR du propriétaire l'exige.)
 - [ ] **P36-05. Tableau de bord « Flotte » (Multi-caméras mDNS) :** en complément de Multi-View, une vue des caméras
   TC100 du LAN (version, uptime, RAM, signal Wi-Fi, drops) avec action groupée en un clic (basculer un mode présence ou
   lancer la vérification des mises à jour sur toute la flotte).

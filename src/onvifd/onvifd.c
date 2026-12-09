@@ -642,11 +642,23 @@ static void scope_enc(const char *s)
 	"xmlns:tev=\"http://www.onvif.org/ver10/events/wsdl\" xmlns:wsnt=\"http://docs.oasis-open.org/wsn/b-2\" xmlns:wstop=\"http://docs.oasis-open.org/wsn/t-1\" " \
 	"xmlns:tns1=\"http://www.onvif.org/ver10/topics\" xmlns:wsa=\"http://www.w3.org/2005/08/addressing\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
 
+/* [p36-04] WS-Addressing of the Events service answers: ONVIF Core 9.1 uses WS-Addressing for the event messages, and
+ * strict clients (some NVRs) match an answer by its wsa:Action and wsa:RelatesTo. Set by handle_soap / pull_finish for
+ * the Events service only (the other services answer as before); NULL = no header. */
+static const char *g_wsa_action;
+static char g_wsa_rel[72];
+
 static void env_begin(void)
 {
 	ol = 0;
 	oerr = 0;
-	PS("<?xml version=\"1.0\" encoding=\"UTF-8\"?><s:Envelope " NSALL "><s:Body>");
+	PS("<?xml version=\"1.0\" encoding=\"UTF-8\"?><s:Envelope " NSALL ">");
+	if (g_wsa_action) {
+		P("<s:Header><wsa:Action s:mustUnderstand=\"1\">%s</wsa:Action>", g_wsa_action);
+		if (g_wsa_rel[0]) PXe("wsa:RelatesTo", g_wsa_rel);
+		PS("</s:Header>");
+	}
+	PS("<s:Body>");
 }
 
 static void env_end(void) { PS("</s:Body></s:Envelope>"); }
@@ -654,6 +666,7 @@ static void env_end(void) { PS("</s:Body></s:Envelope>"); }
 /* a fault replaces whatever was written. sub2 may be NULL. */
 static int fault(int sender, const char *sub1, const char *sub2, const char *reason)
 {
+	if (g_wsa_action) g_wsa_action = "http://www.w3.org/2005/08/addressing/soap/fault";
 	env_begin();
 	P("<s:Fault><s:Code><s:Value>s:%s</s:Value><s:Subcode><s:Value>%s</s:Value>", sender ? "Sender" : "Receiver", sub1);
 	if (sub2) P("<s:Subcode><s:Value>%s</s:Value></s:Subcode>", sub2);
@@ -1609,13 +1622,37 @@ static int pre_auth(const char *act)
 }
 
 /* one SOAP request; the answer (without HTTP header) is left in ob; returns the HTTP status */
+/* the wsa:Action of the answer to an Events service request (WSDL output actions), or NULL */
+static const char *events_action(const char *act)
+{
+	static const struct { const char *in, *out; } t[] = {
+		{ "GetServiceCapabilities", "http://www.onvif.org/ver10/events/wsdl/EventPortType/GetServiceCapabilitiesResponse" },
+		{ "GetEventProperties", "http://www.onvif.org/ver10/events/wsdl/EventPortType/GetEventPropertiesResponse" },
+		{ "CreatePullPointSubscription", "http://www.onvif.org/ver10/events/wsdl/EventPortType/CreatePullPointSubscriptionResponse" },
+		{ "PullMessages", "http://www.onvif.org/ver10/events/wsdl/PullPointSubscription/PullMessagesResponse" },
+		{ "SetSynchronizationPoint", "http://www.onvif.org/ver10/events/wsdl/PullPointSubscription/SetSynchronizationPointResponse" },
+		{ "Renew", "http://docs.oasis-open.org/wsn/bw-2/SubscriptionManager/RenewResponse" },
+		{ "Unsubscribe", "http://docs.oasis-open.org/wsn/bw-2/SubscriptionManager/UnsubscribeResponse" },
+	};
+
+	for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) if (!strcmp(act, t[i].in)) return t[i].out;
+	return NULL;
+}
+
 static int handle_soap(int svc, const char *b, int n)
 {
 	char act[64];
 	const char *rest = NULL, *end = b + n;
 	int r = 0;
 
+	g_wsa_action = NULL;
+	g_wsa_rel[0] = 0;
 	if (!body_action(b, n, act, sizeof act, &rest)) return fault(1, "ter:InvalidArgs", NULL, "Not a SOAP request");
+	if (svc == SV_EVENT || svc == SV_SUB) {
+		g_wsa_action = events_action(act);
+		if (!g_wsa_action) g_wsa_action = "http://www.w3.org/2005/08/addressing/soap/fault";	/* only a fault can follow */
+		if (!get_text(b, end, "MessageID", g_wsa_rel, sizeof g_wsa_rel)) g_wsa_rel[0] = 0;
+	}
 	if (!pre_auth(act) && !check_auth(b, n)) {
 		dprintf(2, "tc100-onvifd: %s refused (not authorized)\n", act);
 		return fault(1, "ter:NotAuthorized", NULL, "Sender not authorized");
@@ -1636,7 +1673,7 @@ static int handle_soap(int svc, const char *b, int n)
 
 /* ---- HTTP ---- */
 
-struct conn { int fd, len, pending, subid; u_int32_t ip; long long deadline, pend_end; char buf[REQ_MAX + 2]; };
+struct conn { int fd, len, pending, subid; u_int32_t ip; long long deadline, pend_end; char rel[72]; char buf[REQ_MAX + 2]; };
 static struct conn cn[MAXCONN];
 
 static void send_all(int fd, const char *p, int n)
@@ -1717,6 +1754,7 @@ static int process(struct conn *c, int hdr_end, int clen)
 	if (st == -1) {
 		c->pending = 1;
 		c->subid = g_defer_sub;
+		memcpy(c->rel, g_wsa_rel, sizeof c->rel);	/* [p36-04] the wsa:RelatesTo of the late answer */
 		c->pend_end = now_ms() + g_defer_wait * 1000LL;
 		c->deadline = c->pend_end + 3000;
 		return 1;
@@ -1728,6 +1766,9 @@ static int process(struct conn *c, int hdr_end, int clen)
 /* answer a pending PullMessages (change, timeout or vanished subscription) and close */
 static void pull_finish(struct conn *c)
 {
+	g_wsa_action = "http://www.onvif.org/ver10/events/wsdl/PullPointSubscription/PullMessagesResponse";
+	memcpy(g_wsa_rel, c->rel, sizeof g_wsa_rel);
+	g_wsa_rel[sizeof g_wsa_rel - 1] = 0;
 	env_begin();
 	emit_pull(find_sub(c->subid));
 	env_end();
