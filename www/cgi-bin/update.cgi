@@ -192,8 +192,11 @@ make_room() {
 # checked: only the expected names, each a regular file (no symlink, no hardlink: link count 1). Anything else is
 # deleted and the package refused (PKG_BAD=1; stage_tail then answers "invalid").
 PKG_BAD=
+# unpack_pkg is the LAST stage of a pipeline (a subshell): it only extracts; pkg_check runs in the CGI itself afterwards.
 unpack_pkg() {
 	( cd "$WORK" && tar xf - VERSION stack.sqfs c66.img c66rd.gz MD5SUMS SHA256SUMS SHA256SUMS.sig 2>/dev/null )
+}
+pkg_check() {
 	PKG_BAD=
 	for _e in "$WORK"/* "$WORK"/.[!.]* "$WORK"/..?*; do
 		[ -e "$_e" ] || [ -L "$_e" ] || continue
@@ -274,6 +277,7 @@ fetch_run() {
 	{ "$CURL" -s -S -f -L --max-redirs 5 --connect-timeout 15 --max-time 900 -H "User-Agent: TC100-Updater" \
 		${CURL_CA_BUNDLE:+--cacert "$CURL_CA_BUNDLE"} -o - "$OTA_URL" 2> "$FLOCK/err"; echo $? > "$FLOCK/rc"; } |
 		head -c $MAX_BYTES | unpack_pkg
+	pkg_check
 	rc=$(cat "$FLOCK/rc" 2>/dev/null)
 	_d=",\"detail\":\"$(js "$(head -c 200 "$FLOCK/err" 2>/dev/null)")\""	# the client's own error text (-S)
 	case "$rc" in
@@ -375,6 +379,7 @@ POST:upload)
 		fail_upload memory "Not enough free memory for the package ($MR_AVAIL KB free, $MR_NEED KB needed): put a FAT32 card in the camera and upload again."
 	}
 	head -c "$n" | unpack_pkg
+	pkg_check
 	stage_tail upload "Upload incomplete or not a valid firmware update package." ;;
 POST:install)
 	staged_ok || { echo '{"ok":false,"error":"state","message":"Upload a package first."}'; exit 0; }

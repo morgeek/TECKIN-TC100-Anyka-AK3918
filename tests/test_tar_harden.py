@@ -48,6 +48,7 @@ class PackageExtraction(unittest.TestCase):
     def refused(self, tar, what):
         d = self.b.cgi("POST", "upload", tar)
         self.assertFalse(d.get("ok"), (what, d))
+        self.assertEqual(d.get("error"), "invalid", (what, d))
         self.assertEqual(self.victim.read_text(), "keep\n", what)
         self.b.assert_nothing_written()
         self.assertFalse((self.t / "tmp/update66/ok").exists(), what)
@@ -90,6 +91,12 @@ class PackageExtraction(unittest.TestCase):
         self.assertEqual(self.victim.read_text(), "keep\n")
         self.assertEqual(os.stat(self.victim).st_nlink, 1)
         self.assertEqual(os.stat(self.t / "tmp/update66/c66.img").st_nlink, 1)
+
+    def test_hardlink_to_outside_file_alone_refused(self):
+        def m(ms):
+            return [(link_info("c66.img", tarfile.LNKTYPE, str(self.victim)), b"")] + [x for x in ms if x[0].name != "c66.img"]
+        self.refused(rebuild(make_tar(), m), "hardlink outside alone")
+        self.assertEqual(os.stat(self.victim).st_nlink, 1)
 
     def test_extra_member_refused(self):
         def m(ms):
@@ -148,6 +155,30 @@ class ConfigRestore(unittest.TestCase):
         self.assertEqual(self.b.restore(buf.getvalue()).get("error"), "INVALID_ARCHIVE")
         self.assertEqual(self.b.restore(tgz([("config/a.conf", b"1\n"), ("config/a.conf", b"2\n")])).get("error"),
                          "INVALID_ARCHIVE")
+
+    def test_hardlink_inside_archive_dir_refused(self):
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as t:
+            i = tarfile.TarInfo("config/a.conf")
+            i.size = 2
+            t.addfile(i, io.BytesIO(b"1\n"))
+            t.addfile(link_info("config/b.conf", tarfile.LNKTYPE, "config/a.conf"))
+        self.assertEqual(self.b.restore(buf.getvalue()).get("error"), "INVALID_ARCHIVE")
+        self.assertFalse((self.b.cfg / "a.conf").exists())
+
+    def test_size_limit_with_spaces_in_owner_name(self):
+        def arc(size):
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode="w:gz") as t:
+                i = tarfile.TarInfo("config/big.conf")
+                i.size = size
+                i.uname = "a b"
+                i.gname = "c d"
+                t.addfile(i, io.BytesIO(b"A" * size))
+            return buf.getvalue()
+        self.assertEqual(self.b.restore(arc(1048577)).get("error"), "INVALID_ARCHIVE")
+        self.assertFalse((self.b.cfg / "big.conf").exists())
+        self.assertTrue(self.b.restore(arc(2000)).get("ok"))
 
     def test_normal_archive_accepted(self):
         res = self.b.restore(tgz([("config", None), ("config/motion_zones.conf", b"10,10,50,50\n")]))
