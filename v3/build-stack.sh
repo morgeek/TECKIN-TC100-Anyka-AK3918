@@ -218,7 +218,7 @@ sdt=; [ -z "${SOURCE_DATE_EPOCH:-}" ] || sdt="-mkfs-time $SOURCE_DATE_EPOCH -all
 env -u SOURCE_DATE_EPOCH mksquashfs "$T" "$OUT/stack.sqfs" -comp xz $bcj $sdt -b 128K -noappend -all-root -quiet \
 	-p "bin/busybox s 777 0 0 /bin/busybox" \
 	-e ext/bin/mksquashfs ext/lib/liblzma.so.5 ext/bin/hostapd ext/bin/alsa ext/lib/libasound.so.2 ext/share/alsa ext/lib/libz.so.1 bin/busybox scripts/build-kernel-docker.sh scripts/flash_budget.py scripts/generate_sounds.py scripts/pcm2alaw.py \
-	scripts/sbom.py scripts/cve-report.py scripts/cve-report.sh scripts/sign_update.py scripts/sign-release.sh scripts/wifi-stall-watch.sh \
+	scripts/sbom.py scripts/cve-report.py scripts/cve-report.sh scripts/lts-watch.py scripts/sign_update.py scripts/sign-release.sh scripts/wifi-stall-watch.sh \
 	v3/install/envtool.c v3/install/RELEASE-NOTES.md v3/install/README-SD.txt \
 	v3/install/LISEZ-MOI.txt v3/install/LISEZ-MOI-INVENTAIRE.txt v3/install/stock-hook.sh \
 	v3/install/wifi.txt.dist v3/install/anyka-wifi.awk v3/install/known-stock.txt \

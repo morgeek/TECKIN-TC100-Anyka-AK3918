@@ -19,6 +19,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   reason when the feature is off): PWA-01, PWA-AUTH, APITOKEN-01, I18N-6, SCRYPTED-01, MBEDTLS4-HTTPS / -FETCH / -RAM,
   SD-BUSYBOX, HTTPSD-AU19D, MQTT5-01. Optional `RECETTE_API_TOKEN` for the Bearer check; nothing is written.
 
+### Internal (lts-watch, 2026-12-09)
+- The monthly `lts-watch.yml` follows the 3.5.0 stack: its checks moved to `scripts/lts-watch.py` (tests with fake upstream
+  data, `tests/test_lts_watch.py`) and compare each pin with the latest release of its own series: Linux 6.18.y and 6.6.y
+  (`.github/kernel-series` says which is the images' kernel and which the way back), Buildroot 2025.02.x, Mbed TLS 4.1.x
+  (image) and 3.6.x (host tests). Still read-only (same permissions, actions pinned by SHA).
+
 ### Internal (ci-shard, 2026-12-09)
 - GitHub CI: the Python regressions run in 4 parallel shards (`tests/ci_shard.py`, durations in `tests/ci-durations.json`,
   `tests/test_ci_shards.py`) instead of one 18-22 min job; the root, qemu-arm and Node steps are their own job, and the

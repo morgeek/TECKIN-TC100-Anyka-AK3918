@@ -11,11 +11,11 @@ Workflow: [`.github/workflows/lts-watch.yml`](../../.github/workflows/lts-watch.
 at 06:15 UTC, or manually via `workflow_dispatch`).
 
 - Never modifies repository files or opens automated PRs.
-- Generates a CycloneDX SBOM (`scripts/sbom.py`), runs `scripts/cve-report.sh`, and queries upstream LTS tags
-  (`Linux 6.6.y`, `Buildroot 2025.02.x`, `Mbed TLS 4.1.x` of the image and `3.6.x` of the host tests).
+- Generates a CycloneDX SBOM (`scripts/sbom.py`), runs `scripts/cve-report.sh`, and queries (`scripts/lts-watch.py`) upstream LTS tags
+  (`Linux 6.18.y` and `6.6.y` (`.github/kernel-series` names the images' one), `Buildroot 2025.02.x`, `Mbed TLS 4.1.x` of the image and `3.6.x` of the host tests).
 - Creates or updates a single GitHub issue (`Monthly LTS & CVE watch`) **only** when:
   - a new `Mbed TLS 4.1.x` (the image, `DEV` since 3.5.0), `Mbed TLS 3.6.x` or `Buildroot 2025.02.x` point release is available,
-  - `Linux 6.6.y` is at least 5 stable releases behind, or
+  - `Linux 6.18.y` or `6.6.y` is at least 5 stable releases behind its pin, or
   - `cve-report.sh` flags at least 1 Buildroot CVE.
 
 ## 2. Quarterly Update Cadence (`3.4.x`)
