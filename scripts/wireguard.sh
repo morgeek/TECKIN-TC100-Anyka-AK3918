@@ -152,7 +152,15 @@ start() {
   if [ "${1:-}" = boot ] && ! clock_set; then
     (
       echo $$ > "$PIDFILE" 2>/dev/null
-      _n=0; while [ $_n -lt 120 ] && ! clock_set; do sleep 5; _n=$((_n + 1)); done
+      _n=0
+      while [ $_n -lt 15 ] && ! clock_set; do sleep 2; _n=$((_n + 1)); done
+      if ! clock_set && [ -x /bin/busybox ]; then
+        _ns=$(cat /mnt/config/ntp_srv.conf 2>/dev/null)
+        [ -n "$_ns" ] || _ns=pool.ntp.org
+        timeout 10 /bin/busybox ntpd -n -q -p "$_ns" >/dev/null 2>&1 || true
+      fi
+      _n=0
+      while [ $_n -lt 114 ] && ! clock_set; do sleep 5; _n=$((_n + 1)); done
       rm -f "$PIDFILE"; up >/dev/null 2>&1
     ) </dev/null >/dev/null 2>&1 &
     echo "WireGuard: waiting for the clock"; return 0

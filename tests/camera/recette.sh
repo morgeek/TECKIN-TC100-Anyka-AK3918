@@ -1164,7 +1164,10 @@ c_fetch_github() {
   have_curl || { res SKIP "no curl (tc100-fetch) on the camera"; return; }
   _fc=$(curl -s -m 15 -o /dev/null -w '%{http_code}' https://api.github.com/zen 2>/dev/null); _fr=$?
   case "$_fr" in
-    0) res $(case "$_fc" in 2??|3??) echo PASS ;; *) echo FAIL ;; esac) "https://api.github.com/zen answered HTTP $_fc through the chain check" ;;
+    0)
+      case "$_fc" in 2??|3??) _fres=PASS ;; *) _fres=FAIL ;; esac
+      res "$_fres" "https://api.github.com/zen answered HTTP $_fc through the chain check"
+      ;;
     6|7|28) res SKIP "github unreachable (exit $_fr: offline, DNS or timeout)" ;;
     *) res FAIL "https://api.github.com/zen: exit $_fr, HTTP $_fc" ;;
   esac
