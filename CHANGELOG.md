@@ -7,6 +7,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (P36-02, 2026-12-09)
+- **Schedules (off by default, `P36-02`):** a weekly time table that switches the presence profiles on the camera itself,
+  with busybox crond, without Home Assistant. One file, `config/schedules.conf` (`SCHEDULES_ENABLE=0`, empty table;
+  `SCHEDULE_<1-16>="<days> <HH:MM> <profile>"`, days `mon..sun`, `1-7` or `all`, profile `present`/`away`/`night`),
+  checked strictly by `config-transaction.sh`. `scripts/schedules.sh` regenerates only its own block of
+  `config/cron/crontabs/root` (between `# BEGIN/END TC100 SCHEDULES`, idempotent, other lines untouched; no lines when
+  off) and applies the profile in force right after a save and at boot once the clock is set (a reboot in the middle of
+  a period lands in the right profile; no valid clock = skipped with a log line). New card Settings -> System ->
+  Schedules (day boxes, time, profile; English plus the five dictionaries). Not in the health JSON.
+
 ### Security (tar-harden, 2026-12-09)
 - Web update (`update.cgi`, upload and one-click download): the package is unpacked into a private (mode 700) work
   directory and every entry is checked before the signature check reads anything: only the expected names, each a regular

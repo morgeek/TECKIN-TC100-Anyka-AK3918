@@ -1,0 +1,14 @@
+# Schedules (P36-02): switch the presence profiles on a weekly time table, on the camera itself (busybox crond).
+# Off by default and empty: nothing changes until you enable it. Edit it in Settings -> System -> Schedules.
+# The profiles (what each one does) are those of Settings -> Presence modes; a profile must be saved there first.
+SCHEDULES_ENABLE=0
+
+# SCHEDULE_<1-16>="<days> <HH:MM> <profile>"
+#   days:    mon,tue,wed,thu,fri,sat,sun (or 1-7, 1 = Monday), comma separated, or all
+#   HH:MM:   24 h, local time of the camera (config/timezone.conf)
+#   profile: present, away or night
+# The entry in force is the last one that started before now (across midnight and the week end). At boot, once the
+# clock is set, the profile of the current period is applied. Example:
+# SCHEDULE_1="mon,tue,wed,thu,fri 08:30 away"
+# SCHEDULE_2="mon,tue,wed,thu,fri 18:00 present"
+# SCHEDULE_3="all 23:00 night"

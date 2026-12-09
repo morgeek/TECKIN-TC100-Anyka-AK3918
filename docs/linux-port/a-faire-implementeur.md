@@ -292,7 +292,7 @@ Améliorations neuves à traiter après la sortie stable de `v3.5.0` (une branch
   pour supprimer les avertissements navigateur sur le LAN et rendre l'installation PWA / WebRTC fluide sur iOS et Safari.
 - [ ] **P36-02. Planification horaire autonome (*Schedules*) basée sur les profils de présence :** programmer sur la
   caméra (via `crond` + `presence-mode.sh`, sans dépendre de Home Assistant) des plages horaires (ex. mode
-  confidentialité en journée, détection + alertes la nuit, LED frontale éteinte selon l'heure).
+  confidentialité en journée, détection + alertes la nuit, LED frontale éteinte selon l'heure). (code sur DEV, éteint par défaut, à tester : P36-02)
 - [ ] **P36-03. Filtre anti-faux-positifs sur la détection de mouvement :** ignorer automatiquement les changements
   globaux de luminosité (> 60–70 % des cellules actives simultanément : phares, nuages, allumage d'une pièce, bascule IR)
   et les micro-impulsions d'une seule cellule (< 0,5 s).
