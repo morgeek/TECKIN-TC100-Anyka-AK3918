@@ -850,6 +850,7 @@
     var feedback = el("wg_feedback");
     var peersBox = el("wg_peers");
     var phoneConf = el("wg_phone_conf");
+    var phoneQr = el("wg_phone_qr");
     var busy = false;
 
     function setFeedback(message, kind) {
@@ -968,8 +969,19 @@
       busy = true;
       post("wireguard_add_phone", { wg_name: el("wg_phone_name").value.trim() || "phone" })
         .then(function (result) {
-          phoneConf.textContent = result.conf || "";
-          phoneConf.hidden = !result.conf;
+          var conf = result.conf || "";
+          phoneConf.textContent = conf;
+          phoneConf.hidden = !conf;
+          if (phoneQr) {
+            phoneQr.textContent = "";
+            var svg = conf && typeof tc100QrSvgElement === "function" ? tc100QrSvgElement(conf, 220) : null;
+            if (svg) {
+              phoneQr.appendChild(svg);
+              phoneQr.hidden = false;
+            } else {
+              phoneQr.hidden = true;
+            }
+          }
           return refresh().then(function () { setFeedback(translate("Phone added: import these settings in the WireGuard app now, they are shown only once."), "success"); });
         })
         .catch(function (error) { setFeedback(error.message, "danger"); })
@@ -977,7 +989,12 @@
     });
 
     document.querySelectorAll('#settings_nav [data-tab="tab-network"]').forEach(function (link) {
-      link.addEventListener("click", function () { phoneConf.hidden = true; phoneConf.textContent = ""; refresh().catch(function () {}); });
+      link.addEventListener("click", function () {
+        phoneConf.hidden = true;
+        phoneConf.textContent = "";
+        if (phoneQr) { phoneQr.hidden = true; phoneQr.textContent = ""; }
+        refresh().catch(function () {});
+      });
     });
     refresh().catch(function (error) { setFeedback(error.message, "danger"); });
   }
