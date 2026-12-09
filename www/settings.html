@@ -2058,8 +2058,11 @@
                 $('hc_from').textContent = c.not_before; $('hc_to').textContent = c.not_after;
                 $('hc_sha').textContent = c.sha256; $('hc_key').textContent = c.key; $('hc_chain').textContent = String(c.chain);
                 if (facts) facts.style.display = '';
-                if (custom && c.expired) {
+                if (custom && (d.fallback === 'EXPIRED' || c.expired)) {
                     warn.textContent = T('The imported certificate has expired: the camera uses its own certificate. Import a renewed one.');
+                    warn.style.display = '';
+                } else if (custom && d.fallback) {
+                    warn.textContent = T('The imported certificate is not in use (it cannot be read or does not match its key): the camera uses its own certificate.');
                     warn.style.display = '';
                 } else if (custom && d.expiring && c.days_left !== null) {
                     warn.textContent = T('This certificate expires in') + ' ' + c.days_left + ' ' + T('days: import a renewed one.');
@@ -2110,6 +2113,7 @@
                     if (!d || !d.ok) throw new Error(T('Error:') + ' ' + ((d && d.error) || ''));
                     say(T("Back to the camera's own certificate. The HTTPS server restarts: reload this page in a few seconds."));
                     custom = false; render({ custom: 0, cert: null });
+                    if (d.warn) say(T('Error:') + ' ' + T('the settings could not be saved to the flash; the change may be lost at the next restart.'));
                 }).catch(function (err) { say(err.message); }).then(done);
             });
             load();

@@ -138,6 +138,8 @@ window.tc100I18nPt = {
     "The camera clock is not set: the validity dates were not checked.": "O relógio da câmera não está ajustado: as datas de validade não foram verificadas.",
     "Revert to the camera's own certificate? Browsers will warn about it again.": "Voltar ao certificado próprio da câmera? Os navegadores voltarão a exibir um aviso.",
     "Back to the camera's own certificate. The HTTPS server restarts: reload this page in a few seconds.": "De volta ao certificado próprio da câmera. O servidor HTTPS reinicia: recarregue esta página em alguns segundos.",
+    "The imported certificate is not in use (it cannot be read or does not match its key): the camera uses its own certificate.": "O certificado importado não está em uso (ilegível ou não corresponde à sua chave): a câmera usa seu próprio certificado.",
+    "the settings could not be saved to the flash; the change may be lost at the next restart.": "as configurações não puderam ser salvas na flash; a alteração pode ser perdida na próxima reinicialização.",
     "Read-only API token": "Token de API só de leitura",
     "Lets dashboards and scripts (Home Assistant, Prometheus, curl) read metrics.cgi, currentpic.cgi and the read commands of state.cgi with an Authorization: Bearer header, without the admin password. Off until a token is created; the camera keeps only its SHA-256.": "Permite que painéis e scripts (Home Assistant, Prometheus, curl) leiam metrics.cgi, currentpic.cgi e os comandos de leitura de state.cgi com um cabeçalho Authorization: Bearer, sem a senha de administrador. Desativado até que um token seja criado; a câmera guarda apenas o seu SHA-256.",
     "New API token": "Novo token de API",

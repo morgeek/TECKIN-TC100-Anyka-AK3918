@@ -138,6 +138,8 @@ window.tc100I18nZh = {
     "The camera clock is not set: the validity dates were not checked.": "摄像头时钟未设置：未检查有效期。",
     "Revert to the camera's own certificate? Browsers will warn about it again.": "恢复为摄像头自己的证书？浏览器将再次显示警告。",
     "Back to the camera's own certificate. The HTTPS server restarts: reload this page in a few seconds.": "已恢复为摄像头自己的证书。HTTPS 服务器正在重启：请在几秒后重新加载此页面。",
+    "The imported certificate is not in use (it cannot be read or does not match its key): the camera uses its own certificate.": "已导入的证书未被使用（无法读取或与其私钥不匹配）：摄像头正在使用自己的证书。",
+    "the settings could not be saved to the flash; the change may be lost at the next restart.": "设置无法保存到闪存；该更改可能在下次重启时丢失。",
     "Read-only API token": "只读 API 令牌",
     "Lets dashboards and scripts (Home Assistant, Prometheus, curl) read metrics.cgi, currentpic.cgi and the read commands of state.cgi with an Authorization: Bearer header, without the admin password. Off until a token is created; the camera keeps only its SHA-256.": "让仪表板和脚本（Home Assistant、Prometheus、curl）通过 Authorization: Bearer 头读取 metrics.cgi、currentpic.cgi 和 state.cgi 的读取命令，无需管理员密码。创建令牌前保持关闭；摄像头只保存其 SHA-256。",
     "New API token": "新的 API 令牌",

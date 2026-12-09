@@ -97,7 +97,12 @@ static inline int tc_tls_pk_kind(const mbedtls_pk_context *pk)
 	return 0;
 #else
 	if (mbedtls_pk_can_do(pk, MBEDTLS_PK_RSA)) return 1;
-	if (mbedtls_pk_can_do(pk, MBEDTLS_PK_ECDSA)) return 2;
+	if (mbedtls_pk_can_do(pk, MBEDTLS_PK_ECDSA)) {
+		/* the group too, as the 4.x branch does: P-256 and P-384 only (not Brainpool, not secp256k1) */
+		mbedtls_ecp_group_id g = mbedtls_pk_ec(*pk)->MBEDTLS_PRIVATE(grp).id;
+
+		return (g == MBEDTLS_ECP_DP_SECP256R1 || g == MBEDTLS_ECP_DP_SECP384R1) ? 2 : 0;
+	}
 	return 0;
 #endif
 }

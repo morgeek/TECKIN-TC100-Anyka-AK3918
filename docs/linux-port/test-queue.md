@@ -83,6 +83,7 @@ Rules that apply to every entry:
      chain of 6, a passphrase-protected key, a file of 40 KB, plain text.
   4. Reboot (`reboot` from the card or the flash): the imported certificate is still served (it is in the settings slots:
      check after `cfg-persist` ran, or Settings -> Backup).
+  4b. Settings size: with the settings folder nearly full the import is refused with SETTINGS_NOT_SAVED (nothing installed); an imported certificate that expired shows the fallback notice and the camera's own certificate is served (set the clock back / use a short-lived one to try).
   5. *Revert*: the camera's own certificate is served again (the first import's browser warning returns), the two files are
      gone, `https-cert.pem` was not touched. Then check `ls -l /mnt/config/https-*`: the key is 0600 and the log of
      `https-server` and `/tmp/log/audit.log` never show key material.

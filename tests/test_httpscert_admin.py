@@ -30,6 +30,14 @@ esac
 '''
 
 
+PERSIST = r'''#!/bin/sh
+case "$1" in
+  size) cat "$FAKE_SIZE" ;;
+  flush) echo flush >> "$FAKE_PLOG"; exit "${FAKE_FLUSH_RC:-0}" ;;
+esac
+'''
+
+
 def csrf_token():
     p = Path('/tmp/csrf_token')
     t = p.read_text().strip() if p.exists() else ''
@@ -54,6 +62,10 @@ class CgiBase(unittest.TestCase):
         self.svc.write_text(f'echo "$@" >> "{self.tmp}/svc.log"\n')
         (self.tmp / 'info').write_text(FACTS % 400)
         (self.tmp / 'out').write_text(FACTS % 400)
+        self.persist = self.tmp / 'cfg-persist'
+        self.persist.write_text(PERSIST)
+        (self.tmp / 'psize').write_text('12000 36000\n')
+        (self.tmp / 'psig').write_text('x')
         self.token = csrf_token()
         if self.token is None:
             self.skipTest('/tmp/csrf_token not writable')
@@ -65,7 +77,9 @@ class CgiBase(unittest.TestCase):
         env = dict(os.environ, REQUEST_METHOD=method, QUERY_STRING=query, CONTENT_LENGTH=str(len(body) if cl is None else cl),
                    REMOTE_ADDR='10.%d.%d.%d' % (random.randint(1, 250), random.randint(1, 250), random.randint(1, 250)),
                    HTTPSD_BIN=str(binary or self.fake), HTTPSD_CERTDIR=str(self.cfg), HTTPSD_SERVICE=str(self.svc),
-                   CFG_PERSIST_SH=str(self.tmp / 'none'), FAKE_INFO=str(self.tmp / 'info'), FAKE_OUT=str(self.tmp / 'out'),
+                   CFG_PERSIST_SH=str(self.tmp / 'none'), CFG_PERSIST_SIG=str(self.tmp / 'psig'),
+                   FAKE_SIZE=str(self.tmp / 'psize'), FAKE_PLOG=str(self.tmp / 'plog'),
+                   HTTPSD_STATE=str(self.tmp / 'state'), HTTPSD_LOCK=str(self.tmp / 'lock'), FAKE_INFO=str(self.tmp / 'info'), FAKE_OUT=str(self.tmp / 'out'),
                    FAKE_STDIN=str(self.tmp / 'stdin'), FAKE_ARGS=str(self.tmp / 'args'))
         if csrf:
             env['HTTP_X_CSRF_TOKEN'] = self.token
@@ -136,6 +150,59 @@ class CgiFakeHelper(CgiBase):
         self.assertEqual((self.cfg / 'https-cert-custom.pem').read_text(), 'CURRENT-CERT')
         self.assertEqual((self.cfg / 'https-key-custom.pem').read_text(), 'CURRENT-KEY')
         self.assertEqual(self.wait_svc(False), '')	# no restart
+
+    def test_settings_full_refuses_and_rolls_back(self):
+        (self.cfg / 'https-cert-custom.pem').write_text('CURRENT-CERT')
+        (self.cfg / 'https-key-custom.pem').write_text('CURRENT-KEY')
+        (self.tmp / 'psize').write_text('36500 36000\n')
+        # the fake helper writes nothing: make it install like the real one
+        self.fake.write_text(FAKE.replace('cat "$FAKE_OUT"; exit', 'echo NEW > "$HTTPSD_CERTDIR/https-cert-custom.pem"; echo NEWK > "$HTTPSD_CERTDIR/https-key-custom.pem"; cat "$FAKE_OUT"; exit'))
+        h, d = self.call('POST', 'action=install', BUNDLE, extra={'CFG_PERSIST_SH': str(self.persist)})
+        self.assertEqual((d['ok'], d['code']), (False, 'SETTINGS_NOT_SAVED'))
+        self.assertIn('36500', d['error'])
+        self.assertEqual((self.cfg / 'https-cert-custom.pem').read_text(), 'CURRENT-CERT')
+        self.assertEqual((self.cfg / 'https-key-custom.pem').read_text(), 'CURRENT-KEY')
+        self.assertEqual(sorted(p.name for p in self.cfg.iterdir()), ['https-cert-custom.pem', 'https-key-custom.pem'])
+        self.assertFalse((self.tmp / 'plog').exists())
+        self.assertEqual(self.wait_svc(False), '')
+        # without a previous pair the rollback leaves nothing
+        for p in list(self.cfg.iterdir()):
+            p.unlink()
+        h, d = self.call('POST', 'action=install', BUNDLE, extra={'CFG_PERSIST_SH': str(self.persist)})
+        self.assertFalse(d['ok'])
+        self.assertEqual(list(self.cfg.iterdir()), [])
+
+    def test_flush_failure_rolls_back_and_success_flushes(self):
+        self.fake.write_text(FAKE.replace('cat "$FAKE_OUT"; exit', 'echo NEW > "$HTTPSD_CERTDIR/https-cert-custom.pem"; echo NEWK > "$HTTPSD_CERTDIR/https-key-custom.pem"; cat "$FAKE_OUT"; exit'))
+        h, d = self.call('POST', 'action=install', BUNDLE, extra={'CFG_PERSIST_SH': str(self.persist), 'FAKE_FLUSH_RC': '2'})
+        self.assertEqual((d['ok'], d['code']), (False, 'SETTINGS_NOT_SAVED'))
+        self.assertEqual(list(self.cfg.iterdir()), [])
+        h, d = self.call('POST', 'action=install', BUNDLE, extra={'CFG_PERSIST_SH': str(self.persist)})
+        self.assertTrue(d['ok'], d)
+        self.assertEqual((self.tmp / 'plog').read_text().split().count('flush'), 2)
+        self.assertEqual((self.cfg / 'https-key-custom.pem').read_text(), 'NEWK\n')
+        # revert is saved too; a failed save is reported but the revert stays
+        h, d = self.call('POST', 'action=revert', extra={'CFG_PERSIST_SH': str(self.persist), 'FAKE_FLUSH_RC': '2'})
+        self.assertEqual((d['ok'], d['warn']), (True, 'SETTINGS_NOT_SAVED'))
+        self.assertEqual(list(self.cfg.iterdir()), [])
+
+    def test_busy_lock_and_stale_lock(self):
+        lock = self.tmp / 'lock'
+        lock.mkdir()
+        (lock / 'pid').write_text('999999')	# a dead process: taken over
+        self.assertTrue(self.call('POST', 'action=revert')[1]['ok'])
+        self.assertFalse(lock.exists())
+
+    def test_status_reports_what_the_daemon_serves(self):
+        (self.cfg / 'https-cert-custom.pem').write_text('x')
+        self.assertEqual(self.call()[1]['fallback'], '')
+        (self.tmp / 'state').write_text('state=own\nreason=MISMATCH\n')
+        d = self.call()[1]
+        self.assertEqual((d['custom'], d['fallback']), (1, 'MISMATCH'))
+        (self.tmp / 'state').write_text('state=custom\nreason=OK\n')
+        self.assertEqual(self.call()[1]['fallback'], '')
+        (self.tmp / 'info').write_text((FACTS % -3).replace('expired=0', 'expired=1'))
+        self.assertEqual(self.call()[1]['fallback'], 'EXPIRED')
 
     def test_limits(self):
         h, d = self.call('POST', 'action=install', BUNDLE, cl=40000)
@@ -239,7 +306,7 @@ class StaticWiring(unittest.TestCase):
     def test_daemon_code_guards(self):
         c = self.read('src/httpsd/tc100_httpsd.c')
         # the generated pair is only written by cert_init after custom_load said no; the import writes other names
-        self.assertIn('if (custom_load()) return 0;', c)
+        self.assertIn('if (custom_load()) {', c)
         self.assertEqual(c.count('write_atomic(kp, kpem, 0600)'), 1)
         self.assertIn('0600', c[c.index('static int install_pair'):])
         self.assertNotIn('LOG("%s', c[c.index('static int bundle_validate'):c.index('static ssize_t read_input')])

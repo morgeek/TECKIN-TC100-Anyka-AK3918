@@ -22,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stddef.h>
+#include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -106,6 +107,12 @@ static struct {
 	struct httpsd_lockout lockout;
 	mbedtls_x509_crt crt;
 	mbedtls_pk_context key;
+	/* P36-01: an imported certificate is in crt/key (custom = 1) and the camera's own pair is kept ready in own_*, to be
+	 * swapped in place if the import turns out expired once the clock is set (custom_recheck) */
+	int custom, own_ready;
+	mbedtls_x509_crt own_crt;
+	mbedtls_pk_context own_key;
+	uint64_t next_recheck, recheck_ms;
 	mbedtls_ssl_config conf;
 #ifdef MBEDTLS_SSL_SESSION_TICKETS
 	mbedtls_ssl_ticket_context ticket;
@@ -237,30 +244,60 @@ static int clock_ok(void)
 	return clock_gettime(CLOCK_REALTIME, &t) == 0 && t.tv_sec >= CLOCK_MIN;
 }
 
-static int custom_load(void)
-{
-	char kp[160], cp[160];
+static const char *g_reason = "NONE";
 
-	snprintf(kp, sizeof kp, "%s/" CUSTOM_KEY, G.cdir);
-	snprintf(cp, sizeof cp, "%s/" CUSTOM_CERT, G.cdir);
-	if (access(cp, F_OK) != 0) {
-		if (access(kp, F_OK) == 0) LOG("ignoring " CUSTOM_KEY " in %s: no " CUSTOM_CERT, G.cdir);
-		return 0;
-	}
+/* what the daemon serves, for the settings page (the CGI cannot know it from the files: an expired or unreadable import
+ * is skipped): "state=custom|own", "reason=OK|NONE|EXPIRED|MISMATCH|UNREADABLE". Written at the start, as root. */
+static void write_state(const char *state, const char *reason)
+{
+	char b[96], path[160];
+	const char *e = getenv("TC100_HTTPSD_STATE");
+
+	snprintf(b, sizeof b, "state=%s\nreason=%s\n", state, reason);
+	snprintf(path, sizeof path, "%s", e && *e ? e : "/tmp/https-cert.state");
+	(void)write_atomic(path, b, 0644);
+}
+
+static int custom_try(const char *kp, const char *cp)
+{
 	mbedtls_pk_init(&G.key);
 	mbedtls_x509_crt_init(&G.crt);
 	if (mbedtls_pk_parse_keyfile(&G.key, kp, NULL TC_RNG) || mbedtls_x509_crt_parse_file(&G.crt, cp)) {
+		g_reason = "UNREADABLE";
 		LOG("imported certificate in %s cannot be read: using the camera's own certificate", G.cdir);
 	} else if (mbedtls_pk_check_pair(&G.crt.pk, &G.key TC_RNG)) {
+		g_reason = "MISMATCH";
 		LOG("imported certificate and key in %s do not match: using the camera's own certificate", G.cdir);
 	} else if (clock_ok() && mbedtls_x509_time_is_past(&G.crt.valid_to)) {
+		g_reason = "EXPIRED";
 		LOG("imported certificate in %s has expired: using the camera's own certificate (import a new one)", G.cdir);
 	} else {
-		LOG("using the imported certificate in %s", G.cdir);
+		g_reason = "OK";
 		return 1;
 	}
 	mbedtls_pk_free(&G.key);
 	mbedtls_x509_crt_free(&G.crt);
+	return 0;
+}
+
+static int custom_load(void)
+{
+	char kp[160], cp[160], np[170];
+
+	snprintf(kp, sizeof kp, "%s/" CUSTOM_KEY, G.cdir);
+	snprintf(cp, sizeof cp, "%s/" CUSTOM_CERT, G.cdir);
+	snprintf(np, sizeof np, "%s.new", cp);
+	if (access(cp, F_OK) != 0) {
+		if (access(kp, F_OK) == 0) LOG("ignoring " CUSTOM_KEY " in %s: no " CUSTOM_CERT, G.cdir);
+		return 0;
+	}
+	if (custom_try(kp, cp)) return 1;
+	/* an install cut between its two renames (new key, old certificate, new certificate still as .new): finish it */
+	if (strcmp(g_reason, "MISMATCH") == 0 && access(np, F_OK) == 0 && custom_try(kp, np)) {
+		LOG("completing an interrupted certificate import in %s", G.cdir);
+		if (rename(np, cp) != 0) LOG("could not rename " CUSTOM_CERT ".new (using it as it is)");
+		return 1;
+	}
 	return 0;
 }
 
@@ -522,7 +559,7 @@ static int install_pair(const struct httpsd_bundle *b, const char *dir)
 {
 	char kp[160], cp[160], kt[176], ct[176];
 	size_t cl = 0, kl;
-	int i, rc = -1;
+	int i, rc = -1, lfd;
 
 	for (i = 0; i < b->ncerts; i++) {
 		memcpy(s_out_c + cl, s_in + b->cert_off[i], b->cert_len[i]);
@@ -534,15 +571,28 @@ static int install_pair(const struct httpsd_bundle *b, const char *dir)
 	s_out_k[kl++] = '\n';
 	snprintf(kp, sizeof kp, "%s/" CUSTOM_KEY, dir);
 	snprintf(cp, sizeof cp, "%s/" CUSTOM_CERT, dir);
+	/* one install at a time (the CGI serialises install and revert too); the lock goes with the process */
+	lfd = open("/tmp/.tc100-httpsd-cert.lock", O_RDWR | O_CREAT | O_NOFOLLOW, 0600);
+	if (lfd < 0 || flock(lfd, LOCK_EX | LOCK_NB) != 0) {
+		if (lfd >= 0) close(lfd);
+		wipe(s_out_k, sizeof s_out_k);
+		return -1;
+	}
 	if (write_new(kt, sizeof kt, kp, s_out_k, kl, 0600) == 0) {
 		if (write_new(ct, sizeof ct, cp, s_out_c, cl, 0644) == 0) {
-			if (rename(kt, kp) == 0 && rename(ct, cp) == 0) rc = 0;
-			else { unlink(kt); unlink(ct); }
+			if (rename(kt, kp) == 0) {
+				/* if this second rename fails the certificate stays as .new: the next start completes it */
+				if (rename(ct, cp) == 0) rc = 0;
+			} else {
+				unlink(kt);
+				unlink(ct);
+			}
 		} else {
 			unlink(kt);
 		}
 	}
 	wipe(s_out_k, sizeof s_out_k);
+	close(lfd);
 	return rc;
 }
 
@@ -616,7 +666,7 @@ static int cli_main(int argc, char **argv)
 	return rc;
 }
 
-static int cert_init(void)
+static int own_cert_load(void)
 {
 	char kp[160], cp[160], subj[128];
 	static char kpem[1024], cpem[2048];
@@ -625,7 +675,6 @@ static int cert_init(void)
 	unsigned char serial[8], san[512];
 	int slen, r;
 
-	if (custom_load()) return 0;	/* P36-01: an imported certificate; the generated pair below is not touched */
 	snprintf(kp, sizeof kp, "%s/https-key.pem", G.cdir);
 	snprintf(cp, sizeof cp, "%s/https-cert.pem", G.cdir);
 	mbedtls_pk_init(&G.key);
@@ -713,6 +762,52 @@ static int cert_init(void)
 	}
 	memset(kpem, 0, sizeof kpem);
 	return 0;
+}
+
+static int cert_init(void)
+{
+	if (custom_load()) {
+		/* the camera's own pair is made ready too (shallow copies of the contexts are swapped around it) */
+		mbedtls_x509_crt c = G.crt;
+		mbedtls_pk_context kk = G.key;
+
+		G.custom = 1;
+		mbedtls_x509_crt_init(&G.crt);
+		mbedtls_pk_init(&G.key);
+		if (own_cert_load() == 0) {
+			G.own_crt = G.crt;
+			G.own_key = G.key;
+			G.own_ready = 1;
+		} else {
+			LOG("the camera's own certificate could not be made: no fallback if the import expires");
+		}
+		G.crt = c;
+		G.key = kk;
+		LOG("using the imported certificate in %s", G.cdir);
+		write_state("custom", "OK");
+		return 0;
+	}
+	if (own_cert_load()) return -1;
+	write_state("own", g_reason);
+	return 0;
+}
+
+/* the clock is often set after the start (NTP): an import that expired, or that was judged on a wrong clock, is checked
+ * again every few minutes and replaced in place by the camera's own pair (the TLS configuration points at G.crt / G.key) */
+static void custom_recheck(void)
+{
+	if (!G.custom || !clock_ok() || !mbedtls_x509_time_is_past(&G.crt.valid_to)) return;
+	G.custom = 0;
+	if (!G.own_ready) {
+		LOG("imported certificate has expired and no own certificate is ready: still serving it");
+		return;
+	}
+	mbedtls_x509_crt_free(&G.crt);
+	mbedtls_pk_free(&G.key);
+	G.crt = G.own_crt;
+	G.key = G.own_key;
+	G.own_ready = 0;
+	LOG("imported certificate has expired: now serving the camera's own certificate");
 }
 
 static int tls_init(void)
@@ -1349,6 +1444,13 @@ int main(int argc, char **argv)
 
 	/* before any key, certificate or TLS call; also seeds the PSA random generator (both Mbed TLS lines) */
 	if (psa_crypto_init() != PSA_SUCCESS) { LOG("psa_crypto_init failed (no entropy?)"); return 1; }
+	{
+		const char *rs = getenv("TC100_HTTPSD_RECHECK_S");
+		long v = rs ? atol(rs) : 0;
+
+		G.recheck_ms = (v > 0 ? (uint64_t)v : 300ULL) * 1000ULL;
+		G.next_recheck = now_ms() + G.recheck_ms;
+	}
 	if (cert_init() || tls_init()) return 1;
 
 	G.lfd = listen_tcp(G.port);
@@ -1368,6 +1470,10 @@ int main(int argc, char **argv)
 		int nf = 1, to = 1000;
 		uint64_t now = now_ms();
 
+		if (now >= G.next_recheck) {
+			G.next_recheck = now + G.recheck_ms;
+			custom_recheck();
+		}
 		pf[0].fd = G.lfd;
 		pf[0].events = POLLIN;
 
@@ -1457,6 +1563,10 @@ int main(int argc, char **argv)
 	mbedtls_ssl_config_free(&G.conf);
 	mbedtls_x509_crt_free(&G.crt);
 	mbedtls_pk_free(&G.key);
+	if (G.own_ready) {
+		mbedtls_x509_crt_free(&G.own_crt);
+		mbedtls_pk_free(&G.own_key);
+	}
 	mbedtls_psa_crypto_free();
 	return 0;
 }

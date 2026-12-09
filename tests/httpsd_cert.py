@@ -91,7 +91,7 @@ class HttpsdCertImportTests(unittest.TestCase):
         (self.work / 'serial').write_text('0A1B2C\n')
         (self.work / 'ca.cnf').write_text(
             '[ca]\ndefault_ca=CA\n[CA]\ndatabase=idx\nserial=serial\nnew_certs_dir=.\ndefault_md=sha256\npolicy=pol\n'
-            'x509_extensions=ext\n[pol]\ncommonName=supplied\n[ext]\nextendedKeyUsage=serverAuth\nkeyUsage=digitalSignature\n')
+            'x509_extensions=ext\n[pol]\ncommonName=supplied\n[ext]\nextendedKeyUsage=serverAuth\nkeyUsage=digitalSignature\nsubjectAltName=DNS:camtest.local\n')
         self.ossl('ca', '-batch', '-config', 'ca.cnf', '-selfsign', '-keyfile', str(key), '-in', str(csr), '-out', str(crt),
                   '-startdate', start, '-enddate', end, '-notext')
         return crt, key
@@ -259,9 +259,9 @@ class HttpsdCertImportTests(unittest.TestCase):
         self.assertEqual(self.run_helper('--bogus')[0], 2)
 
     # -- the daemon ---------------------------------------------------------------------------------------------
-    def start(self):
+    def start(self, env=None):
         port = free_port()
-        self.proc = subprocess.Popen([BIN, '-p', str(port), '-b', str(free_port()), '-c', str(self.cfg), '-H', 'camtest',
+        self.proc = subprocess.Popen(env=dict(os.environ, TC100_HTTPSD_STATE=str(self.tmp / 'state'), **(env or {})), args=[BIN, '-p', str(port), '-b', str(free_port()), '-c', str(self.cfg), '-H', 'camtest',
                                       '-I', '127.0.0.1', '-n', '0'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         deadline = time.time() + 10
         while time.time() < deadline:
@@ -307,11 +307,56 @@ class HttpsdCertImportTests(unittest.TestCase):
                 self.assertEqual(ver, 'TLSv1.2')
                 log = self.stop()
                 self.assertIn('using the imported certificate', log)
-                # the camera's own pair was not made, and nothing of the imported pair changed
-                self.assertFalse((self.cfg / 'https-cert.pem').exists())
-                self.assertFalse((self.cfg / 'https-key.pem').exists())
+                # the camera's own pair is made ready as the fallback (its own files), the imported pair is not touched
+                self.assertTrue((self.cfg / 'https-cert.pem').exists())
+                self.assertEqual(Path(self.cfg / 'https-cert-custom.pem').read_text()[:27], '-----BEGIN CERTIFICATE-----')
                 self.assertEqual((self.cfg / 'https-cert-custom.pem').read_text().count('BEGIN CERTIFICATE'),
                                  2 if signer else 1)
+
+    def test_state_file_and_expiry_recheck(self):
+        # valid for a few seconds: installed (valid now), served, then replaced in place by the camera's own pair
+        soon = time.strftime('%Y%m%d%H%M%SZ', time.gmtime(time.time() + 6))
+        past = time.strftime('%Y%m%d%H%M%SZ', time.gmtime(time.time() - 3600))
+        crt, key = self.make_dated('short', past, soon)
+        rc, out, err = self.run_helper('--install-cert', str(self.bundle(crt, key)), str(self.cfg))
+        self.assertEqual(rc, 0, out + err)
+        port = self.start({'TC100_HTTPSD_RECHECK_S': '1'})
+        self.assertEqual((self.tmp / 'state').read_text(), 'state=custom\nreason=OK\n')
+        der, _, _ = self.served_der(port, crt)
+        self.assertEqual(der, ssl.PEM_cert_to_DER_cert(Path(crt).read_text()))
+        own = self.cfg / 'https-cert.pem'
+        self.assertTrue(own.exists())		# made ready at the start, as the fallback
+        time.sleep(9)
+        der, _, _ = self.served_der(port, own)
+        self.assertEqual(der, ssl.PEM_cert_to_DER_cert(own.read_text()))
+        log = self.stop()
+        self.assertIn('now serving the camera\'s own certificate', log)
+        # the files of the import are still there
+        self.assertTrue((self.cfg / 'https-cert-custom.pem').exists())
+        # a restart now: the own certificate, reason EXPIRED
+        self.start()
+        self.assertEqual((self.tmp / 'state').read_text(), 'state=own\nreason=EXPIRED\n')
+        self.stop()
+
+    def test_interrupted_install_is_completed_at_start(self):
+        old, oldkey = self.make('old', 'P-256')
+        new, newkey = self.make('new', 'P-256')
+        self.assertEqual(self.run_helper('--install-cert', str(self.bundle(old, oldkey)), str(self.cfg))[0], 0)
+        # cut between the renames: the new key in place, the old certificate, the new one still as .new
+        shutil.copy(newkey, self.cfg / 'https-key-custom.pem')
+        shutil.copy(new, self.cfg / 'https-cert-custom.pem.new')
+        port = self.start()
+        der, _, _ = self.served_der(port, new)
+        self.assertEqual(der, ssl.PEM_cert_to_DER_cert(Path(new).read_text()))
+        self.stop()
+        self.assertFalse((self.cfg / 'https-cert-custom.pem.new').exists())
+        self.assertEqual((self.cfg / 'https-cert-custom.pem').read_text(), Path(new).read_text())
+
+    def test_unsupported_curve_refused(self):
+        crt, key = self.make('bp', 'brainpoolP256r1')
+        rc, out, err = self.check(self.bundle(crt, key))
+        self.assertEqual(rc, 3, out + err)
+        self.assertIn(facts(out)['error'][0], ('KEY_TYPE', 'KEY_PARSE'))
 
     def test_revert_and_unusable_pairs_fall_back_without_touching_the_files(self):
         crt, key = self.make('x', 'P-256')
