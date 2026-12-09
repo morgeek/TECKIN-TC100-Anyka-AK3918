@@ -119,7 +119,7 @@ Rules that apply to every entry:
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
 
-### RC5-618 3.5.0-rc5: Linux 6.18.67 with dead-code elimination, HOSTNAME-SD (`[kernel-series]`, branch `DEV`) — `to test` (IPCAM1, 2026-12-09 morning: SD, then flash with the owner's go)
+### RC5-618 3.5.0-rc5: Linux 6.18.67 with dead-code elimination, HOSTNAME-SD (`[kernel-series]`, branch `DEV`) — `SD passed` (IPCAM1, 2026-12-09; flash waits for the owner's go)
 
 - **What:** the packages are built with the 6.18 series (`.github/kernel-series` = `6.18`: `patches/kernel-6.18`,
   `LINUX618_TAG`, its defconfig with `CONFIG_LD_DEAD_CODE_DATA_ELIMINATION=y`); everything else is rc4 + HOSTNAME-SD.
@@ -135,6 +135,24 @@ Rules that apply to every entry:
 - **Test (flash, after the owner's go):** signed update rc4 -> rc5, `imgcheck` accepts the kernel (under 0x1ce000),
   settings kept, recette, then 24 h on IPCAM1 before IPCAM2.
 - **Pass:** recette as rc4 or better, nothing lost, 24 h without a lost picture.
+- **SD result 2026-12-09 (IPCAM1):** CI run 48164502398 (`4549f593`); flash md5 of the 9 partitions and `/proc/mtd`
+  saved under 6.6 (rc4 from the flash), card: rc5 package (its `wifi.txt` left out; `c66.img` / `c66rd.gz` md5
+  checked), the 59 settings files and `isp.conf` (`926b0a2a`). Boot 06:59:34 -> ssh 07:01:18 UTC.
+  - `VERSION` 3.5.0-rc5, **`uname -r` 6.18.67+**; dmesg 164 lines, no oops / WARN / lockup / BUG (only the
+    wireless-extensions notice of `mqtt-bridge.sh`).
+  - **`/proc/mtd` identical to 6.6, and the read-only md5 of all 9 partitions read by 6.18 equal to the 6.6 reading**
+    (the SPI-NOR core change reads the flash the same).
+  - Memory: `Reserved memory: created CMA memory pool at 0x81800000, size 12 MiB` (venc assigned), `cma: Reserved 18
+    MiB`, CmaTotal 30720 kB, MemAvailable 15.8 MB. **3 capture buffers** (`direct capture: buffer 0..2`, 3460096 bytes
+    each): the vb2 minimum of 6.8+ is held off as planned.
+  - Wi-Fi: rtl8xxxu parameters and counters present (`ampdu_tx=N`, `tx_atten=0`, `rx_urb_lost=0`, `tx_urb_err=0`).
+  - Hostname `IPCAMERA1` (HOSTNAME-SD fix in the package); 7 services up; MQTT protocol 5; 10 fps, `dropped 0`;
+    milestones network 15.4 s, RTSP 19.1 s, web 20.7 s, boot complete 71.2 s (rc4: 67.7 s).
+  - **`recette.sh --disruptive` 07:02-07:28 UTC: 27 PASS, 0 FAIL, 49 SKIP** (rc4: 27/0/49): `kill-loop` 50/50,
+    `stream-cycles` 20/20, `irq-sample` PASS (irq +856 for 855 pictures), `dmesg-errors`, `urb-counters`,
+    `night-cycles`, `pp-privacy`, `start-lines`, GLOBAL `config-unchanged`; `fork-rate` 32/min; `cma_alloc_fail` 0.
+  - Next: the signed flash update rc4 -> rc5 (`tc100-3.5.0-rc5-update-signed.tar`, `b0b2065e`, on the owner's Mac),
+    then recette and 24 h, then IPCAM2 (it has no SD card: flash only, after IPCAM1's 24 h).
 
 ### FLASH-RC4 rc3 -> 3.5.0-rc4 by the camera's update path, signed, settings kept; recette 27/0/49 — passed, IPCAM1, 2026-12-08
 
@@ -151,7 +169,13 @@ Rules that apply to every entry:
 - **`recette.sh --disruptive`, 20:34-20:59 UTC: 27 PASS, 0 FAIL, 49 SKIP** (rc3 from the flash: 26/1/49).
   `kill-loop` 50/50, `stream-cycles` 20/20, `irq-sample` PASS (irq +840 for 838 pictures), `dmesg-errors` clean,
   GLOBAL `config-unchanged`; `fork-rate` 36/min (SKIP without a limit); `cma_alloc_fail 0`.
-- **Left on the camera:** IPCAM1 stays on rc4 from the flash for the 24 h / night reading (DA-05). The card keeps the
+- **Left on the camera:** IPCAM1 stays on rc4 from the flash for the 24 h / night reading (DA-05).
+- **Night reading 2026-12-09 06:58 UTC (DA-05, first part):** up 10 h 25 since the flash, no reboot (`last-reboot-reason`:
+  the requested update restart); `starts` 71 = the recette's own 50 kills + 20 cycles + 1, so no stream restart overnight;
+  `exit3` 0; the last 463 STAT windows `dropped`, `cap_stall`, `pic_fail`, `enc_reopen` all 0; `cma_alloc_fail` 0,
+  `compact_stall` 0; MemAvailable 15.9 MB; MQTT protocol 5, last publish ok; Wi-Fi -57/-58 dBm; dmesg: only the
+  wireless-extensions notice of `mqtt-bridge.sh`; every service up. The 24 h mark was not reached: the camera went to
+  the rc5 SD trial at 06:59 UTC (owner's plan). The card keeps the
   rc4 package (boot off), the settings copy, the update folder and the flash backups.
 
 ### SD-BOOT-RC4 3.5.0-rc4 from the card, settings of the flash, recette 27/0/49 — passed, IPCAM1, 2026-12-08
