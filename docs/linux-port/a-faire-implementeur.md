@@ -1,13 +1,48 @@
-# Liste de l'implémenteur — état courant au 2026-12-09 (`main` : `3.5.0-rc4`, fusion de `DEV` le 08/12 sur ordre du propriétaire, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc6` avec le noyau Linux 6.18.67 et le patch 0033 `nr3d-uv`, feuille de route 3.5.0 ci-dessous)
+# Liste de l'implémenteur — état courant au 2026-12-09 23 h (`main` : `3.5.0-rc4` + correctif `[crond-dup]`, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc8`, Linux 6.18.67 avec WireGuard, flashée sur IPCAM1 avec toutes les nouveautés actives)
 
 **État 29/11 :** `main` porte 3.2.1 ainsi que les consolidations en vue d'une release unique `v3.2.2` : mode essai SD flexible + liste NOR 8 Mio étendue + rapport enrichi `sd-trial-report.txt` pour les issues #17/#18, `stock-hook.sh` raccourci sous 256 caractères (`AUDIT-1116-FLASHBOOT`), preuve T1 E6 vérifiée sur les deux caméras et câblée en opt-in (`RTSP_QP_SKIP=0`), plus les validations terrain (`recette.sh` 26 PASS / 0 FAIL, `NATIVE-02`, `SECRET-MODES`, `MQTT-ADMIN`, `PRES-01`, Push-to-Talk HTTPS). Le propriétaire a demandé de couper `v3.2.2` le 29/11 sans attendre les retours des issues #17 / #18 (support `anyka8` ajouté en `eed3095`, essai SD seulement) ni l'essai nocturne de `RTSP_QP_SKIP=1` (resté désactivé par défaut) : ces deux points restent à suivre après la release.
 
 ## Relais du 09/12 au soir (à lire en premier par l'agent suivant)
 
-**FAIT le 09/12 au soir (session « audit / essais caméra ») :** WireGuard (`[wireguard]`, entrée WIREGUARD-01), P36-04
-(en-tête WS-Addressing des événements ONVIF ; les événements PullPoint existaient depuis le 05/11), P36-05 (carte Flotte),
-P36-07 (`--aws-sigv4`, images d'alerte vers S3/MinIO), puis `VERSION` 3.5.0-rc7 (entrée RC7). Essai sur IPCAM1 le 10/12
-après le relevé de 24 h de la rc6 (11 h 03) : SD, recette, flash ; IPCAM2 en flash direct ensuite.
+**FAIT le 09/12 au soir (session « audit / essais caméra ») :**
+- Code (sur `DEV`, éteint par défaut) : WireGuard (`[wireguard]`, entrée WIREGUARD-01), P36-04 (en-tête WS-Addressing des
+  événements ONVIF ; les événements PullPoint existaient depuis le 05/11), P36-05 (carte Flotte, `tc100-mdnsbrowse`),
+  P36-07 (`tc100-fetch --aws-sigv4`, images d'alerte vers S3/MinIO).
+- **Essais avancés au soir même à la demande du propriétaire** (« test sur SD puis flash, toutes les nouveautés actives,
+  tous les tests à chaque étape ») : l'essai de 24 h de la rc6 a été arrêté à 9 h 20 (propre, 13,7 Mo libres).
+  - rc7 SD : recette 42/0/52, 5/5 redémarrages ; **bug trouvé : deux `crond`** (chaque tâche planifiée deux fois).
+  - **`[crond-dup]`** corrigé sur `main` (`31d2cef1` : `action.cgi` relance crond par son nom et arrête tous les crond du
+    dossier ; `update66.sh`/`install66.sh`/`restore-stock.sh` arrêtent aussi un crond lancé en « busybox crond » avant
+    d'écrire le flash) puis `[dev-merge]` sur `DEV`, plus `schedules.sh` et `autorun-linux66.sh` (pas de second crond au
+    démarrage). Entrée CROND-DUP. **Les caméras installées (3.4.0) ont ce défaut** : il part avec la prochaine version.
+  - **rc8 = rc7 + `[crond-dup]`** : SD recette 43/0/51, 5/5 ; **flashée sur IPCAM1** (paquet signé `b0b2065e`, réglages
+    gardés) : recette 43/0/51, 10/10 redémarrages, un seul crond, `wg0` à chaque démarrage, 14,1 Mo libres.
+  - Nouveautés vérifiées sur la caméra (détail dans `test-queue.md`, entrées RC8, WIREGUARD-01, P36-01..07) :
+    WireGuard par un pair WireGuard en espace utilisateur sur le Mac (poignée de main ~31 ms, 5/5 pings, web/RTSP/ssh/
+    HTTPS/ONVIF à travers le tunnel ; pair de test retiré), signature S3 vérifiée hors ligne, Flotte (2 caméras,
+    refus sans/avec mauvais mot de passe), en-tête ONVIF, import/retour du certificat HTTPS, horaires, filtre jour/nuit,
+    alerte de sécurité MQTT.
+- **État laissé sur IPCAM1 :** rc8 en flash ; WireGuard actif sans pair ; Flotte active ; alertes de sécurité actives ;
+  filtre de mouvement actif (détection toujours éteinte, réglage du propriétaire) ; horaires actifs avec une ligne
+  quotidienne « présent » à 21 h 27 (profil Présent = état actuel : pas de mode privé, détection éteinte, enregistrement
+  et notifications actifs) ; envoi S3 éteint (pas de bucket) ; certificat HTTPS d'origine.
+- Paquets : `~/Downloads/tc100-fix/rc8` (`-update-signed.tar`, `sd/`) ; rc7 dans `rc7` (remplacée).
+
+**À faire (dans l'ordre) :**
+1. **10/12 11 h 03 : relevé du matin de la rc8** sur IPCAM1 (tâche planifiée « rc8 reading on IPCAM1 (flash) »,
+   qui écrit dans l'entrée RC8). Si propre : proposer au propriétaire **IPCAM2 en flash direct** avec la rc8 signée
+   (IPCAM2 n'a pas de carte SD ; réglages gardés) ; sinon corriger et faire la rc suivante (même cycle SD puis flash).
+2. **Tests du propriétaire** (rien de cela ne peut se faire sans lui ou son matériel) : WireGuard avec son téléphone et
+   depuis l'extérieur ; un vrai MinIO (Docker sur le Synology) ; événements ONVIF dans Home Assistant ou un NVR ;
+   action groupée de la Flotte vers IPCAM2 avec son mot de passe ; filtre de mouvement en vrai (lumière, phares, passage) ;
+   alertes de sécurité vers Telegram/Ntfy s'il en configure un.
+3. **Release `v3.5.0`** une fois les deux caméras validées : `DEV` -> `main` en avance rapide, tag signé.
+4. Restes connus, non bloquants : la Flotte n'affiche ni RAM ni pertes (il faudrait le mot de passe pour lire) ; S3
+   seulement pour les images d'alerte (pas les clips ni le time-lapse) ; pas de QR code pour la `.conf` du téléphone ;
+   pas de notification ONVIF « push » (WS-BaseNotification) ; le tunnel attend l'heure (jusqu'à 10 min) après un
+   démarrage sans NTP ; la 3.4.0 d'IPCAM2 ignore `TC100_FETCH_USER` (normal : arrivé en 3.5).
+5. Actions du propriétaire toujours en attente : `push-tags.sh`, demande au Support GitHub, recloner sur le Mac ; il peut
+   supprimer `~/Downloads/tc100-fix/wgtest` (sources et scripts de test, plus utiles).
 
 **Décisions du propriétaire, 09/12 vers 18 h (réponses aux questions du relais) :**
 - **Pistes P36-01/02/03/06 : elles sortent dans la 3.5.0, éteintes par défaut** (testées sur caméra avec les rc).
@@ -23,7 +58,8 @@ après le relevé de 24 h de la rc6 (11 h 03) : SD, recette, flash ; IPCAM2 en f
   le propriétaire les pousse (`~/Downloads/tc100-fix/history-rewrite/push-tags.sh`) ; refs de pull requests : demande
   au Support GitHub par le propriétaire.
 
-**Branches (vérifié le 09/12 vers 17 h 30) :** `DEV` contient tout `main` plus 33 commits ; `main` n'a rien que `DEV`
+**Branches (09/12 23 h) :** `DEV` contient tout `main` (dernier `[dev-merge]` : `[crond-dup]`) ; `DEV` = `3.5.0-rc8`, CI
+verte sur les deux. Paragraphe précédent, gardé pour l'historique — **Branches (vérifié le 09/12 vers 17 h 30) :** `DEV` contient tout `main` plus 33 commits ; `main` n'a rien que `DEV`
 n'ait pas. `main` = `3.5.0-rc4` (Linux 6.6.164) ; `DEV` = `3.5.0-rc6` (Linux 6.18.67 + patch 0033 NR3D-UV,
 `.github/kernel-series` = `6.18`, retour : `6.6`). Pas de tag depuis `v3.4.0` (décision : pas de pré-release publique).
 CI GitHub verte sur les deux ; le run « CI » prend 6 min depuis le découpage en 4 morceaux (`[ci-shard]`).
