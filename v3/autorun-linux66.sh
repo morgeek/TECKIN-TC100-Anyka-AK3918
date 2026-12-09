@@ -483,7 +483,14 @@ fi
 # crond only when there is something to run (a non-comment line in the crontab): without an entry the resident daemon
 # woke up every minute for nothing. The Settings schedule starts it itself when it saves one (action.cgi
 # restart_crond_if_enabled).
-if on "$BC_ENABLE_CROND" || on "$BC_REBOOT_SCHEDULE_ENABLE"; then
+# Schedules (P36-02, config/schedules.conf, SCHEDULES_ENABLE=0 by default): the generated block of that crontab is made
+# again before crond starts (a restored or edited file), and crond is needed when the table is on.
+SCHED_ON=0
+if [ "$SAFE" != 1 ] && [ -f /mnt/scripts/schedules.sh ]; then
+  sh /mnt/scripts/schedules.sh apply </dev/null >/dev/null 2>&1
+  sh /mnt/scripts/schedules.sh enabled </dev/null >/dev/null 2>&1 && SCHED_ON=1
+fi
+if on "$BC_ENABLE_CROND" || on "$BC_REBOOT_SCHEDULE_ENABLE" || [ "$SCHED_ON" = 1 ]; then
   mkdir -p /mnt/config/cron/crontabs
   _cron=0
   if [ -r /mnt/config/cron/crontabs/root ]; then
@@ -494,6 +501,8 @@ if on "$BC_ENABLE_CROND" || on "$BC_REBOOT_SCHEDULE_ENABLE"; then
   fi
   [ "$_cron" = 1 ] && crond -c /mnt/config/cron/crontabs </dev/null >/dev/null 2>&1
 fi
+# the profile of the current period once the clock is set (waits for ntpd, at most 10 minutes, detached)
+[ "$SCHED_ON" = 1 ] && ( sh /mnt/scripts/schedules.sh boot </dev/null >/dev/null 2>&1 & )
 # LEDs as set in Settings (FRONT_LED / RED_LED), not left as the boot found them
 sh -c '. /mnt/scripts/common_functions.sh
   case "$1" in 1|true|yes|on) front_led on ;; *) front_led off ;; esac

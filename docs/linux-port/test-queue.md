@@ -64,6 +64,16 @@ Rules that apply to every entry:
 - Test: (1) a normal web update (upload or one-click) of a signed package: still staged, signature "signed", install as usual. (2) Settings -> back up the configuration, then restore it: still accepted.
 - Pass: both work as before; a package with a link member answers `invalid` and `/tmp/update66` (or the card's `tc100-3/update`) is empty afterwards.
 
+### P36-02 Schedules: weekly time table of the presence profiles, on the camera (`[p36-02]`, branch `DEV`) — `to test` (one camera, SD card first; a day, one reboot; no flash write)
+
+- **What:** `config/schedules.conf` (off by default: `SCHEDULES_ENABLE=0`, empty table) + `scripts/schedules.sh` + the Schedules card (Settings -> System, under Presence modes). Rows `SCHEDULE_n="<days> <HH:MM> <profile>"`
+  become a block of `config/cron/crontabs/root` (`# BEGIN/END TC100 SCHEDULES`, run by crond in the camera's zone); the entry in force (the last one started, across midnight and the week end) is applied after a save and at boot once ntpd has set the clock (waits 10 min at most; log `/tmp/schedules.log`, last result `/tmp/schedules.status`).
+  The profiles are those of Settings -> Presence modes and must be saved there first. Not covered: the front LED (no presence profile controls it).
+- **Switch:** `SCHEDULES_ENABLE=0` (default; the save with the box unticked also removes the crontab lines).
+- **Test:** (1) save the three profiles in Presence modes. (2) Schedules: enable, add 3 rows over one day, e.g. `all HH:MM+5 away`, `all HH:MM+10 night`, `all HH:MM+15 present` (times a few minutes ahead), save: `grep -A6 'BEGIN TC100 SCHEDULES' /mnt/config/cron/crontabs/root` shows 3 lines, `pidof crond` answers, the card shows the profile in force and the presence mode changed at once to that of the last row before now. (3) Wait for each time: the mode follows (`sh /mnt/scripts/presence-mode.sh current`, `/tmp/schedules.log`, Home Assistant presence select). (4) Reboot between two rows: after the clock is set the profile of the current period is applied (`/tmp/schedules.log` "now (entry ...)"). (5) Edit another crontab line (Periodic tasks / reboot schedule): the Schedules block is unchanged and the other way round. (6) Untick the switch and save: no TC100 SCHEDULES lines, no further switch. (7) Real day, 3 entries (e.g. `mon,tue,wed,thu,fri 08:30 away`, `... 18:00 present`, `all 23:00 night`): follow it over 24 h.
+- **Pass:** each row switches at its minute (local time, TZ of `timezone.conf`); after a reboot in the middle of a period the right profile is active within ~2 min of the clock being set; the other crontab lines are byte for byte as before; disabled = no lines and nothing applied; no profile change when none is due.
+- Host tests: `tests/test_schedules.py` (busybox ash, fake crontab, fake clock and presence script).
+
 ### MQTT5-01 MQTT 5 in `tc100-mqttd`, auto by default (`[mqtt5]`, branch `DEV`) — `to test` (one camera, SD card first; the owner's broker; no flash write)
 
 - **What:** the C MQTT bridge connects with MQTT 5 and falls back to 3.1.1 at once when the broker speaks only 3.1.1

@@ -511,7 +511,7 @@ _tc_validate_candidate_body()
   [ "$_tc_size" -le 262144 ] || _tc_fail "$_tc_rel:too_large" || return 1
   case "$_tc_rel" in
     rtspserver.conf) tc_validate_rtsp "$_tc_file" "$_tc_rel" || return 1 ;;
-    boot.conf|mqtt.conf|service_trim.conf|recording.conf|sound_detection.conf|daynight.conf|notify.conf|tamper.conf|isp_tune.conf|motion.conf|telegram.conf|telnetd.conf|ftp.conf|onvif.conf|network.conf|dns.conf|sendmail.conf|timelapse.conf|onvif_events.conf|presence.conf)
+    boot.conf|mqtt.conf|service_trim.conf|recording.conf|sound_detection.conf|daynight.conf|notify.conf|tamper.conf|isp_tune.conf|motion.conf|telegram.conf|telnetd.conf|ftp.conf|onvif.conf|network.conf|dns.conf|sendmail.conf|timelapse.conf|onvif_events.conf|presence.conf|schedules.conf)
       /bin/sh -n "$_tc_file" >/dev/null 2>&1 || _tc_fail "$_tc_rel:shell_syntax" || return 1 ;;
   esac
   case "$_tc_rel" in
@@ -649,6 +649,11 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" NOTIFY_UPLOAD_AUTH ntfy_auth "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" NOTIFY_CLIP bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" NOTIFY_CLIP_MIN_S u:60:3600 "$_tc_rel" || return 1 ;;
+    schedules.conf)
+      # strict table (days, HH:MM, known profile, 16 entries at most): the checker of the feature itself
+      [ -r "${TC100_SCHEDULES_SH:-/mnt/scripts/schedules.sh}" ] || _tc_fail "$_tc_rel:validator_missing" || return 1
+      _tc_sch="$(sh "${TC100_SCHEDULES_SH:-/mnt/scripts/schedules.sh}" check "$_tc_file" 2>/dev/null)" ||
+        _tc_fail "$_tc_rel:${_tc_sch:-invalid}" || return 1 ;;
     presence.conf)
       tc_check_flat "$_tc_file" PRESENCE_MODE presence_mode "$_tc_rel" || return 1
       for _tc_profile in PRESENT AWAY NIGHT; do

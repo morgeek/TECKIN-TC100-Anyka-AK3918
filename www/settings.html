@@ -754,6 +754,21 @@
                 </div>
             </div>
 
+            <div class="card status_card mb-4" id="schedules_card">
+                <header class="card-header"><p class="card-header-title">Schedules</p></header>
+                <div class="card-content">
+                    <p class="is-size-7 mb-3">Switch the presence profiles on a weekly time table, on the camera itself, without Home Assistant. Each row starts a saved profile (Presence modes above) at a time on the chosen days, and it stays in force until the next row starts, also across midnight and the week end. After a restart the profile of the current period is applied once the clock is set. Times are the camera's local time. Off by default.</p>
+                    <div class="field"><input class="switch is-small" id="schedules_enable" type="checkbox"><label for="schedules_enable">Enable schedules</label></div>
+                    <p class="is-size-7 mb-2">In force now: <strong id="schedules_active">Loading…</strong></p>
+                    <div id="schedules_rows"></div>
+                    <div class="buttons mt-2 mb-0">
+                        <button class="button is-small is-light" type="button" id="schedules_add">Add a time</button>
+                        <button class="button is-primary is-small" type="button" id="schedules_save">Save schedules</button>
+                    </div>
+                    <p class="help mt-2" id="schedules_feedback" role="status" aria-live="polite"></p>
+                </div>
+            </div>
+
             <div class='card status_card'>
                 <header class='card-header'><p class='card-header-title'>Password</p></header>
                 <div class='card-content'>
