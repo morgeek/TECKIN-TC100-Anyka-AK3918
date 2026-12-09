@@ -254,7 +254,10 @@ class NotifyClip(unittest.TestCase):
         calls, seen = self.run_notify(self.ALL)                           # same second: inside the 60 s
         self.assertEqual(seen, [])
         self.assertEqual(sum(1 for c in calls if c.startswith('telegram v')), 1)
-        (self.t / '.notify_clip.last').write_text('1\n')                   # long ago (uptime 1 s)
+        # long ago: 61 s before now on the clock notify.sh uses (uptime); on a runner up for less than a minute, "never"
+        # (0): "1" was not long ago there and the test failed on fresh CI machines
+        up = int(float(Path('/proc/uptime').read_text().split()[0]))
+        (self.t / '.notify_clip.last').write_text('%d\n' % (up - 61 if up > 62 else 0))
         calls, seen = self.run_notify(self.ALL.replace('NOTIFY_CLIP=1', 'NOTIFY_CLIP=1\nNOTIFY_CLIP_MIN_S=10'))
         self.assertEqual(len(seen), 1, 'NOTIFY_CLIP_MIN_S below 60 counts as 60, an old clip does not block')
         self.calls.unlink()

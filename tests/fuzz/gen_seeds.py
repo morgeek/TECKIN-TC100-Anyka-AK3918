@@ -467,6 +467,9 @@ def fetch_seeds():
     args('post', '-s', '-X', 'POST', '-H', 'Content-Type: application/json', '-d', '{"a":1}', '-u', 'admin:secret', 'https://example.com/api')
     args('long', '--max-redirs', '5', '--connect-timeout', '3', '-o', '/dev/null', '-w', '%{http_code}', '-I', 'http://h/')
     args('refused', '-H', 'Content-Length: 3', 'http://h/')
+    # [p36-07] the AWS Signature V4 path: region and service, a query to sort, a body to hash
+    args('sigv4', '-sS', '--aws-sigv4', 'aws:amz:us-east-1:s3', '-u', 'AKID:secret', '-d', 'x=1',
+         'http://h:9000/bucket/a b/k?list-type=2&prefix=c%2f')
 
 
 def qrwifi_seeds():
