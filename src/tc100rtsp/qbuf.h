@@ -42,7 +42,10 @@ static inline int qbuf_ret(struct qb_state *q, int fd, struct v4l2_buffer *b, co
 {
 	int e;
 
-	if (__builtin_expect(ioctl(fd, VIDIOC_QBUF, b) >= 0, 1)) return 0;
+	if (__builtin_expect(ioctl(fd, VIDIOC_QBUF, b) >= 0, 1)) {
+		if (__builtin_expect(q->out != 0, 0) && b->index < 32) q->out &= ~(1u << b->index);	/* back in the driver after all */
+		return 0;
+	}
 	e = errno;
 	qb_fail(q, b->index, e, QB_NOW(), where);
 	errno = e;

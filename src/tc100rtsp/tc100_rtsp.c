@@ -110,7 +110,7 @@ struct video_stream {
 	unsigned int rest[10];
 };
 
-#define LOG(...) do { char _b[400]; int _n = snprintf(_b, sizeof _b, __VA_ARGS__); \
+#define LOG(...) do { char _b[512]; int _n = snprintf(_b, sizeof _b, __VA_ARGS__); \
 	_n = _n > (int)sizeof _b - 1 ? (int)sizeof _b - 1 : _n; if (_n > 0) (void)!write(2, _b, _n); } while (0)
 
 static void *(*p_open)(const struct venc_param *);
@@ -337,8 +337,8 @@ static void qr_dump(const unsigned char *y, size_t n)
  * "0 pictures failed over 24 h" cannot be read from it. The totals of this boot are one line in /tmp (RAM: no flash write),
  * read at start and written again (temp + rename) when a STAT tick finds a change, and at exit. A restart adds 1 to
  * "starts". RTSP_COUNTERS=<file> moves it (tests). */
-enum { CT_STARTS, CT_PIC_FAIL, CT_ENC_REOPEN, CT_CAP_STALL, CT_DQ_ERR, CT_SUB_OFF, CT_EXIT3, CT_N };
-static const char *const ct_name[CT_N] = { "starts", "pic_fail", "enc_reopen", "cap_stall", "dq_err", "sub_off", "exit3" };
+enum { CT_STARTS, CT_PIC_FAIL, CT_ENC_REOPEN, CT_CAP_STALL, CT_DQ_ERR, CT_SUB_OFF, CT_EXIT3, CT_QBUF_ERR, CT_N };
+static const char *const ct_name[CT_N] = { "starts", "pic_fail", "enc_reopen", "cap_stall", "dq_err", "sub_off", "exit3", "qbuf_err" };
 static unsigned long ct_base[CT_N];	/* totals of the earlier processes of this boot */
 static unsigned long ct_cur[CT_N];	/* this process */
 static const char *ct_path = "/tmp/tc100_rtsp.counters";
@@ -5032,11 +5032,12 @@ int main(int argc, char **argv)
 				  long thr_us = snd_thr_us - thr_last;
 
 				  if (sndr_on) sndq_stats(&snd_q, &sq_max, &sq_drop, &sq_now);
+				  ct_cur[CT_QBUF_ERR] = qb_s.err;
 				  LOG("STAT cap %lu enc %lu bytes %lu enc_ms %ld snd_ms %ld clients %d dropped %lu sub_enc %lu sub_bytes %lu rec %d pp_ms %ld sub_ms %ld snd_q %d snd_qdrop %lu snd_thr_ms %ld snd_wait %ld starts %lu pic_fail %lu enc_reopen %lu cap_stall %lu dq_err %lu sub_off %lu exit3 %lu jpeg %lu qbuf_err %lu\n",
 				      ncap, S[0].nfr, S[0].nbytes, enc_us / 1000, snd_us / 1000, np[0] + np[1], dr, S[1].nfr, S[1].nbytes,
 				      rec_active(), pp_us / 1000, sub_us / 1000, sq_max, sq_drop, thr_us / 1000, snd_wait_us / 1000,
 				      ct_tot(CT_STARTS), ct_tot(CT_PIC_FAIL), ct_tot(CT_ENC_REOPEN), ct_tot(CT_CAP_STALL), ct_tot(CT_DQ_ERR),
-				      ct_tot(CT_SUB_OFF), ct_tot(CT_EXIT3), n_jpeg, qb_s.err);
+				      ct_tot(CT_SUB_OFF), ct_tot(CT_EXIT3), n_jpeg, ct_tot(CT_QBUF_ERR));
 				  n_jpeg = 0;
 				  ct_save();
 				  thr_last += thr_us; snd_wait_us = 0;
@@ -5502,6 +5503,7 @@ int main(int argc, char **argv)
 	nc_stop();	/* before the encoders are closed: its stop row reads the main encoder's state (review of NIGHT-CEIL) */
 	for (int k = 1; k >= 0; k--) if (S[k].enc) p_close(S[k].enc);
 	LOG("tc100_rtsp: stopped after %lu frames\n", ntot);
+	ct_cur[CT_QBUF_ERR] = qb_s.err;
 	if (exit_code == 3) ct_cur[CT_EXIT3]++;
 	ct_save();
 	return exit_code;

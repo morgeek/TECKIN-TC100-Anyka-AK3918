@@ -928,14 +928,22 @@ class FailCounters(unittest.TestCase):
     def test_totals_survive_a_restart_and_starts_counts_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             c = Path(tmp) / 'tc100_rtsp.counters'
-            c.write_text('starts=4 pic_fail=17 enc_reopen=2 cap_stall=1 dq_err=0 sub_off=3 exit3=2\n')
+            c.write_text('starts=4 pic_fail=17 enc_reopen=2 cap_stall=1 dq_err=0 sub_off=3 exit3=2 qbuf_err=0\n')
             stat = self.run_once(tmp, c)
             self.assertTrue(stat.endswith('starts 5 pic_fail 17 enc_reopen 2 cap_stall 1 dq_err 0 sub_off 3 exit3 2 jpeg 0 qbuf_err 0'), stat)
-            self.assertEqual(c.read_text(encoding="utf-8"), 'starts=5 pic_fail=17 enc_reopen=2 cap_stall=1 dq_err=0 sub_off=3 exit3=2\n')
+            self.assertEqual(c.read_text(encoding="utf-8"), 'starts=5 pic_fail=17 enc_reopen=2 cap_stall=1 dq_err=0 sub_off=3 exit3=2 qbuf_err=0\n')
             stat = self.run_once(tmp, c)        # a kill -TERM and a start again: starts +1, the rest kept
             self.assertTrue(stat.endswith('starts 6 pic_fail 17 enc_reopen 2 cap_stall 1 dq_err 0 sub_off 3 exit3 2 jpeg 0 qbuf_err 0'), stat)
             self.assertEqual(c.read_text(encoding="utf-8").split()[0], 'starts=6')
             self.assertFalse(Path(str(c) + '.tmp').exists())
+
+    def test_old_counters_file_without_qbuf_err_and_qbuf_total_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            c = Path(tmp) / 'c'
+            c.write_text('starts=2 pic_fail=0 enc_reopen=0 cap_stall=0 dq_err=0 sub_off=0 exit3=1\n')
+            self.assertTrue(self.run_once(tmp, c).endswith('exit3 1 jpeg 0 qbuf_err 0'))
+            c.write_text('starts=2 exit3=1 qbuf_err=7\n')
+            self.assertTrue(self.run_once(tmp, c).endswith('exit3 1 jpeg 0 qbuf_err 7'))
 
     def test_garbage_in_the_file_is_ignored(self):
         with tempfile.TemporaryDirectory() as tmp:

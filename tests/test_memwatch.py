@@ -145,14 +145,14 @@ class MemWatch(unittest.TestCase):
         h = dict(zip(*self.rows('memory-hourly.csv')[:2]))
         self.assertEqual((h['rtsp_starts'], h['pic_fail'], h['exit3']), ('', '', ''))
         (self.t / 'tc100_rtsp.counters').write_text(
-            'starts=3 pic_fail=17 enc_reopen=2 cap_stall=1 dq_err=0 sub_off=4 exit3=2\n')
+            'starts=3 pic_fail=17 enc_reopen=2 cap_stall=1 dq_err=0 sub_off=4 exit3=2 qbuf_err=5\n')
         self.uptime(700 + 7200)
         self.run_mw()                       # hourly
         hr = self.rows('memory-hourly.csv')
-        self.assertEqual(hr[0][-7:], ['rtsp_starts', 'pic_fail', 'enc_reopen', 'cap_stall', 'dq_err', 'sub_off', 'exit3'])
+        self.assertEqual(hr[0][-8:], ['rtsp_starts', 'pic_fail', 'enc_reopen', 'cap_stall', 'dq_err', 'sub_off', 'exit3', 'qbuf_err'])
         self.assertEqual(hr[0][14], 'buddyinfo')       # the old columns keep their place
-        self.assertEqual(hr[-1][-7:], ['3', '17', '2', '1', '0', '4', '2'])
-        self.assertEqual({len(r) for r in hr}, {22})
+        self.assertEqual(hr[-1][-8:], ['3', '17', '2', '1', '0', '4', '2', '5'])
+        self.assertEqual({len(r) for r in hr}, {23})
 
     def test_old_header_is_replaced_and_old_rows_kept(self):
         self.out.mkdir()
@@ -162,7 +162,7 @@ class MemWatch(unittest.TestCase):
         self.uptime(700 + 3600)
         self.run_mw()
         lines = (self.out / 'memory-hourly.csv').read_text(encoding="utf-8").splitlines()
-        self.assertTrue(lines[0].endswith(',buddyinfo,rtsp_starts,pic_fail,enc_reopen,cap_stall,dq_err,sub_off,exit3'))
+        self.assertTrue(lines[0].endswith(',buddyinfo,rtsp_starts,pic_fail,enc_reopen,cap_stall,dq_err,sub_off,exit3,qbuf_err'))
         self.assertEqual(lines[1], '1,2,3,4,5,6,7,8,9,10,11,12,13,14,Normal:1/2')
         self.assertEqual(len(lines), 3)
 

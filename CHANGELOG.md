@@ -10,7 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed (rtsp-qbuf, 2026-12-09)
 - `tc100_rtsp`: the result of `VIDIOC_QBUF` is no longer ignored. A failed QBUF (EINVAL after a driver reset, EIO, a race at
   stream stop) used to keep that capture buffer out of the driver for good, and with 3 slots the capture starved without
-  a log. It is now counted (`qbuf_err` at the end of the STAT line), logged at most once per 10 s with the call site and
+  a log. It is now counted (`qbuf_err` at the end of the STAT line, and in `/tmp/tc100_rtsp.counters` and the hourly memwatch row, so it survives the restart it causes), logged at most once per 10 s with the call site and
   errno, and when no buffer is left in the driver the server leaves with status 3 (like a capture stall) so that the
   watchdog starts it again. No extra system call on the normal path.
 

@@ -64,6 +64,11 @@ int main(void)
 	memset(&q, 0, sizeof q); q.nbuf = 1; b.index = 0;
 	CHECK(qb_fail(&q, 0, EIO, 1.0, "y") == 1);
 
+	/* a later successful QBUF of the same index clears its bit; out == 0 keeps the success path to one compare */
+	memset(&q, 0, sizeof q); q.nbuf = 3; b.index = 1; stub_rc = -1; stub_errno = EIO;
+	qbuf_ret(&q, 5, &b, "z"); CHECK(q.out == 2);
+	stub_rc = 0; qbuf_ret(&q, 5, &b, "z"); CHECK(q.out == 0 && !q.dead);
+
 	if (bad) return 1;
 	puts("test_qbuf: all OK");
 	return 0;
