@@ -72,7 +72,8 @@ Rules that apply to every entry:
 ### RC8 3.5.0-rc8 = rc7 + CROND-DUP (branch `DEV`) — `to test` (IPCAM1 the evening of 09/12: SD card, recette, then flash, every new feature on)
 
 - **Why:** the rc7 SD trial found two crond processes (each schedule fired twice); fixed on `main` (`[crond-dup]`) and
-  in `scripts/schedules.sh` on `DEV`. Everything else as RC7.
+  in `scripts/schedules.sh` on `DEV`; at boot too (schedules.sh apply then the boot's own crond start: the boot
+  now starts none when one runs). Everything else as RC7.
 - **Test / pass:** as RC7, plus CROND-DUP: one crond after several saves of Schedules and of the scheduled reboot.
 
 ### RC7 3.5.0-rc7: every 09/12 change, WireGuard, P36-04/05/07 (branch `DEV`) — `to test` (IPCAM1 on 10/12 after the 24 h reading of rc6 (11:03): SD card, recette, then flash; IPCAM2 by direct flash once IPCAM1 passes)

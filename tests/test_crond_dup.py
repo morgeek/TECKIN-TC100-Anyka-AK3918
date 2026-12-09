@@ -68,5 +68,13 @@ class Crond(unittest.TestCase):
         self.assertEqual(self.run_sh(body, {'PS_OUT': '  PID USER COMMAND\n'}), ['crond -c /mnt/config/cron/crontabs'])
 
 
+    def test_boot_starts_no_second_crond(self):
+        a = (ROOT / 'v3/autorun-linux66.sh').read_text()
+        i = a.index('  # [crond-dup] schedules.sh apply above')
+        block = a[i:a.index('\n  fi\n', i)] + '\n  fi\n'
+        self.assertEqual(self.run_sh('_cron=1\n' + block), [])                            # one runs: none more
+        self.assertEqual(self.run_sh('_cron=1\n' + block, {'PS_OUT': ''}), ['crond -c /mnt/config/cron/crontabs'])
+
+
 if __name__ == '__main__':
     unittest.main()

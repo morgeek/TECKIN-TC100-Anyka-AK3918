@@ -499,7 +499,10 @@ if on "$BC_ENABLE_CROND" || on "$BC_REBOOT_SCHEDULE_ENABLE" || [ "$SCHED_ON" = 1
       case "$_l" in *[!\ \	]*) _cron=1; break ;; esac
     done < /mnt/config/cron/crontabs/root
   fi
-  [ "$_cron" = 1 ] && crond -c /mnt/config/cron/crontabs </dev/null >/dev/null 2>&1
+  # [crond-dup] schedules.sh apply above may have started it already: never a second one (each job would run twice)
+  if [ "$_cron" = 1 ] && ! ps 2>/dev/null | awk '/crond -c \/mnt\/config\/cron/ && !/awk/ { f = 1 } END { exit !f }'; then
+    crond -c /mnt/config/cron/crontabs </dev/null >/dev/null 2>&1
+  fi
 fi
 # the profile of the current period once the clock is set (waits for ntpd, at most 10 minutes, detached)
 [ "$SCHED_ON" = 1 ] && ( sh /mnt/scripts/schedules.sh boot </dev/null >/dev/null 2>&1 & )
