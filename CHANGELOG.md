@@ -30,6 +30,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **POSIX & WireGuard NTP boot polish (`[polish-posix-wg-ntp]`):** `tests/camera/recette.sh` avoids nested `case`
   inside `$(...)` for full POSIX portability; `scripts/wireguard.sh` polls the clock every 2 s for the first 30 s
   (with a 10 s `ntpd -q` nudge if still unset) before falling back to 5 s polls.
+- **Grafana dashboard (`[grafana]`):** ready-to-import `docs/grafana/tc100-dashboard.json` (12 panels for `metrics.cgi`)
+  and Prometheus Bearer scrape guide in `docs/grafana/README.md`.
+- **Live ePTZ digital zoom (`[live-eptz]`):** client-side 1x–4x zoom, drag/touch pan, wheel zoom, double-click reset,
+  and 3 saved `localStorage` view presets (`P1`–`P3`) in `src/webui/index/35-eptz.js` (zero camera CPU).
+- **Scheduled off-site config backup (`[config-backup]`):** `scripts/config-backup.sh` and `config/backup.conf.dist`
+  (off by default; excludes secret files by default; uploads `.tar.gz` to WebDAV or S3/MinIO via `--aws-sigv4`).
+- **AK3918 clone board-profile draft (`[inventory-draft]`):** `v3/install/inventory.sh` appends a copy-paste
+  `## Board profile draft` summary for GitHub hardware-inventory issues.
+- **Dynamic OSD note, Away auto-siren, alert snooze & Telegram quick commands (`[osd-siren-telegram]`):** MQTT
+  `osd_note` command (`/tmp/osd_note`), `NOTIFY_SIREN_AWAY=0` deterrent siren on motion in Away mode,
+  `/tmp/.notify_snooze_until` snooze support, and Telegram bot commands `/privacy`, `/privacy30`, `/privacy_off`,
+  `/snooze10`, `/siren`, `/present`, `/away`, `/night`, `/help`.
+- **Signed expiring snapshot links (`[share-snap]`):** `scripts/share-snap.sh` (`make`/`verify`/`revoke`, 1–60 min
+  ephemeral RAM key + SHA-256 signature).
+- **Named motion zones & directional tripwire (`[motion-zones-tripwire]`):** opt-in `MOTION_ZONE_1..3` (named
+  rectangles in 0–100% grid coordinates → `/tmp/md_active_zones`) and `MOTION_TRIPWIRE` / `MOTION_TRIPWIRE_AXIS` /
+  `MOTION_TRIPWIRE_POS` (directional crossing with 1.5 s debounce → `/tmp/md_tripwire`) in `tc100_rtsp`.
 
 ---
 

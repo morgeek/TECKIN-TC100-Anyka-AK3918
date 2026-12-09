@@ -42,6 +42,23 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### V35-ULTIMATE 3.5.0 ultimate pack: WireGuard QR, S3 clips/timelapse + UI, Fleet RAM/drops/privacy, ONVIF Push, ePTZ, config backup, Away siren, Telegram commands, named zones & tripwire (branch `DEV`) — `to test` (IPCAM1 SD -> flash, then IPCAM2 flash)
+
+- **What:** all additions landed after `rc8` on `DEV` (every new feature off by default): WireGuard SVG QR code +
+  copy/download `.conf` (`[wireguard-qr]`, `[ui-3.5-polish]`); S3 SigV4 for alert MP4 clips, daily timelapse export,
+  and UI fields (`[s3-clips-timelapse]`, `[ui-3.5-polish]`); Fleet RAM/drops via mDNS TXT + Privacy On/Off actions
+  (`[fleet-metrics]`, `[ui-3.5-polish]`); complete `config_exchange.cgi` (`[config-exchange-3.5]`); ONVIF
+  WS-BaseNotification Push (`Subscribe`/`Notify`, `[onvif-push]`); Live ePTZ 1x–4x zoom + presets (`[live-eptz]`);
+  scheduled WebDAV/S3 config backup (`[config-backup]`); Away-mode auto-siren, alert snooze, MQTT `osd_note`, Telegram
+  quick commands (`[osd-siren-telegram]`); signed expiring snapshot links (`[share-snap]`); opt-in named motion zones
+  and directional tripwire in `tc100_rtsp` (`[motion-zones-tripwire]`); Grafana dashboard (`[grafana]`).
+- **Switch / way back:** every new feature is off by default; `rc8` signed package is the way back.
+- **Test:** SD trial + recette on IPCAM1, then flash; verify QR scan with WireGuard phone app, Fleet RAM/drops +
+  privacy toggle, Live ePTZ zoom/pan/presets, ONVIF Push with an NVR/client, S3 clip/timelapse upload, Telegram
+  `/help` & `/snooze10`, named zones (`/tmp/md_active_zones`) & tripwire (`/tmp/md_tripwire`).
+- **Pass:** recette >= 43/0, 10/10 restarts, MemAvailable within ~100 KB of rc8 with features off, zero kernel or
+  daemon warnings.
+
 ### CROND-DUP One crond for the camera's crontab, also stopped during a flash write (`[crond-dup]`, branch `main`) — `passed on DEV/rc8` (IPCAM1, 2026-12-09; main: with the next main build) (one camera; no flash write by the test itself)
 
 - **What:** found on IPCAM1 (rc7 SD trial, 2026-12-09): two `crond` processes, each schedule fired twice. `pidof` and
