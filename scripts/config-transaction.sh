@@ -168,6 +168,11 @@ tc_normalize_and_validate()
       [ "${#_tc_value}" -le 200 ] || return 1
       case "$_tc_value" in http://?*|https://?*) ;; *) return 1 ;; esac
       case "$_tc_value" in *[!A-Za-z0-9._~:/?\&=%+@#,-]*) return 1 ;; esac ;;
+    sigv4_optional)
+      # [p36-07] empty, or provider1:provider2:region:service (tc100-fetch --aws-sigv4)
+      [ -z "$_tc_value" ] && return 0
+      [ "${#_tc_value}" -le 80 ] || return 1
+      case "$_tc_value" in *[!A-Za-z0-9:_-]*|*:*:*:*:*) return 1 ;; ?*:?*:?*:?*) ;; *) return 1 ;; esac ;;
     ntfy_auth)
       [ "${#_tc_value}" -le 200 ] || return 1
       case "$_tc_value" in *[\\\$\`\;\&\|\<\>\"\']*) return 1 ;; esac ;;
@@ -652,6 +657,7 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" NOTIFY_BURST_EVENTS events "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" NOTIFY_UPLOAD_URL url_optional "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" NOTIFY_UPLOAD_AUTH ntfy_auth "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" NOTIFY_UPLOAD_SIGV4 sigv4_optional "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" NOTIFY_CLIP bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" NOTIFY_CLIP_MIN_S u:60:3600 "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" NOTIFY_SECURITY bool "$_tc_rel" || return 1 ;;

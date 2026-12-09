@@ -3,7 +3,7 @@
  *
  * It implements exactly the curl options the camera's scripts use (docs/linux-port/a-faire-implementeur.md F3):
  *   -s -S -f -m -o -w '%{http_code}' -D -I -X -H -d --data-binary -T -u -k -L
- *   --connect-timeout --cacert --max-redirs (and -4, --http1.1, -N, which change nothing here);
+ *   --connect-timeout --cacert --max-redirs --aws-sigv4 (and -4, --http1.1, -N, which change nothing here);
  *   TC100_FETCH_USER in the environment stands for -u (out of the process list, audit DA-11)
  * IPv4 only (the kernel has no IPv6), HTTP/1.1 with "Connection: close", HTTPS through Mbed TLS with the
  * certificate chain and the host name verified, SNI sent.
@@ -13,6 +13,9 @@
  * 3.5.0 (roadmap R2, docs/linux-port/upgrade-3.5/mbedtls4.md); until then it was run instead. Exit codes and error
  * texts follow curl's.
  *
+ * [p36-07] --aws-sigv4 "aws:amz:REGION:SERVICE" (curl's syntax): the request is signed with AWS Signature Version 4
+ * (S3, MinIO, Garage...) with the "ACCESS_KEY:SECRET_KEY" of -u / TC100_FETCH_USER instead of Basic authentication;
+ * for the s3 service the SHA-256 of the body is sent and signed (x-amz-content-sha256). The signature needs a set clock.
  * Network-facing parser: the response header block is limited to HDR_MAX bytes, a chunk-size line to 80, a
  * Content-Length to 18 digits, redirects to MAX_REDIR. No heap allocation in this file: fixed buffers only.
  * Build: cc -Os -o tc100-fetch tc100_fetch.c -lmbedtls -lmbedx509 -lmbedcrypto
@@ -66,6 +69,8 @@ static struct {
 	const char *out, *dumph, *wfmt, *method, *user, *cacert, *url;
 	const char *data, *datafile, *upfile;
 	size_t datalen;
+	int sigv4;			/* [p36-07] --aws-sigv4 */
+	char region[32], service[32];
 	const char *hdrs[MAX_HDRS];
 	int nh;
 } O;
@@ -428,6 +433,222 @@ static int parse_url(const char *u, struct url *o)
 	return 0;
 }
 
+static void rq(const char *fmt, ...);
+
+/* ---- [p36-07] AWS Signature Version 4: SHA-256 (FIPS 180-4) and HMAC-SHA-256 (RFC 2104), no library ---- */
+struct sha256 { unsigned int h[8]; unsigned char b[64]; unsigned long long n; };
+
+static const unsigned int SHA_K[64] = {
+	0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01,
+	0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc,
+	0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+	0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+	0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08,
+	0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+	0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2 };
+
+#define ROR(x, n) (((x) >> (n)) | ((x) << (32 - (n))))
+static void sha_block(struct sha256 *c, const unsigned char *p)
+{
+	unsigned int w[64], a, b, d, e, f, g, h, k, t1, t2, cc;
+	int i;
+	for (i = 0; i < 16; i++)
+		w[i] = (unsigned int)p[4 * i] << 24 | (unsigned int)p[4 * i + 1] << 16 | (unsigned int)p[4 * i + 2] << 8 | p[4 * i + 3];
+	for (; i < 64; i++)
+		w[i] = w[i - 16] + (ROR(w[i - 15], 7) ^ ROR(w[i - 15], 18) ^ (w[i - 15] >> 3)) + w[i - 7] +
+		       (ROR(w[i - 2], 17) ^ ROR(w[i - 2], 19) ^ (w[i - 2] >> 10));
+	a = c->h[0]; b = c->h[1]; cc = c->h[2]; d = c->h[3]; e = c->h[4]; f = c->h[5]; g = c->h[6]; h = c->h[7];
+	for (i = 0; i < 64; i++) {
+		t1 = h + (ROR(e, 6) ^ ROR(e, 11) ^ ROR(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + w[i];
+		t2 = (ROR(a, 2) ^ ROR(a, 13) ^ ROR(a, 22)) + ((a & b) ^ (a & cc) ^ (b & cc));
+		h = g; g = f; f = e; e = d + t1; d = cc; cc = b; b = a; a = t1 + t2;
+	}
+	k = 0;
+	c->h[k++] += a; c->h[k++] += b; c->h[k++] += cc; c->h[k++] += d;
+	c->h[k++] += e; c->h[k++] += f; c->h[k++] += g; c->h[k] += h;
+}
+
+static void sha_init(struct sha256 *c)
+{
+	static const unsigned int H0[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
+	memcpy(c->h, H0, sizeof H0);
+	c->n = 0;
+}
+
+static void sha_update(struct sha256 *c, const void *data, size_t n)
+{
+	const unsigned char *p = data;
+	while (n) {
+		size_t used = (size_t)(c->n % 64), take = 64 - used < n ? 64 - used : n;
+		memcpy(c->b + used, p, take);
+		c->n += take; p += take; n -= take;
+		if (c->n % 64 == 0)
+			sha_block(c, c->b);
+	}
+}
+
+static void sha_final(struct sha256 *c, unsigned char out[32])
+{
+	unsigned long long bits = c->n * 8;
+	unsigned char pad = 0x80, z = 0, len[8];
+	int i;
+	sha_update(c, &pad, 1);
+	while (c->n % 64 != 56)
+		sha_update(c, &z, 1);
+	for (i = 0; i < 8; i++)
+		len[i] = (unsigned char)(bits >> (56 - 8 * i));
+	sha_update(c, len, 8);
+	for (i = 0; i < 32; i++)
+		out[i] = (unsigned char)(c->h[i / 4] >> (24 - 8 * (i % 4)));
+}
+
+static void hmac256(const unsigned char *key, size_t kn, const char *msg, size_t mn, unsigned char out[32])
+{
+	unsigned char k[64], pad[64], inner[32];
+	struct sha256 c;
+	int i;
+	memset(k, 0, sizeof k);
+	if (kn > 64) { sha_init(&c); sha_update(&c, key, kn); sha_final(&c, k); } else memcpy(k, key, kn);
+	for (i = 0; i < 64; i++) pad[i] = k[i] ^ 0x36;
+	sha_init(&c); sha_update(&c, pad, 64); sha_update(&c, msg, mn); sha_final(&c, inner);
+	for (i = 0; i < 64; i++) pad[i] = k[i] ^ 0x5c;
+	sha_init(&c); sha_update(&c, pad, 64); sha_update(&c, inner, 32); sha_final(&c, out);
+	memset(k, 0, sizeof k); memset(pad, 0, sizeof pad);
+}
+
+static void hexs(const unsigned char *b, size_t n, char *o)
+{
+	size_t i;
+	for (i = 0; i < n; i++) { o[2 * i] = "0123456789abcdef"[b[i] >> 4]; o[2 * i + 1] = "0123456789abcdef"[b[i] & 15]; }
+	o[2 * n] = 0;
+}
+
+static char g_payload_hex[65];	/* SHA-256 of the body, hex (main) */
+
+/* RFC 3986 encoding of AWS: unreserved bytes as they are, a valid %XX kept (upper case), the rest %XX; keep_slash for
+ * the path. 0, or -1 when it does not fit */
+static int aws_enc(const char *s, size_t n, int keep_slash, char *o, size_t *k, size_t max)
+{
+	size_t i;
+	for (i = 0; i < n; i++) {
+		unsigned char ch = (unsigned char)s[i];
+		if (*k + 4 >= max)
+			return -1;
+		if (isalnum(ch) || ch == '-' || ch == '_' || ch == '.' || ch == '~' || (keep_slash && ch == '/'))
+			o[(*k)++] = (char)ch;
+		else if (ch == '%' && i + 2 < n && isxdigit((unsigned char)s[i + 1]) && isxdigit((unsigned char)s[i + 2])) {
+			o[(*k)++] = '%'; o[(*k)++] = (char)toupper((unsigned char)s[i + 1]); o[(*k)++] = (char)toupper((unsigned char)s[i + 2]);
+			i += 2;
+		} else {
+			o[(*k)++] = '%'; o[(*k)++] = "0123456789ABCDEF"[ch >> 4]; o[(*k)++] = "0123456789ABCDEF"[ch & 15];
+		}
+	}
+	o[*k] = 0;
+	return 0;
+}
+
+static int qcmp(const void *a, const void *b) { return strcmp(*(char *const *)a, *(char *const *)b); }
+
+/* the Authorization, x-amz-date and x-amz-content-sha256 lines of request (method, host header value, path?query) */
+static void sigv4_headers(const char *method, const char *host, const char *pathq, const char *user)
+{
+	static char canon[URL_MAX * 3 + 2048], qbuf[URL_MAX * 3], qparts[URL_MAX * 3 + 64];
+	char amzdate[20], day[9], scope[128], sts[512], hx[65], sig[65], *qs[64], akid[128];
+	const char *q = strchr(pathq, '?'), *colon = strchr(user, ':'), *secret;
+	unsigned char h[32], kd[32];
+	size_t k = 0, nq = 0, i, cn;
+	int s3 = !strcmp(O.service, "s3");
+	struct sha256 c;
+	struct tm tmv;
+	time_t now = time(NULL);
+#ifdef FETCH_TEST_CLOCK
+	{	/* host tests only: a fixed time "YYYYMMDDTHHMMSSZ" (the published test vectors) */
+		const char *t = getenv("TC100_FETCH_AWS_DATE");
+		if (t && strlen(t) == 16) {
+			memset(&tmv, 0, sizeof tmv);
+			sscanf(t, "%4d%2d%2dT%2d%2d%2dZ", &tmv.tm_year, &tmv.tm_mon, &tmv.tm_mday, &tmv.tm_hour, &tmv.tm_min, &tmv.tm_sec);
+			tmv.tm_year -= 1900; tmv.tm_mon -= 1;
+			now = timegm(&tmv);
+		}
+	}
+#endif
+	if (!colon || colon == user || !colon[1] || (size_t)(colon - user) >= sizeof akid)
+		unsupported("--aws-sigv4 without -u ACCESS_KEY:SECRET_KEY");
+	memcpy(akid, user, (size_t)(colon - user));
+	akid[colon - user] = 0;
+	secret = colon + 1;
+	gmtime_r(&now, &tmv);
+	strftime(amzdate, sizeof amzdate, "%Y%m%dT%H%M%SZ", &tmv);
+	memcpy(day, amzdate, 8);
+	day[8] = 0;
+	/* canonical query: each name=value encoded, sorted by byte */
+	qbuf[0] = 0;
+	if (q && q[1]) {
+		const char *p = q + 1;
+		size_t used = 0;
+		while (*p) {
+			const char *e = p + strcspn(p, "&"), *eq = memchr(p, '=', (size_t)(e - p));
+			size_t start = used;
+			if (e > p) {
+				if (nq >= sizeof qs / sizeof qs[0])
+					unsupported("more than 64 query parameters with --aws-sigv4");
+				if (aws_enc(p, (size_t)((eq ? eq : e) - p), 0, qparts, &used, sizeof qparts - 2) < 0)
+					unsupported("a query too long for --aws-sigv4");
+				qparts[used++] = '=';
+				if (eq && aws_enc(eq + 1, (size_t)(e - eq - 1), 0, qparts, &used, sizeof qparts - 2) < 0)
+					unsupported("a query too long for --aws-sigv4");
+				qparts[used++] = 0;
+				qs[nq++] = qparts + start;
+			}
+			p = *e ? e + 1 : e;
+		}
+		qsort(qs, nq, sizeof qs[0], qcmp);
+		for (i = 0, k = 0; i < nq; i++) {
+			cn = strlen(qs[i]);
+			if (k + cn + 2 >= sizeof qbuf)
+				unsupported("a query too long for --aws-sigv4");
+			if (i) qbuf[k++] = '&';
+			memcpy(qbuf + k, qs[i], cn);
+			k += cn;
+			qbuf[k] = 0;
+		}
+	}
+	/* canonical request */
+	k = (size_t)snprintf(canon, sizeof canon, "%s\n", method);
+	if (aws_enc(pathq, q ? (size_t)(q - pathq) : strlen(pathq), 1, canon, &k, sizeof canon - 1024) < 0)
+		unsupported("a path too long for --aws-sigv4");
+	cn = (size_t)snprintf(canon + k, sizeof canon - k, "\n%s\nhost:%s\n%s%s%sx-amz-date:%s\n\nhost;%sx-amz-date\n%s",
+			      qbuf, host, s3 ? "x-amz-content-sha256:" : "", s3 ? g_payload_hex : "", s3 ? "\n" : "", amzdate,
+			      s3 ? "x-amz-content-sha256;" : "", g_payload_hex);
+	if (cn >= sizeof canon - k)
+		unsupported("a request too long for --aws-sigv4");
+	k += cn;
+	sha_init(&c); sha_update(&c, canon, k); sha_final(&c, h); hexs(h, 32, hx);
+	snprintf(scope, sizeof scope, "%s/%s/%s/aws4_request", day, O.region, O.service);
+	cn = (size_t)snprintf(sts, sizeof sts, "AWS4-HMAC-SHA256\n%s\n%s\n%s", amzdate, scope, hx);
+	/* signing key: HMAC chain from "AWS4" + secret */
+	{
+		char k0[300];
+		size_t sl = strlen(secret);
+		if (sl > 250)
+			unsupported("a secret key over 250 bytes");
+		memcpy(k0, "AWS4", 4); memcpy(k0 + 4, secret, sl);
+		hmac256((unsigned char *)k0, 4 + sl, day, 8, kd);
+		memset(k0, 0, sizeof k0);
+	}
+	hmac256(kd, 32, O.region, strlen(O.region), kd);
+	hmac256(kd, 32, O.service, strlen(O.service), kd);
+	hmac256(kd, 32, "aws4_request", 12, kd);
+	hmac256(kd, 32, sts, cn, h);
+	memset(kd, 0, sizeof kd);
+	hexs(h, 32, sig);
+	rq("x-amz-date: %s\r\n", amzdate);
+	if (s3)
+		rq("x-amz-content-sha256: %s\r\n", g_payload_hex);
+	rq("Authorization: AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=host;%sx-amz-date, Signature=%s\r\n",
+	   akid, scope, s3 ? "x-amz-content-sha256;" : "", sig);
+}
+
 /* ---- request ---- */
 static char req[REQ_MAX];
 static size_t reqn;
@@ -501,7 +722,14 @@ static void build_request(const struct url *u, const char *method, int body, uns
 		rq("User-Agent: tc100-fetch/1\r\n");
 	if (!has_hdr("Accept"))
 		rq("Accept: */*\r\n");
-	if (user && !has_hdr("Authorization")) {
+	if (user && O.sigv4 && !has_hdr("Authorization")) {
+		char hv[300];
+		if (u->port == defport)
+			snprintf(hv, sizeof hv, "%s", u->host);
+		else
+			snprintf(hv, sizeof hv, "%s:%d", u->host, u->port);
+		sigv4_headers(method, hv, u->path, user);
+	} else if (user && !has_hdr("Authorization")) {
 		char tok[400], cred[260];
 		if (strlen(user) > 250)
 			unsupported("a user name and password over 250 bytes");
@@ -961,6 +1189,7 @@ struct lopt { const char *name; int code; int arg; };
 #define C_CACERT 130
 #define C_MAXREDIR 131
 #define C_NOOP 132
+#define C_AWSSIGV4 133
 static const struct lopt LO[] = {
 	{"s", 's', 0}, {"silent", 's', 0}, {"S", 'S', 0}, {"show-error", 'S', 0}, {"f", 'f', 0}, {"fail", 'f', 0},
 	{"m", 'm', 1}, {"max-time", 'm', 1}, {"connect-timeout", C_CONNECT, 1},
@@ -968,7 +1197,7 @@ static const struct lopt LO[] = {
 	{"I", 'I', 0}, {"head", 'I', 0}, {"X", 'X', 1}, {"request", 'X', 1}, {"H", 'H', 1}, {"header", 'H', 1},
 	{"d", 'd', 1}, {"data", 'd', 1}, {"data-binary", C_DATABIN, 1}, {"T", 'T', 1}, {"upload-file", 'T', 1},
 	{"u", 'u', 1}, {"user", 'u', 1}, {"k", 'k', 0}, {"insecure", 'k', 0}, {"L", 'L', 0}, {"location", 'L', 0},
-	{"cacert", C_CACERT, 1}, {"max-redirs", C_MAXREDIR, 1},
+	{"cacert", C_CACERT, 1}, {"max-redirs", C_MAXREDIR, 1}, {"aws-sigv4", C_AWSSIGV4, 1},
 	{"4", C_NOOP, 0}, {"ipv4", C_NOOP, 0}, {"http1.1", C_NOOP, 0}, {"N", C_NOOP, 0}, {"no-buffer", C_NOOP, 0},
 	{NULL, 0, 0}
 };
@@ -1027,6 +1256,24 @@ static void set_opt(int code, const char *a)
 	case 'w': O.wfmt = a; break;
 	case 'u': O.user = a; break;
 	case C_CACERT: O.cacert = a; break;
+	case C_AWSSIGV4: {	/* curl: provider1[:provider2[:region[:service]]]; region and service are needed here */
+		const char *r = strchr(a, ':'), *sv;
+		size_t i;
+		if (!r || !(r = strchr(r + 1, ':')) || !(sv = strchr(r + 1, ':')) || sv == r + 1 || !sv[1] ||
+		    (size_t)(sv - r - 1) >= sizeof O.region || strlen(sv + 1) >= sizeof O.service)
+			unsupported("an --aws-sigv4 value that is not provider1:provider2:region:service");
+		memcpy(O.region, r + 1, (size_t)(sv - r - 1));
+		O.region[sv - r - 1] = 0;
+		strcpy(O.service, sv + 1);
+		for (i = 0; O.region[i]; i++)
+			if (!isalnum((unsigned char)O.region[i]) && O.region[i] != '-' && O.region[i] != '_')
+				unsupported("an --aws-sigv4 region with odd characters");
+		for (i = 0; O.service[i]; i++)
+			if (!isalnum((unsigned char)O.service[i]) && O.service[i] != '-' && O.service[i] != '_')
+				unsupported("an --aws-sigv4 service with odd characters");
+		O.sigv4 = 1;
+		break;
+	}
 	case 'X': {
 		size_t i;
 		for (i = 0; a[i]; i++)
@@ -1186,6 +1433,29 @@ int main(int argc, char **argv)
 		g_body_len = (unsigned long long)sb.st_size;
 	}
 	body = g_body_fd >= 0 || O.data != NULL;
+	if (O.sigv4) {	/* [p36-07] the SHA-256 of the body (empty when none), read once before the request */
+		struct sha256 c;
+		unsigned char h[32];
+		if (!O.user)
+			unsupported("--aws-sigv4 without -u ACCESS_KEY:SECRET_KEY");
+		if (has_hdr("Host") || has_hdr("x-amz-date") || has_hdr("x-amz-content-sha256"))
+			unsupported("a Host or x-amz- header together with --aws-sigv4");
+		sha_init(&c);
+		if (g_body_fd >= 0) {
+			unsigned char buf[4096];
+			ssize_t r;
+			while ((r = read(g_body_fd, buf, sizeof buf)) != 0) {
+				if (r < 0 && errno == EINTR)
+					continue;
+				if (r < 0)
+					die(26, "Failed to read local data");
+				sha_update(&c, buf, (size_t)r);
+			}
+		} else if (O.data)
+			sha_update(&c, O.data, O.datalen);
+		sha_final(&c, h);
+		hexs(h, 32, g_payload_hex);
+	}
 	method = O.method ? O.method : O.head ? "HEAD" : O.upfile ? "PUT" : body ? "POST" : "GET";
 	user = O.user;
 	snprintf(firsthost, sizeof firsthost, "%s", u.host);

@@ -58,6 +58,23 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### P36-07 Alert pictures to an S3 / MinIO bucket, AWS Signature V4 in `tc100-fetch` (`[p36-07]`, branch `DEV`, rc7) — `to test` (IPCAM1; a MinIO on the NAS (Docker) or any S3 bucket; no flash write)
+
+- **What:** `tc100-fetch --aws-sigv4 provider1:provider2:region:service` (curl's option): SigV4 `Authorization`,
+  `x-amz-date`, `x-amz-content-sha256` (s3), the keys from `TC100_FETCH_USER` (never in argv). `notify.sh` adds it when
+  `NOTIFY_UPLOAD_SIGV4` is set; `config-transaction.sh` kind `sigv4_optional`; settings exchange field
+  `notify.upload_sigv4`.
+- **Switch / way back:** `NOTIFY_UPLOAD_SIGV4=""` (default) = the WebDAV PUT as in rc6.
+- **Test:** (1) MinIO on the Synology (Docker `minio/minio`, port 9000), bucket `tc100-clips`, an access key allowed
+  `s3:PutObject` on that bucket only. (2) `notify.conf`: `NOTIFY_UPLOAD_URL="http://<nas>:9000/tc100-clips"`,
+  `NOTIFY_UPLOAD_AUTH="<access>:<secret>"`, `NOTIFY_UPLOAD_SIGV4="aws:amz:us-east-1:s3"`, an alert channel on. (3) Wave a
+  hand (motion alert): the picture appears in the bucket as `<camera>_<date>_motion_0.jpg` within a few seconds; MinIO
+  shows no signature error. (4) A wrong secret: no object, `/tmp/logs` shows nothing secret; `ps` during an upload
+  shows no key. (5) From the camera shell: `TC100_FETCH_USER=<access>:<secret> /mnt/bin/curl -sS -f --aws-sigv4
+  aws:amz:us-east-1:s3 -T /tmp/x.jpg http://<nas>:9000/tc100-clips/x.jpg` returns 0. (6) Empty `NOTIFY_UPLOAD_SIGV4`:
+  the WebDAV upload of rc6 still works if one was set.
+- **Pass:** (3), (4), (5), (6). Host: `tests/test_fetch_sigv4.py`, `tests/test_notify_burst.py`, fuzz `fetch_args`.
+
 ### P36-04 ONVIF motion events with the WS-Addressing header, for NVRs (`[p36-04]`, branch `DEV`, rc7) — `to test` (IPCAM1 with ONVIF on; one NVR or ONVIF client; no flash write)
 
 - **What:** the Events service of `tc100-onvifd` (PullPoint, two motion topics, present since 2026-11-05) adds

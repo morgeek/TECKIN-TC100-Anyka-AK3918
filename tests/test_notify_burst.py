@@ -45,6 +45,31 @@ class NotifyBurst(unittest.TestCase):
         self.assertFalse(any('{env:' in l for l in ntfy), 'the credential goes to the upload only')
         self.assertTrue(any('_tamper_0.jpg]' in l for l in up) and any('_tamper_2.jpg]' in l for l in up))
 
+    def test_s3_upload_is_signed(self):
+        """[p36-07] NOTIFY_UPLOAD_SIGV4: the PUT goes to the bucket with --aws-sigv4, the keys in the environment only;
+        without it, the WebDAV PUT has no such option"""
+        c = self.run_notify('NOTIFY_UPLOAD_URL="http://nas:9000/tc100-clips"\nNOTIFY_UPLOAD_AUTH="AKID:SECRET"\n'
+                            'NOTIFY_UPLOAD_SIGV4="aws:amz:us-east-1:s3"\n', event='motion', message='m')
+        up = [l for l in c if '[http://nas:9000/tc100-clips/' in l]
+        self.assertEqual(len(up), 1, c)
+        self.assertIn('[--aws-sigv4][aws:amz:us-east-1:s3][-T]', up[0])
+        self.assertTrue(up[0].endswith('_motion_0.jpg]{env:AKID:SECRET}'), up[0])
+        self.assertNotIn('[AKID:SECRET]', up[0])
+        c = self.run_notify('NOTIFY_UPLOAD_URL="http://nas/webdav"\nNOTIFY_UPLOAD_AUTH="u:p"\n', event='motion', message='m')
+        self.assertFalse(any('--aws-sigv4' in l for l in c))
+
+    def test_sigv4_setting_validated(self):
+        with tempfile.TemporaryDirectory() as t:
+            for value, ok in (('', True), ('aws:amz:us-east-1:s3', True), ('aws:amz:eu-west-3:s3', True),
+                              ('aws:amz:s3', False), ('aws:amz:us-east-1:s3:x', False), ('aws:amz:us east:s3', False),
+                              ('aws:amz:$(id):s3', False)):
+                f = Path(t, 'notify.conf')
+                f.write_text('NOTIFY_UPLOAD_SIGV4="%s"\n' % value)
+                r = subprocess.run(SH + ['-c', '. %s/scripts/config-transaction.sh >/dev/null 2>&1; '
+                                         'tc_check_flat "$1" NOTIFY_UPLOAD_SIGV4 sigv4_optional notify.conf' % ROOT, 'x', str(f)],
+                                   capture_output=True, text=True, timeout=30)
+                self.assertEqual(r.returncode == 0, ok, value)
+
     def test_webhook_json_escapes_control_bytes(self):
         """[DA-09] a message with a tab, CR, newline, quote, backslash and other control bytes is valid JSON"""
         import json, re

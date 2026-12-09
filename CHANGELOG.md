@@ -7,6 +7,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (p36-07, 2026-12-09)
+- **Alert pictures to an S3 / MinIO bucket (P36-07, off by default):** `tc100-fetch` takes curl's `--aws-sigv4
+  "aws:amz:REGION:SERVICE"` and signs the request with AWS Signature Version 4 (its own SHA-256 / HMAC-SHA-256, no
+  library; the body's SHA-256 sent and signed for `s3`) with the `ACCESS_KEY:SECRET_KEY` of `-u` / `TC100_FETCH_USER`
+  instead of Basic. `notify.conf` `NOTIFY_UPLOAD_SIGV4="aws:amz:us-east-1:s3"` (empty by default = WebDAV PUT as
+  before) sends every picture of an alert to the bucket of `NOTIFY_UPLOAD_URL` (path style, e.g. MinIO
+  `http://nas:9000/tc100-clips`); validated by the configuration transaction and carried by the settings exchange.
+  Needs a set clock. Tests: AWS's published get-vanilla vector, an independent Python signer, fuzz `fetch_args`.
+  Test-queue entry `P36-07`.
 ### Changed (p36-04, 2026-12-09)
 - **ONVIF motion events for strict NVRs (P36-04):** the PullPoint events of `tc100-onvifd` (since 2026-11-05:
   `tns1:VideoSource/MotionAlarm` and `tns1:RuleEngine/CellMotionDetector/Motion`) now answer with the WS-Addressing

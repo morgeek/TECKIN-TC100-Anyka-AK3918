@@ -9,7 +9,8 @@
 #     one a second, to the picture channels (Ntfy, Telegram);
 #   - NOTIFY_UPLOAD_URL (http(s)://, a WebDAV folder or a pre-signed upload address; empty = off): every picture of
 #     the alert is also sent there with an HTTP PUT, as <host>_<date>_<n>.jpg (NOTIFY_UPLOAD_AUTH = "user:password"
-#     for curl -u, optional).
+#     for curl -u, optional). NOTIFY_UPLOAD_SIGV4="aws:amz:REGION:s3" (P36-07): an S3 / MinIO bucket instead, the PUT
+#     signed with AWS Signature Version 4 (tc100-fetch --aws-sigv4, NOTIFY_UPLOAD_AUTH = "ACCESS_KEY:SECRET_KEY").
 #   - WEBHOOK_ATTACH_IMAGE=1 (default 0): the webhook is sent as multipart/form-data (fields hostname, event, message,
 #     timestamp + the part "image", the picture of the alert = the best shot when motion_best_shot=1) instead of JSON,
 #     for Node-RED, n8n or a small receiver feeding a local vision model. Without a picture it stays the JSON POST.
@@ -40,6 +41,7 @@ NOTIFY_BURST=0
 NOTIFY_BURST_EVENTS="tamper"
 NOTIFY_UPLOAD_URL=""
 NOTIFY_UPLOAD_AUTH=""
+NOTIFY_UPLOAD_SIGV4=""
 NOTIFY_CLIP=0
 NOTIFY_CLIP_MIN_S=60
 NOTIFY_SECURITY=0
@@ -199,7 +201,8 @@ _upload() {
   [ -n "$CURL_BIN" ] && [ -s "$1" ] || return 0
   _long_cred 250 "$NOTIFY_UPLOAD_AUTH" NOTIFY_UPLOAD_AUTH && return 0
   _up_u=; [ "$_argv_auth" = 1 ] && _up_u=$NOTIFY_UPLOAD_AUTH	# out of the process list (DA-11)
-  TC100_FETCH_USER="$NOTIFY_UPLOAD_AUTH" "$CURL_BIN" -s -m 30 ${_up_u:+-u "$_up_u"} -T "$1" \
+  TC100_FETCH_USER="$NOTIFY_UPLOAD_AUTH" "$CURL_BIN" -s -m 30 ${_up_u:+-u "$_up_u"} \
+    ${NOTIFY_UPLOAD_SIGV4:+--aws-sigv4 "$NOTIFY_UPLOAD_SIGV4"} -T "$1" \
     "${NOTIFY_UPLOAD_URL%/}/${cam_name}_${_stamp}_${event_type}_$2.jpg" >/dev/null 2>&1
 }
 

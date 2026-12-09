@@ -302,6 +302,7 @@ _ce_row_table() {
     row("notify.conf";"flatd";"root";"NOTIFY_BURST_EVENTS";"events";"general";.notify.burst_events),
     row("notify.conf";"flatd";"root";"NOTIFY_UPLOAD_URL";"url_optional";"credential";.notify.upload_url),
     row("notify.conf";"flatd";"root";"NOTIFY_UPLOAD_AUTH";"ntfy_auth";"credential";.notify.upload_auth),
+    row("notify.conf";"flatd";"root";"NOTIFY_UPLOAD_SIGV4";"sigv4_optional";"general";.notify.upload_sigv4),
     row("notify.conf";"flat";"root";"NOTIFY_CLIP";"bool";"general";.notify.clip),
     row("notify.conf";"flat";"root";"NOTIFY_CLIP_MIN_S";"u:60:3600";"general";.notify.clip_min_s),
     row("notify.conf";"flat";"root";"NOTIFY_SECURITY";"bool";"general";.notify.security),
@@ -479,7 +480,7 @@ _ce_export() {
         if (lv == "1" || lv == "true" || lv == "on" || lv == "yes" || lv == "enabled") j = "1"
         else if (lv == "0" || lv == "false" || lv == "off" || lv == "no" || lv == "disabled") j = "0"
         else next
-      } else if (t ~ /^(topology|onvif_policy|hostname|host|host_optional|topic|topic_optional|identifier|timezone|safe_text|safe_text_optional|credential|credential_optional|osd_text|weekday|rec_when|rec_stream|dn_source|ir_led_mode|ipv4_optional|http_method|ntfy_priority|ntfy_topic|events|url|url_optional|ntfy_auth|password|wifi_ssid|wifi_psk|rescue_ssid_optional|rescue_psk_optional|country_optional|isp_mask|isp_mask_color|whep_stream|supervisor_impl|serial_console|idle_when|presence_mode)$/) {
+      } else if (t ~ /^(topology|onvif_policy|hostname|host|host_optional|topic|topic_optional|identifier|timezone|safe_text|safe_text_optional|credential|credential_optional|osd_text|weekday|rec_when|rec_stream|dn_source|ir_led_mode|ipv4_optional|http_method|ntfy_priority|ntfy_topic|events|url|url_optional|ntfy_auth|sigv4_optional|password|wifi_ssid|wifi_psk|rescue_ssid_optional|rescue_psk_optional|country_optional|isp_mask|isp_mask_color|whep_stream|supervisor_impl|serial_console|idle_when|presence_mode)$/) {
         j = jstr(v)
       } else if (v ~ /^-?[0-9]+$/) {
         j = sprintf("%d", v + 0)

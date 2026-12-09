@@ -38,6 +38,11 @@ NOTIFY_BURST_EVENTS="tamper"
 # upload address; empty = off), as <camera>_<date>_<event>_<n>.jpg. NOTIFY_UPLOAD_AUTH="user:password" (optional).
 NOTIFY_UPLOAD_URL=""
 NOTIFY_UPLOAD_AUTH=""
+# [p36-07] NOTIFY_UPLOAD_SIGV4: an S3 bucket instead of WebDAV (MinIO, Garage, AWS S3...): "aws:amz:REGION:s3", e.g.
+# "aws:amz:us-east-1:s3" for MinIO. NOTIFY_UPLOAD_URL is then the bucket, path style (http://nas:9000/tc100-clips), and
+# NOTIFY_UPLOAD_AUTH="ACCESS_KEY:SECRET_KEY" (a key allowed to write that bucket only). Each picture is signed with AWS
+# Signature Version 4, its SHA-256 included. Needs a set clock. Empty = WebDAV / plain PUT as before.
+NOTIFY_UPLOAD_SIGV4=""
 
 # Short video after a motion alert (roadmap 3.5.0 R3; 0 = off, the default): a 3-5 s MP4 of the H.264 sub stream
 # (640x360, cut from the frames already encoded, no re-encoding) follows the picture as a second message, to Telegram and
