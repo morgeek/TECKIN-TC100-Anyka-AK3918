@@ -194,12 +194,15 @@ sched_active()
 sched_crond()
 {
   if [ -n "${SCHED_CROND_START:-}" ]; then sh -c "$SCHED_CROND_START" >/dev/null 2>&1; return 0; fi
-  pidof crond >/dev/null 2>&1 && return 0
+  # [crond-dup] a crond of our crontab folder, found by its command line: one started as "busybox crond" has the
+  # process name busybox and pidof crond misses it (each save of the rc7 trial added a crond, every row fired twice)
+  ps 2>/dev/null | awk '/crond -c \/mnt\/config\/cron/ && !/awk/ { f = 1 } END { exit !f }' && return 0
+  mkdir -p /mnt/config/cron/crontabs >/dev/null 2>&1
+  if command -v crond >/dev/null 2>&1; then crond -c /mnt/config/cron/crontabs >/dev/null 2>&1 || true; return 0; fi
   _bb=busybox
   for _cb in /bin/busybox /mnt/bin/busybox; do
     if [ -x "$_cb" ] && "$_cb" true >/dev/null 2>&1; then _bb="$_cb"; break; fi
   done
-  mkdir -p /mnt/config/cron/crontabs >/dev/null 2>&1
   "$_bb" crond -c /mnt/config/cron/crontabs >/dev/null 2>&1 || true
 }
 

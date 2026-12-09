@@ -31,7 +31,8 @@ class Crond(unittest.TestCase):
             log = d / 'log'
             stubs = ('ps() { printf "%%s" "$PS_OUT"; }\nkillall() { echo "killall $*" >> %s; }\n'
                      'kill() { echo "kill $*" >> %s; }\ncrond() { echo "crond $*" >> %s; }\n' % (log, log, log))
-            env = dict(os.environ, PS_OUT=PS, **(extra_env or {}))
+            env = dict(os.environ, PS_OUT=PS)
+            env.update(extra_env or {})
             r = subprocess.run(SH + ['-c', stubs + script], capture_output=True, text=True, env=env, timeout=30)
             self.assertEqual(r.returncode, 0, r.stderr)
             return log.read_text().splitlines() if log.exists() else []
@@ -53,6 +54,18 @@ class Crond(unittest.TestCase):
                               'for _cp in $CROND_WAS; do kill "$_cp" 2>/dev/null; done\n')
             self.assertEqual(log, ['killall crond', 'kill 3689', 'kill 3783'], f)
             self.assertIn('killall crond 2>/dev/null\nfor _cp in $CROND_WAS; do kill "$_cp" 2>/dev/null; done', s, f)
+
+
+    def test_schedules_starts_crond_only_when_none_runs(self):
+        """DEV only (P36-02): scripts/schedules.sh sched_crond"""
+        f = ROOT / 'scripts/schedules.sh'
+        if not f.exists():
+            self.skipTest('no schedules on this branch')
+        s = f.read_text()
+        i = s.index('sched_crond()\n{')
+        body = s[i:s.index('\n}\n', i) + 3] + 'mkdir() { :; }\nsched_crond\n'
+        self.assertEqual(self.run_sh(body), [])                                   # one runs (busybox crond): none more
+        self.assertEqual(self.run_sh(body, {'PS_OUT': '  PID USER COMMAND\n'}), ['crond -c /mnt/config/cron/crontabs'])
 
 
 if __name__ == '__main__':
