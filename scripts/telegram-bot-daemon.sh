@@ -39,13 +39,69 @@ detectionOff() {
   motion_detection off && "$TELEGRAM" m "Motion detection stopped"
 }
 
+privacyOn() {
+  /mnt/controlscripts/privacy start >/dev/null 2>&1 && {
+    sh /mnt/scripts/presence-mode.sh manual >/dev/null 2>&1 || true
+    if [ "${1:-0}" -gt 0 ] 2>/dev/null; then
+      ( sleep $(($1 * 60)); /mnt/controlscripts/privacy stop >/dev/null 2>&1; sh /mnt/scripts/presence-mode.sh manual >/dev/null 2>&1 || true ) </dev/null >/dev/null 2>&1 &
+      "$TELEGRAM" m "Privacy mode enabled for $1 min"
+    else
+      "$TELEGRAM" m "Privacy mode enabled"
+    fi
+  }
+}
+
+privacyOff() {
+  /mnt/controlscripts/privacy stop >/dev/null 2>&1 && {
+    sh /mnt/scripts/presence-mode.sh manual >/dev/null 2>&1 || true
+    "$TELEGRAM" m "Privacy mode disabled"
+  }
+}
+
+snoozeAlerts() {
+  _m="${1:-10}"
+  _up=0; [ -r /proc/uptime ] && read -r _up _ < /proc/uptime
+  _now="${_up%.*}"; case "$_now" in ''|*[!0-9]*) _now=0 ;; esac
+  echo "$((_now + _m * 60))" > /tmp/.notify_snooze_until 2>/dev/null
+  "$TELEGRAM" m "Alerts snoozed for ${_m} min"
+}
+
+soundSiren() {
+  _sf="/mnt/config/sounds/siren.alaw"
+  [ -s "$_sf" ] || _sf="/mnt/sounds/siren.alaw"
+  [ -s "$_sf" ] || _sf="/mnt/sounds/siren.pcm"
+  if [ -s "$_sf" ] && [ -x /mnt/scripts/speaker-play.sh ]; then
+    /mnt/scripts/speaker-play.sh "$_sf" 90 >/dev/null 2>&1 &
+    "$TELEGRAM" m "Siren triggered"
+  else
+    "$TELEGRAM" m "Siren unavailable"
+  fi
+}
+
+applyPresence() {
+  if sh /mnt/scripts/presence-mode.sh apply "$1" >/dev/null 2>&1; then
+    "$TELEGRAM" m "Presence mode: $1"
+  else
+    "$TELEGRAM" m "Presence mode $1 failed"
+  fi
+}
+
 respond() {
   case $1 in
     /mem) sendMem;;
     /shot) sendShot;;
     /on) detectionOn;;
     /off) detectionOff;;
-    *) "$TELEGRAM" m "I can't respond to '$1' command"
+    /privacy) privacyOn 0;;
+    /privacy30) privacyOn 30;;
+    /privacy_off) privacyOff;;
+    /snooze|/snooze10) snoozeAlerts 10;;
+    /siren) soundSiren;;
+    /present) applyPresence present;;
+    /away) applyPresence away;;
+    /night) applyPresence night;;
+    /help|/start) "$TELEGRAM" m "Commands: /shot /mem /on /off /privacy /privacy30 /privacy_off /snooze10 /siren /present /away /night";;
+    *) "$TELEGRAM" m "Unknown command '$1'. Send /help for commands."
   esac
 }
 

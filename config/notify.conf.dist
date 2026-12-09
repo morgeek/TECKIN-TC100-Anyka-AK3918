@@ -57,3 +57,6 @@ NOTIFY_CLIP_MIN_S=60
 # address or the name of what changed, never a password, user name or value. At most one alert per address per 5 min and
 # 6 an hour (scripts/security-alert.sh). No picture. Not filtered by NOTIFY_EVENTS.
 NOTIFY_SECURITY=0
+
+# Deterrent siren on motion while Presence mode is Away (0 = off, the default).
+NOTIFY_SIREN_AWAY=0

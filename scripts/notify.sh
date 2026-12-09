@@ -45,6 +45,7 @@ NOTIFY_UPLOAD_SIGV4=""
 NOTIFY_CLIP=0
 NOTIFY_CLIP_MIN_S=60
 NOTIFY_SECURITY=0
+NOTIFY_SIREN_AWAY=0
 
 # shellcheck disable=SC1090
 . "$NOTIFY_CONF" 2>/dev/null || exit 0
@@ -87,6 +88,18 @@ _upf="${NOTIFY_UPTIME:-/proc/uptime}"	# NOTIFY_UPTIME: tests only (a fresh CI ru
 [ -r "$_upf" ] && read -r _up _ < "$_upf"
 now_s="${_up%.*}"
 case "$now_s" in ''|*[!0-9]*) now_s=0 ;; esac
+
+# Optional snooze window (e.g. Telegram /snooze10): suppresses non-security alerts until the uptime deadline
+_snooze_file="${NOTIFY_STATE_DIR:-/tmp}/.notify_snooze_until"
+if [ "$event_type" != security ] && [ -r "$_snooze_file" ]; then
+  _sn_until=0; read -r _sn_until < "$_snooze_file" 2>/dev/null
+  case "$_sn_until" in ''|*[!0-9]*) _sn_until=0 ;; esac
+  if [ "$_sn_until" -gt "$now_s" ]; then
+    exit 0
+  else
+    rm -f "$_snooze_file" 2>/dev/null
+  fi
+fi
 
 # Cooldown per event type; $5 (optional, lower-case letters) gives one of its own inside the type: the alarm tone of
 # the sound detection (sound ... alarm) is not hidden by the sound notification sent 2 s before it (AU-14). The event
@@ -255,6 +268,18 @@ if [ "$has_snap" -eq 1 ]; then
 else
   _ntfy "" "$message" &
   _telegram "" "$message" &
+fi
+
+# 1b. Optional deterrent siren on motion while in Away presence profile (NOTIFY_SIREN_AWAY=1, off by default)
+if [ "${NOTIFY_SIREN_AWAY:-0}" = "1" ] && [ "$event_type" = motion ]; then
+  _pm_cur=""
+  [ -r /mnt/config/presence.conf ] && _pm_cur="$(sed -n 's/^PRESENCE_MODE=//p' /mnt/config/presence.conf 2>/dev/null | head -n 1 | tr -d '\"'\'' ')"
+  if [ "$_pm_cur" = away ] && [ -x /mnt/scripts/speaker-play.sh ]; then
+    _siren_f="/mnt/config/sounds/siren.alaw"
+    [ -s "$_siren_f" ] || _siren_f="/mnt/sounds/siren.alaw"
+    [ -s "$_siren_f" ] || _siren_f="/mnt/sounds/siren.pcm"
+    [ -s "$_siren_f" ] && /mnt/scripts/speaker-play.sh "$_siren_f" 90 >/dev/null 2>&1 &
+  fi
 fi
 
 # 3. Webhook Dispatch (Generic HTTP POST JSON)
