@@ -541,6 +541,7 @@ Rules that apply to every entry:
   error ("could not reach GitHub" / "stopped before the end"), nothing staged, services back (restart if they had been
   stopped). (6) `cat /tmp/update_status.json`: `asset_url` is the exact release address. (7) `grep update.cgi` in the
   httpd log: no `cmd=fetch` without a click; MQTT `update_install` does not download anything.
+  (7b) [leftovers] While a manual upload or a download holds the package lock, a second upload/fetch is answered "A firmware upload, download or discard is under way." (before: "A download of the firmware ..." even for an upload).
 - **Follow-up (`[followups-3.5]`):** (8) the package lock `/tmp/update66.fetching` carries a whole pid (`pid.new` + rename) and the uptime; while a download runs `cat /tmp/update66.fetching/pid` is a live pid; `kill -9` that pid (and the `tc100-fetch` child): the next *Check* / fetchstatus says "stopped before the end", the lock is gone and a new download starts. A live but hung worker is taken over after 30 min (`UPDATE66_FLOCK_MAX_S`).
 - **Pass:** (0)-(7) as described; no flash write before *Install & reboot*; RAM peak without a card no worse than a manual
   upload (`free` during the download); then the entry can be closed (the button stays as it is: opt-in per click).

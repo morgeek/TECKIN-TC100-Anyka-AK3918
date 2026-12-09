@@ -87,7 +87,7 @@ busy_or_failed() {
 	stale_lock
 	[ -e /tmp/update66.failed ] && { echo '{"ok":false,"error":"failed","message":"The last install failed half way: start the camera from the SD card (tc100test/c66.img), then Settings -> Install to flash."}'; exit 0; }
 	[ -e /tmp/update66.running ] && { echo '{"ok":false,"error":"busy","message":"Already installing."}'; exit 0; }
-	fetch_alive && { echo '{"ok":false,"error":"fetching","message":"A download of the firmware is under way."}'; exit 0; }
+	fetch_alive && { echo '{"ok":false,"error":"fetching","message":"A firmware upload, download or discard is under way."}'; exit 0; }
 	return 0
 }
 # fetch_alive: 0 while a download runs. A lock whose worker is dead (killed, out of memory) is reaped: the partial package
@@ -319,7 +319,7 @@ status_json() {
 # (one shared pid.new let the second writer find it moved away: the worker then stopped as if the lock were reaped)
 flock_pid() { _ft="$FLOCK/pid.new${2:+.$2}"; echo "$1" > "$_ft" 2>/dev/null && mv -f "$_ft" "$FLOCK/pid" 2>/dev/null; }
 take_flock() {
-	mkdir "$FLOCK" 2>/dev/null || { echo '{"ok":false,"error":"fetching","message":"A download of the firmware is under way."}'; exit 0; }
+	mkdir "$FLOCK" 2>/dev/null || { echo '{"ok":false,"error":"fetching","message":"A firmware upload, download or discard is under way."}'; exit 0; }
 	read -r _up _r < /proc/uptime; echo "${_up%.*}" > "$FLOCK/ts"
 	flock_pid $$
 	[ "$1" = keep ] || trap 'rm -rf "$FLOCK"' EXIT
@@ -402,7 +402,7 @@ POST:install)
 	# It is a directory, so every "[ -e /tmp/update66.running ]" reader keeps working; the run removes it when it ends (a stale one is cleaned by stale_lock).
 	mkdir /tmp/update66.running 2>/dev/null || { echo '{"ok":false,"error":"busy","message":"Already installing."}'; exit 0; }
 	# then the package lock (take_flock): an upload, discard or download that holds it is writing the folder
-	[ -d "$FLOCK" ] && { rm -rf /tmp/update66.running; echo '{"ok":false,"error":"fetching","message":"A download of the firmware is under way."}'; exit 0; }
+	[ -d "$FLOCK" ] && { rm -rf /tmp/update66.running; echo '{"ok":false,"error":"fetching","message":"A firmware upload, download or discard is under way."}'; exit 0; }
 	read -r _up _r < /proc/uptime; echo "${_up%.*}" > /tmp/update66.running/ts
 	( trap '' HUP; UPDATE66_NOBACKUP=$_nb sh $U apply "$WORK"; rm -rf /tmp/update66.running ) </dev/null >/dev/null 2>&1 &
 	echo $! > /tmp/update66.running/pid		# the subshell lives as long as the apply run

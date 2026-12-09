@@ -7,12 +7,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Security (tar-harden, 2026-12-09)
-- Web update (`update.cgi`, upload and one-click download): the package is unpacked into a private (mode 700) work
-  directory and every entry is checked before the signature check reads anything: only the expected names, each a regular
-  file with link count 1 (a symlink, hardlink or special file refuses the package and empties the folder). No extra copy
-  in RAM. Configuration restore (`config_exchange.cgi`): names come from `tar -tf` and are checked whole (a space or a
-  control character is refused), duplicate members refused. The Ed25519 signature check and the backups are unchanged.
+### Fixed (leftovers, 2026-12-09)
+- `httpfront`: httpd now always gets `/dev/null` as stderr (it inherited the front's own descriptor 2: closed, or a
+  socket when the front was started without stderr), so an httpd error message never reaches a client. The open PWA
+  paths (manifest, icons) fall back to the normal login route when `/etc/httpd-open.conf` is missing, instead of an
+  empty reply; the exact-match list (`openpaths.h`) is unchanged.
+- `update.cgi`: the busy message of the package lock no longer says "A download of the firmware is under way." when an
+  upload holds it: "A firmware upload, download or discard is under way." (five dictionaries updated).
+
+### Internal (leftovers, 2026-12-09)
+- `tests/ci-durations.json`: `test_tar_harden` added to the shard balance (it was missing).
 
 ### Internal (recette-35, 2026-12-09)
 - `tests/camera/recette.sh` checks most of the 3.5.0 "to test" entries in one run (18 read-only checks, SKIP with a

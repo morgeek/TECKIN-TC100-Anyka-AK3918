@@ -117,6 +117,7 @@
  "test_stock_hook_isp": 0.2,
  "test_supervisord": 223.5,
  "test_supportbundle": 0.1,
+ "test_tar_harden": 27.6,
  "test_tc100rtsp": 256.4,
  "test_telegram_bin": 0.1,
  "test_time_fallback": 0.1,

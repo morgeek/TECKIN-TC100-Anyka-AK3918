@@ -164,6 +164,7 @@ int run(int argc, char **argv)
 	for (int i = 1; i < argc; i++) { out(" "); out(argv[i]); }
 	out("\nREQ:");
 	if (n > 0) sc(4, 1, (long)buf, n);
+	out(sc(4, 2, (long)"", 1) > 0 ? "\nE2:ok" : "\nE2:bad");	/* fd 2 must be a harmless sink, never the client */
 	return 0;
 }
 __attribute__((naked, noreturn)) void _start(void)
@@ -245,7 +246,7 @@ class BearerQemu(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def start(self, token_hash=HASH, **extra):
+    def start(self, token_hash=HASH, preexec_fn=None, **extra):
         type(self).port += 1
         if token_hash is None:
             if os.path.exists(self.hash):
@@ -256,7 +257,8 @@ class BearerQemu(unittest.TestCase):
         env = {'TC100_HTTPD_CONF': self.conf, 'TC100_LOCK_DIR': self.lock, 'TC100_HTTPD_BIN': self.httpd,
                'TC100_API_TOKEN_FILE': self.hash, 'TC100_WEB_LOCKOUT': '1', 'HTTPSD_HOST_CHECK': '0'}
         env.update(extra)
-        proc = subprocess.Popen([QEMU, self.bin, '-p', str(self.port), '-h', self.tmp], env=env)
+        proc = subprocess.Popen([QEMU, self.bin, '-p', str(self.port), '-h', self.tmp], env=env,
+                                preexec_fn=preexec_fn)
         self.addCleanup(lambda: (proc.kill(), proc.wait(5)))
         for _ in range(60):
             try:
@@ -277,6 +279,21 @@ class BearerQemu(unittest.TestCase):
         # a Basic login still goes to httpd with its normal configuration (no -c)
         r = ask(self.port, req('/cgi-bin/metrics.cgi', 'Basic cm9vdDpwYXNz'))
         self.assertIn(b'ARGS: -i -h ' + self.tmp.encode() + b'\n', r)
+
+    def test_httpd_stderr_is_a_sink_even_when_the_front_had_none(self):
+        # httpfront started with fd 2 closed: the descriptor httpd inherits would be the listener (or the client)
+        self.start(preexec_fn=lambda: os.close(2))
+        r = ask(self.port, req('/cgi-bin/metrics.cgi', 'Bearer ' + TOKEN))
+        self.assertIn(b'E2:ok', r)
+
+    def test_open_route_without_its_conf_falls_back_to_the_login_route(self):
+        self.start(TC100_HTTPD_OPEN_CONF=os.path.join(self.tmp, 'absent-open.conf'))
+        r = ask(self.port, req('/manifest.webmanifest'))
+        self.assertIn(b'ARGS: -i -h ' + self.tmp.encode() + b'\n', r)             # no -c: the normal configuration
+        Path(self.tmp, 'open.conf').write_text('.png:image/png\n')
+        self.start(TC100_HTTPD_OPEN_CONF=os.path.join(self.tmp, 'open.conf'))
+        r = ask(self.port, req('/manifest.webmanifest'))
+        self.assertIn(b' -c ' + os.path.join(self.tmp, 'open.conf').encode() + b'\n', r)
 
     def test_right_token_elsewhere_is_403(self):
         self.start()

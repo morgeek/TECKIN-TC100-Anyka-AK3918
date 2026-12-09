@@ -90,7 +90,7 @@ class OpenList(unittest.TestCase):
     def test_httpfront_uses_it_before_the_login_handling(self):
         c = (ROOT / 'src/httpfront/httpfront.c').read_text(encoding='utf-8')
         self.assertIn('#include "openpaths.h"', c)
-        call = 'if (open_route(b)) run_httpd(c, home, envp, open_conf);'
+        call = 'if (open_route(b) && file_exists(open_conf)) run_httpd(c, home, envp, open_conf);'
         self.assertEqual(c.count(call), 1)
         self.assertGreater(c.index(call), c.index('bt_route(b)'))        # after the bearer block
         self.assertLess(c.index(call), c.index('item 55: the status line'))
