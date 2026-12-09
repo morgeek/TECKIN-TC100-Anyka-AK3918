@@ -580,5 +580,104 @@ class BenchRc5Checks(unittest.TestCase):
             self.assertTrue(run_case('PRIVDROP=0\n', '-rw-------', '0', flash=True).startswith('PASS|user.pwd mode -rw-------'))
 
 
+NEW_35_IDS = {
+    'PWA-01': 'open-paths', 'PWA-AUTH': 'closed-paths', 'APITOKEN-01': 'bearer', 'I18N-6': 'dictionaries',
+    'SCRYPTED-01': 'snippets', 'MBEDTLS4-HTTPS': 'cert-serial', 'MBEDTLS4-FETCH': 'bad-certificate',
+    'MBEDTLS4-RAM': 'httpsd-memory', 'SD-BUSYBOX': 'crontab', 'HTTPSD-AU19D': 'loopback-exempt',
+    'MQTT5-01': 'status-protocol',
+}
+
+
+class Bench35Checks(unittest.TestCase):
+    """The 3.5.0 checks (R5): every test-queue id is there, nothing is written, no secret is printed."""
+
+    def setUp(self):
+        self.src = text(BENCH)
+        self.lines = run(['sh', str(BENCH), '--list']).stdout.splitlines()
+
+    def test_every_new_id_is_listed_as_safe(self):
+        listed = {tuple(line.split(' ')[:2]): line.split(' ')[2] for line in self.lines}
+        for cid, name in NEW_35_IDS.items():
+            self.assertEqual(listed.get((cid, name)), 'safe', (cid, name))
+
+    def test_every_safe_check_function_exists_and_reports(self):
+        table = self.src.split("CHECKS='", 1)[1].split("'\n", 1)[0]
+        for line in table.splitlines():
+            parts = line.split('|')
+            if len(parts) == 5 and parts[2] == 'safe':
+                self.assertIn('res ', function_text(self.src, parts[3]), parts[3])
+
+    def test_no_token_near_an_output(self):
+        for line in code_lines(BENCH):
+            # a statement (up to the next ;) that prints or logs must not hold the token
+            self.assertIsNone(re.search(r'\b(echo|res|ev)\b[^;]*\$\{?(API_TOK|RECETTE_API_TOKEN)', line), line)
+            self.assertIsNone(re.search(r'\$\{?(API_TOK|RECETTE_API_TOKEN)[^;]*>>', line), line)
+        # the token header is only handed to curl (-H), never logged
+        self.assertNotRegex(self.src, r'(res|ev|echo)[^\n]*\$_tb_hdr')
+
+    def test_new_checks_write_nothing_and_send_no_real_password(self):
+        start = self.src.index('# 3.5.0 checks')
+        end = self.src.index('# cleanup: runs at the end')
+        block = self.src[start:end]
+        for word in ('rm -f /mnt', 'cfg-persist', 'wpa_cli', 'ifconfig', 'kill ', 'killall', 'nightmode', 'dd ',
+                     'mount ', 'umount', 'mtd'):
+            self.assertNotIn(word, block)
+        self.assertNotRegex(block, r'-u "?root:\$RECETTE_PASS')
+        self.assertIn('BAD_LOGIN=recette-wrong-login', block)
+
+    def test_cert_serial_minimal_padded_negative(self):
+        import base64
+
+        def der(serial):
+            ser = bytes([2, len(serial)]) + serial
+            tbs_body = bytes([0xa0, 3, 2, 1, 2]) + ser + bytes([0x30, 0])
+            tbs = bytes([0x30, len(tbs_body)]) + tbs_body
+            body = tbs + bytes([0x30, 0])
+            return bytes([0x30, len(body)]) + body
+
+        fn = function_text(self.src, 'c_cert_serial')
+        with tempfile.TemporaryDirectory() as tmp:
+            pem = Path(tmp) / 'cert.pem'
+            resfile = Path(tmp) / 'res'
+            code = fn.replace('/mnt/config/https-cert.pem', str(pem))
+            script = f'res() {{ echo "$1|$2" > "{resfile}"; }}\n' + code + '\nc_cert_serial\n'
+            for serial, want in ((bytes([0x12, 0x34]), 'PASS'), (bytes([0x00, 0x12]), 'FAIL'),
+                                 (bytes([0x00, 0x92]), 'PASS'), (bytes([0x92, 0x12]), 'FAIL'), (bytes([1]), 'PASS')):
+                b64 = base64.encodebytes(der(serial)).decode()
+                pem.write_text('-----BEGIN CERTIFICATE-----\n' + b64 + '-----END CERTIFICATE-----\n', encoding='utf-8')
+                subprocess.run(['sh', '-c', script], check=True)
+                out = resfile.read_text(encoding='utf-8')
+                self.assertTrue(out.startswith(want + '|'), (serial, out))
+
+    def test_i18n_check_passes_on_the_repository_dictionaries(self):
+        www = ROOT / 'www'
+        if not (www / 'i18n' / 'fr.js').is_file():
+            self.skipTest('no www/i18n')
+        fn = function_text(self.src, 'c_i18n')
+        with tempfile.TemporaryDirectory() as tmp:
+            resfile = Path(tmp) / 'res'
+            script = (f'res() {{ echo "$1|$2" > "{resfile}"; }}\nWWW="{www}"\nRECETTE_PASS=\n'
+                      'have_curl() { return 1; }\n' + fn + '\nc_i18n\n')
+            subprocess.run(['sh', '-c', script], check=True)
+            out = resfile.read_text(encoding='utf-8')
+            self.assertTrue(out.startswith('PASS|5 of 5 dictionaries'), out)
+
+    def test_conf_val_reads_without_sourcing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            conf = Path(tmp) / 'mqtt.conf'
+            conf.write_text('MQTT_ENABLE="1"  # on\nMQTT_PASS=secret\n', encoding='utf-8')
+            script = function_text(self.src, 'conf_val') + f'\nconf_val "{conf}" MQTT_ENABLE\n'
+            r = subprocess.run(['sh', '-c', script], capture_output=True, text=True, check=True)
+            self.assertEqual(r.stdout.strip(), '1')
+
+    def test_host_forwards_the_token_like_the_password(self):
+        host = text(HOST)
+        self.assertIn('umask 077; cat > /tmp/recette.token', host)
+        self.assertIn('rm -f /tmp/recette.pass /tmp/recette.token', host)
+        for line in host.splitlines():
+            if 'RECETTE_API_TOKEN' in line and not line.lstrip().startswith('#'):
+                self.assertIsNone(re.search(r'\becho\b', line), line)
+
+
 if __name__ == '__main__':
     unittest.main()

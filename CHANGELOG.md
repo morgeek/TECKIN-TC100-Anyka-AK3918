@@ -7,6 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Internal (recette-35, 2026-12-09)
+- `tests/camera/recette.sh` checks most of the 3.5.0 "to test" entries in one run (18 read-only checks, SKIP with a
+  reason when the feature is off): PWA-01, PWA-AUTH, APITOKEN-01, I18N-6, SCRYPTED-01, MBEDTLS4-HTTPS / -FETCH / -RAM,
+  SD-BUSYBOX, HTTPSD-AU19D, MQTT5-01. Optional `RECETTE_API_TOKEN` for the Bearer check; nothing is written.
+
 ### Repository (2026-12-08)
 - The `DEV` branch (3.5.0-rc4) is merged into `main` on the owner's order: `main` now carries the 3.5.0 release
   candidates; the stable download stays the 3.4.0 release. `DEV` goes on with the Linux 6.18 LTS kernel for 3.5.0-rc5.
