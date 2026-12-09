@@ -1,0 +1,164 @@
+{
+  "title": "TECKIN TC100 Camera Fleet",
+  "uid": "tc100-fleet-v35",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "tags": ["tc100", "camera", "anyka"],
+  "templating": {
+    "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {},
+        "hide": 0
+      },
+      {
+        "name": "instance",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+        "query": "label_values(tc100_info, instance)",
+        "includeAll": true,
+        "multi": true,
+        "refresh": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Uptime",
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "tc100_uptime_seconds{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "RAM Available",
+      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "tc100_memory_available_bytes{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 8388608 }, { "color": "green", "value": 12582912 }] }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Wi-Fi Signal",
+      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "tc100_wifi_signal_dbm{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dBm",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": -75 }, { "color": "green", "value": -65 }] }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Capture FPS",
+      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "tc100_rtsp_capture_fps{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }],
+      "fieldConfig": { "defaults": { "unit": "fps" } }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "RTSP Viewers",
+      "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "tc100_rtsp_clients_playing{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "SD Free Space",
+      "gridPos": { "x": 20, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "tc100_sdcard_free_bytes{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }],
+      "fieldConfig": { "defaults": { "unit": "bytes" } }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Memory Available & Free",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "tc100_memory_available_bytes{instance=~\"$instance\"}", "legendFormat": "{{instance}} available" },
+        { "expr": "tc100_memory_free_bytes{instance=~\"$instance\"}", "legendFormat": "{{instance}} free" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes" } }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "CPU Load Average",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "tc100_load1{instance=~\"$instance\"}", "legendFormat": "{{instance}} 1m" },
+        { "expr": "tc100_load5{instance=~\"$instance\"}", "legendFormat": "{{instance}} 5m" }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "RTSP Bitrate (Main & Sub)",
+      "gridPos": { "x": 0, "y": 11, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "tc100_rtsp_main_kbps{instance=~\"$instance\"}", "legendFormat": "{{instance}} main" },
+        { "expr": "tc100_rtsp_sub_kbps{instance=~\"$instance\"}", "legendFormat": "{{instance}} sub" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "Kbits" } }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Wi-Fi Signal & Drops",
+      "gridPos": { "x": 12, "y": 11, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "tc100_wifi_signal_dbm{instance=~\"$instance\"}", "legendFormat": "{{instance}} dBm" },
+        { "expr": "rate(tc100_network_receive_drops_total{instance=~\"$instance\"}[5m])", "legendFormat": "{{instance}} rx drops/s" },
+        { "expr": "tc100_rtsp_dropped_frames{instance=~\"$instance\"}", "legendFormat": "{{instance}} rtsp drops" }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "ISP Luminance & Audio Level",
+      "gridPos": { "x": 0, "y": 18, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "tc100_sensor_luma{instance=~\"$instance\"}", "legendFormat": "{{instance}} luma" },
+        { "expr": "tc100_audio_level_dbfs{instance=~\"$instance\"}", "legendFormat": "{{instance}} dBFS" }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Detections (Motion / Tamper / VOX)",
+      "gridPos": { "x": 12, "y": 18, "w": 12, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        { "expr": "tc100_motion_active{instance=~\"$instance\"}", "legendFormat": "{{instance}} motion" },
+        { "expr": "tc100_tamper_active{instance=~\"$instance\"}", "legendFormat": "{{instance}} tamper" },
+        { "expr": "tc100_vox_active{instance=~\"$instance\"}", "legendFormat": "{{instance}} vox" }
+      ]
+    }
+  ]
+}
