@@ -58,6 +58,13 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### P36-03 Motion false-positive filter: global brightness changes, day/night switch, single-cell flickers (`[p36-03]`, branch `DEV`) — `to test` (one camera, SD card first; off by default; no flash write)
+
+- What: `tc100_rtsp` (motion grid, `md_frame`) passes each 250 ms sample through `mdf_sample` (`src/tc100rtsp/util.h`) before the hit counter: a sample where more than `MOTION_FILTER_GLOBAL_PCT` percent of the watched cells changed is dropped; samples within `MOTION_FILTER_IR_HOLD_S` s of a day/night (black and white, `/tmp/tc100_bw`) switch are dropped; a run of changed samples must last `MOTION_FILTER_MIN_MS` ms. Settings in `motion.conf` (single source; Settings -> Motion & Sound -> "Ignore false alarms"). The counter of filtered events: `/tmp/md_filter_stats` (`filtered=N`) and the log line `motion filter: on ...`. Host tests: `test_util.c` (synthetic cell sequences) and `tests/test_p36_03.py`.
+- Switch: `MOTION_FILTER=0` (default) in `/mnt/config/motion.conf`; `tc100_rtsp` rereads it within 2 s, no restart. Not covered: the encoder-size detector (`RTSP_MD_ENC`), which also sees a light change; `RTSP_MD_ENC=0` to test the grid alone.
+- Test: (1) filter off: walk in front of the camera: `motion_on` as before. (2) `MOTION_FILTER=1`: switch a room light on/off in view, pass headlights across the picture (or cover and uncover the lens): no `motion_on` in `/tmp/log/motion-events.log`, `filtered=` grows. (3) at dusk, let the camera switch to night mode and back (or `touch /tmp/tc100_bw`, remove it): no event for 5 s after the switch. (4) a person walking for 2 s or more: `motion_on` still comes (about 0.5 s later than with the filter off). (5) a small flicker (a leaf, a fly on one cell): no event.
+- Pass: (2), (3) and (5) give no event while (4) does; with the filter off the behaviour of (1) is unchanged. Note any missed real motion: lower `MOTION_FILTER_GLOBAL_PCT` is the wrong way, raise it (up to 100) or lower `MOTION_FILTER_MIN_MS`.
+
 ### TAR-HARDEN Archive extraction hardened: web update package and configuration restore (`[tar-harden]`, branch `main`) — `to test` (one camera; the usual web update, flash write only with the owner's agreement)
 
 - What: `update.cgi` checks the unpacked package (expected names, regular files only, link count 1) before the signature check; `config_exchange.cgi` restore checks whole member names (no whitespace / control characters) and refuses duplicates. Host tests: `tests/test_tar_harden.py`. No switch (pure refusal of malformed archives).

@@ -583,6 +583,11 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" MQTT_ADMIN_CMDS bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" MQTT_SNAPSHOT_ON_EVENT bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" MQTT_SNAPSHOT_COOLDOWN_SECONDS u:1:3600 "$_tc_rel" || return 1 ;;
+    motion.conf)
+      tc_check_flat "$_tc_file" MOTION_FILTER bool "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" MOTION_FILTER_GLOBAL_PCT u:30:100 "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" MOTION_FILTER_MIN_MS u:0:5000 "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" MOTION_FILTER_IR_HOLD_S u:0:60 "$_tc_rel" || return 1 ;;
     recording.conf)
       tc_check_flat "$_tc_file" rec_motion_activated bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" rec_postrecord_sec record_post "$_tc_rel" || return 1

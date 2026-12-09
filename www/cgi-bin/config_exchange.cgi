@@ -276,6 +276,10 @@ _ce_row_table() {
     row("rtspserver.conf";"ini";"root";"mdenabled";"bool";"general";.services.motion_detection),
     row("motion.conf";"flat";"root";"motion_trigger_led";"bool";"general";.services.motion_led),
     row("motion.conf";"flat";"root";"motion_best_shot";"bool";"general";.services.motion_best_shot),
+    row("motion.conf";"flat";"root";"MOTION_FILTER";"bool";"general";.services.motion_filter),
+    row("motion.conf";"flat";"root";"MOTION_FILTER_GLOBAL_PCT";"u:30:100";"general";.services.motion_filter_global_pct),
+    row("motion.conf";"flat";"root";"MOTION_FILTER_MIN_MS";"u:0:5000";"general";.services.motion_filter_min_ms),
+    row("motion.conf";"flat";"root";"MOTION_FILTER_IR_HOLD_S";"u:0:60";"general";.services.motion_filter_ir_hold_s),
 
     row("tamper.conf";"flat";"root";"ENABLE";"bool";"general";.tamper.enabled),
     row("tamper.conf";"flat";"root";"TAMPER_HOLD_SEC";"u:1:600";"general";.tamper.hold_sec),

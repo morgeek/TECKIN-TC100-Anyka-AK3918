@@ -7,6 +7,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (p36-03, 2026-12-09)
+- **Motion detection: false-positive filter (P36-03, off by default).** `motion.conf` `MOTION_FILTER=1` makes the motion
+  grid of `tc100_rtsp` ignore a change of the whole picture (more than `MOTION_FILTER_GLOBAL_PCT`, 65 %, of the watched
+  cells at once: headlights, a cloud, a lamp switched on), everything for `MOTION_FILTER_IR_HOLD_S` (5) seconds after a
+  day/night switch, and a change that lasts less than `MOTION_FILTER_MIN_MS` (500) ms (a single-cell flicker). Settings ->
+  Motion & Sound, in the six languages; validated by the configuration transaction; filtered events counted in
+  `/tmp/md_filter_stats`. With the filter off the event stream is unchanged. The encoder-based detector (`RTSP_MD_ENC`)
+  is not filtered. Test-queue entry `P36-03`.
+
 ### Security (tar-harden, 2026-12-09)
 - Web update (`update.cgi`, upload and one-click download): the package is unpacked into a private (mode 700) work
   directory and every entry is checked before the signature check reads anything: only the expected names, each a regular

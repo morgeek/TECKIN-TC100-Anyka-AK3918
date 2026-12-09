@@ -58,6 +58,12 @@
         motion_bs="$(normalize_bool "${F_motion_best_shot:-0}")"
         rewrite_config /mnt/config/motion.conf motion_best_shot "$motion_bs"
       fi
+      if [ -n "${F_motion_filter_present:-}" ]; then	# P36-03: motion.conf is the single source; tc100_rtsp rereads it
+        rewrite_config /mnt/config/motion.conf MOTION_FILTER "$(normalize_bool "${F_motion_filter:-0}")"
+        rewrite_config /mnt/config/motion.conf MOTION_FILTER_GLOBAL_PCT "$(sanitize_int_range "${F_motion_filter_global_pct:-65}" 30 100 65)"
+        rewrite_config /mnt/config/motion.conf MOTION_FILTER_MIN_MS "$(sanitize_int_range "${F_motion_filter_min_ms:-500}" 0 5000 500)"
+        rewrite_config /mnt/config/motion.conf MOTION_FILTER_IR_HOLD_S "$(sanitize_int_range "${F_motion_filter_ir_hold_s:-5}" 0 60 5)"
+      fi
       sound_enable="$(normalize_bool "${F_sound_det_enable:-0}")"
       sound_threshold="$(sound_threshold_db "${F_sound_det_threshold}" -24)"
       apply_sound_detection "$sound_enable" "$sound_threshold"
