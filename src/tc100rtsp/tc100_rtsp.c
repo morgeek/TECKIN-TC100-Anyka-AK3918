@@ -3562,6 +3562,9 @@ static unsigned md_starts;
 static unsigned char md_prev[MD_GW * MD_GH];
 static int md_have, md_hits;
 static struct mdf md_f;	/* P36-03: motion.conf MOTION_FILTER*, off by default */
+static struct md_named_zone md_named[MDNZ_MAX];
+static int md_named_n;
+static struct md_tripwire md_trip;
 static double md_t, md_tlast, md_since;
 static int idle_fps, idle_after = 10;	/* boot.conf IDLE_FPS (0 = off), IDLE_AFTER: lower rate while nothing moves */
 /* boot.conf IDLE_WHEN (item 31): still = while nothing moves (needs motion detection, the default); unwatched = while no
@@ -3640,15 +3643,37 @@ static void md_frame(const unsigned char *sy, double tn)
 	for (y = 0; y < MD_GH; y++)
 		for (x = 0; x < MD_GW; x++) cur[n++] = sy[(y * (H / MD_GH) + H / MD_GH / 2) * W + x * (W / MD_GW) + W / MD_GW / 2];
 	if (md_have) {
+		unsigned char chg_grid[MD_GW * MD_GH];
+		int need_grid = md_named_n > 0 || md_trip.on;
+
+		if (need_grid) memset(chg_grid, 0, sizeof chg_grid);
 		for (n = 0; n < MD_GW * MD_GH; n++)
-			if (md_mask[n]) { int d = cur[n] - md_prev[n]; if (d < 0) d = -d; if (d > 20) chg++; }
+			if (md_mask[n]) { int d = cur[n] - md_prev[n]; if (d < 0) d = -d; if (d > 20) { chg++; if (need_grid) chg_grid[n] = 1; } }
 		{
 			unsigned fo = md_f.filtered;
 
 			if (mdf_sample(&md_f, chg, md_watch, md_triggered(chg, md_watch, md_sens), bw_want, tn)) md_hits += md_f.on ? 2 : 1; else md_hits = 0;
 			if (md_f.filtered != fo) { char st[32]; int sn = snprintf(st, sizeof st, "filtered=%u\n", md_f.filtered); wfile("/tmp/md_filter_stats", st, sn); }
 		}
-		if (md_hits >= 2) { md_tlast = tn; if (!md_motion) { md_motion = 1; wfile("/tmp/rec_control", "1\n", 2); } }
+		if (md_trip.on) {
+			int tr = mdtrip_sample(&md_trip, chg_grid, MD_GW, MD_GH, tn);
+			if (tr) {
+				char tb[32];
+				int tn_ = snprintf(tb, sizeof tb, "%s %ld\n", tr > 0 ? "in" : "out", (long)time(NULL));
+				wfile("/tmp/md_tripwire", tb, tn_);
+			}
+		}
+		if (md_hits >= 2) {
+			md_tlast = tn;
+			if (md_named_n > 0) {
+				char zn[96];
+				if (mdnz_eval(md_named, md_named_n, chg_grid, MD_GW, MD_GH, zn, sizeof zn) > 0) {
+					size_t zl = strlen(zn);
+					if (zl + 1 < sizeof zn) { zn[zl] = '\n'; zn[zl + 1] = 0; wfile("/tmp/md_active_zones", zn, zl + 1); }
+				}
+			}
+			if (!md_motion) { md_motion = 1; wfile("/tmp/rec_control", "1\n", 2); }
+		}
 	}
 	memcpy(md_prev, cur, sizeof cur); md_have = 1;
 	if (md_motion && tn - md_tlast > 8.0) { md_motion = 0; wfile("/tmp/rec_control", "0\n", 2); }
@@ -4478,10 +4503,21 @@ static void cfg_reload(double tn)
 	if (ch[0] || ch[5]) rec_reload();
 	if (ch[3]) snd_reload();
 	md_reload(ch[2], ch[4]);
-	if (ch[6]) {	/* P36-03: the false-positive filter of the motion grid (motion.conf, off unless MOTION_FILTER=1) */
+	if (ch[6]) {	/* P36-03: the false-positive filter + named zones + directional tripwire (motion.conf, all off by default) */
+		char zv[64], ax[8];
 		mdf_cfg(&md_f, cfg_flag(CONF "motion.conf", "MOTION_FILTER"), cfg_num(CONF "motion.conf", "MOTION_FILTER_GLOBAL_PCT", 65),
 			cfg_num(CONF "motion.conf", "MOTION_FILTER_MIN_MS", 500), cfg_num(CONF "motion.conf", "MOTION_FILTER_IR_HOLD_S", 5));
-		LOG("motion filter: %s (global %d %%, min %d ms, IR hold %d s)\n", md_f.on ? "on" : "off", md_f.pct, md_f.min_ms, md_f.hold_ms / 1000);
+		md_named_n = 0;
+		for (int zi = 1; zi <= MDNZ_MAX; zi++) {
+			char zk[20];
+			snprintf(zk, sizeof zk, "MOTION_ZONE_%d", zi);
+			if (cfg_get(CONF "motion.conf", "", zk, zv, sizeof zv) && mdnz_parse(&md_named[md_named_n], zv)) md_named_n++;
+		}
+		mdtrip_cfg(&md_trip, cfg_flag(CONF "motion.conf", "MOTION_TRIPWIRE"),
+			   cfg_get(CONF "motion.conf", "", "MOTION_TRIPWIRE_AXIS", ax, sizeof ax) && (ax[0] == 'y' || ax[0] == 'Y'),
+			   cfg_num(CONF "motion.conf", "MOTION_TRIPWIRE_POS", 50));
+		LOG("motion filter: %s (global %d %%, min %d ms, IR hold %d s), %d named zone(s), tripwire %s\n",
+		    md_f.on ? "on" : "off", md_f.pct, md_f.min_ms, md_f.hold_ms / 1000, md_named_n, md_trip.on ? "on" : "off");
 	}
 }
 

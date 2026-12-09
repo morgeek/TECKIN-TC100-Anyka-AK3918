@@ -310,6 +310,42 @@ int main(void)
 		CHECK(!nal_hdrs_have_ps(h264_idr, 3, 1));	/* H.264 bytes read as H.265 types: none of them */
 	}
 
+	/* Named motion zones & directional tripwire */
+	{
+		struct md_named_zone zs[MDNZ_MAX];
+		unsigned char g[16 * 12];
+		char out[64];
+
+		CHECK(mdnz_parse(&zs[0], "Door:0,0,40,100") && !strcmp(zs[0].name, "Door") && zs[0].x1 == 40);
+		CHECK(mdnz_parse(&zs[1], "Garden:60,0,100,100") && !strcmp(zs[1].name, "Garden"));
+		CHECK(!mdnz_parse(&zs[2], "Bad Name:0,0,50,50"));
+		CHECK(!mdnz_parse(&zs[2], "Inv:50,0,40,100"));
+		memset(g, 0, sizeof g);
+		g[1 * 16 + 1] = 1; g[1 * 16 + 2] = 1;	/* inside Door (x=1,2 of 16 -> < 40%) */
+		CHECK(mdnz_eval(zs, 2, g, 16, 12, out, sizeof out) == 1 && !strcmp(out, "Door"));
+		g[5 * 16 + 12] = 1; g[5 * 16 + 13] = 1;	/* also inside Garden */
+		CHECK(mdnz_eval(zs, 2, g, 16, 12, out, sizeof out) == 2 && !strcmp(out, "Door,Garden"));
+
+		struct md_tripwire tw;
+		memset(&tw, 0, sizeof tw);
+		mdtrip_cfg(&tw, 1, 0, 50);
+		memset(g, 0, sizeof g);
+		g[5 * 16 + 3] = 1; g[5 * 16 + 4] = 1;	/* left of 50% */
+		CHECK(mdtrip_sample(&tw, g, 16, 12, 10.0) == 0);
+		memset(g, 0, sizeof g);
+		g[5 * 16 + 11] = 1; g[5 * 16 + 12] = 1;	/* crossed to right -> +1 ("in") */
+		CHECK(mdtrip_sample(&tw, g, 16, 12, 10.25) == 1);
+		memset(g, 0, sizeof g);
+		g[5 * 16 + 3] = 1; g[5 * 16 + 4] = 1;	/* bounce within 1.5 s debounce -> 0 */
+		CHECK(mdtrip_sample(&tw, g, 16, 12, 10.5) == 0);
+		memset(g, 0, sizeof g);
+		g[5 * 16 + 11] = 1; g[5 * 16 + 12] = 1;
+		CHECK(mdtrip_sample(&tw, g, 16, 12, 12.0) == 1);
+		memset(g, 0, sizeof g);
+		g[5 * 16 + 2] = 1; g[5 * 16 + 3] = 1;	/* crossed right->left after debounce -> -1 ("out") */
+		CHECK(mdtrip_sample(&tw, g, 16, 12, 14.0) == -1);
+	}
+
 	printf(fails ? "%d FAILED\n" : "util: all OK\n", fails);
 	return fails != 0;
 }

@@ -207,6 +207,105 @@ static inline int mdf_sample(struct mdf *f, int chg, int watch, int trig, int bw
 	return f->passed;
 }
 
+/* ---- Named motion zones (up to 3 named rectangles in 0..100 % coordinates) & directional tripwire ---- */
+#define MDNZ_MAX 3
+struct md_named_zone { char name[24]; int x0, y0, x1, y1; int on; };
+
+static inline int mdnz_parse(struct md_named_zone *z, const char *spec)
+{
+	const char *colon;
+	size_t nl;
+	int v[4], idx = 0;
+
+	memset(z, 0, sizeof *z);
+	if (!spec || !*spec) return 0;
+	colon = strchr(spec, ':');
+	if (!colon || colon == spec) return 0;
+	nl = (size_t)(colon - spec);
+	if (nl >= sizeof z->name) nl = sizeof z->name - 1;
+	for (size_t i = 0; i < nl; i++) {
+		char c = spec[i];
+		if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) return 0;
+		z->name[i] = c;
+	}
+	z->name[nl] = 0;
+	const char *p = colon + 1;
+	while (idx < 4) {
+		int num = 0, dg = 0;
+		while (*p == ' ') p++;
+		while (*p >= '0' && *p <= '9' && dg < 4) { num = num * 10 + (*p++ - '0'); dg++; }
+		if (!dg || num > 100) return 0;
+		v[idx++] = num;
+		while (*p == ' ') p++;
+		if (idx < 4) { if (*p != ',') return 0; p++; }
+	}
+	if (v[0] >= v[2] || v[1] >= v[3]) return 0;
+	z->x0 = v[0]; z->y0 = v[1]; z->x1 = v[2]; z->y1 = v[3]; z->on = 1;
+	return 1;
+}
+
+/* Evaluate changed-cell grid (gw*gh, non-zero = changed) against named zones; writes comma-separated names into out */
+static inline int mdnz_eval(const struct md_named_zone *zs, int nz, const unsigned char *chg_grid, int gw, int gh, char *out, size_t out_sz)
+{
+	int count = 0;
+	size_t pos = 0;
+
+	if (out_sz) out[0] = 0;
+	for (int i = 0; i < nz; i++) {
+		int gx0, gy0, gx1, gy1, hits = 0;
+		if (!zs[i].on) continue;
+		gx0 = zs[i].x0 * gw / 100; gy0 = zs[i].y0 * gh / 100;
+		gx1 = (zs[i].x1 * gw + 99) / 100; gy1 = (zs[i].y1 * gh + 99) / 100;
+		if (gx1 > gw) gx1 = gw;
+		if (gy1 > gh) gy1 = gh;
+		for (int y = gy0; y < gy1 && hits < 2; y++)
+			for (int x = gx0; x < gx1 && hits < 2; x++)
+				if (chg_grid[y * gw + x]) hits++;
+		if (hits >= 2) {
+			size_t nl = strlen(zs[i].name);
+			if (count && pos + 1 < out_sz) out[pos++] = ',';
+			if (pos + nl < out_sz) { memcpy(out + pos, zs[i].name, nl); pos += nl; out[pos] = 0; }
+			count++;
+		}
+	}
+	return count;
+}
+
+/* Directional tripwire: axis 0 = vertical line (x crossing left<->right), 1 = horizontal line (y crossing top<->bottom) */
+struct md_tripwire { int on, axis, pos_pct, have_prev, prev_side; double last_fire; };
+
+static inline void mdtrip_reset(struct md_tripwire *t) { t->have_prev = 0; t->prev_side = 0; }
+
+static inline void mdtrip_cfg(struct md_tripwire *t, int on, int axis, int pos_pct)
+{
+	if (pos_pct < 5) pos_pct = 5;
+	if (pos_pct > 95) pos_pct = 95;
+	if (!on != !t->on || axis != t->axis || pos_pct != t->pos_pct) mdtrip_reset(t);
+	t->on = !!on; t->axis = axis ? 1 : 0; t->pos_pct = pos_pct;
+}
+
+/* Returns +1 (crossed low->high: "in"), -1 (crossed high->low: "out"), or 0 (no crossing) */
+static inline int mdtrip_sample(struct md_tripwire *t, const unsigned char *chg_grid, int gw, int gh, double tn)
+{
+	long sum = 0;
+	int cnt = 0, coord_pct, side, res = 0;
+
+	if (!t->on || gw <= 0 || gh <= 0) return 0;
+	for (int y = 0; y < gh; y++)
+		for (int x = 0; x < gw; x++)
+			if (chg_grid[y * gw + x]) { sum += t->axis ? y : x; cnt++; }
+	if (cnt < 2) { t->have_prev = 0; return 0; }
+	coord_pct = (int)((sum * 100L) / ((long)cnt * (t->axis ? gh : gw)));
+	side = coord_pct >= t->pos_pct ? 1 : -1;
+	if (t->have_prev && side != t->prev_side && tn - t->last_fire >= 1.5) {
+		res = side;
+		t->last_fire = tn;
+	}
+	t->have_prev = 1;
+	t->prev_side = side;
+	return res;
+}
+
 /* Frame rate of the capture loop. idle_fps (boot.conf IDLE_FPS, 0 = off) applies when it is lower than the stream
  * rate, its condition holds (may: motion detection running for IDLE_WHEN=still, nobody watching for unwatched, night
  * mode for night), the recorder is not writing continuously (rec_full) and nothing happened (motion, sound event, motion
