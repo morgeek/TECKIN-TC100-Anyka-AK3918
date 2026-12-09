@@ -12,6 +12,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   socket when the front was started without stderr), so an httpd error message never reaches a client. The open PWA
   paths (manifest, icons) fall back to the normal login route when `/etc/httpd-open.conf` is missing, instead of an
   empty reply; the exact-match list (`openpaths.h`) is unchanged.
+- `update.cgi`: the busy message of the package lock no longer says "A download of the firmware is under way." when an
+  upload holds it: "A firmware upload, download or discard is under way." (five dictionaries updated).
 
 ### Internal (recette-35, 2026-12-09)
 - `tests/camera/recette.sh` checks most of the 3.5.0 "to test" entries in one run (18 read-only checks, SKIP with a

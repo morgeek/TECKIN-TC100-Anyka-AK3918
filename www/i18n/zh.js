@@ -26,7 +26,7 @@ window.tc100I18nZh = {
     "The download stopped before the end or the file is not a firmware update package. Nothing was written to the flash.": "下载在结束前中断，或该文件不是固件更新包。未向闪存写入任何内容。",
     "The downloaded package is not signed by a key of this camera: refused.": "下载的软件包未使用此摄像头的密钥签名：已拒绝。",
     "GitHub could not be reached (internet connection, clock or certificate).": "无法连接 GitHub（互联网连接、时钟或证书）。",
-    "A download of the firmware is under way.": "固件下载正在进行中。",
+    "A firmware upload, download or discard is under way.": "固件上传、下载或丢弃正在进行中。",
     "The download stopped before the end. Nothing was written to the flash.": "下载在结束前中断。未向闪存写入任何内容。",
     "Compatibility check": "兼容性检查",
     "For a camera of the TC100 family (TECKIN TC100, TS100 and cameras with the same board): the camera checks what it can measure (sensor, picture, Wi-Fi, microphone, card, U-Boot), then asks you about what it cannot see or hear. Nothing is written to the flash. Send the report in a GitHub issue \"Hardware compatibility report\".": "适用于 TC100 系列摄像头（TECKIN TC100、TS100 以及使用相同主板的摄像头）：摄像头会检查它能测量的项目（传感器、画面、Wi-Fi、麦克风、存储卡、U-Boot），然后询问它无法看到或听到的内容。不会向闪存写入任何内容。请在 GitHub issue “Hardware compatibility report” 中提交报告。",
