@@ -31,6 +31,7 @@ LOG=/tmp/logs/tc100_rtsp.log
 UNLAZY=/sys/module/ak39_venc/parameters/irq_unlazy
 CFG=/tmp/recette-cfg
 PASSF=/tmp/recette.pass
+TOKF=/tmp/recette.token
 BAD_RE="Oops|BUG:|Unable to handle|WARNING:|soft lockup|hung_task|blocked for more than|nobody cared|Unbalanced enable|otg-hs: ep|Kernel panic|illegal instruction|stack smashing"
 # Hard upper bounds of every loop (defence in depth: a counter that a called function clobbers cannot run past them).
 # Counts are capped at MAX_LOOP, waits in seconds at MAX_WAIT_S. Each helper and check names its own counters (the
@@ -116,7 +117,25 @@ MEMWATCH|files|safe|c_memory_files|
 MEMWATCH|three-days|manual|skip_manual|3 days without a restart: session 3 (no card: copy the files daily)
 HARDEN|smash-illegal|safe|c_smash|
 HARDEN|top-snapshot|safe|c_top|
-HARDEN|day-window|manual|skip_manual|24 h of streaming with the web UI, ONVIF and MQTT exercised: session 3'
+HARDEN|day-window|manual|skip_manual|24 h of streaming with the web UI, ONVIF and MQTT exercised: session 3
+PWA-01|open-paths|safe|c_pwa_open|
+PWA-AUTH|closed-paths|safe|c_pwa_closed|
+PWA-AUTH|manifest-link|safe|c_pwa_link|
+APITOKEN-01|token-file|safe|c_token_file|
+APITOKEN-01|bearer|safe|c_token_bearer|
+I18N-6|dictionaries|safe|c_i18n|
+SCRYPTED-01|snippets|safe|c_snippets|
+MBEDTLS4-HTTPS|tls-handshake|safe|c_https_tls|
+MBEDTLS4-HTTPS|cert-serial|safe|c_cert_serial|
+MBEDTLS4-FETCH|github|safe|c_fetch_github|
+MBEDTLS4-FETCH|bad-certificate|safe|c_fetch_badcert|
+MBEDTLS4-RAM|httpsd-memory|safe|c_httpsd_ram|
+SD-BUSYBOX|busybox-runs|safe|c_busybox|
+SD-BUSYBOX|crontab|safe|c_crontab|
+SD-BUSYBOX|mqtt-running|safe|c_mqtt_running|
+HTTPSD-AU19D|lockout-config|safe|c_lockout_cfg|
+HTTPSD-AU19D|loopback-exempt|safe|c_lockout_loopback|
+MQTT5-01|status-protocol|safe|c_mqtt5|'
 
 # ---------------------------------------------------------------------------------------------------------------
 # options
@@ -381,12 +400,8 @@ config_check() {
   fi
 }
 
-# password for the curl calls on the camera: a config file (umask 077), so no argument list shows it
-mk_cfg() {
-  [ -n "$RECETTE_PASS" ] || return 1
-  _pw=$(printf '%s' "$RECETTE_PASS" | sed 's/\\/\\\\/g; s/"/\\"/g')
-  ( umask 077; printf 'user = "root:%s"\nsilent\n' "$_pw" > "$CFG" )
-}
+# acurl ARGS: curl (tc100-fetch since 3.5.0, no -K) with the admin login in TC100_FETCH_USER, never in the argument list
+acurl() { TC100_FETCH_USER="root:$RECETTE_PASS" curl -s "$@"; }
 
 # night mode: NIGHT_KEEP_AUTO=1 keeps the automatic mode (auto-night-detection is not stopped, so rtspserver.conf
 # keeps its daynight value). The only place the bench switches the night mode.
@@ -801,10 +816,9 @@ c_w3_log() {
 
 c_isp_diff() {
   if [ -z "$RECETTE_PASS" ]; then res SKIP "RECETTE_PASS not set"; return; fi
-  mk_cfg || { res SKIP "no password"; return; }
   REQUEST_METHOD=GET QUERY_STRING='cmd=isp_tune&format=json' STATE_RESPONSE_CACHE_BYPASS=1 \
     sh /mnt/www/cgi-bin/state.cgi 2>/dev/null | sed '1,/^$/d' > "$OUT/it-cgi.json"
-  _code=$(curl -s -K "$CFG" -o "$OUT/it-native.json" -w '%{http_code}' "http://127.0.0.1/cgi-bin/state.cgi?cmd=isp_tune&format=json")
+  _code=$(acurl -o "$OUT/it-native.json" -w '%{http_code}' "http://127.0.0.1/cgi-bin/state.cgi?cmd=isp_tune&format=json")
   if [ -s "$OUT/it-cgi.json" ] && [ "$_code" = 200 ] && cmp -s "$OUT/it-cgi.json" "$OUT/it-native.json"; then
     res PASS "isp_tune JSON of the native route equals the CGI ($(wc -c < "$OUT/it-cgi.json") bytes)"
   else
@@ -814,21 +828,19 @@ c_isp_diff() {
 
 c_fullconfig() {
   if [ -z "$RECETTE_PASS" ]; then res SKIP "RECETTE_PASS not set"; return; fi
-  mk_cfg || { res SKIP "no password"; return; }
-  curl -s -K "$CFG" -D "$OUT/fc.headers" -o /dev/null "http://127.0.0.1/cgi-bin/state.cgi?cmd=fullconfig"
+  acurl -D "$OUT/fc.headers" -o /dev/null "http://127.0.0.1/cgi-bin/state.cgi?cmd=fullconfig"
   _ct=$(grep -i '^content-type' "$OUT/fc.headers" 2>/dev/null | tr -d '\r')
   res $(echo "$_ct" | grep -qi 'text/plain' && echo PASS || echo FAIL) "fullconfig answered: '$_ct'"
 }
 
 c_hw_state() {
   if [ -z "$RECETTE_PASS" ]; then res SKIP "RECETTE_PASS not set"; return; fi
-  mk_cfg || { res SKIP "no password"; return; }
   if [ ! -f /tmp/log/audit.log ]; then res SKIP "no /tmp/log/audit.log: nothing to count"; return; fi
   _n0=$(grep -c 'cmd=hw_state' /tmp/log/audit.log 2>/dev/null); _n0=${_n0:-0}
   _hw_n=0; _codes=
   while [ "$_hw_n" -lt 5 ]; do
     _hw_n=$((_hw_n + 1))
-    _c=$(curl -s -K "$CFG" -o /dev/null -w '%{http_code}' "http://127.0.0.1/cgi-bin/action.cgi?cmd=hw_state&format=json")
+    _c=$(acurl -o /dev/null -w '%{http_code}' "http://127.0.0.1/cgi-bin/action.cgi?cmd=hw_state&format=json")
     _codes="$_codes $_c"
   done
   _n1=$(grep -c 'cmd=hw_state' /tmp/log/audit.log 2>/dev/null); _n1=${_n1:-0}
@@ -948,6 +960,309 @@ c_top() {
 }
 
 # ---------------------------------------------------------------------------------------------------------------
+# 3.5.0 checks (R5, 2026-12-08). Read-only: nothing is written but the run folder. Web calls go to 127.0.0.1, which the
+# lockout never counts; the only wrong logins sent are the fixed string BAD_LOGIN, never a real password. Each check ends
+# in exactly one RESULT and SKIPs with its reason when the feature is off or a prerequisite is missing.
+# ---------------------------------------------------------------------------------------------------------------
+HW=http://127.0.0.1
+WWW=/mnt/www
+BAD_LOGIN=recette-wrong-login
+
+have_curl() { command -v curl >/dev/null 2>&1; }
+
+# conf_val FILE KEY: KEY=value of a settings file, read and not sourced (empty when absent)
+conf_val() { sed -n "s/^$2=[\"']\{0,1\}\([^\"' #]*\).*\$/\1/p" "$1" 2>/dev/null | tail -n 1; }
+
+# the lowest pid of a program (the daemon, not a worker)
+first_pid() { pidof "$1" 2>/dev/null | tr ' ' '\n' | sort -n | head -n 1; }
+
+# web_code URL [curl options]: the HTTP status ("000" when nothing answered); no login is sent unless the options carry one
+web_code() { curl -s -m 10 -o /dev/null -w '%{http_code}' "$@" 2>/dev/null; }
+
+# web_probe URL [-I]: the status in WP_CODE and the content type (lower case, without parameters) in WP_CT
+web_probe() {
+  rm -f "$OUT/probe.hdr"
+  WP_CODE=$(curl -s -m 10 -D "$OUT/probe.hdr" -o /dev/null -w '%{http_code}' "$@" 2>/dev/null)
+  WP_CT=$(grep -i '^content-type:' "$OUT/probe.hdr" 2>/dev/null | head -n 1 | tr -d '\r' | sed 's/^[^:]*: *//; s/ *;.*//' | tr 'A-Z' 'a-z')
+}
+
+# login_state: sets LOGIN_ON=1 when the site asks for a login (index.html without one gives 401); else the reason it cannot be judged
+login_state() {
+  have_curl || { LOGIN_ON=0; LOGIN_WHY="no curl (tc100-fetch) on the camera"; return; }
+  _lg=$(web_code "$HW/index.html")
+  case "$_lg" in
+    401) LOGIN_ON=1 ;;
+    200|301|302|303) LOGIN_ON=0; LOGIN_WHY="no login set (index.html answers $_lg): the open paths cannot be told from the rest" ;;
+    *) LOGIN_ON=0; LOGIN_WHY="index.html answered '$_lg' without a login (web front not reachable on 127.0.0.1)" ;;
+  esac
+}
+
+# PWA-01: exactly three paths are served without the login (GET and HEAD), with their media type
+c_pwa_open() {
+  login_state
+  if [ "$LOGIN_ON" != 1 ]; then res SKIP "$LOGIN_WHY"; return; fi
+  _po_bad=; _po_n=0
+  for _po in "manifest.webmanifest application/manifest+json" "icons/icon-192.png image/png" "icons/icon-512.png image/png"; do
+    set -- $_po
+    for _pm in GET HEAD; do
+      if [ "$_pm" = HEAD ]; then web_probe "$HW/$1" -I; else web_probe "$HW/$1"; fi
+      _po_n=$((_po_n + 1))
+      if [ "$WP_CODE" != 200 ] || [ "$WP_CT" != "$2" ]; then _po_bad="$_po_bad $_pm /$1 -> $WP_CODE '$WP_CT' (want $2);"; fi
+    done
+  done
+  res $([ -z "$_po_bad" ] && echo PASS || echo FAIL) "$_po_n open requests (3 paths, GET and HEAD) without login:${_po_bad:- all 200 with the right type}"
+}
+
+# PWA-AUTH: nothing else is opened: the page, the icons folder, a CGI and the variants of the open paths ask for the login
+c_pwa_closed() {
+  login_state
+  if [ "$LOGIN_ON" != 1 ]; then res SKIP "$LOGIN_WHY"; return; fi
+  _pc_bad=; _pc_n=0
+  for _pc in /index.html /icons/ /cgi-bin/state.cgi /manifest.webmanifest?x=1 //manifest.webmanifest /MANIFEST.webmanifest /icons/icon-192.png?x=1; do
+    _pc_c=$(web_code "$HW$_pc"); _pc_n=$((_pc_n + 1))
+    [ "$_pc_c" = 401 ] || _pc_bad="$_pc_bad $_pc -> $_pc_c;"
+  done
+  res $([ -z "$_pc_bad" ] && echo PASS || echo FAIL) "$_pc_n paths without login must answer 401:${_pc_bad:- all 401}"
+}
+
+# PWA-AUTH: the manifest link makes the browser send the login it already has
+c_pwa_link() {
+  if [ ! -f "$WWW/index.html" ]; then res SKIP "no $WWW/index.html"; return; fi
+  res $(grep -q 'rel="manifest"[^>]*crossorigin="use-credentials"' "$WWW/index.html" && echo PASS || echo FAIL) "index.html manifest link carries crossorigin=use-credentials: $(grep -c 'rel="manifest"[^>]*crossorigin="use-credentials"' "$WWW/index.html")"
+}
+
+# APITOKEN-01: the camera keeps only the SHA-256 of the token (64 hex digits, mode 600): the file is checked, never printed
+c_token_file() {
+  _tf=/mnt/config/api-token.hash
+  if [ ! -f "$_tf" ]; then res SKIP "no read-only API token configured (opt-in: Settings, Update & backup, Security)"; return; fi
+  _th=$(head -n 1 "$_tf" 2>/dev/null | tr -d '\r\n ')
+  case "$_th" in ''|*[!0-9a-f]*) _tx=0 ;; *) _tx=1 ;; esac
+  [ "${#_th}" = 64 ] || _tx=0
+  set -- $(ls -ln "$_tf" 2>/dev/null)
+  _tm=$1
+  if [ ! -f /tmp/flashmode ]; then _tmo=1; _tmn="mode not judged on the card (FAT)"; else
+    _tmo=0; [ "$_tm" = "-rw-------" ] && _tmo=1; _tmn="mode $_tm"; fi
+  res $([ "$_tx" = 1 ] && [ "$_tmo" = 1 ] && echo PASS || echo FAIL) "api-token.hash holds ${#_th} characters, hex only: $_tx; $_tmn (want -rw-------)"
+}
+
+# APITOKEN-01: the token itself is shown once and never stored: the tester gives it (RECETTE_API_TOKEN or /tmp/recette.token)
+c_token_bearer() {
+  [ -f /mnt/config/api-token.hash ] || { res SKIP "no read-only API token configured"; return; }
+  have_curl || { res SKIP "no curl (tc100-fetch) on the camera"; return; }
+  if [ -z "$API_TOK" ]; then res SKIP "the camera keeps only the hash of the token: give it in RECETTE_API_TOKEN (or /tmp/recette.token) to test it"; return; fi
+  _tb_bad=; _tb_hdr="Authorization: Bearer $API_TOK"
+  for _tb in "200 /cgi-bin/metrics.cgi" "200 /cgi-bin/state.cgi?cmd=daynight&format=json"; do
+    set -- $_tb
+    _tb_c=$(web_code "$HW$2" -H "$_tb_hdr"); [ "$_tb_c" = "$1" ] || _tb_bad="$_tb_bad GET $2 -> $_tb_c;"
+  done
+  for _tb in /cgi-bin/state.cgi?cmd=fullconfig /cgi-bin/action.cgi?cmd=hw_state /index.html; do
+    _tb_c=$(web_code "$HW$_tb" -H "$_tb_hdr"); [ "$_tb_c" = 403 ] || _tb_bad="$_tb_bad GET $_tb -> $_tb_c (want 403);"
+  done
+  _tb_c=$(web_code "$HW/cgi-bin/state.cgi?cmd=hostname" -X POST -H "$_tb_hdr"); [ "$_tb_c" = 403 ] || _tb_bad="$_tb_bad POST state.cgi -> $_tb_c (want 403);"
+  _tb_c=$(web_code "$HW/cgi-bin/metrics.cgi" -H "Authorization: Bearer 0000000000000000000000000000000000000000000000000000000000000000")
+  [ "$_tb_c" = 401 ] || _tb_bad="$_tb_bad wrong token -> $_tb_c (want 401);"
+  res $([ -z "$_tb_bad" ] && echo PASS || echo FAIL) "read-only token: 2 reads 200, 3 reads and 1 POST 403, a wrong token 401:${_tb_bad:- as expected}"
+}
+
+# I18N-6: the five dictionaries (English is built in) are served with the stamps announced in i18n.js
+c_i18n() {
+  _ij=$WWW/scripts/i18n.js
+  if [ ! -f "$_ij" ]; then res SKIP "no $_ij"; return; fi
+  _is=$(sed -n 's/^ *{ code: "\([a-z][a-z]\)", name: "[^"]*", v: "\([0-9a-f]*\)".*/\1 \2/p' "$_ij")
+  set -- $_is
+  _in=$(($# / 2)); _ibad=; _iokn=0; _ihttp=0
+  [ -n "$RECETTE_PASS" ] && have_curl && _ihttp=1
+  while [ $# -ge 2 ]; do
+    _ic=$1; _iv=$2; shift 2
+    _if=$WWW/i18n/$_ic.js
+    if [ ! -s "$_if" ]; then _ibad="$_ibad $_ic missing or empty;"; continue; fi
+    _ihd=$(head -n 1 "$_if"); _itl=$(tail -n 1 "$_if")
+    case "$_ihd" in "window.tc100I18n"*" = {") ;; *) _ibad="$_ibad $_ic bad first line;"; continue ;; esac
+    [ "$_itl" = "};" ] || { _ibad="$_ibad $_ic does not end with '};';"; continue; }
+    [ "$(md5sum < "$_if" | cut -c1-8)" = "$_iv" ] || { _ibad="$_ibad $_ic stamp $_iv is not the md5 of the file;"; continue; }
+    if [ "$_ihttp" = 1 ]; then
+      _isum=$(acurl -m 15 "$HW/i18n/$_ic.js?v=$_iv" 2>/dev/null | md5sum | cut -c1-8)
+      [ "$_isum" = "$_iv" ] || { _ibad="$_ibad $_ic served body differs from the file;"; continue; }
+    fi
+    _iokn=$((_iokn + 1))
+  done
+  [ "$_in" = 5 ] || _ibad="$_ibad $_in stamps in i18n.js (want 5 besides English);"
+  res $([ -z "$_ibad" ] && echo PASS || echo FAIL) "$_iokn of 5 dictionaries well formed with the announced stamp$([ "$_ihttp" = 1 ] && echo ', also served over HTTP with the login' || echo ' (filesystem; no login or curl for the HTTP check)'):${_ibad:- all}"
+}
+
+# SCRYPTED-01: the go2rtc and Scrypted snippets carry the RTSP URL, with a placeholder where the password goes
+c_snippets() {
+  if [ ! -f "$WWW/cgi-bin/state.cgi" ]; then res SKIP "no state.cgi"; return; fi
+  _sb=
+  for _sc in "go2rtcyaml CAMERA_RTSP_PASSWORD" "scryptedcfg PASSWORD"; do
+    set -- $_sc
+    REQUEST_METHOD=GET QUERY_STRING="cmd=$1&redact=1" STATE_RESPONSE_CACHE_BYPASS=1 sh "$WWW/cgi-bin/state.cgi" 2>/dev/null | sed '1,/^$/d' > "$OUT/snip-$1.txt"
+    [ -s "$OUT/snip-$1.txt" ] || { _sb="$_sb $1 empty;"; continue; }
+    grep -q 'rtsp://[^ ]*@[0-9.]*:[0-9]*/video0_unicast' "$OUT/snip-$1.txt" || _sb="$_sb $1 has no main RTSP URL;"
+    # every rtsp:// user:password@ must carry the placeholder, never a password
+    _sn=$(grep -o 'rtsp://[^ ]*@' "$OUT/snip-$1.txt" | grep -vc ":\${$2}@\|:$2@")
+    [ "${_sn:-0}" = 0 ] || _sb="$_sb $1 has $_sn URL(s) without the password placeholder;"
+    if [ -n "$RECETTE_PASS" ] && printf '%s\n' "$RECETTE_PASS" | grep -qFf - "$OUT/snip-$1.txt"; then _sb="$_sb $1 CONTAINS THE PASSWORD;"; fi
+  done
+  res $([ -z "$_sb" ] && echo PASS || echo FAIL) "go2rtc YAML and Scrypted sheet answer with the RTSP URL and a password placeholder (redact=1):${_sb:- both}"
+}
+
+# MBEDTLS4-HTTPS: the HTTPS front answers a handshake (the protocol is shown when openssl is there)
+c_https_tls() {
+  [ -n "$(pidof tc100-httpsd 2>/dev/null)" ] || { res SKIP "tc100-httpsd not running (HTTPS off)"; return; }
+  _hp=${RECETTE_HTTPS_PORT:-443}
+  if command -v openssl >/dev/null 2>&1; then
+    _ho=$(openssl s_client -connect "127.0.0.1:$_hp" </dev/null 2>/dev/null | sed -n 's/^New, \(TLSv[0-9.]*\), Cipher is \(.*\)$/\1 \2/p' | head -n 1)
+    case "$_ho" in ''|*NONE*) res FAIL "openssl s_client to 127.0.0.1:$_hp: no handshake ('$_ho')" ;; *) res PASS "handshake on :$_hp with $_ho" ;; esac
+    return
+  fi
+  have_curl || { res SKIP "neither openssl nor curl (tc100-fetch) on the camera"; return; }
+  _hc=$(web_code -k "https://127.0.0.1:$_hp/")
+  res $([ "$_hc" != 000 ] && echo PASS || echo FAIL) "tc100-fetch -k https://127.0.0.1:$_hp/ answered HTTP $_hc (protocol not shown: no openssl)"
+}
+
+# MBEDTLS4-HTTPS: the serial of the generated certificate is minimal DER (positive, no useless leading 00)
+c_cert_serial() {
+  _cf=/mnt/config/https-cert.pem
+  if [ ! -f "$_cf" ]; then res SKIP "no https-cert.pem (HTTPS never started)"; return; fi
+  _cs=$(sed '/^-----/d' "$_cf" | base64 -d 2>/dev/null | od -An -v -tx1 | awk '
+    BEGIN { x = "0123456789abcdef"; for (i = 0; i < 16; i++) h[substr(x, i + 1, 1)] = i }
+    { for (i = 1; i <= NF; i++) b[n++] = h[substr($i, 1, 1)] * 16 + h[substr($i, 2, 1)] }
+    END {
+      p = 0
+      if (b[p++] != 48) { print "unreadable"; exit }
+      l = b[p++]; if (l >= 128) p += l - 128
+      if (b[p++] != 48) { print "unreadable"; exit }
+      l = b[p++]; if (l >= 128) p += l - 128
+      if (b[p] == 160) { p++; p += b[p] + 1 }
+      if (b[p++] != 2) { print "unreadable"; exit }
+      L = b[p++]
+      if (L < 1 || L >= 128) { print "unreadable"; exit }
+      if (b[p] >= 128) print "negative"
+      else if (L > 1 && b[p] == 0 && b[p + 1] < 128) print "padded"
+      else print "minimal " L " bytes"
+    }')
+  case "$_cs" in minimal*) res PASS "certificate serial: $_cs" ;; *) res FAIL "certificate serial: ${_cs:-could not be read}" ;; esac
+}
+
+# MBEDTLS4-FETCH: tc100-fetch reaches a public HTTPS host with the certificate chain verified (SKIP offline)
+c_fetch_github() {
+  have_curl || { res SKIP "no curl (tc100-fetch) on the camera"; return; }
+  _fc=$(curl -s -m 15 -o /dev/null -w '%{http_code}' https://api.github.com/zen 2>/dev/null); _fr=$?
+  case "$_fr" in
+    0) res $(case "$_fc" in 2??|3??) echo PASS ;; *) echo FAIL ;; esac) "https://api.github.com/zen answered HTTP $_fc through the chain check" ;;
+    6|7|28) res SKIP "github unreachable (exit $_fr: offline, DNS or timeout)" ;;
+    *) res FAIL "https://api.github.com/zen: exit $_fr, HTTP $_fc" ;;
+  esac
+}
+
+# MBEDTLS4-FETCH: a bad certificate is refused with exit 60 (SKIP when the test hosts are not reachable)
+c_fetch_badcert() {
+  have_curl || { res SKIP "no curl (tc100-fetch) on the camera"; return; }
+  _bc_ev=; _bc_60=0; _bc_open=0
+  for _bc in expired.badssl.com self-signed.badssl.com; do
+    curl -s -m 15 -o /dev/null "https://$_bc/" >/dev/null 2>&1; _bc_r=$?
+    _bc_ev="$_bc_ev $_bc exit $_bc_r;"
+    case "$_bc_r" in 60) _bc_60=$((_bc_60 + 1)) ;; 0) _bc_open=$((_bc_open + 1)) ;; esac
+  done
+  if [ "$_bc_open" -gt 0 ]; then res FAIL "a bad certificate was ACCEPTED:$_bc_ev"
+  elif [ "$_bc_60" -gt 0 ]; then res PASS "bad certificate refused with exit 60:$_bc_ev"
+  else res SKIP "badssl.com not reachable:$_bc_ev"; fi
+}
+
+# MBEDTLS4-RAM: the HTTPS front stays small (limit from the entry: 910 KB PSS idle on IPCAM1 + 10 %); PSS needs smaps_rollup
+c_httpsd_ram() {
+  _rp=$(first_pid tc100-httpsd)
+  [ -n "$_rp" ] || { res SKIP "tc100-httpsd not running (HTTPS off)"; return; }
+  _rv=$(sed -n 's/^Pss: *\([0-9]*\) kB.*/\1/p' "/proc/$_rp/smaps_rollup" 2>/dev/null)
+  if [ -n "$_rv" ]; then _rk=PSS; _rl=${RECETTE_HTTPSD_PSS_MAX_KB:-1000}
+  else
+    _rv=$(sed -n 's/^VmRSS: *\([0-9]*\) kB.*/\1/p' "/proc/$_rp/status" 2>/dev/null); _rk=VmRSS; _rl=${RECETTE_HTTPSD_RSS_MAX_KB:-2500}
+  fi
+  if [ -z "$_rv" ]; then res SKIP "no memory figure of pid $_rp"; return; fi
+  res $([ "$_rv" -le "$_rl" ] && echo PASS || echo FAIL) "tc100-httpsd pid $_rp $_rk $_rv kB, limit $_rl kB (idle PSS 910 kB on 3.5.0-rc2)"
+}
+
+# SD-BUSYBOX: get_busybox_bin gives a busybox that runs, whatever the card's /mnt/bin/busybox is
+c_busybox() {
+  [ -f /mnt/scripts/common_functions.sh ] || { res SKIP "no /mnt/scripts/common_functions.sh"; return; }
+  _bb=$( ( BUSYBOX_BIN=; . /mnt/scripts/common_functions.sh >/dev/null 2>&1; get_busybox_bin ) 2>/dev/null </dev/null | tail -n 1)
+  [ -f /tmp/flashmode ] && _bm=flash || _bm="SD card"
+  if [ -x /mnt/bin/busybox ] && /mnt/bin/busybox true >/dev/null 2>&1; then _bc=runs; else _bc="does not run or absent"; fi
+  if [ -n "$_bb" ] && "$_bb" true >/dev/null 2>&1; then
+    res PASS "get_busybox_bin gives '$_bb' (runs); mode $_bm; /mnt/bin/busybox $_bc"
+  else
+    res FAIL "get_busybox_bin gave '$_bb' which does not run; mode $_bm; /mnt/bin/busybox $_bc"
+  fi
+}
+
+# SD-BUSYBOX: the saved crontab no longer names the card's busybox for run-parts
+c_crontab() {
+  _ct=/mnt/config/cron/crontabs/root
+  if [ ! -f "$_ct" ]; then res SKIP "no saved crontab ($_ct)"; return; fi
+  _cn=$(grep -c '/mnt/bin/busybox run-parts' "$_ct")
+  res $([ "${_cn:-0}" = 0 ] && echo PASS || echo FAIL) "saved crontab lines with '/mnt/bin/busybox run-parts': ${_cn:-0}"
+}
+
+# mqtt_on: MQTT_ENABLE=1 in mqtt.conf, read and not sourced
+mqtt_on() { [ "$(conf_val /mnt/config/mqtt.conf MQTT_ENABLE)" = 1 ]; }
+
+# SD-BUSYBOX: with MQTT on, a bridge is running (it failed with exit 127 on the card's uClibc busybox)
+c_mqtt_running() {
+  mqtt_on || { res SKIP "MQTT_ENABLE is not 1"; return; }
+  _mp=$(pidof tc100-mqttd 2>/dev/null)
+  if [ -n "$_mp" ]; then res PASS "tc100-mqttd running (pid $_mp)"; return; fi
+  if grep -l 'mqtt-bridge.sh' /proc/[0-9]*/cmdline >/dev/null 2>&1; then res PASS "shell MQTT bridge running"; return; fi
+  res FAIL "MQTT_ENABLE=1 and neither tc100-mqttd nor the shell bridge is running"
+}
+
+# HTTPSD-AU19D: the lockout is on in both web daemons (settings and process, nothing is sent)
+c_lockout_cfg() {
+  _lw=$(conf_val /mnt/config/boot.conf WEB_LOCKOUT)
+  case "$_lw" in 0|no|off|false) res SKIP "WEB_LOCKOUT=$_lw (lockout off by the owner)"; return ;; esac
+  _lp=$(first_pid tc100-httpsd)
+  [ -n "$_lp" ] || { res SKIP "tc100-httpsd not running (HTTPS off)"; return; }
+  _la=$(tr '\0' ' ' < "/proc/$_lp/cmdline" 2>/dev/null)
+  _lf=$(first_pid httpfront); _lenv=unreadable
+  if [ -n "$_lf" ] && [ -r "/proc/$_lf/environ" ]; then
+    if tr '\0' '\n' < "/proc/$_lf/environ" 2>/dev/null | grep -qx 'TC100_WEB_LOCKOUT=1'; then _lenv=on; else _lenv=OFF; fi
+  fi
+  case " $_la" in
+    *" -L"*) [ "$_lenv" = OFF ] && res FAIL "httpsd has -L but httpfront has TC100_WEB_LOCKOUT off" || res PASS "tc100-httpsd runs with -L; httpfront lockout $_lenv; keep-alive re-check: $(head -n 1 /mnt/VERSION 2>/dev/null)" ;;
+    *) res FAIL "WEB_LOCKOUT is on but tc100-httpsd runs without -L" ;;
+  esac
+}
+
+# HTTPSD-AU19D: the camera's own address is exempt: more wrong logins than the limit, then a request is still answered
+c_lockout_loopback() {
+  [ -n "$(pidof tc100-httpsd 2>/dev/null)" ] || { res SKIP "tc100-httpsd not running (HTTPS off)"; return; }
+  have_curl || { res SKIP "no curl (tc100-fetch) on the camera"; return; }
+  _ld=$(conf_val /mnt/config/boot.conf WEB_LOCKOUT)
+  case "$_ld" in 0|no|off|false) res SKIP "WEB_LOCKOUT=$_ld (lockout off)"; return ;; esac
+  _lu="https://127.0.0.1:${RECETTE_HTTPS_PORT:-443}/"
+  _ln=0
+  for _ll in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    curl -s -m 5 -k -u "root:$BAD_LOGIN" -o /dev/null "$_lu" >/dev/null 2>&1; _ln=$((_ln + 1))
+  done
+  _lc=$(web_code -k "$_lu")
+  case "$_lc" in 000|403|429) res FAIL "after $_ln wrong logins from 127.0.0.1 the next request got '$_lc': the loopback exemption is broken" ;;
+    *) res PASS "after $_ln wrong logins from 127.0.0.1 the HTTPS front still answers (HTTP $_lc): loopback exempt" ;; esac
+}
+
+# MQTT5-01 (light): the bridge reports ok and says which protocol level it uses
+c_mqtt5() {
+  mqtt_on || { res SKIP "MQTT_ENABLE is not 1"; return; }
+  [ -n "$(pidof tc100-mqttd 2>/dev/null)" ] || { res SKIP "tc100-mqttd not running (shell bridge)"; return; }
+  _ms=$(cat /tmp/mqtt_last_pub.status 2>/dev/null | head -n 1)
+  _mh=$(cat /tmp/tc100-mqttd.proto 2>/dev/null | head -n 1)
+  _ml=$(grep 'protocol=' /tmp/log/mqtt-bridge.log 2>/dev/null | tail -n 1 | sed 's/.*protocol=\([^ ]*\).*/\1/')
+  case "$_ms" in
+    *" ok") res PASS "status ok; protocol level ${_mh:-?} (hint file), log protocol=${_ml:-?}" ;;
+    *) res FAIL "status '${_ms:-missing}' (want '<time> ok'); protocol hint ${_mh:-?}, log protocol=${_ml:-?}" ;;
+  esac
+}
+
+# ---------------------------------------------------------------------------------------------------------------
 # cleanup: runs at the end and on EXIT, INT, TERM. Restores what a check changed,
 # compares /mnt/config, leaves the video running.
 # ---------------------------------------------------------------------------------------------------------------
@@ -959,7 +1274,7 @@ cleanup() {
   [ "$WIFI_TOUCHED" = 1 ] && wlan_restore >/dev/null 2>&1
   [ "$DRY" = 1 ] || ensure_rtsp
   if [ "$CONFIG_CHECKED" = 0 ] && [ -f "$OUT/config-before.md5" ]; then config_check; fi
-  rm -f "$CFG" "$PASSF"
+  rm -f "$CFG" "$PASSF" "$TOKF"
   [ "$DRY" = 1 ] || echo "$(date) ended; restored: privacy, irq switch, night mode, wlan0 address and route, video server; /mnt/config checked, not written" >> "$LOGF" 2>/dev/null
   exit "${EXIT_CODE:-0}"
 }
@@ -986,6 +1301,9 @@ fi
 mkdir -p "$OUT" || { echo "cannot create $OUT" >&2; exit 1; }
 : > "$RESFILE"; : > "$LOGF"
 if [ -f "$PASSF" ]; then RECETTE_PASS=$(head -n 1 "$PASSF" 2>/dev/null); rm -f "$PASSF"; fi
+# the read-only API token (APITOKEN-01) is shown once and not kept by the camera: the tester gives it, never printed
+API_TOK=${RECETTE_API_TOKEN:-}
+if [ -f "$TOKF" ]; then API_TOK=$(head -n 1 "$TOKF" 2>/dev/null); rm -f "$TOKF"; fi
 echo "start $(date) out $OUT" >> "$LOGF"
 printf '%s\n' "$CHECKS" > "$OUT/checks.txt"
 config_snapshot
