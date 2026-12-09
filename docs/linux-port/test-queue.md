@@ -69,6 +69,12 @@ Rules that apply to every entry:
   update, `ps | grep [c]rond` is empty until the reboot.
 - **Pass:** always one crond; none during the flash write. Host: `tests/test_crond_dup.py`, `tests/test_install_lock.py`.
 
+### RC8 3.5.0-rc8 = rc7 + CROND-DUP (branch `DEV`) — `to test` (IPCAM1 the evening of 09/12: SD card, recette, then flash, every new feature on)
+
+- **Why:** the rc7 SD trial found two crond processes (each schedule fired twice); fixed on `main` (`[crond-dup]`) and
+  in `scripts/schedules.sh` on `DEV`. Everything else as RC7.
+- **Test / pass:** as RC7, plus CROND-DUP: one crond after several saves of Schedules and of the scheduled reboot.
+
 ### RC7 3.5.0-rc7: every 09/12 change, WireGuard, P36-04/05/07 (branch `DEV`) — `to test` (IPCAM1 on 10/12 after the 24 h reading of rc6 (11:03): SD card, recette, then flash; IPCAM2 by direct flash once IPCAM1 passes)
 
 - **What:** VERSION 3.5.0-rc7; Linux 6.18.67 with `CONFIG_WIREGUARD=y` (local zImage 1,761,120 bytes, limit 1,892,352);

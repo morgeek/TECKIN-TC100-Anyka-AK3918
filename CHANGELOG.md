@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [3.5.0-rc8] - 2026-12-09 (pre-release)
+
+Release candidate for testing; the stable release is still 3.4.0. It adds to rc7 one fix found on the rc7 SD trial:
+
 ### Fixed (crond-dup, 2026-12-09)
 - **Scheduled jobs could run twice, and crond could keep running during a flash write:** a crond started as
   `busybox crond` (the Settings save of the scheduled reboot) has the process name `busybox`, so `killall crond` and
