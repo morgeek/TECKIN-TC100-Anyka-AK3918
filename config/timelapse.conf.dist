@@ -27,3 +27,6 @@ TIMELAPSE_EXPORT_URL=""
 # user:password of that server (optional, 250 bytes at most; for Nextcloud an app password). A secret: this file is
 # readable by root only (mode 600). Set it from Settings (write-only there), never in a shared copy.
 TIMELAPSE_EXPORT_AUTH=""
+# Optional AWS Signature V4 (S3 / MinIO bucket instead of WebDAV): e.g. "aws:amz:us-east-1:s3" (empty = WebDAV with MKCOL).
+# When set, MKCOL is skipped and each picture PUT is signed with TIMELAPSE_EXPORT_AUTH as ACCESS_KEY:SECRET_KEY.
+TIMELAPSE_EXPORT_SIGV4=""

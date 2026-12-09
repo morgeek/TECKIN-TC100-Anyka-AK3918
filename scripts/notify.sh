@@ -206,6 +206,16 @@ _upload() {
     "${NOTIFY_UPLOAD_URL%/}/${cam_name}_${_stamp}_${event_type}_$2.jpg" >/dev/null 2>&1
 }
 
+_upload_clip() {
+  case "$NOTIFY_UPLOAD_URL" in http://*|https://*) ;; *) return 0 ;; esac
+  [ -n "$CURL_BIN" ] && [ -s "$1" ] || return 0
+  _long_cred 250 "$NOTIFY_UPLOAD_AUTH" NOTIFY_UPLOAD_AUTH && return 0
+  _up_u=; [ "$_argv_auth" = 1 ] && _up_u=$NOTIFY_UPLOAD_AUTH	# out of the process list (DA-11)
+  TC100_FETCH_USER="$NOTIFY_UPLOAD_AUTH" "$CURL_BIN" -s -m 45 ${_up_u:+-u "$_up_u"} \
+    ${NOTIFY_UPLOAD_SIGV4:+--aws-sigv4 "$NOTIFY_UPLOAD_SIGV4"} -T "$1" \
+    "${NOTIFY_UPLOAD_URL%/}/${cam_name}_${_stamp}_${event_type}.mp4" >/dev/null 2>&1
+}
+
 # webhook as multipart/form-data: $1 = file, $2 = part name, $3 = file name extension, $4 = its type, $5 = time limit (s).
 # The body is built by hand (tc100-fetch has no -F): single-line values, CRLF, the file bytes as they are
 _webhook_multipart() {
@@ -264,9 +274,10 @@ fi
 #    "ok <bytes> <ms> <width> <height> <frames>" or "fail <reason>", then last.mp4). Telegram first, then the webhook, one
 #    after the other (one copy of the clip in a request body at a time); a refused or late clip only leaves a log line.
 #    The picture above never waits for it.
-_clip_tg=0; _clip_wh=0
+_clip_tg=0; _clip_wh=0; _clip_up=0
 [ "${TELEGRAM_NOTIFY_ENABLE:-0}" = "1" ] && [ -x "$TELEGRAM_BIN" ] && _clip_tg=1
 [ "${WEBHOOK_ENABLE:-0}" = "1" ] && [ -n "$WEBHOOK_URL" ] && [ "${WEBHOOK_ATTACH_IMAGE:-0}" = "1" ] && [ -n "$CURL_BIN" ] && _clip_wh=1
+case "$NOTIFY_UPLOAD_URL" in http://?*|https://?*) [ -n "$CURL_BIN" ] && _clip_up=1 ;; esac
 _clip_lock="$TMPD/.notify_clip.lock"
 _clip_tok="$$-$now_s"
 # the job owns the lock while its token is in it: a job whose lock was taken over (stale) touches nothing shared
@@ -300,6 +311,9 @@ _clip_job() {
       if _mem_ok "$_cb"; then _webhook_multipart "$_cmine" clip mp4 video/mp4 30
       else logger -t notify "clip not sent to the webhook: less than 8 MB free" 2>/dev/null; fi
     fi
+    if [ "$_clip_up" = 1 ]; then
+      _upload_clip "$_cmine"
+    fi
   else
     logger -t notify "clip not sent: ${_cst:-no answer from tc100_rtsp} ${_cb}" 2>/dev/null
   fi
@@ -309,7 +323,7 @@ _clip_job() {
     rmdir "$_clip_lock" 2>/dev/null
   fi
 }
-if [ "${NOTIFY_CLIP:-0}" = "1" ] && [ "$event_type" = motion ] && [ $((_clip_tg + _clip_wh)) -gt 0 ]; then
+if [ "${NOTIFY_CLIP:-0}" = "1" ] && [ "$event_type" = motion ] && [ $((_clip_tg + _clip_wh + _clip_up)) -gt 0 ]; then
   _clip_min="${NOTIFY_CLIP_MIN_S:-60}"
   case "$_clip_min" in ''|*[!0-9]*) _clip_min=60 ;; esac
   [ "$_clip_min" -lt 60 ] && _clip_min=60

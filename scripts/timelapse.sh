@@ -38,7 +38,7 @@ tl_num() {
 
 tl_conf() {
   TIMELAPSE_INTERVAL=10; TIMELAPSE_START_HOUR=0; TIMELAPSE_END_HOUR=24; TIMELAPSE_DAYS=1234567
-  TIMELAPSE_KEEP_DAYS=7; TIMELAPSE_MAX_MB=2048; TIMELAPSE_EXPORT_URL=; TIMELAPSE_EXPORT_AUTH=
+  TIMELAPSE_KEEP_DAYS=7; TIMELAPSE_MAX_MB=2048; TIMELAPSE_EXPORT_URL=; TIMELAPSE_EXPORT_AUTH=; TIMELAPSE_EXPORT_SIGV4=
   # shellcheck disable=SC1090
   [ -r "$TL_CONF" ] && . "$TL_CONF"
   tl_num TIMELAPSE_INTERVAL 2 3600 10
@@ -48,6 +48,7 @@ tl_conf() {
   tl_num TIMELAPSE_MAX_MB 16 65535 2048
   case "$TIMELAPSE_DAYS" in ''|*[!1-7]*) TIMELAPSE_DAYS=1234567 ;; esac
   case "$TIMELAPSE_EXPORT_URL" in http://?*|https://?*) ;; *) TIMELAPSE_EXPORT_URL= ;; esac
+  case "$TIMELAPSE_EXPORT_SIGV4" in ''|*[!A-Za-z0-9:._-]*) TIMELAPSE_EXPORT_SIGV4= ;; esac
 }
 
 # tl_in_window HOUR DOW: 0 when a picture is due at that hour (0-23) and ISO weekday (1-7)
@@ -132,9 +133,9 @@ tl_http() {
   _tl_u=
   [ "${_tl_argv_auth:-0}" = 1 ] && _tl_u=$TIMELAPSE_EXPORT_AUTH
   if [ -n "$3" ]; then
-    _hc=$(TC100_FETCH_USER="$TIMELAPSE_EXPORT_AUTH" "$TL_FETCH" -s -m 60 -o /dev/null -w '%{http_code}' ${_tl_u:+-u "$_tl_u"} -T "$3" "$2" 2>/dev/null)
+    _hc=$(TC100_FETCH_USER="$TIMELAPSE_EXPORT_AUTH" "$TL_FETCH" -s -m 60 -o /dev/null -w '%{http_code}' ${_tl_u:+-u "$_tl_u"} ${TIMELAPSE_EXPORT_SIGV4:+--aws-sigv4 "$TIMELAPSE_EXPORT_SIGV4"} -T "$3" "$2" 2>/dev/null)
   else
-    _hc=$(TC100_FETCH_USER="$TIMELAPSE_EXPORT_AUTH" "$TL_FETCH" -s -m 30 -o /dev/null -w '%{http_code}' ${_tl_u:+-u "$_tl_u"} -X "$1" "$2" 2>/dev/null)
+    _hc=$(TC100_FETCH_USER="$TIMELAPSE_EXPORT_AUTH" "$TL_FETCH" -s -m 30 -o /dev/null -w '%{http_code}' ${_tl_u:+-u "$_tl_u"} ${TIMELAPSE_EXPORT_SIGV4:+--aws-sigv4 "$TIMELAPSE_EXPORT_SIGV4"} -X "$1" "$2" 2>/dev/null)
   fi
   case "$_hc" in [0-9][0-9][0-9]) ;; *) _hc=000 ;; esac
 }
@@ -150,8 +151,10 @@ tl_mkcol() {
 tl_export_day() {
   _ed=$TL_ROOT/$1
   _eb=${TIMELAPSE_EXPORT_URL%/}/$_ecam/$1
-  tl_mkcol "${TIMELAPSE_EXPORT_URL%/}/$_ecam" || { tl_log "export: cannot create the folder on the server (HTTP $_hc)"; return 1; }
-  tl_mkcol "$_eb" || { tl_log "export: cannot create the day folder on the server (HTTP $_hc)"; return 1; }
+  if [ -z "$TIMELAPSE_EXPORT_SIGV4" ]; then
+    tl_mkcol "${TIMELAPSE_EXPORT_URL%/}/$_ecam" || { tl_log "export: cannot create the folder on the server (HTTP $_hc)"; return 1; }
+    tl_mkcol "$_eb" || { tl_log "export: cannot create the day folder on the server (HTTP $_hc)"; return 1; }
+  fi
   _last=; [ -r "$_ed/.export-part" ] && read -r _last < "$_ed/.export-part"
   _skip=0; [ -n "$_last" ] && _skip=1
   _sent=0

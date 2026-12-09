@@ -25,8 +25,10 @@
       _tl_m="$(sanitize_int_range "$_tl_m" 16 65535 2048)"
       _tl_xu="$(read_kv_config_value "$_tl_c" TIMELAPSE_EXPORT_URL "")"
       _tl_xa="$(read_kv_config_value "$_tl_c" TIMELAPSE_EXPORT_AUTH "")"
+      _tl_xs="$(read_kv_config_value "$_tl_c" TIMELAPSE_EXPORT_SIGV4 "")"
       case "$_tl_xu" in http://?*|https://?*) ;; *) _tl_xu= ;; esac
       case "$_tl_xu" in *[!A-Za-z0-9._~:/?\&=%+@#,-]*) _tl_xu= ;; esac
+      case "$_tl_xs" in ''|*[!A-Za-z0-9:._-]*) _tl_xs= ;; esac
       _tl_xas=0; [ -n "$_tl_xa" ] && _tl_xas=1
       _tl_run=0; _tl_pid=
       [ -r /var/run/timelapse.pid ] && read -r _tl_pid _ < /var/run/timelapse.pid
@@ -36,8 +38,8 @@
       case "$_tl_st" in idle|ok|no_time|no_card|no_picture|disk_full|write_error) ;; *) _tl_st=idle ;; esac
       case "$_tl_day" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) _tl_day= ;; esac
       case "$_tl_fr" in ''|*[!0-9]*) _tl_fr=0 ;; esac
-      printf '{"ok":true,"timelapse":{"interval":%s,"start":%s,"end":%s,"days":"%s","keep":%s,"max_mb":%s,"export_url":"%s","export_auth_set":%s,"running":%s,"state":"%s","day":"%s","frames":%s}}\n' \
-        "$_tl_i" "$_tl_s" "$_tl_e" "$_tl_d" "$_tl_k" "$_tl_m" "$_tl_xu" "$_tl_xas" "$_tl_run" "$_tl_st" "$_tl_day" "$_tl_fr"
+      printf '{"ok":true,"timelapse":{"interval":%s,"start":%s,"end":%s,"days":"%s","keep":%s,"max_mb":%s,"export_url":"%s","export_auth_set":%s,"export_sigv4":"%s","running":%s,"state":"%s","day":"%s","frames":%s}}\n' \
+        "$_tl_i" "$_tl_s" "$_tl_e" "$_tl_d" "$_tl_k" "$_tl_m" "$_tl_xu" "$_tl_xas" "$_tl_xs" "$_tl_run" "$_tl_st" "$_tl_day" "$_tl_fr"
     ;;
 
     set_timelapse_config)
@@ -48,7 +50,7 @@
           "5${F_tl_day_5:-}" "6${F_tl_day_6:-}" "7${F_tl_day_7:-}"; do
         case "${_tl_v#?}" in 1|on|true|yes) _tl_days="$_tl_days${_tl_v%"${_tl_v#?}"}" ;; esac
       done
-      _tl_xu="${F_tl_export_url:-}"; _tl_xa="${F_tl_export_auth:-}"
+      _tl_xu="${F_tl_export_url:-}"; _tl_xa="${F_tl_export_auth:-}"; _tl_xs="${F_tl_export_sigv4:-}"
       _tl_xu="${_tl_xu%/}"
       _tl_bad=
       case "$_tl_xu" in ''|http://?*|https://?*) ;; *) _tl_bad="The export address must start with http:// or https://." ;; esac
@@ -56,6 +58,13 @@
       [ "${#_tl_xu}" -le 200 ] || _tl_bad="The export address is too long (200 characters at most)."
       case "$_tl_xa" in *[\\$\`\;\&\|\<\>\"\']*) _tl_bad="The export login holds characters that are not allowed." ;; esac
       [ "${#_tl_xa}" -le 200 ] || _tl_bad="The export login is too long (200 characters at most)."
+      case "$_tl_xs" in
+        '') ;;
+        *:*:*:*)
+          case "$_tl_xs" in *[!A-Za-z0-9:._-]*) _tl_bad="The S3 SigV4 setting holds characters that are not allowed." ;; esac
+          [ "${#_tl_xs}" -le 64 ] || _tl_bad="The S3 SigV4 setting is too long." ;;
+        *) _tl_bad="The S3 SigV4 setting must look like aws:amz:REGION:s3." ;;
+      esac
       if [ -z "$_tl_days" ]; then
         json_body_err "INVALID_VALUE" "Pick at least one day."
       elif [ -n "$_tl_bad" ]; then
@@ -73,6 +82,7 @@
         # the login is a secret: an empty field keeps the saved one, "-" removes it
         if [ "$_tl_xa" = "-" ]; then rewrite_config "$_tl_c" TIMELAPSE_EXPORT_AUTH '""'
         elif [ -n "$_tl_xa" ]; then rewrite_config "$_tl_c" TIMELAPSE_EXPORT_AUTH "\"$_tl_xa\""; fi
+        rewrite_config "$_tl_c" TIMELAPSE_EXPORT_SIGV4 "\"$_tl_xs\""
         # the capture reads the window, days and limits at every picture; only the interval needs a restart
         if [ -r /var/run/timelapse.pid ]; then
           sh /mnt/controlscripts/timelapse restart </dev/null >/dev/null 2>&1 || true
