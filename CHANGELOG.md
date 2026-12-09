@@ -34,6 +34,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   camera's own certificate generation; the key is never shown, logged or returned. `tc100-httpsd` offers ECDHE-RSA suites
   for RSA certificates. Nothing changes until a certificate is imported; a warning shows 30 days before its expiry.
   `httpscert.cgi` downloads the imported chain when there is one.
+### Added (p36-06, 2026-12-09)
+- Optional active security alerts, **off by default** (`NOTIFY_SECURITY=1` in `notify.conf`, Settings -> Alerts): one
+  `security` notification (Telegram / Ntfy / webhook, plus one MQTT event) when an address is locked out after repeated wrong
+  logins (`httpfront` :80 and `tc100-httpsd` :443 now name the address in their one lock line) and when the web password,
+  the update signature policy or the API token changes. `scripts/security-alert.sh` reads the lock lines every minute (a
+  housekeeper job that exists only while the switch is on); at most one alert per address per 5 min and 6 an hour; no picture;
+  the message holds the address or the name of the change, never a password, token or user name. Test-queue entry `P36-06`.
 
 ### Security (tar-harden, 2026-12-09)
 - Web update (`update.cgi`, upload and one-click download): the package is unpacked into a private (mode 700) work

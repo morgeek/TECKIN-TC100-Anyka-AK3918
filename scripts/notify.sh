@@ -42,6 +42,7 @@ NOTIFY_UPLOAD_URL=""
 NOTIFY_UPLOAD_AUTH=""
 NOTIFY_CLIP=0
 NOTIFY_CLIP_MIN_S=60
+NOTIFY_SECURITY=0
 
 # shellcheck disable=SC1090
 . "$NOTIFY_CONF" 2>/dev/null || exit 0
@@ -51,7 +52,8 @@ NOTIFY_CLIP_MIN_S=60
 # available to Home Assistant.
 _presence_script="$PRESENCE_MODE_SCRIPT"
 [ -n "$_presence_script" ] || _presence_script=/mnt/scripts/presence-mode.sh
-if [ -r "$_presence_script" ]; then
+# [p36-06] a security alert does not depend on the presence profile (wifi_qr still does: left as it was)
+if [ "$1" != security ] && [ -r "$_presence_script" ]; then
   _presence_allowed="$(sh "$_presence_script" notifications 2>/dev/null)"
   [ "$_presence_allowed" = 0 ] && exit 0
 fi
@@ -69,10 +71,13 @@ detail="$4"
 
 # Check event filter. [qrwifi-3.5] wifi_qr (a QR code replaced a working Wi-Fi network, scripts/qr-wifi.sh) is a security
 # event: it is always sent when a channel is on, and never with a picture (the picture would show the code, the password).
+# [p36-06] security (lockout of an address, password / policy / token change, scripts/security-alert.sh) goes out only with
+# NOTIFY_SECURITY=1 (off by default), whatever NOTIFY_EVENTS says; its sender already rate limits it.
 case " $NOTIFY_EVENTS wifi_qr " in
   *" $event_type "*) ;;
-  *) exit 0 ;;
+  *) if [ "$event_type" = security ] && [ "$NOTIFY_SECURITY" = 1 ]; then :; else exit 0; fi ;;
 esac
+[ "$event_type" = security ] && [ "$NOTIFY_SECURITY" != 1 ] && exit 0
 
 # Read current uptime for cooldown check
 _up=0
@@ -87,7 +92,7 @@ case "$now_s" in ''|*[!0-9]*) now_s=0 ;; esac
 cooldown_key="$event_type"
 case "$5" in ''|*[!a-z]*) ;; *) cooldown_key="${event_type}_$5" ;; esac
 cooldown_file="${NOTIFY_STATE_DIR:-/tmp}/.notify_${cooldown_key}.last"
-if [ "$NOTIFY_COOLDOWN_SECONDS" -gt 0 ] 2>/dev/null && [ -r "$cooldown_file" ]; then
+if [ "$NOTIFY_COOLDOWN_SECONDS" -gt 0 ] 2>/dev/null && [ -r "$cooldown_file" ] && [ "$event_type" != security ]; then
   read -r last_s < "$cooldown_file" 2>/dev/null
   case "$last_s" in ''|*[!0-9]*) last_s=0 ;; esac
   if [ $((now_s - last_s)) -lt "$NOTIFY_COOLDOWN_SECONDS" ]; then
@@ -113,6 +118,7 @@ _snap() {
 # Check snapshot availability; an event without one (tamper) gets a fresh one
 has_snap=0
 [ "$event_type" = wifi_qr ] && NOTIFY_ATTACH_SNAPSHOT=0 && snapshot_path=""
+[ "$event_type" = security ] && NOTIFY_ATTACH_SNAPSHOT=0 && snapshot_path=""	# [p36-06] never a picture
 if [ "${NOTIFY_ATTACH_SNAPSHOT:-1}" = "1" ]; then
   if [ -n "$snapshot_path" ] && [ -f "$snapshot_path" ]; then
     has_snap=1
@@ -131,6 +137,7 @@ case "$event_type" in
   motion) _ntfy_tags="camera,warning" ;;
   tamper) _ntfy_tags="camera,rotating_light" ;;
   sound)  _ntfy_tags="camera,loudspeaker" ;;
+  security) _ntfy_tags="camera,lock" ;;
 esac
 
 # _cut N TEXT: TEXT cut to at most N bytes, never inside a UTF-8 character. tc100-fetch refuses (exit 2) a header line

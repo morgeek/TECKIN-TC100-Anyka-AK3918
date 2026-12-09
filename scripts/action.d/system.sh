@@ -262,6 +262,8 @@
       if wants_json_response; then json_body_ok "Password changed for the web interface, RTSP, FTP and telnet."
       else echo "<p>Password changed for the web interface, RTSP, FTP and telnet.</p>"; fi
       all_password "$password"
+      env -i PATH="$PATH" sh "${TC100_SECURITY_ALERT:-/mnt/scripts/security-alert.sh}" change password </dev/null >/dev/null 2>&1 &	# P36-06: the fact only (NOTIFY_SECURITY=1), never the value
+      password=""
       restart_service_if_need /mnt/controlscripts/ftp-server
       restart_service_if_need /mnt/controlscripts/telnet-server
       schedule_rtsp_restart
@@ -680,6 +682,10 @@
           exit 0
         fi
       fi
+      # P36-06: the alert only when the policy really changes (a save of the form without a change, or of the host
+      # check alone, is not a change); no key = the default 1
+      _sec_old=$(sed -n "s/^[[:space:]]*UPDATE_REQUIRE_SIG=[\"']\{0,1\}\([^\"' 	#]*\).*\$/\1/p" "$_sec_cfg" 2>/dev/null | tail -n 1)
+      case "$_sec_old" in 0|no|off|false) _sec_old=0 ;; *) _sec_old=1 ;; esac
       if ! rewrite_config "$_sec_cfg" UPDATE_REQUIRE_SIG "$_sec_req"; then
         if wants_json_response; then json_body_err "WRITE_ERROR" "Cannot write boot.conf"; else echo "ERROR: Cannot write boot.conf"; fi
         exit 0
@@ -701,6 +707,7 @@
         done
       done
       _sec_eff=0; [ "$_sec_req" = 1 ] && [ "$_sec_kcnt" -gt 0 ] && _sec_eff=1
+      [ "$_sec_old" = "$_sec_req" ] || env -i PATH="$PATH" sh "${TC100_SECURITY_ALERT:-/mnt/scripts/security-alert.sh}" change update_policy </dev/null >/dev/null 2>&1 &	# P36-06
       if wants_json_response; then
         printf '{"ok":true,"status":"success","update_require_sig":%s,"sig_keys":%s,"effective":%s,"host_check":%s,"allowed_hosts":"%s"}\n' \
           "$_sec_req" "$_sec_kcnt" "$_sec_eff" "${_sec_hchk:-1}" "$_sec_ahosts"
@@ -725,9 +732,11 @@
           else
             if wants_json_response; then json_body_err "WRITE_ERROR" "Cannot create the API token"; else echo "ERROR: Cannot create the API token"; fi
           fi
+          [ -n "$_at_new" ] && env -i PATH="$PATH" sh "${TC100_SECURITY_ALERT:-/mnt/scripts/security-alert.sh}" change api_token_create </dev/null >/dev/null 2>&1 &	# P36-06
           _at_new="" ;;
         revoke)
           if api_token_revoke; then
+            env -i PATH="$PATH" sh "${TC100_SECURITY_ALERT:-/mnt/scripts/security-alert.sh}" change api_token_revoke </dev/null >/dev/null 2>&1 &	# P36-06
             if wants_json_response; then printf '{"ok":true,"status":"success","api_token":0}\n'; else echo "API token revoked."; fi
           else
             if wants_json_response; then json_body_err "WRITE_ERROR" "Cannot revoke the API token"; else echo "ERROR: Cannot revoke the API token"; fi

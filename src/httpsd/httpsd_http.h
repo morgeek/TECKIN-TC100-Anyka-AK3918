@@ -676,11 +676,13 @@ static inline int httpsd_lockout_blocked(const struct httpsd_lockout *l, uint32_
 	return l->full_until > now_s;
 }
 
-static inline void httpsd_lockout_fail(struct httpsd_lockout *l, uint32_t host_ip, uint64_t now_s)
+/* returns 1 when this failure locked the address out, 2 when it armed the shared refusal of a full table, else 0 (the
+ * caller logs one line for each, read by scripts/security-alert.sh, P36-06) */
+static inline int httpsd_lockout_fail(struct httpsd_lockout *l, uint32_t host_ip, uint64_t now_s)
 {
 	int i, free_idx = -1, oldest_idx = -1;
 
-	if ((host_ip >> 24) == 127u || !host_ip) return;
+	if ((host_ip >> 24) == 127u || !host_ip) return 0;
 	for (i = 0; i < HTTPSD_NLOCK; i++) {
 		if (l->e[i].ip == host_ip) {
 			struct httpsd_lock_ent *e = &l->e[i];
@@ -692,8 +694,9 @@ static inline void httpsd_lockout_fail(struct httpsd_lockout *l, uint32_t host_i
 			if (e->fails >= HTTPSD_LOCK_FAILS) {
 				e->blocked_until = now_s + HTTPSD_LOCK_SEC;
 				e->fails = 0;
+				return 1;
 			}
-			return;
+			return 0;
 		}
 		if (!l->e[i].ip) {
 			if (free_idx < 0) free_idx = i;
@@ -724,13 +727,15 @@ static inline void httpsd_lockout_fail(struct httpsd_lockout *l, uint32_t host_i
 			l->full_until = now_s + HTTPSD_OV_SEC;
 			l->ov_fails = 0;
 			l->ov_start = now_s + HTTPSD_OV_SEC;	/* the next window starts when the refusal ends */
+			return 2;
 		}
-		return;
+		return 0;
 	}
 	l->e[i].ip = host_ip;
 	l->e[i].fails = 1;
 	l->e[i].win_start = now_s;
 	l->e[i].blocked_until = 0;
+	return 0;
 }
 
 static inline int httpsd_add_san_dns(uint8_t *dst, size_t *pos, size_t cap, const char *name,

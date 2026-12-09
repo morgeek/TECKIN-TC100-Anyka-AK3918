@@ -137,14 +137,14 @@ static void test_acl_and_lockout_and_san(void)
 
 	httpsd_lockout_init(&lo);
 	for (i = 0; i < HTTPSD_LOCK_FAILS - 1; i++) {
-		httpsd_lockout_fail(&lo, lan, 1000);
+		assert(httpsd_lockout_fail(&lo, lan, 1000) == 0);	/* P36-06: 1 only on the locking failure */
 		assert(httpsd_lockout_blocked(&lo, lan, 1001) == 0);
 	}
-	httpsd_lockout_fail(&lo, lan, 1002);
+	assert(httpsd_lockout_fail(&lo, lan, 1002) == 1);
 	assert(httpsd_lockout_blocked(&lo, lan, 1002) == 1);
 	assert(httpsd_lockout_blocked(&lo, lan, 1002 + HTTPSD_LOCK_SEC) == 0);
 	/* Loopback exempt from lockout */
-	for (i = 0; i < HTTPSD_LOCK_FAILS + 2; i++) httpsd_lockout_fail(&lo, lo_ip, 2000);
+	for (i = 0; i < HTTPSD_LOCK_FAILS + 2; i++) assert(httpsd_lockout_fail(&lo, lo_ip, 2000) == 0);
 	assert(httpsd_lockout_blocked(&lo, lo_ip, 2000) == 0);
 
 	n = httpsd_build_san_der("cam1", "192.168.77.24", der, sizeof der);
@@ -188,7 +188,8 @@ static void test_lockout_no_eviction(void)
 	assert(httpsd_lockout_blocked(&lo, newcomer + 7, 2101) == 0);
 	assert(httpsd_lockout_blocked(&lo, (127U << 24) | 1U, 2101) == 0);
 	/* the untracked addresses together spend LOCK_FAILS failures: refused for HTTPSD_OV_SEC only */
-	for (k = 1; k < HTTPSD_LOCK_FAILS; k++) httpsd_lockout_fail(&lo, newcomer + (uint32_t)k, 2102);
+	for (k = 1; k < HTTPSD_LOCK_FAILS; k++)	/* P36-06: 2 on the failure that arms the refusal (one log line), 0 before */
+		assert(httpsd_lockout_fail(&lo, newcomer + (uint32_t)k, 2102) == (k == HTTPSD_LOCK_FAILS - 1 ? 2 : 0));
 	assert(lo.full_until == 2102 + HTTPSD_OV_SEC);
 	assert(httpsd_lockout_blocked(&lo, newcomer, 2103) == 1);
 	assert(httpsd_lockout_blocked(&lo, (127U << 24) | 1U, 2103) == 0);

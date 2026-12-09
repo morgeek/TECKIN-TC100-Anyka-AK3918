@@ -514,18 +514,35 @@ static void lock_note(u32 ip, long t)
 		 * tunnel to it) always gets in; ssh/telnet stay; the entries already in the table are untouched. */
 		if (free_i < 0 && old < 0) {
 			if (t >= ov_first + OV_WINDOW) { ov_first = t; ov_n = 0; }
-			if (++ov_n >= LOCK_FAILS) { full_until = t + OV_S; ov_n = 0; ov_first = t + OV_S; }
+			if (++ov_n >= LOCK_FAILS) {
+				static const char m[] = "httpfront: login failures from many addresses, new addresses refused for 60 s\n";
+
+				full_until = t + OV_S; ov_n = 0; ov_first = t + OV_S;
+				write_file("/tmp/log/httpfront.log", m, sizeof m - 1, O_APPEND);	/* P36-06: once per arming (>= OV_S apart) */
+			}
 			return;
 		}
 		i = free_i >= 0 ? free_i : old; lk[i].ip = ip; lk[i].n = 0; lk[i].until = 0;
 	}
 	if (!lk[i].n || t - lk[i].first > LOCK_WINDOW) { lk[i].first = t; lk[i].n = 0; }
 	if (++lk[i].n >= LOCK_FAILS && lk[i].until <= t) {
-		char msg[80];
-		int l = 0;
+		char msg[96];
+		int l = 0, k;
 
 		lk[i].until = t + LOCK_S;
-		cat(msg, &l, sizeof msg, "httpfront: login failures, an address is locked out for 5 min\n");
+		/* P36-06: "httpfront: login failures, a.b.c.d locked out for 5 min", parsed by scripts/security-alert.sh */
+		cat(msg, &l, sizeof msg, "httpfront: login failures, ");
+		for (k = 3; k >= 0; k--) {
+			unsigned o = (ip >> (8 * k)) & 255, h = 0, tn = 0;	/* no division: this build has no libgcc helpers */
+
+			while (o >= 100) { o -= 100; h++; }
+			while (o >= 10) { o -= 10; tn++; }
+			if (h) msg[l++] = (char)('0' + h);
+			if (h || tn) msg[l++] = (char)('0' + tn);
+			msg[l++] = (char)('0' + o);
+			if (k) msg[l++] = '.';
+		}
+		cat(msg, &l, sizeof msg, " locked out for 5 min\n");
 		write_file("/tmp/log/httpfront.log", msg, l, O_APPEND);
 	}
 }

@@ -45,3 +45,10 @@ NOTIFY_UPLOAD_AUTH=""
 # (60-3600). The clip is made in RAM (at most 2 MB, refused below 8 MB of free memory) and removed after the send.
 NOTIFY_CLIP=0
 NOTIFY_CLIP_MIN_S=60
+
+# Security alerts (P36-06; 0 = off, the default): one "security" message to every channel switched on above (and one MQTT
+# event) when an address is locked out after repeated wrong logins (httpfront :80, tc100-httpsd :443; WEB_LOCKOUT=1 in
+# boot.conf) and when the web password, the update signature policy or the API token changes. The message holds the
+# address or the name of what changed, never a password, user name or value. At most one alert per address per 5 min and
+# 6 an hour (scripts/security-alert.sh). No picture. Not filtered by NOTIFY_EVENTS.
+NOTIFY_SECURITY=0

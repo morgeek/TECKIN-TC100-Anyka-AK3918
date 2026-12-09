@@ -306,7 +306,7 @@ Améliorations neuves à traiter après la sortie stable de `v3.5.0` (une branch
   lancer la vérification des mises à jour sur toute la flotte).
 - [ ] **P36-06. Alertes de sécurité actives (anti-intrusion LAN) :** notification optionnelle (Telegram / MQTT) lorsqu'une
   IP est bannie par `httpfront` / `tc100-httpsd` après échecs répétés (brute-force) ou lors d'un changement de mot de
-  passe / politique de sécurité.
+  passe / politique de sécurité (code sur DEV, éteint par défaut, à tester : P36-06).
 - [ ] **P36-07. Upload S3 / MinIO (en plus de WebDAV) :** support `PUT` signé AWS SigV4 via `tc100-fetch` vers un bucket
   MinIO / Garage / S3 local ou distant pour archiver les clips d'alerte de manière chiffrée et immuable.
 

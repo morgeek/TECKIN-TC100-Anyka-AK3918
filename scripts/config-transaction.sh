@@ -653,7 +653,8 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" NOTIFY_UPLOAD_URL url_optional "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" NOTIFY_UPLOAD_AUTH ntfy_auth "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" NOTIFY_CLIP bool "$_tc_rel" || return 1
-      tc_check_flat "$_tc_file" NOTIFY_CLIP_MIN_S u:60:3600 "$_tc_rel" || return 1 ;;
+      tc_check_flat "$_tc_file" NOTIFY_CLIP_MIN_S u:60:3600 "$_tc_rel" || return 
+      tc_check_flat "$_tc_file" NOTIFY_SECURITY bool "$_tc_rel" || return 1 ;;
     schedules.conf)
       # strict table (days, HH:MM, known profile, 16 entries at most): the checker of the feature itself
       [ -r "${TC100_SCHEDULES_SH:-/mnt/scripts/schedules.sh}" ] || _tc_fail "$_tc_rel:validator_missing" || return 1
