@@ -73,7 +73,7 @@ class CgiBase(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def call(self, method='GET', query='', body='', csrf=True, binary=None, cl=None, extra=None):
+    def call(self, method='GET', query='', body='', csrf=True, binary=None, cl=None, extra=None, shell=None):
         env = dict(os.environ, REQUEST_METHOD=method, QUERY_STRING=query, CONTENT_LENGTH=str(len(body) if cl is None else cl),
                    REMOTE_ADDR='10.%d.%d.%d' % (random.randint(1, 250), random.randint(1, 250), random.randint(1, 250)),
                    HTTPSD_BIN=str(binary or self.fake), HTTPSD_CERTDIR=str(self.cfg), HTTPSD_SERVICE=str(self.svc),
@@ -84,7 +84,7 @@ class CgiBase(unittest.TestCase):
         if csrf:
             env['HTTP_X_CSRF_TOKEN'] = self.token
         env.update(extra or {})
-        r = subprocess.run(SH + [CGI], input=body.encode(), capture_output=True, env=env, timeout=60)
+        r = subprocess.run((shell or SH) + [CGI], input=body.encode(), capture_output=True, env=env, timeout=60)
         out = r.stdout.decode(errors='replace')
         head, _, payload = out.replace('\r\n', '\n').partition('\n\n')
         self.assertNotIn(KEY_MARK, out + r.stderr.decode(errors='replace'))
@@ -194,7 +194,9 @@ class CgiFakeHelper(CgiBase):
         (bindir / 'cp').write_text('#!/bin/sh\nexit 1\n')
         (bindir / 'cp').chmod(0o755)
         for action, body in (('install', BUNDLE), ('revert', '')):
-            h, d = self.call('POST', 'action=' + action, body, extra={'PATH': f'{bindir}:{os.environ["PATH"]}'})
+            # a PATH stub of cp is bypassed by a busybox ash built with FEATURE_SH_STANDALONE (applets run in-process),
+            # so this case runs the CGI under the system sh
+            h, d = self.call('POST', 'action=' + action, body, extra={'PATH': f'{bindir}:{os.environ["PATH"]}'}, shell=['sh'])
             self.assertEqual((d['ok'], d['code']), (False, 'WRITE_FAILED'))
         self.assertEqual((self.cfg / 'https-cert-custom.pem').read_text(), 'CURRENT-CERT')
         self.assertEqual((self.cfg / 'https-key-custom.pem').read_text(), 'CURRENT-KEY')
