@@ -22,6 +22,7 @@ svc_switch()
     telegram-bot)     SW_FILE=$_sw_d/telegram.conf; SW_KEY=TELEGRAM_ENABLE; SW_DEF=0 ;;
     motion-detection) SW_FILE=$_sw_d/rtspserver.conf; SW_KEY=mdenabled; SW_DEF=0 ;;
     https-server) SW_FILE=$_sw_d/boot.conf; SW_KEY=HTTPS; SW_DEF=1 ;;
+    wireguard)        SW_FILE=$_sw_d/wireguard.conf; SW_KEY=WG_ENABLE; SW_DEF=0 ;;
     *) return 1 ;;
   esac
   return 0
@@ -65,6 +66,9 @@ svc_set()
   case "$2" in 1) _sw_n=1 ;; *) _sw_n=0 ;; esac
   [ -f "$SW_FILE" ] || { [ -f "$SW_FILE.dist" ] && cp "$SW_FILE.dist" "$SW_FILE"; } || : > "$SW_FILE"
   if grep -q "^$SW_KEY=" "$SW_FILE" 2>/dev/null; then
+    # the copy keeps the owner, group and mode of the file (mqtt.conf, telegram.conf, wireguard.conf are 0600 secrets,
+    # rtspserver.conf 0640: scripts/secret-modes.sh); a plain redirect made them 0644 until the next boot (rc7 review)
+    cp -p "$SW_FILE" "$SW_FILE.tmp.$$" 2>/dev/null || : > "$SW_FILE.tmp.$$"
     sed "s|^$SW_KEY=.*|$SW_KEY=$_sw_n|" "$SW_FILE" > "$SW_FILE.tmp.$$" && mv -f "$SW_FILE.tmp.$$" "$SW_FILE"
   else
     printf '%s=%s\n' "$SW_KEY" "$_sw_n" >> "$SW_FILE"

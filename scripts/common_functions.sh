@@ -556,6 +556,18 @@ netacl_allow_list() {
   case "$_na_on" in 0|false|no|off|disabled|'"0"') return 0 ;; esac
   _na_extra="$(read_kv_config_value "${NETACL_CONF:-/mnt/config/boot.conf}" NET_ALLOW_EXTRA "")"
   _na_extra="${_na_extra#\"}"; _na_extra="${_na_extra%\"}"
+  # [wireguard] the tunnel subnet (config/wireguard.conf WG_ADDRESS) when the VPN is on: its clients are let in by the
+  # programs' own filter, never typed again in NET_ALLOW_EXTRA. Only a well-formed a.b.c.d/n, as its network address.
+  _na_wgc="${NETACL_WGCONF:-/mnt/config/wireguard.conf}"
+  if [ -r "$_na_wgc" ]; then
+    case "$(read_kv_config_value "$_na_wgc" WG_ENABLE 0)" in
+      1|true|yes|on)
+        _na_wg="$(read_kv_config_value "$_na_wgc" WG_ADDRESS "" | awk -F'[./]' 'NF == 5 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && $5 ~ /^[0-9]+$/ && $1 < 256 && $2 < 256 && $3 < 256 && $4 < 256 && $5 >= 8 && $5 <= 32 {
+            n = (($1 * 256 + $2) * 256 + $3) * 256 + $4; s = 1; for (b = $5; b < 32; b++) s *= 2; n -= n % s
+            printf "%d.%d.%d.%d/%d", int(n / 16777216), int(n / 65536) % 256, int(n / 256) % 256, n % 256, $5 }')"
+        [ -n "$_na_wg" ] && _na_extra="${_na_extra:+$_na_extra }$_na_wg" ;;
+    esac
+  fi
   printf '%s' "$NETACL_PRIVATE${_na_extra:+ $_na_extra}"
 }
 # netacl_lib [musl]: the filter library for a uClibc program, or with "musl" for a musl one (the 3.0 base system)

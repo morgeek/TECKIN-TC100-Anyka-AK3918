@@ -525,6 +525,12 @@ for n in sound-detection syslog-forward memory-guard wifi-rescue telegram-bot; d
   sh $CS/$n start </dev/null >/dev/null 2>&1 &
   sleep 0.2 2>/dev/null || usleep 200000 2>/dev/null || true   # light spacing between backgrounded starts
 done
+# 12b (cont.) [wireguard] the VPN (rc7): only when WG_ENABLE=1 in config/wireguard.conf (its one switch, off by default),
+#       never in safe mode. Detached: it waits for the clock (a handshake stamped 1970 is refused by the peer), at most
+#       10 minutes, then makes wg0. On the 6.6 kernel (no WireGuard) it logs that and stops.
+if [ "$SAFE" != 1 ] && [ -f /mnt/scripts/wireguard.sh ] && svc_on wireguard; then
+  ( sh /mnt/scripts/wireguard.sh start boot </dev/null >/dev/null 2>&1 & )
+fi
 # 12b (cont.) [qrwifi-3.5] Wi-Fi by QR code (roadmap 3.5.0 R3): a camera with no network configured listens for a Wi-Fi QR code
 #       60 s now, after ~5 min and after ~30 min (scripts/qr-wifi.sh boot; never when a network is configured, never with
 #       QR_WIFI=0 in boot.conf). The reset button held 3-7 s opens a window too (scripts/wifi-rescue.sh start-ap).

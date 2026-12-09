@@ -243,10 +243,10 @@ parse_script_capabilities() {
 # LED/IR toggles, motion, auto-night and web-server go through
 # fast_toggle_state; any other script is probed.
 SERVICES_HIDDEN="night-mode ir-led ir-cut black-white front-led red-led auto-night-detection motion-detection sound-detection telegram-bot"
-SERVICES_SYSTEM="rtsp-h26x web-server mqtt-bridge memory-guard health-snapshot button-actions ftp-server telnet-server ssh-server syslog-forward onvif wifi-rescue whep mdns"
+SERVICES_SYSTEM="rtsp-h26x web-server mqtt-bridge memory-guard health-snapshot button-actions ftp-server telnet-server ssh-server syslog-forward onvif wifi-rescue whep mdns wireguard"
 # item 46: the page shows them in three themed cards (any other script goes to a fourth, "Other")
 SERVICES_CORE="rtsp-h26x web-server memory-guard health-snapshot button-actions"
-SERVICES_ACCESS="ssh-server telnet-server ftp-server mdns wifi-rescue"
+SERVICES_ACCESS="ssh-server telnet-server ftp-server mdns wifi-rescue wireguard"
 SERVICES_INTEGRATIONS="mqtt-bridge onvif syslog-forward whep"
 FAST_PIDFILE_SERVICES=" button-actions ftp-server health-snapshot timelapse mqtt-bridge onvif rtsp-h26x sound-detection ssh-server syslog-forward telegram-bot telnet-server memory-guard wifi-rescue mdns whep https-server "
 

@@ -7,6 +7,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (wireguard, 2026-12-09)
+- **WireGuard VPN (off by default, rc7):** the 6.18 kernel has WireGuard built in (`CONFIG_WIREGUARD=y`, +25.5 KB, the
+  image stays 131 KB under the 0x1ce000 limit; the 6.6 series is unchanged and the service then says the kernel has no
+  WireGuard). New `wgctl` (`src/wgctl`, musl, 21.6 KB): creates `wg0`, loads keys and peers over netlink, makes and
+  derives keys (X25519 of Monocypher), `show` never prints a private key. One settings file, `config/wireguard.conf`
+  (0600, `WG_ENABLE=0`; checked by the configuration transaction; its keys hidden in the support bundle). The camera
+  dials its server with a keep-alive (no port to open on the router); "Add a phone" makes a peer that dials the camera
+  and shows its `.conf` once (the phone's private key is not kept). Started at boot after the clock is set (a handshake
+  stamped 1970 is refused), never in safe mode; the tunnel subnet is let in by the LAN-only filter while it is on.
+  Settings -> Network -> VPN (WireGuard) card, English plus the five dictionaries; Services page lists `wireguard`.
+  Test-queue entry `WIREGUARD-01`.
+### Fixed (wireguard review, 2026-12-09)
+- The Services page "Boot" toggle (`svc_set`) rewrote a settings file with the default mode: `mqtt.conf` and
+  `telegram.conf` became 0644 (readable by every process) until the next boot fixed them. It now keeps the file's owner,
+  group and mode.
 ### Added (P36-02, 2026-12-09)
 - **Schedules (off by default, `P36-02`):** a weekly time table that switches the presence profiles on the camera itself,
   with busybox crond, without Home Assistant. One file, `config/schedules.conf` (`SCHEDULES_ENABLE=0`, empty table;

@@ -1,0 +1,18 @@
+#!/bin/sh
+# wireguard controlscript (rc7): the WireGuard VPN, scripts/wireguard.sh does the work. Its one switch is WG_ENABLE of
+# config/wireguard.conf (scripts/service-switch.sh, off by default); Settings -> Network -> VPN writes it.
+# Needs the 6.18 kernel (WireGuard built in): on 6.6 "start" says so and nothing runs.
+
+SERVICE_NAME="WireGuard"
+WG_SH=${WG_SH:-/mnt/scripts/wireguard.sh}
+
+case "$1" in
+  start)   sh "$WG_SH" start "${2:-}" ;;
+  stop)    sh "$WG_SH" stop ;;
+  restart) sh "$WG_SH" restart ;;
+  status)  sh "$WG_SH" status ;;
+  health)
+    sh "$WG_SH" enabled || { echo "ok: disabled"; exit 0; }
+    if _s="$(sh "$WG_SH" status 2>&1)"; then echo "ok: $_s"; else echo "warn: $SERVICE_NAME $_s"; fi ;;
+  *) echo "Usage: $0 {start|stop|restart|status|health}"; exit 1 ;;
+esac

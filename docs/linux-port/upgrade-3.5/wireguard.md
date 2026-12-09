@@ -1,5 +1,11 @@
 # WireGuard in the Linux 6.18 kernel: study (no product change)
 
+> **Implemented for rc7 (2026-12-09; owner's decisions of 2026-12-09: built in, `wgctl`, the camera dials its peer).**
+> What shipped differs from section 4 in three points: keys come from `wgctl genkey` (X25519 of Monocypher, the library
+> of `src/sigcheck`), not `wg`; peer 1 is the server the camera dials (endpoint + keep-alive 25) and "Add a phone" fills
+> peers 2-8 with a `.conf` shown once as text (no QR code yet); the address `.1` of the tunnel subnet is left for the
+> server. No route beyond the tunnel subnet is added. Test-queue entry `WIREGUARD-01`.
+
 Study of 2026-12-09 on branch `wg-study` (from `DEV` `58a68351`). **Owner's decision of 2026-12-09:** "WireGuard dans le
 noyau 6.18 : à évaluer après l'essai de 24 h (module, outil `wg`, page de réglage simple, éteint par défaut, sur `DEV`,
 carte SD d'abord)", and for now "l'étude seulement". Nothing here changes code, a build, a config or a camera: the sizes

@@ -1,0 +1,31 @@
+# WireGuard VPN (rc7, docs/linux-port/upgrade-3.5/wireguard.md). Off by default: nothing runs while WG_ENABLE=0.
+# Written by Settings -> Network -> VPN (WireGuard) and by scripts/wireguard.sh; kept 0600 (it holds the private key).
+# Needs the 6.18 kernel (WireGuard built in); on the 6.6 kernel the service says "kernel has no WireGuard" and stays off.
+#
+# The camera dials its peer (a WireGuard server: a router, a NAS, a VPS) with a keep-alive, so no port has to be opened
+# on the router. Peers that dial the camera (a phone at home) are added with "Add a phone" and need no endpoint.
+WG_ENABLE=0
+# the camera's address inside the tunnel, a.b.c.d/n (n from 8 to 32)
+WG_ADDRESS=10.99.0.2/24
+# UDP port the camera listens on (0 = any port, enough when the camera only dials out)
+WG_LISTEN_PORT=51820
+# 1280 to 1420; 1380 leaves room for the Wi-Fi link
+WG_MTU=1380
+# the camera's private key (base64): generated on the camera at the first start, never shown by the web page
+WG_PRIVATE_KEY=
+# the name or address a phone uses to reach the camera (empty: the camera's LAN address), for "Add a phone" only
+WG_PUBLIC_HOST=
+#
+# Peers 1 to 8. A peer with an empty WG_PEERn_PUBKEY is ignored.
+#   WG_PEERn_NAME       a label (letters, digits, space, - _ .)
+#   WG_PEERn_PUBKEY     its public key (base64)
+#   WG_PEERn_PSK        optional preshared key (base64)
+#   WG_PEERn_ALLOWED    the addresses it may use inside the tunnel, "a.b.c.d/n" list (8 at most)
+#   WG_PEERn_ENDPOINT   host:port when the camera dials it; empty when it dials the camera
+#   WG_PEERn_KEEPALIVE  seconds between keep-alive packets (25 when the camera dials out), 0 = off
+WG_PEER1_NAME=server
+WG_PEER1_PUBKEY=
+WG_PEER1_PSK=
+WG_PEER1_ALLOWED=10.99.0.0/24
+WG_PEER1_ENDPOINT=
+WG_PEER1_KEEPALIVE=25

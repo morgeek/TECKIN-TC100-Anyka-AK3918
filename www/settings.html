@@ -671,6 +671,50 @@
                 <p class="help">Loading…</p>
             </div>
 
+            <div class="card status_card mt-4" id="wireguard_card">
+                <header class="card-header"><p class="card-header-title">VPN (WireGuard)</p></header>
+                <div class="card-content">
+                    <p class="is-size-7 mb-3">Reach the camera from outside the home through an encrypted WireGuard tunnel. The camera dials your WireGuard server (a router, a NAS or a server) and keeps the tunnel open, so no port has to be opened on the router. Off by default. The camera's private key is made on the camera and never leaves it.</p>
+                    <p class="help mb-3" id="wg_kernel" hidden>This kernel has no WireGuard: it needs the 6.18 kernel.</p>
+                    <div class="field"><input class="switch is-small" id="wg_enable" type="checkbox"><label for="wg_enable">Enable the VPN</label></div>
+                    <p class="is-size-7 mb-2">State: <strong id="wg_state">Loading…</strong></p>
+                    <div class="field">
+                        <label class="label is-small" for="wg_pubkey">Public key of the camera</label>
+                        <div class="field has-addons mb-0">
+                            <div class="control is-expanded"><input class="input is-small is-family-monospace" id="wg_pubkey" type="text" readonly></div>
+                            <div class="control"><button class="button is-light is-small" type="button" id="wg_newkey">New key</button></div>
+                        </div>
+                        <p class="help">Give this key to your WireGuard server. A new key cuts every peer until they learn it.</p>
+                    </div>
+                    <div class="columns mb-0">
+                        <div class="column"><label class="label is-small" for="wg_address">Address in the tunnel</label><input class="input is-small" id="wg_address" type="text" placeholder="10.99.0.2/24" autocomplete="off" spellcheck="false"></div>
+                        <div class="column"><label class="label is-small" for="wg_port">Listen port</label><input class="input is-small" id="wg_port" type="number" min="0" max="65535"></div>
+                        <div class="column"><label class="label is-small" for="wg_mtu">MTU</label><input class="input is-small" id="wg_mtu" type="number" min="1280" max="1420"></div>
+                    </div>
+                    <div class="is-divider" data-content="Server the camera dials"></div>
+                    <div class="columns mb-0">
+                        <div class="column"><label class="label is-small" for="wg_peer_name">Name</label><input class="input is-small" id="wg_peer_name" type="text" maxlength="32" autocomplete="off"></div>
+                        <div class="column"><label class="label is-small" for="wg_peer_endpoint">Server address (host:port)</label><input class="input is-small" id="wg_peer_endpoint" type="text" placeholder="vpn.example.org:51820" autocomplete="off" spellcheck="false"></div>
+                    </div>
+                    <div class="field"><label class="label is-small" for="wg_peer_pubkey">Public key of the server</label><input class="input is-small is-family-monospace" id="wg_peer_pubkey" type="text" autocomplete="off" spellcheck="false"></div>
+                    <div class="columns mb-0">
+                        <div class="column"><label class="label is-small" for="wg_peer_allowed">Allowed addresses</label><input class="input is-small" id="wg_peer_allowed" type="text" placeholder="10.99.0.0/24" autocomplete="off" spellcheck="false"></div>
+                        <div class="column"><label class="label is-small" for="wg_peer_keepalive">Keep-alive (seconds)</label><input class="input is-small" id="wg_peer_keepalive" type="number" min="0" max="65535"></div>
+                    </div>
+                    <div class="field"><label class="label is-small" for="wg_peer_psk">Preshared key (optional)</label><input class="input is-small is-family-monospace" id="wg_peer_psk" type="password" autocomplete="new-password" placeholder="unchanged"><p class="help">Empty keeps the saved one; type - to remove it.</p></div>
+                    <div class="buttons is-right mt-2"><button class="button is-primary is-small" type="button" id="wg_save">Save the VPN</button></div>
+                    <div class="is-divider" data-content="Phones that dial the camera"></div>
+                    <p class="is-size-7 mb-2">For a phone on the home network or with the camera's port open on the router. The phone's settings are shown once: import them in the WireGuard app now.</p>
+                    <div id="wg_peers"></div>
+                    <div class="field has-addons mt-2">
+                        <div class="control"><input class="input is-small" id="wg_phone_name" type="text" maxlength="32" placeholder="phone" aria-label="Phone name" autocomplete="off"></div>
+                        <div class="control"><button class="button is-light is-small" type="button" id="wg_add_phone">Add a phone</button></div>
+                    </div>
+                    <pre class="is-size-7" id="wg_phone_conf" hidden></pre>
+                    <p class="help mt-2" id="wg_feedback" role="status" aria-live="polite"></p>
+                </div>
+            </div>
+
              <div class='card status_card mt-4'>
                 <header class='card-header'><p class='card-header-title'>Name and network services</p></header>
                 <div class='card-content'>

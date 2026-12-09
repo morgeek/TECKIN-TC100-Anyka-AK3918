@@ -58,6 +58,30 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### WIREGUARD-01 WireGuard VPN: kernel 6.18 built in, `wgctl`, Settings -> Network -> VPN (`[wireguard]`, branch `DEV`, rc7) — `to test` (IPCAM1, SD card first; off by default; a phone with the WireGuard app; no flash write by the change itself)
+
+- **What:** `CONFIG_WIREGUARD=y` in `patches/kernel-6.18/defconfig` (+25.5 KB; local zImage 1,761,120 bytes, limit
+  1,892,352); `bin/wgctl` (link, keys, peers over generic netlink); `config/wireguard.conf` (0600, `WG_ENABLE=0`);
+  `scripts/wireguard.sh` (check, start/stop, info, add_phone, del_peer, newkey); `controlscripts/wireguard`; boot step
+  12b (after the clock, detached, not in safe mode); `netacl_allow_list` adds the tunnel subnet while on; action
+  commands `wireguard_*`; the VPN card. Design and sizes: `docs/linux-port/upgrade-3.5/wireguard.md`.
+- **Switch / way back:** `WG_ENABLE=0` (default; the card's switch or the Services page). Without the new `c66.img`
+  (6.6 kernel) the service only logs "kernel has no WireGuard".
+- **Test:** (1) boot rc7 from the card, VPN off: `ls /sys/module/wireguard` exists, no `wg0`, MemAvailable within
+  ~100 KB of rc6, the recette as usual. (2) Settings -> Network -> VPN: "Add a phone", import the `.conf` in the
+  WireGuard app of a phone on the home Wi-Fi (`WG_PUBLIC_HOST` empty = the camera's LAN address); switch on, Save; the
+  camera public key shows. (3) The phone connects: handshake shown on the card within a few seconds; through the tunnel
+  (camera tunnel address, 10.99.0.2 by default): the web page, RTSP main and sub, ssh; an address outside the LAN and
+  the tunnel is still refused by the web page. (4) `wgctl show` prints no private key; `ls -l /mnt/config/wireguard.conf`
+  is `-rw-------`, also after the Services "Boot" toggle. (5) Reboot: `wg0` comes back once ntpd has set the clock
+  (`logread | grep wireguard`). (6) If a WireGuard server exists: peer 1 with its endpoint and keep-alive 25, no port
+  forward; a handshake every 2 minutes; RTSP for 1 h through it, `top` CPU and MemAvailable noted. (7) Switch off: `wg0`
+  is gone at once, nothing listens on UDP 51820.
+- **Pass:** steps 1-5 and 7 as written; no kernel warning in `dmesg`; with the VPN off the stability of rc6 is unchanged.
+- Host tests: `tests/test_wgctl.py`, `tests/test_wireguard_sh.py`, `tests/test_musl_programs_qemu.py` (ARM wgctl under
+  qemu), `tests/test_harden.py`. Real kernel: `wgctl up/show/down`, a handshake and 8/8 pings between two network
+  namespaces on a Linux VM (2026-12-09).
+
 ### P36-03 Motion false-positive filter: global brightness changes, day/night switch, single-cell flickers (`[p36-03]`, branch `DEV`) — `to test` (one camera, SD card first; off by default; no flash write)
 
 - What: `tc100_rtsp` (motion grid, `md_frame`) passes each 250 ms sample through `mdf_sample` (`src/tc100rtsp/util.h`) before the hit counter: a sample where more than `MOTION_FILTER_GLOBAL_PCT` percent of the watched cells changed is dropped; samples within `MOTION_FILTER_IR_HOLD_S` s of a day/night (black and white, `/tmp/tc100_bw`) switch are dropped; a run of changed samples must last `MOTION_FILTER_MIN_MS` ms. Settings in `motion.conf` (single source; Settings -> Motion & Sound -> "Ignore false alarms"). The counter of filtered events: `/tmp/md_filter_stats` (`filtered=N`) and the log line `motion filter: on ...`. Host tests: `test_util.c` (synthetic cell sequences) and `tests/test_p36_03.py`.
