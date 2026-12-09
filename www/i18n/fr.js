@@ -341,7 +341,7 @@ window.tc100I18nFr = {
     "The Wi-Fi country could not be read.": "Le pays Wi-Fi n’a pas pu être lu.",
     "Saved. Applying…": "Enregistré. Application en cours…",
     "When the camera cannot join its Wi-Fi for 10 minutes, it opens its own Wi-Fi network for 15 minutes: join it with a phone and open http://10.42.0.1/ to fix the settings. Switch it on or off in Services (wifi-rescue, Boot).": "Quand la caméra ne parvient pas à rejoindre son Wi-Fi pendant 10 minutes, elle ouvre son propre réseau Wi-Fi pendant 15 minutes : rejoignez-le avec un téléphone et ouvrez http://10.42.0.1/ pour corriger les réglages. Activez-le ou non dans Services (wifi-rescue, Démarrage).",
-    "Firmware 3.0 (Linux 6.6) running from the flash memory: upload": "Firmware 3.0 (Linux 6.6) en fonctionnement depuis la mémoire flash : envoyez",
+    "This firmware, running from the flash memory: upload": "Ce firmware, en fonctionnement depuis la mémoire flash : envoyez",
     "from the release page; the system, kernel and boot image are written to the flash, read back, and the camera restarts. Settings, Wi-Fi and the camera's own libraries are kept.": "depuis la page des versions ; le système, le noyau et l’image de démarrage sont écrits dans la flash, relus, puis la caméra redémarre. Les réglages, le Wi-Fi et les bibliothèques propres à la caméra sont conservés.",
     "MP4 clips. H.264 plays in every browser; H.265 only where the browser decodes it (Safari, Edge): otherwise use Download and open the file in VLC.": "Clips MP4. Le H.264 se lit dans tous les navigateurs ; le H.265 seulement là où le navigateur le décode (Safari, Edge) : sinon, utilisez Télécharger et ouvrez le fichier dans VLC.",
     "MP4 clips. H.264 plays in every browser; H.265 only where the browser decodes it (Safari, Edge): otherwise use Download and open the file in VLC. The sound (G.711 A-law) is played by VLC; browsers usually show the picture only.": "Clips MP4. Le H.264 se lit dans tous les navigateurs ; le H.265 seulement là où le navigateur le décode (Safari, Edge) : sinon, utilisez Télécharger et ouvrez le fichier dans VLC. Le son (G.711 A-law) est lu par VLC ; les navigateurs n’affichent en général que l’image.",
@@ -1544,8 +1544,8 @@ window.tc100I18nFr = {
       "$1 problème(s) de service"
     ],
     [
-      "^Lite server on port (\\d+): (\\d+) client\\(s\\), (\\d+) frame\\(s\\) skipped(.*)\\.$",
-      "Serveur léger sur le port $1 : $2 client(s), $3 image(s) sautée(s)$4."
+      "^Free server tc100_rtsp on port (\\d+): (\\d+|\\?) client\\(s\\) connected\\.$",
+      "Serveur libre tc100_rtsp sur le port $1 : $2 client(s) connecté(s)."
     ],
     [
       "^Applied: (\\d+) of the (\\d+) × (\\d+) detection cells ignored\\.$",
