@@ -157,6 +157,7 @@ int main(void)
 		for (i = 0; i < 10; i++) { int chg = i == 0 ? 2200 : 150; n += mdf_sample(&f, chg, 2304, md_triggered(chg, 2304, 60), 0, 40 + i * 0.25); }
 		CHECK(n == 7);
 		/* the percentage is a setting: 65 % of 2304 = 1497.6 cells: 1497 passes as motion, 1498 is a flash */
+		(void)mdf_sample(&f, 0, 2304, 0, 0, 49.75);
 		CHECK(mdf_sample(&f, 1497, 2304, 1, 0, 50.0) == 0 && f.inrun && !f.rej);
 		CHECK(mdf_sample(&f, 1498, 2304, 1, 0, 50.25) == 0 && f.rej);
 		/* the IR switch: samples for 5 s after the bw change are ignored, even a long run of changes */
