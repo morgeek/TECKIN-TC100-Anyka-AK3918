@@ -358,7 +358,11 @@ static int cfg_poll(int nf, int retry)
 
 		snprintf(path, sizeof path, "%s/%s", p_conf, cfg_files[i]);
 		ok = stat(path, &st) == 0;
+#ifdef __APPLE__
+		if (ok) { mt = st.st_mtime; mtn = st.st_mtimespec.tv_nsec; sz = st.st_size; ino = (long long)st.st_ino; ct = st.st_ctime; ctn = st.st_ctimespec.tv_nsec; }
+#else
 		if (ok) { mt = st.st_mtime; mtn = st.st_mtim.tv_nsec; sz = st.st_size; ino = (long long)st.st_ino; ct = st.st_ctime; ctn = st.st_ctim.tv_nsec; }
+#endif
 		if (ok != cfg_sig[i].ok || mt != cfg_sig[i].mt || mtn != cfg_sig[i].mtn || sz != cfg_sig[i].sz || ino != cfg_sig[i].ino ||
 		    ct != cfg_sig[i].ct || ctn != cfg_sig[i].ctn || (retry && cfg_sig[i].retry))
 			ch = 1;
@@ -1198,7 +1202,7 @@ static int op_device(const char *act, const char *b, const char *end)
 		   "<tt:SystemLogging>false</tt:SystemLogging><tt:FirmwareUpgrade>false</tt:FirmwareUpgrade><tt:SupportedVersions><tt:Major>2</tt:Major><tt:Minor>5</tt:Minor></tt:SupportedVersions></tt:System>"
 		   "<tt:Security><tt:TLS1.1>false</tt:TLS1.1><tt:TLS1.2>false</tt:TLS1.2><tt:OnboardKeyGeneration>false</tt:OnboardKeyGeneration><tt:AccessPolicyConfig>false</tt:AccessPolicyConfig><tt:X.509Token>false</tt:X.509Token><tt:SAMLToken>false</tt:SAMLToken><tt:KerberosToken>false</tt:KerberosToken><tt:RELToken>false</tt:RELToken></tt:Security>"
 		   "</tt:Device><tt:Events><tt:XAddr>"); xaddr("event_service");
-		PS("</tt:XAddr><tt:WSSubscriptionPolicySupport>false</tt:WSSubscriptionPolicySupport><tt:WSPullPointSupport>true</tt:WSPullPointSupport><tt:WSPausableSubscriptionManagerInterfaceSupport>false</tt:WSPausableSubscriptionManagerInterfaceSupport></tt:Events><tt:Media><tt:XAddr>"); xaddr("media_service");
+		PS("</tt:XAddr><tt:WSSubscriptionPolicySupport>true</tt:WSSubscriptionPolicySupport><tt:WSPullPointSupport>true</tt:WSPullPointSupport><tt:WSPausableSubscriptionManagerInterfaceSupport>false</tt:WSPausableSubscriptionManagerInterfaceSupport></tt:Events><tt:Media><tt:XAddr>"); xaddr("media_service");
 		PS("</tt:XAddr><tt:StreamingCapabilities><tt:RTPMulticast>false</tt:RTPMulticast><tt:RTP_TCP>true</tt:RTP_TCP><tt:RTP_RTSP_TCP>true</tt:RTP_RTSP_TCP></tt:StreamingCapabilities></tt:Media>"
 		   "</tds:Capabilities></tds:GetCapabilitiesResponse>");
 		return 200;
@@ -1423,7 +1427,16 @@ static int op_media2(const char *act, const char *b, const char *end)
 #define MAXSUB 4
 #define PULL_MAX_S 10		/* longest PullMessages wait (the connection stays pending, the loop never blocks) */
 
-struct sub { int id; long long expire; int reported; };	/* id 0 = free; reported -1: next pull says Initialized */
+struct sub {
+	int id;
+	long long expire;
+	int reported;		/* -1: next pull/push says Initialized */
+	int is_push;		/* 0 = PullPoint, 1 = WS-BaseNotification Push */
+	struct in_addr dst_ip;	/* push target IPv4 (private LAN or loopback only) */
+	int dst_port;
+	char dst_host[64];
+	char dst_path[192];
+};	/* id 0 = free */
 static struct sub subs[MAXSUB];
 static int g_subseq, g_motion;
 static long g_motion_t;
@@ -1535,12 +1548,145 @@ static void emit_pull(struct sub *s)
 	PS("</tev:PullMessagesResponse>");
 }
 
+/* WS-BaseNotification Push: only http://<private-or-loopback-IPv4>[:PORT][/PATH], no DNS, no control chars */
+static int is_private_ipv4(struct in_addr ip)
+{
+	const unsigned char *b = (const unsigned char *)&ip.s_addr;
+
+	if (b[0] == 10) return 1;				/* 10.0.0.0/8 */
+	if (b[0] == 172 && (b[1] & 0xf0) == 16) return 1;	/* 172.16.0.0/12 */
+	if (b[0] == 192 && b[1] == 168) return 1;		/* 192.168.0.0/16 */
+	if (b[0] == 169 && b[1] == 254) return 1;		/* 169.254.0.0/16 */
+	if (b[0] == 127) return 1;				/* 127.0.0.0/8 (local/tests) */
+	return 0;
+}
+
+static int parse_push_url(const char *url, struct sub *s)
+{
+	const char *p, *h_end, *path;
+	char ip_s[32];
+	int port = 80;
+	size_t hl, pl;
+
+	if (!url || strncmp(url, "http://", 7)) return 0;
+	p = url + 7;
+	for (const char *c = p; *c; c++) {
+		unsigned char u = (unsigned char)*c;
+		if (u <= 0x20 || u >= 0x7f) return 0;
+	}
+	h_end = p;
+	while (*h_end && *h_end != ':' && *h_end != '/') h_end++;
+	hl = (size_t)(h_end - p);
+	if (!hl || hl >= sizeof ip_s) return 0;
+	memcpy(ip_s, p, hl);
+	ip_s[hl] = 0;
+	if (!inet_aton(ip_s, &s->dst_ip) || !is_private_ipv4(s->dst_ip)) return 0;
+	if (*h_end == ':') {
+		const char *q = h_end + 1;
+		long pv = 0;
+		int dg = 0;
+
+		while (*q >= '0' && *q <= '9' && dg < 6) { pv = pv * 10 + (*q++ - '0'); dg++; }
+		if (!dg || pv < 1 || pv > 65535 || (*q && *q != '/')) return 0;
+		port = (int)pv;
+		path = *q ? q : "/";
+	} else {
+		path = *h_end ? h_end : "/";
+	}
+	pl = strlen(path);
+	if (path[0] != '/' || pl >= sizeof s->dst_path) return 0;
+	s->dst_port = port;
+	if (port == 80) snprintf(s->dst_host, sizeof s->dst_host, "%s", ip_s);
+	else snprintf(s->dst_host, sizeof s->dst_host, "%s:%d", ip_s, port);
+	memcpy(s->dst_path, path, pl + 1);
+	return 1;
+}
+
+/* Best-effort non-blocking HTTP POST of a SOAP Notify to one push consumer (capped at 300 ms) */
+static void push_send(const struct sub *s, const char *body, int blen)
+{
+	int fd, fl, err = 0;
+	socklen_t el = sizeof err;
+	struct sockaddr_in dst;
+	char hdr[512];
+	int hlen, sent = 0;
+	long long end = now_ms() + 300;
+
+	fd = socket(AF_INET, SOCK_STREAM, 0);
+	if (fd < 0) return;
+	fl = fcntl(fd, F_GETFL, 0);
+	if (fl >= 0) fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+	memset(&dst, 0, sizeof dst);
+	dst.sin_family = AF_INET;
+	dst.sin_port = htons((uint16_t)s->dst_port);
+	dst.sin_addr = s->dst_ip;
+	if (connect(fd, (struct sockaddr *)&dst, sizeof dst) < 0 && errno != EINPROGRESS) { close(fd); return; }
+	for (;;) {
+		fd_set wf;
+		long long left = end - now_ms();
+		struct timeval tv;
+
+		if (left <= 0) { close(fd); return; }
+		FD_ZERO(&wf);
+		FD_SET(fd, &wf);
+		tv.tv_sec = (long)(left / 1000);
+		tv.tv_usec = (long)((left % 1000) * 1000);
+		if (select(fd + 1, NULL, &wf, NULL, &tv) <= 0) { close(fd); return; }
+		if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &el) < 0 || err) { close(fd); return; }
+		break;
+	}
+	hlen = snprintf(hdr, sizeof hdr,
+		"POST %s HTTP/1.1\r\nHost: %s\r\nContent-Type: application/soap+xml; charset=utf-8\r\n"
+		"Content-Length: %d\r\nConnection: close\r\n\r\n",
+		s->dst_path, s->dst_host, blen);
+	if (hlen <= 0 || hlen >= (int)sizeof hdr) { close(fd); return; }
+	while (sent < hlen + blen) {
+		fd_set wf;
+		long long left = end - now_ms();
+		struct timeval tv;
+		ssize_t w;
+
+		if (left <= 0) break;
+		FD_ZERO(&wf);
+		FD_SET(fd, &wf);
+		tv.tv_sec = (long)(left / 1000);
+		tv.tv_usec = (long)((left % 1000) * 1000);
+		if (select(fd + 1, NULL, &wf, NULL, &tv) <= 0) break;
+		if (sent < hlen) w = send(fd, hdr + sent, (size_t)(hlen - sent), 0);
+		else w = send(fd, body + (sent - hlen), (size_t)(blen - (sent - hlen)), 0);
+		if (w <= 0) break;
+		sent += (int)w;
+	}
+	close(fd);
+}
+
+static void push_poll(void)
+{
+	for (int i = 0; i < MAXSUB; i++) {
+		if (!subs[i].id || !subs[i].is_push || subs[i].reported == g_motion) continue;
+		ol = 0;
+		oerr = 0;
+		PS("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+		   "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\""
+		   " xmlns:wsa=\"http://www.w3.org/2005/08/addressing\""
+		   " xmlns:wsnt=\"http://docs.oasis-open.org/wsn/b-2\""
+		   " xmlns:tt=\"http://www.onvif.org/ver10/schema\""
+		   " xmlns:tns1=\"http://www.onvif.org/ver10/topics\">"
+		   "<s:Header><wsa:Action s:mustUnderstand=\"1\">http://docs.oasis-open.org/wsn/bw-2/NotificationConsumer/Notify</wsa:Action></s:Header>"
+		   "<s:Body><wsnt:Notify>");
+		emit_motion_msgs(subs[i].reported < 0 ? "Initialized" : "Changed");
+		PS("</wsnt:Notify></s:Body></s:Envelope>");
+		if (!oerr) push_send(&subs[i], ob, ol);
+		subs[i].reported = g_motion;
+	}
+}
+
 #define TOPIC_DESC "<tt:MessageDescription IsProperty=\"true\"><tt:Source><tt:SimpleItemDescription Name=\"%s\" Type=\"tt:ReferenceToken\"/>%s</tt:Source>" \
 	"<tt:Data><tt:SimpleItemDescription Name=\"%s\" Type=\"xs:boolean\"/></tt:Data></tt:MessageDescription>"
 
 static void cap_events(void)
 {
-	PS("<tev:Capabilities WSSubscriptionPolicySupport=\"false\" WSPullPointSupport=\"true\" WSPausableSubscriptionManagerInterfaceSupport=\"false\" "
+	PS("<tev:Capabilities WSSubscriptionPolicySupport=\"true\" WSPullPointSupport=\"true\" WSPausableSubscriptionManagerInterfaceSupport=\"false\" "
 	   "MaxNotificationProducers=\"4\" MaxPullPoints=\"4\" PersistentNotificationStorage=\"false\"/>");
 }
 
@@ -1575,6 +1721,7 @@ static int op_events(int svc, const char *act, const char *b, const char *end)
 			for (i = 0; i < MAXSUB && subs[i].id; i++) ;
 			if (i == MAXSUB) return fault(0, "ter:Action", "ter:TooManySubscriptions", "Too many pull point subscriptions");
 			if (++g_subseq <= 0) g_subseq = 1;
+			memset(&subs[i], 0, sizeof subs[i]);
 			subs[i].id = g_subseq;
 			subs[i].expire = now_ms() + secs * 1000LL;
 			subs[i].reported = -1;
@@ -1583,6 +1730,34 @@ static int op_events(int svc, const char *act, const char *b, const char *end)
 			iso(sub_term(&subs[i]), tm, sizeof tm);
 			P("<tev:CreatePullPointSubscriptionResponse><tev:SubscriptionReference><wsa:Address>http://%s:%d/onvif/subscription?id=%d</wsa:Address></tev:SubscriptionReference>"
 			  "<wsnt:CurrentTime>%s</wsnt:CurrentTime><wsnt:TerminationTime>%s</wsnt:TerminationTime></tev:CreatePullPointSubscriptionResponse>", g_ip, G.port, subs[i].id, a, tm);
+			return 200;
+		}
+		if (!strcmp(act, "Subscribe")) {
+			int secs = 60, i, crl = 0;
+			char a[32], tm[32], addr[256];
+			const char *cr = find_elem(b, end, "ConsumerReference", NULL, NULL, &crl);
+			struct sub cand;
+
+			memset(&cand, 0, sizeof cand);
+			if (!cr || !get_text(cr, end, "Address", addr, sizeof addr) || !parse_push_url(addr, &cand))
+				return fault(1, "ter:InvalidArgs", "ter:InvalidFilter", "ConsumerReference must be an http:// LAN IPv4 address");
+			if (get_text(b, end, "InitialTerminationTime", v, sizeof v)) secs = dur_s(v, 60);
+			if (secs < 5) secs = 5;
+			if (secs > 3600) secs = 3600;
+			subs_sweep(now_ms());
+			for (i = 0; i < MAXSUB && subs[i].id; i++) ;
+			if (i == MAXSUB) return fault(0, "ter:Action", "ter:TooManySubscriptions", "Too many event subscriptions");
+			if (++g_subseq <= 0) g_subseq = 1;
+			cand.id = g_subseq;
+			cand.expire = now_ms() + secs * 1000LL;
+			cand.reported = -1;
+			cand.is_push = 1;
+			subs[i] = cand;
+			motion_poll();
+			iso((long)time(NULL), a, sizeof a);
+			iso(sub_term(&subs[i]), tm, sizeof tm);
+			P("<wsnt:SubscribeResponse><wsnt:SubscriptionReference><wsa:Address>http://%s:%d/onvif/subscription?id=%d</wsa:Address></wsnt:SubscriptionReference>"
+			  "<wsnt:CurrentTime>%s</wsnt:CurrentTime><wsnt:TerminationTime>%s</wsnt:TerminationTime></wsnt:SubscribeResponse>", g_ip, G.port, subs[i].id, a, tm);
 			return 200;
 		}
 		return 0;
@@ -1629,6 +1804,7 @@ static const char *events_action(const char *act)
 		{ "GetServiceCapabilities", "http://www.onvif.org/ver10/events/wsdl/EventPortType/GetServiceCapabilitiesResponse" },
 		{ "GetEventProperties", "http://www.onvif.org/ver10/events/wsdl/EventPortType/GetEventPropertiesResponse" },
 		{ "CreatePullPointSubscription", "http://www.onvif.org/ver10/events/wsdl/EventPortType/CreatePullPointSubscriptionResponse" },
+		{ "Subscribe", "http://docs.oasis-open.org/wsn/bw-2/NotificationProducer/SubscribeResponse" },
 		{ "PullMessages", "http://www.onvif.org/ver10/events/wsdl/PullPointSubscription/PullMessagesResponse" },
 		{ "SetSynchronizationPoint", "http://www.onvif.org/ver10/events/wsdl/PullPointSubscription/SetSynchronizationPointResponse" },
 		{ "Renew", "http://docs.oasis-open.org/wsn/bw-2/SubscriptionManager/RenewResponse" },
@@ -2148,6 +2324,7 @@ int main(int argc, char **argv)
 		}
 		subs_sweep(t);
 		if (t >= next_motion && subs_any()) { motion_poll(); next_motion = t + 500; }	/* W7: no reader, no read */
+		push_poll();
 		for (i = 0; i < MAXCONN; i++) {
 			struct sub *sb;
 
