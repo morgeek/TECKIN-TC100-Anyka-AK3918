@@ -665,7 +665,7 @@ class Bench35Checks(unittest.TestCase):
     def test_no_curl_config_file_option(self):
         # curl is tc100-fetch since 3.5.0: no -K / --config; the login goes through TC100_FETCH_USER (acurl)
         for line in code_lines(BENCH):
-            self.assertIsNone(re.search(r'curl[^|;]*\s(-K|--config)', line), line)
+            self.assertIsNone(re.search(r'curl[^|;]*\s(-K|--config)', line), line)
         self.assertIn('TC100_FETCH_USER=', self.src)
 
     def test_conf_val_reads_without_sourcing(self):
