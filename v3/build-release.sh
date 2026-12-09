@@ -36,7 +36,7 @@ C=$OUT/sd; rm -rf "$C"; mkdir -p "$C"
 cp -r "$S/tree/." "$C/"
 # Keep runtime files and SD install helpers (busybox, mksquashfs, anyka-wifi.awk), drop host/CI scripts, CSS sources, bench tones, and v3/install duplicates
 rm -f "$C/scripts/build-kernel-docker.sh" "$C/scripts/flash_budget.py" "$C/scripts/generate_sounds.py" \
-	"$C/scripts/pcm2alaw.py" "$C/scripts/sbom.py" "$C/scripts/cve-report.py" "$C/scripts/cve-report.sh" \
+	"$C/scripts/pcm2alaw.py" "$C/scripts/sbom.py" "$C/scripts/cve-report.py" "$C/scripts/cve-report.sh" "$C/scripts/lts-watch.py" \
 	"$C/scripts/sign_update.py" "$C/scripts/sign-release.sh" \
 	"$C/v3/install/envtool.c" "$C/v3/install/RELEASE-NOTES.md" "$C/v3/install/README-SD.txt" \
 	"$C/v3/install/LISEZ-MOI.txt" "$C/v3/install/LISEZ-MOI-INVENTAIRE.txt" "$C/v3/install/stock-hook.sh" \

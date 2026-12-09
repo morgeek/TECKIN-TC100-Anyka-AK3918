@@ -256,8 +256,7 @@ changement.
     `SCRYPTED-01` snippets, `MBEDTLS4-HTTPS`/`FETCH`/`RAM`, `SD-BUSYBOX`, `HTTPSD-AU19D`) pour valider en une commande
     la majorité de la file `test-queue.md` et ne laisser à la main que les essais physiques (QR code, soak 24 h 6.18,
     clips Telegram).
-  - [ ] **Accélérer la CI GitHub (08/12 ; en cours (09/12)) :** paralléliser `Host regression tests` (aujourd'hui ~18–22 min en séquentiel)
-    en 2–3 shards / workers Python pour ramener le retour CI autour de 6–7 min par push à couverture identique.
+  - [x] **Accélérer la CI GitHub (08/12 ; fait le 09/12, `[ci-shard]`) :** `Host regression tests` en 4 shards Python (`tests/ci_shard.py`), fait sur `main` et fusionné dans `DEV`. Mesuré sur GitHub : le run « CI » passe de 18–22 min à 6 min (runs 48286192119 sur `main`, 48286496918 sur `DEV`), à couverture identique.
   - [x] **Synchroniser `main` -> `DEV` (08/12) : fait le 08/12** (`update-installcard`, `d2b781af`, fusionné dans `DEV` par `73d4136d`, puis `899f55b1`).
   - [ ] **Finaliser `6.18-DCE` + WireGuard (08/12) :** après validation 24 h de `KERNEL-6.18-DCE` (≈137 Ko sous
     `0x1ce000` ; déjà démarré en SD et en flash avec la rc5 / rc6, 27/0/49), évaluer l'ajout optionnel de `CONFIG_WIREGUARD` (~70 Ko) : voir les décisions du 09/12.
@@ -272,8 +271,8 @@ changement.
     plus (93) : PWA-01/PWA-AUTH, APITOKEN-01 (jeton fourni par le testeur : `RECETTE_API_TOKEN`), I18N-6, SCRYPTED-01,
     MBEDTLS4-HTTPS/FETCH/RAM, SD-BUSYBOX, HTTPSD-AU19D (configuration et exemption de 127.0.0.1 seulement), MQTT5-01 ;
     les anciens contrôles `curl -K` passent par `tc100-fetch` (`TC100_FETCH_USER`). À lancer sur la caméra.
-  - [ ] **Mettre à jour `.github/workflows/lts-watch.yml` pour la stack `3.5.0` (09/12) :** aligner la veille mensuelle
-    sur Linux `6.18.y` (via `.github/kernel-series` / `.github/ci-pins.sh`), Mbed TLS `4.1.x` et Buildroot `2025.02.x`.
+  - [x] **Mettre à jour `.github/workflows/lts-watch.yml` pour la stack `3.5.0` (09/12 ; fait le 09/12, `[lts-watch]`) :** la veille mensuelle
+    (logique dans `scripts/lts-watch.py`, `tests/test_lts_watch.py` avec de fausses données amont) suit Linux `6.18.y` (`LINUX618_TAG`) et `6.6.y` (`LINUX_TAG`), le rôle « images » / « retour arrière » venant de `.github/kernel-series`, Buildroot `2025.02.x`, Mbed TLS `4.1.x` (image) et `3.6.x` (tests hôte) ; permissions et actions épinglées inchangées.
   - **Plus tard (décision du propriétaire du 09/12) :** AU-41 et les tests de bout en bout (PWA via `httpfront`, `httpsd` avec keep-alive : interopérabilité).
 
 **Décisions du propriétaire du 09/12 :**
