@@ -926,7 +926,7 @@ c_fork_rate() {
 c_counters_stat() {
   if [ ! -f /tmp/tc100_rtsp.counters ]; then res FAIL "no /tmp/tc100_rtsp.counters"; return; fi
   _ok=1; _shown=
-  for _cs_k in starts pic_fail enc_reopen cap_stall dq_err sub_off exit3; do
+  for _cs_k in starts pic_fail enc_reopen cap_stall dq_err sub_off exit3 qbuf_err; do
     _cs_s=$(stat_val "$_cs_k"); _cs_c=$(ctr "$_cs_k")
     if [ -z "$_cs_s" ] || [ -z "$_cs_c" ] || [ "$_cs_s" != "$_cs_c" ]; then _ok=0; fi
   done

@@ -102,7 +102,8 @@ class CaptureBuffers(unittest.TestCase):
     def test_tc100_rtsp_queues_every_buffer_before_streamon(self):
         # the reason the start threshold may be one less: all buffers are queued before VIDIOC_STREAMON
         s = text('src/tc100rtsp/tc100_rtsp.c')
-        self.assertLess(s.index('ioctl(fd, VIDIOC_QBUF, &b);'), s.index('ioctl(fd, VIDIOC_STREAMON, &bt)'))
+        # (since [rtsp-qbuf] every QBUF goes through qbuf_ret(), which checks the result)
+        self.assertLess(s.index('qbuf_ret(&qb_s, fd, &b, "init");'), s.index('ioctl(fd, VIDIOC_STREAMON, &bt)'))
 
     def test_memory_map_unchanged(self):
         # the device tree and the encoder pool default come from the same patches as 6.6

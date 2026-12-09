@@ -21,7 +21,7 @@
 # Fork-free where it can be: /proc is read with `while read`; the forks are one `df`, one `ls | grep` and (drop hour set
 # only) one `date`, once an hour, plus `sh` for the call itself.
 # memory-hourly.csv also carries the failure totals of tc100_rtsp since boot (rtsp_starts, pic_fail, enc_reopen, cap_stall,
-# dq_err, sub_off, exit3: one `read` of /tmp/tc100_rtsp.counters, MEMWATCH_COUNTERS in tests); empty when the file is absent.
+# dq_err, sub_off, exit3, qbuf_err: one `read` of /tmp/tc100_rtsp.counters, MEMWATCH_COUNTERS in tests); empty when the file is absent.
 # Test overrides: MEMWATCH_PROC, MEMWATCH_SYS, MEMWATCH_CONF, MEMWATCH_PENDING, MEMWATCH_STATE, MEMWATCH_HOUR_DAY, MEMWATCH_DF, MEMWATCH_HISTORY, MEMWATCH_DROP_WAIT.
 
 MP="${MEMWATCH_PROC:-/proc}"
@@ -32,7 +32,7 @@ STATE="${MEMWATCH_STATE:-/tmp/memwatch.state}"
 HIST="${MEMWATCH_HISTORY:-/tmp/health_history}"
 CTRS="${MEMWATCH_COUNTERS:-/tmp/tc100_rtsp.counters}"
 HDR='timestamp,uptime_s,kind,MemTotal,MemFree,MemAvailable,Active_file,Inactive_file,Active_anon,Inactive_anon,Unevictable,Shmem,SReclaimable,SUnreclaim,KernelStack,PageTables,Percpu,VmallocUsed,CmaFree,AnonPages,nr_free_pages,nr_free_cma,compact_stall,compact_fail,cma_alloc_success,cma_alloc_fail'
-HHDR='timestamp,uptime_s,tcp_inuse,tcp_orphan,tcp_tw,tcp_mem,tmp_used_kb,mnt_used_kb,var_used_kb,open_deleted,threads,rx_urb_alive,tx_urb_free,rtsp_restarts,buddyinfo,rtsp_starts,pic_fail,enc_reopen,cap_stall,dq_err,sub_off,exit3'
+HHDR='timestamp,uptime_s,tcp_inuse,tcp_orphan,tcp_tw,tcp_mem,tmp_used_kb,mnt_used_kb,var_used_kb,open_deleted,threads,rx_urb_alive,tx_urb_free,rtsp_restarts,buddyinfo,rtsp_starts,pic_fail,enc_reopen,cap_stall,dq_err,sub_off,exit3,qbuf_err'
 
 mw_num() { case "$1" in ''|*[!0-9]*) _mwn= ;; *) _mwn="$1" ;; esac; }
 
@@ -150,7 +150,7 @@ EOF
     _bd="${_bd}${_sp}${_bz}:${_j}"; _sp=';'
   done < "$MP/buddyinfo" 2>/dev/null
   # failure totals of tc100_rtsp since boot (/tmp/tc100_rtsp.counters: one line "name=value ...", written by the server)
-  _c_st=; _c_pf=; _c_er=; _c_cs=; _c_dq=; _c_so=; _c_e3=
+  _c_st=; _c_pf=; _c_er=; _c_cs=; _c_dq=; _c_so=; _c_e3=; _c_qb=
   if [ -r "$CTRS" ]; then
     read -r _cl < "$CTRS"
     set -f	# no file name expansion of a damaged line; only plain numbers reach the CSV
@@ -158,7 +158,7 @@ EOF
       mw_num "${_w#*=}"
       case "$_w" in
         starts=*) _c_st="$_mwn" ;; pic_fail=*) _c_pf="$_mwn" ;; enc_reopen=*) _c_er="$_mwn" ;;
-        cap_stall=*) _c_cs="$_mwn" ;; dq_err=*) _c_dq="$_mwn" ;; sub_off=*) _c_so="$_mwn" ;; exit3=*) _c_e3="$_mwn" ;;
+        cap_stall=*) _c_cs="$_mwn" ;; dq_err=*) _c_dq="$_mwn" ;; sub_off=*) _c_so="$_mwn" ;; exit3=*) _c_e3="$_mwn" ;; qbuf_err=*) _c_qb="$_mwn" ;;
       esac
     done
     set +f
@@ -169,8 +169,8 @@ EOF
   [ "$_hcap" -ge 24 ] || _hcap=24
   _hp="$PENDING.hourly"
   mkdir -p "${PENDING%/*}" 2>/dev/null || true
-  printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' "$_ts" "$_up_s" "$_ti" "$_to" "$_tw" "$_tm" "$_du1" "$_du2" "$_du3" \
-    "$_del" "$_thr" "$_rx" "$_tx" "$_rr" "$_bd" "$_c_st" "$_c_pf" "$_c_er" "$_c_cs" "$_c_dq" "$_c_so" "$_c_e3" > "$_hp" 2>/dev/null
+  printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' "$_ts" "$_up_s" "$_ti" "$_to" "$_tw" "$_tm" "$_du1" "$_du2" "$_du3" \
+    "$_del" "$_thr" "$_rx" "$_tx" "$_rr" "$_bd" "$_c_st" "$_c_pf" "$_c_er" "$_c_cs" "$_c_dq" "$_c_so" "$_c_e3" "$_c_qb" > "$_hp" 2>/dev/null
   mw_append "$_dir/memory-hourly.csv" "$HHDR" "$_hcap" "$_hp"
 }
 

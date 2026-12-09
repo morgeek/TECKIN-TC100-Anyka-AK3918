@@ -68,6 +68,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   non-loopback address a kept-alive connection is closed and nothing reaches the backend, pipelined requests included).
   The first runs in `host-tests-extra` and `local-ci.sh cross`, the second in `whep-interop`; both skip without their
   prerequisites. No production code changed.
+### Fixed (rtsp-qbuf, 2026-12-09)
+- `tc100_rtsp`: the result of `VIDIOC_QBUF` is no longer ignored. A failed QBUF (EINVAL after a driver reset, EIO, a race at
+  stream stop) used to keep that capture buffer out of the driver for good, and with 3 slots the capture starved without
+  a log. It is now counted (`qbuf_err` at the end of the STAT line, and in `/tmp/tc100_rtsp.counters` and the hourly memwatch row, so it survives the restart it causes), logged at most once per 10 s with the call site and
+  errno, and when no buffer is left in the driver the server leaves with status 3 (like a capture stall) so that the
+  watchdog starts it again. No extra system call on the normal path.
+
+### Security (tar-harden, 2026-12-09)
+- Web update (`update.cgi`, upload and one-click download): the package is unpacked into a private (mode 700) work
+  directory and every entry is checked before the signature check reads anything: only the expected names, each a regular
+  file with link count 1 (a symlink, hardlink or special file refuses the package and empties the folder). No extra copy
+  in RAM. Configuration restore (`config_exchange.cgi`): names come from `tar -tf` and are checked whole (a space or a
+  control character is refused), duplicate members refused. The Ed25519 signature check and the backups are unchanged.
 
 ### Internal (recette-35, 2026-12-09)
 - `tests/camera/recette.sh` checks most of the 3.5.0 "to test" entries in one run (18 read-only checks, SKIP with a
