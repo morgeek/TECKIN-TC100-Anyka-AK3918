@@ -244,7 +244,7 @@ changement.
   entrées `to test` de `DEV` ; essai long de 24 h sur les deux caméras ; fusion `DEV` -> `main` (décision du
   propriétaire) ; tag `v3.5.0` ; **une fois la release publiée par la CI : `sh scripts/sign-release.sh v3.5.0` sur le
   Mac** (R4c ; tant que ce n'est pas fait, les caméras ne proposent pas la version).
-  - [ ] **Automatiser les vérifications `3.5.0` dans `tests/camera/recette.sh` (08/12 ; en cours (09/12)) :** ajouter les contrôles
+  - [x] **Automatiser les vérifications `3.5.0` dans `tests/camera/recette.sh` (08/12 ; fait le 09/12, détail plus bas) :** ajouter les contrôles
     scriptables (`APITOKEN-01` jeton Bearer lecture seule, `PWA-01` routes ouvertes sans login, `I18N-6` dictionnaires,
     `SCRYPTED-01` snippets, `MBEDTLS4-HTTPS`/`FETCH`/`RAM`, `SD-BUSYBOX`, `HTTPSD-AU19D`) pour valider en une commande
     la majorité de la file `test-queue.md` et ne laisser à la main que les essais physiques (QR code, soak 24 h 6.18,
@@ -254,9 +254,17 @@ changement.
   - [x] **Synchroniser `main` -> `DEV` (08/12) : fait le 08/12** (`update-installcard`, `d2b781af`, fusionné dans `DEV` par `73d4136d`, puis `899f55b1`).
   - [ ] **Finaliser `6.18-DCE` + WireGuard (08/12) :** après validation 24 h de `KERNEL-6.18-DCE` (≈137 Ko sous
     `0x1ce000` ; déjà démarré en SD et en flash avec la rc5 / rc6, 27/0/49), évaluer l'ajout optionnel de `CONFIG_WIREGUARD` (~70 Ko) : voir les décisions du 09/12.
-  - [ ] **Documentation & communauté `3.5.0` (08/12 ; en cours (09/12)) :** rafraîchir les captures d'écran (`docs/screenshots/`) et le
-    `README.md` (6 langues, PWA, Timelapse, QR Wi-Fi, OTA 1-clic) + ajouter un court guide `docs/translating.md` pour
-    faciliter la relecture humaine des traductions `ES`/`DE`/`PT`/`ZH`.
+  - [x] **Documentation & communauté `3.5.0` (08/12 ; fait le 09/12, `[docs-35]`) :** tableau du `README.md` complété des
+    ajouts de 3.5.0, guide `docs/translating.md`, les 18 captures de `docs/screenshots/` refaites (`src/webui/screenshots`,
+    version lue dans `VERSION`, PNG en palette : 743 Ko). Défauts d'interface vus sur les captures, à corriger :
+    - [ ] texte fixe « Firmware 3.0 (Linux 6.6) » dans plusieurs sections des Réglages (faux en 3.5.0 / Linux 6.18) ;
+    - [ ] sélecteur de langue de la barre du haut vide et coupé sur la page *Installer en flash* ;
+    - [ ] boîte de recherche des Réglages coupée en largeur téléphone (« Search settin… ») ;
+    - [ ] maquette des captures : la ligne « port undefined: undefined client(s) » (donnée manquante dans `mock.py`).
+  - [x] **Vérifications 3.5.0 automatisées dans `tests/camera/recette.sh` (09/12, `[recette-35]`) :** 18 contrôles de
+    plus (93) : PWA-01/PWA-AUTH, APITOKEN-01 (jeton fourni par le testeur : `RECETTE_API_TOKEN`), I18N-6, SCRYPTED-01,
+    MBEDTLS4-HTTPS/FETCH/RAM, SD-BUSYBOX, HTTPSD-AU19D (configuration et exemption de 127.0.0.1 seulement), MQTT5-01 ;
+    les anciens contrôles `curl -K` passent par `tc100-fetch` (`TC100_FETCH_USER`). À lancer sur la caméra.
   - **Plus tard (décision du propriétaire du 09/12) :** AU-41 et les tests de bout en bout (PWA via `httpfront`, `httpsd` avec keep-alive : interopérabilité).
 
 **Décisions du propriétaire du 09/12 :**
