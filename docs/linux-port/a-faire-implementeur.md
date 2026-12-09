@@ -84,6 +84,11 @@ changement.
   **08/12 au soir (demande du propriétaire : rc5 en 6.18, essai SD puis flash le 09/12 au matin) :** la construction des
   paquets suit `.github/kernel-series` (`6.18` ; retour : `6.6`), SBOM idem ; `VERSION` 3.5.0-rc5 ; entrée `RC5-618`.
   Le renommage complet des chemins `kernel-6.6` (29 fichiers) attend la validation sur caméra.
+  **09/12 :** rc5 SD 27/0/49 ; rc5 flash : pas d'image au 1er démarrage (NR3D-UV, patch noyau 0033 dans les deux séries)
+  -> rc6 : SD 27/0/49 + 5/5 redémarrages, flash 27/0/49 + 10/10 redémarrages, image au 1er démarrage. Reste : 24 h sur
+  IPCAM1, puis IPCAM2 (sans carte SD : flash seul). Règle du propriétaire : chaque rc sur IPCAM1, SD puis flash,
+  consignation et corrections à chaque étape, jusqu'à une rc stable. Pour enchaîner des redémarrages en test :
+  `boot-guard clear` avant chacun, sinon le 4e démarre en mode sans échec (voulu).
 - [x] **R4b. (fait `ee90511f`, vérifié le 08/12 en essai SD de la rc3 sur la .24 : MQTT connecté depuis la carte, `SD-BOOT-RC3`) Correctif avant la rc2 : SD-BUSYBOX (trouvé le 08/12 sur la .24 en essai SD de la rc1 ; détail et
   preuves : test-queue.md `SD-BUSYBOX`).** En mode carte, `/mnt/bin/busybox` est le busybox uClibc de l'ère 2.x (celui
   dont le firmware d'origine a besoin pour lancer l'installation depuis la carte) ; le système 3.x n'a que le chargeur

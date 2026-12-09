@@ -119,7 +119,7 @@ Rules that apply to every entry:
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
 
-### NR3D-UV 3D-NR UV reference never in the capture CMA area: kernel patch 0033, both series (`[nr3d-uv]`, branch `DEV`) — `SD passed` (IPCAM1, rc6, 2026-12-09; flash next)
+### NR3D-UV 3D-NR UV reference never in the capture CMA area: kernel patch 0033, both series (`[nr3d-uv]`, branch `DEV`) — `passed` (IPCAM1, rc6 SD + flash, 2026-12-09; 24 h next)
 
 - **What:** `alloc_ref()` (`ak39_vi.c`) tries the encoder pool up to 5 times, 100 ms apart, then refuses (-ENOMEM: 3D-NR
   off for that start, which `autorun-linux66.sh` and `tc100_rtsp` already handle) instead of falling back into the
@@ -139,6 +139,19 @@ Rules that apply to every entry:
     by REQBUFS and the cycle passed: the first live trigger of CMA-FRAG-FIX, which worked.
   - **5 restarts in a row** (`reboot`, check at about 100 s): 5/5 with STAT lines, 0 `alloc failed`, 3D-NR UV in the
     encoder pool every time.
+- **rc6 flash 2026-12-09 (IPCAM1):** card boot off (`c66.img.rc6-trial`), restart on the rc5 flash (picture there,
+  0 `alloc failed`), signed rc6 unpacked to `tc100-3/update-3.5.0-rc6`, `check` ok, `apply` 08:50 UTC, `DONE` 08:52:08.
+  After: 3.5.0-rc6 / 6.18.67+ from the flash, **picture at the first boot**, 3D-NR `(UV in venc pool)`, 0 `alloc
+  failed`; the 6 settings files identical, 9 autostart services, MQTT 5; only `kernel`, `initrd`, `stack` (and the
+  `cfga` / `cfgb` slots) changed.
+  - `recette.sh --disruptive` 08:54-09:20 UTC: **27 PASS, 0 FAIL, 49 SKIP**; one `cma_alloc -EBUSY` at a stream cycle,
+    retried, the cycle passed (20/20).
+  - **10 restarts with a picture** (STAT lines at about 100 s, 0 `alloc failed`, UV in the encoder pool each time).
+    Note for this test: restarts 4-10 of the first series came up in SAFE MODE (no video server, by design): boot-guard
+    counts a run shorter than 300 s ended by an automatic restart (`reboot` over ssh counts as automatic), and after 3
+    in a row the next start is safe mode. `sh /mnt/v3/linux66-sd/boot-guard clear` before each restart (what a person's
+    restart from the web UI does) gives a normal start; the 7 missing restarts were redone that way, all with a picture.
+    boot-guard worked as described (`status`: `count=4 max=3`, `safe mode: 3 short runs in a row`).
 
 ### RC5-618 3.5.0-rc5: Linux 6.18.67 with dead-code elimination, HOSTNAME-SD (`[kernel-series]`, branch `DEV`) — `SD passed; flash: NR3D-UV found` (IPCAM1, 2026-12-09)
 
