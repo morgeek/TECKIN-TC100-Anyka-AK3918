@@ -88,7 +88,10 @@ take_lock() {
 }
 backup_pair() {
   rm -f "$BAK_C" "$BAK_K"
-  [ -f "$CUSTOM_CERT" ] && [ -f "$CUSTOM_KEY" ] && ( umask 077; cp -p "$CUSTOM_CERT" "$BAK_C" && cp -p "$CUSTOM_KEY" "$BAK_K" )
+  [ -f "$CUSTOM_CERT" ] && [ -f "$CUSTOM_KEY" ] || return 0
+  ( umask 077; cp -p "$CUSTOM_CERT" "$BAK_C" && cp -p "$CUSTOM_KEY" "$BAK_K" ) 2>/dev/null && return 0
+  rm -f "$BAK_C" "$BAK_K"
+  return 1
 }
 rollback_pair() {
   if [ -f "$BAK_C" ] && [ -f "$BAK_K" ]; then
@@ -161,7 +164,7 @@ EOF2
     [ "${CONTENT_LENGTH:-0}" -le "$MAX_BODY" ] || fail "TOO_LARGE" "the upload is larger than 32 KB"
     [ -d "$CERTDIR" ] || fail "WRITE_FAILED" "the settings folder is missing"
     take_lock
-    backup_pair
+    backup_pair || fail "WRITE_FAILED" "the current certificate could not be backed up: nothing was changed"
     _out=$("$BIN" --install-cert - "$CERTDIR" 2>/dev/null)
     _rc=$?
     read_facts <<EOF2
@@ -184,7 +187,7 @@ EOF2
     mutation_guard
     rate_limit_check 6 60
     take_lock
-    backup_pair
+    backup_pair || fail "WRITE_FAILED" "the current certificate could not be backed up: nothing was changed"
     # the certificate first: without it the pair is not used, whatever happens to the key
     rm -f "$CUSTOM_CERT" "$CUSTOM_CERT.new" 2>/dev/null
     rm -f "$CUSTOM_KEY" "$CUSTOM_KEY.new" 2>/dev/null

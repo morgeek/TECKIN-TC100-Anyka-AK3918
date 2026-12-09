@@ -217,12 +217,15 @@ static int write_atomic(const char *path, const char *data, mode_t mode)
 	size_t n = strlen(data);
 
 	snprintf(tmp, sizeof tmp, "%s.tmp", path);
-	fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, mode);
+	/* the name is predictable and the folder may be /tmp (the state file), the caller root: never follow a planted link,
+	 * never reuse a file that is already there (unlink, then O_EXCL | O_NOFOLLOW), mode on the descriptor */
+	unlink(tmp);
+	fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
 	if (fd < 0) return -1;
 	if (write(fd, data, n) != (ssize_t)n) { close(fd); unlink(tmp); return -1; }
 	fsync(fd);
+	if (fchmod(fd, mode) < 0) { close(fd); unlink(tmp); return -1; }
 	close(fd);
-	if (chmod(tmp, mode) < 0) { unlink(tmp); return -1; }
 	return rename(tmp, path);
 }
 
@@ -779,6 +782,9 @@ static int cert_init(void)
 			G.own_key = G.key;
 			G.own_ready = 1;
 		} else {
+			/* a half-parsed own pair must not be overwritten below without being freed */
+			mbedtls_x509_crt_free(&G.crt);
+			mbedtls_pk_free(&G.key);
 			LOG("the camera's own certificate could not be made: no fallback if the import expires");
 		}
 		G.crt = c;
@@ -793,7 +799,10 @@ static int cert_init(void)
 }
 
 /* the clock is often set after the start (NTP): an import that expired, or that was judged on a wrong clock, is checked
- * again every few minutes and replaced in place by the camera's own pair (the TLS configuration points at G.crt / G.key) */
+ * again every few minutes and replaced in place by the camera's own pair (the TLS configuration points at G.crt / G.key).
+ * A handshake that is cut across two loop iterations exactly at the swap can fail once (the client retries). The state
+ * file is rewritten on a best-effort basis: by then root is dropped and /tmp is root-only, so the settings page also
+ * derives "expired" from the certificate itself (httpscert_admin.cgi). */
 static void custom_recheck(void)
 {
 	if (!G.custom || !clock_ok() || !mbedtls_x509_time_is_past(&G.crt.valid_to)) return;
@@ -808,6 +817,7 @@ static void custom_recheck(void)
 	G.key = G.own_key;
 	G.own_ready = 0;
 	LOG("imported certificate has expired: now serving the camera's own certificate");
+	write_state("own", "EXPIRED");
 }
 
 static int tls_init(void)

@@ -186,6 +186,20 @@ class CgiFakeHelper(CgiBase):
         self.assertEqual((d['ok'], d['warn']), (True, 'SETTINGS_NOT_SAVED'))
         self.assertEqual(list(self.cfg.iterdir()), [])
 
+    def test_backup_failure_refuses_before_touching_the_pair(self):
+        (self.cfg / 'https-cert-custom.pem').write_text('CURRENT-CERT')
+        (self.cfg / 'https-key-custom.pem').write_text('CURRENT-KEY')
+        bindir = self.tmp / 'bin'
+        bindir.mkdir()
+        (bindir / 'cp').write_text('#!/bin/sh\nexit 1\n')
+        (bindir / 'cp').chmod(0o755)
+        for action, body in (('install', BUNDLE), ('revert', '')):
+            h, d = self.call('POST', 'action=' + action, body, extra={'PATH': f'{bindir}:{os.environ["PATH"]}'})
+            self.assertEqual((d['ok'], d['code']), (False, 'WRITE_FAILED'))
+        self.assertEqual((self.cfg / 'https-cert-custom.pem').read_text(), 'CURRENT-CERT')
+        self.assertEqual((self.cfg / 'https-key-custom.pem').read_text(), 'CURRENT-KEY')
+        self.assertFalse((self.tmp / 'stdin').exists())
+
     def test_busy_lock_and_stale_lock(self):
         lock = self.tmp / 'lock'
         lock.mkdir()

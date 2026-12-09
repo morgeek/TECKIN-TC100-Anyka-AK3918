@@ -338,6 +338,18 @@ class HttpsdCertImportTests(unittest.TestCase):
         self.assertEqual((self.tmp / 'state').read_text(), 'state=own\nreason=EXPIRED\n')
         self.stop()
 
+    def test_state_file_write_does_not_follow_a_planted_link(self):
+        victim = self.tmp / 'victim'
+        victim.write_text('PRECIOUS')
+        os.chmod(victim, 0o600)
+        (self.tmp / 'state.tmp').symlink_to(victim)
+        self.start()
+        self.stop()
+        self.assertEqual(victim.read_text(), 'PRECIOUS')
+        self.assertEqual(stat.S_IMODE(victim.stat().st_mode), 0o600)
+        self.assertEqual((self.tmp / 'state').read_text(), 'state=own\nreason=NONE\n')
+        self.assertFalse((self.tmp / 'state').is_symlink())
+
     def test_interrupted_install_is_completed_at_start(self):
         old, oldkey = self.make('old', 'P-256')
         new, newkey = self.make('new', 'P-256')
