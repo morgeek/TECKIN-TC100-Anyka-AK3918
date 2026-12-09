@@ -167,4 +167,10 @@ case "$e_fmt" in
 	{ k = tolower($1) }
 	k ~ /(ethaddr|mac|serial|sn$|uid|pass|key|token|secret|ipaddr|serverip|gatewayip)/ { print $1 "=<hidden>"; next } { print }' ;;
 esac
+echo "## Board profile draft (for GitHub issues / v3/board/)"
+echo "name=<camera-model>"
+echo "flash_size=${fsize:-unknown}"
+echo "flash_jedec=$(cat $N/jedec_id 2>/dev/null | first)"
+echo "wifi_usb=$(echo $wifi | first)"
+echo "env_format=$e_fmt"
 exit 0
