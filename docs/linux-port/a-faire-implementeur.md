@@ -4,11 +4,10 @@
 
 ## Relais du 09/12 au soir (à lire en premier par l'agent suivant)
 
-**EN COURS ce soir (09/12 à partir de 18 h 30, session « audit / essais caméra ») — ne pas commencer en parallèle :**
-WireGuard (intégré, `wgctl`, la caméra appelle), P36-04 (événements ONVIF), P36-05 (tableau « flotte »), P36-07 (envoi
-S3/MinIO, SigV4), puis `VERSION` 3.5.0-rc7 et sa construction ; décision du propriétaire du 09/12 18 h 20 : ces quatre
-chantiers dans la rc7, éteints par défaut, essai sur IPCAM1 le 10/12 après le relevé de 24 h de la rc6. Les commits
-arrivent sur `DEV` au fil de l'eau ; tirer `DEV` avant toute fusion.
+**FAIT le 09/12 au soir (session « audit / essais caméra ») :** WireGuard (`[wireguard]`, entrée WIREGUARD-01), P36-04
+(en-tête WS-Addressing des événements ONVIF ; les événements PullPoint existaient depuis le 05/11), P36-05 (carte Flotte),
+P36-07 (`--aws-sigv4`, images d'alerte vers S3/MinIO), puis `VERSION` 3.5.0-rc7 (entrée RC7). Essai sur IPCAM1 le 10/12
+après le relevé de 24 h de la rc6 (11 h 03) : SD, recette, flash ; IPCAM2 en flash direct ensuite.
 
 **Décisions du propriétaire, 09/12 vers 18 h (réponses aux questions du relais) :**
 - **Pistes P36-01/02/03/06 : elles sortent dans la 3.5.0, éteintes par défaut** (testées sur caméra avec les rc).

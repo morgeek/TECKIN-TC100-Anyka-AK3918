@@ -58,6 +58,17 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### RC7 3.5.0-rc7: every 09/12 change, WireGuard, P36-04/05/07 (branch `DEV`) — `to test` (IPCAM1 on 10/12 after the 24 h reading of rc6 (11:03): SD card, recette, then flash; IPCAM2 by direct flash once IPCAM1 passes)
+
+- **What:** VERSION 3.5.0-rc7; Linux 6.18.67 with `CONFIG_WIREGUARD=y` (local zImage 1,761,120 bytes, limit 1,892,352);
+  new programs `bin/wgctl`, `bin/tc100-mdnsbrowse`; entries WIREGUARD-01, P36-01..07, MQTT5-01, RTSP-QBUF, TAR-HARDEN.
+  All new features off by default.
+- **Way back:** the rc6 package (signed, `~/Downloads/tc100-fix/rc6`); SD trial first (`c66.img.rc7-trial`).
+- **Test (owner's rule of 09/12):** SD: recette `--disruptive` (expect 27/0/49 or better, no new FAIL), 5 restarts with a
+  picture, MemAvailable vs rc6 (the image keeps ~77 KB more kernel); then the feature entries above as far as the
+  owner's devices allow; flash by `update66.sh apply`, recette again, 10 restarts; record each step here.
+- **Pass:** same recette and restart results as rc6; no new kernel warning; WIREGUARD-01 steps 1-5 and 7.
+
 ### P36-05 Fleet card: the TC100 cameras of the network and one action for all (`[p36-05]`, branch `DEV`, rc7) — `to test` (IPCAM1 on rc7 with IPCAM2 on 3.4.0 on the same Wi-Fi; no flash write)
 
 - **What:** `bin/tc100-mdnsbrowse` (one `_http._tcp.local` PTR query, legacy unicast, 1.5 s, the cameras with TXT

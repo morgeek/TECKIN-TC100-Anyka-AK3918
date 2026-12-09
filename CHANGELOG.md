@@ -7,6 +7,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [3.5.0-rc7] - 2026-12-09 (pre-release)
+
+Release candidate for testing; the stable release is still 3.4.0. It adds to rc6 everything below: the WireGuard VPN
+(Linux 6.18 with WireGuard built in), ONVIF events for strict NVRs, the Fleet card, alert pictures to S3 / MinIO, the
+HTTPS certificate import, schedules, the motion false-positive filter and the security alerts. Every new feature is
+off by default.
+
 ### Added (p36-05, 2026-12-09)
 - **Fleet card (P36-05, off by default):** Settings -> System -> Fleet lists the TC100 cameras of the network from one
   DNS-SD browse (new `tc100-mdnsbrowse`, musl, 9 KB, the packet parser of `tc100-mdnsd`): name, address, version, load,
