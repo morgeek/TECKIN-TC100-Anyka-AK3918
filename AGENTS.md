@@ -67,6 +67,13 @@ hardware facts, test loop), then `docs/known-issues.md`.
   the tester can find the build of an entry.
 
 ## Where things are
+- **History rewritten on 2026-12-09 (owner's decision):** every commit of `main` and `DEV` was rewritten to remove the
+  real LAN addresses (cameras, NAS, broker, a client), an MQTT user name and a MAC-derived rescue SSID (now
+  `192.168.77.x`, `camuser`, `TC100-ABCD`); the tip trees did not change. **Every clone made before 2026-12-09 18:15
+  (Paris) is obsolete: delete it and clone again. Never push, merge or cherry-pick from an old clone**: it would bring
+  the old history back. The `v3*` tags are moved by the owner (`push-tags.sh`, the proxy refuses tag pushes) and the
+  pull-request refs are purged by GitHub Support at the owner's request. Never write a real address, MAC, SSID, user
+  name or key into the repository: use `IPCAM1` / `IPCAM2`, `<NAS address>`, `192.168.77.x`.
 - Two active branches since 2026-12-01. On 2026-12-08 the owner had `DEV` merged into `main` (fast-forward, 3.5.0-rc4):
   - `main` = the 3.5.0 line (release candidates; the last published release is 3.4.0, from its `v3.4.0` tag). It takes
     fixes for the installed cameras, test notes, docs and issue replies. Releases are cut from `v3*` tags only (a push
