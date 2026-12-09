@@ -198,6 +198,23 @@ class Util(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('all OK', r.stdout)
 
+    def test_qbuf_helper(self):
+        """RTSP-QBUF: counting, rate-limited log and the all-buffers-out decision of qbuf.h (ioctl stubbed)"""
+        build('test_qbuf')
+        r = subprocess.run([str(SRC / 'test_qbuf')], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('all OK', r.stdout)
+
+    def test_no_bare_qbuf_in_the_capture_loop(self):
+        """RTSP-QBUF: every VIDIOC_QBUF of tc100_rtsp.c goes through qbuf_ret; the dead state ends the loop with status 3"""
+        import re
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding='utf-8')
+        self.assertIsNone(re.search(r'ioctl\(\s*fd\s*,\s*VIDIOC_QBUF', src))
+        self.assertGreaterEqual(src.count('qbuf_ret(&qb_s'), 6)
+        self.assertIn('PROF(5, qbuf_ret(&qb_s', src)
+        self.assertRegex(src, r'if \(qb_s\.dead\)[^\n]*\n[^\n]*\n\t\t\texit_code = 3; run = 0;')
+        self.assertIn('qbuf_err %lu', src)
+
 
 class AudioProcessing(unittest.TestCase):
     """Item 11: high-pass, gate + level control, mute while the speaker plays (adsp.c), fixed point"""
@@ -903,20 +920,20 @@ class FailCounters(unittest.TestCase):
             w = stat.split()
             old = ['cap', 'enc', 'bytes', 'enc_ms', 'snd_ms', 'clients', 'dropped', 'sub_enc', 'sub_bytes', 'rec', 'pp_ms',
                    'sub_ms', 'snd_q', 'snd_qdrop', 'snd_thr_ms', 'snd_wait']
-            new = ['starts', 'pic_fail', 'enc_reopen', 'cap_stall', 'dq_err', 'sub_off', 'exit3', 'jpeg']	# jpeg: IRQ-SAMPLE, 12-08
+            new = ['starts', 'pic_fail', 'enc_reopen', 'cap_stall', 'dq_err', 'sub_off', 'exit3', 'jpeg', 'qbuf_err']	# jpeg: IRQ-SAMPLE, 12-08; qbuf_err: RTSP-QBUF
             self.assertEqual(w[1:1 + 2 * len(old):2], old)
             self.assertEqual(w[1 + 2 * len(old)::2], new)
-            self.assertEqual(w[2 + 2 * len(old)::2], ['1', '0', '0', '0', '0', '0', '0', '0'])
+            self.assertEqual(w[2 + 2 * len(old)::2], ['1', '0', '0', '0', '0', '0', '0', '0', '0'])
 
     def test_totals_survive_a_restart_and_starts_counts_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             c = Path(tmp) / 'tc100_rtsp.counters'
             c.write_text('starts=4 pic_fail=17 enc_reopen=2 cap_stall=1 dq_err=0 sub_off=3 exit3=2\n')
             stat = self.run_once(tmp, c)
-            self.assertTrue(stat.endswith('starts 5 pic_fail 17 enc_reopen 2 cap_stall 1 dq_err 0 sub_off 3 exit3 2 jpeg 0'), stat)
+            self.assertTrue(stat.endswith('starts 5 pic_fail 17 enc_reopen 2 cap_stall 1 dq_err 0 sub_off 3 exit3 2 jpeg 0 qbuf_err 0'), stat)
             self.assertEqual(c.read_text(encoding="utf-8"), 'starts=5 pic_fail=17 enc_reopen=2 cap_stall=1 dq_err=0 sub_off=3 exit3=2\n')
             stat = self.run_once(tmp, c)        # a kill -TERM and a start again: starts +1, the rest kept
-            self.assertTrue(stat.endswith('starts 6 pic_fail 17 enc_reopen 2 cap_stall 1 dq_err 0 sub_off 3 exit3 2 jpeg 0'), stat)
+            self.assertTrue(stat.endswith('starts 6 pic_fail 17 enc_reopen 2 cap_stall 1 dq_err 0 sub_off 3 exit3 2 jpeg 0 qbuf_err 0'), stat)
             self.assertEqual(c.read_text(encoding="utf-8").split()[0], 'starts=6')
             self.assertFalse(Path(str(c) + '.tmp').exists())
 
@@ -925,7 +942,7 @@ class FailCounters(unittest.TestCase):
             c = Path(tmp) / 'c'
             c.write_bytes(b'starts=x pic_fail=-5 bogus=9 enc_reopen=3\n\x00\xff')
             stat = self.run_once(tmp, c)
-            self.assertTrue(stat.endswith('starts 1 pic_fail 0 enc_reopen 3 cap_stall 0 dq_err 0 sub_off 0 exit3 0 jpeg 0'), stat)
+            self.assertTrue(stat.endswith('starts 1 pic_fail 0 enc_reopen 3 cap_stall 0 dq_err 0 sub_off 0 exit3 0 jpeg 0 qbuf_err 0'), stat)
 
     def test_every_failure_path_is_counted_where_it_happens(self):
         src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")

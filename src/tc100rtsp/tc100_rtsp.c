@@ -428,6 +428,17 @@ static double now_s(void)
 	return t.tv_sec + t.tv_nsec * 1e-9;	/* soft-float: a multiply, not a divide */
 }
 
+#ifndef TC100_HOST_TEST
+/* RTSP-QBUF: every VIDIOC_QBUF goes through qbuf_ret (qbuf.h): counted, logged, and when no buffer is left in the driver
+ * the capture loop leaves with status 3 (see the check before the capture stall one) */
+#define QB_LOG LOG
+#define QB_NOW() now_s()
+#include "qbuf.h"
+static struct qb_state qb_s;
+#else
+static struct { unsigned long err; } qb_s;	/* the host test build has no capture: STAT shows 0 */
+#endif
+
 /* Whole seconds of the monotonic clock, for every interval and timeout (client idle/auth/queue expiries, microphone
  * retry, Digest nonce age, failed-login window). The server starts at boot step 4a, long before ntpd steps the clock from
  * 1970: with time(NULL) a forward jump dropped every UDP client at once and a backward one kept stalled TCP clients
@@ -4773,6 +4784,7 @@ int main(int argc, char **argv)
 		if (cached)
 			LOG("capture buffers: %s\n", (rq.capabilities & V4L2_BUF_CAP_SUPPORTS_MMAP_CACHE_HINTS) && (rq.flags & V4L2_MEMORY_FLAG_NON_COHERENT)
 				? "cached" : "uncached (the kernel has no cache hints for this queue)");
+		qb_s.nbuf = rq.count < 4 ? rq.count : 4;
 		for (unsigned i = 0; i < rq.count && i < 4; i++) {
 			struct v4l2_buffer b;
 
@@ -4782,7 +4794,7 @@ int main(int argc, char **argv)
 			vb[i] = mmap(NULL, b.length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, b.m.offset);
 			if (b.length < vblen) vblen = b.length;
 			if (vb[i] == MAP_FAILED) { LOG("mmap: %s\n", strerror(errno)); return 1; }
-			ioctl(fd, VIDIOC_QBUF, &b);
+			qbuf_ret(&qb_s, fd, &b, "init");
 		}
 	}
 	{
@@ -4941,6 +4953,11 @@ int main(int argc, char **argv)
 			if (tn_ - t_iter > 3.0) t_cap += tn_ - t_iter - 1.0;
 			t_iter = tn_;
 		}
+		if (qb_s.dead) {	/* RTSP-QBUF: every capture buffer failed to go back to the driver: it can never deliver a frame again */
+			LOG("capture: no capture buffer left in the driver (%lu VIDIOC_QBUF failures): the video server stops (status 3), the watchdog starts it again\n", qb_s.err);
+			exit_code = 3; run = 0;
+			break;
+		}
 		if (cap_stall_s > 0 && now_s() - t_cap > cap_stall_s) {
 			LOG("capture: no frame for %d s: the video server stops (status 3), the watchdog starts it again\n", cap_stall_s);
 			ct_cur[CT_CAP_STALL]++;
@@ -5015,11 +5032,11 @@ int main(int argc, char **argv)
 				  long thr_us = snd_thr_us - thr_last;
 
 				  if (sndr_on) sndq_stats(&snd_q, &sq_max, &sq_drop, &sq_now);
-				  LOG("STAT cap %lu enc %lu bytes %lu enc_ms %ld snd_ms %ld clients %d dropped %lu sub_enc %lu sub_bytes %lu rec %d pp_ms %ld sub_ms %ld snd_q %d snd_qdrop %lu snd_thr_ms %ld snd_wait %ld starts %lu pic_fail %lu enc_reopen %lu cap_stall %lu dq_err %lu sub_off %lu exit3 %lu jpeg %lu\n",
+				  LOG("STAT cap %lu enc %lu bytes %lu enc_ms %ld snd_ms %ld clients %d dropped %lu sub_enc %lu sub_bytes %lu rec %d pp_ms %ld sub_ms %ld snd_q %d snd_qdrop %lu snd_thr_ms %ld snd_wait %ld starts %lu pic_fail %lu enc_reopen %lu cap_stall %lu dq_err %lu sub_off %lu exit3 %lu jpeg %lu qbuf_err %lu\n",
 				      ncap, S[0].nfr, S[0].nbytes, enc_us / 1000, snd_us / 1000, np[0] + np[1], dr, S[1].nfr, S[1].nbytes,
 				      rec_active(), pp_us / 1000, sub_us / 1000, sq_max, sq_drop, thr_us / 1000, snd_wait_us / 1000,
 				      ct_tot(CT_STARTS), ct_tot(CT_PIC_FAIL), ct_tot(CT_ENC_REOPEN), ct_tot(CT_CAP_STALL), ct_tot(CT_DQ_ERR),
-				      ct_tot(CT_SUB_OFF), ct_tot(CT_EXIT3), n_jpeg);
+				      ct_tot(CT_SUB_OFF), ct_tot(CT_EXIT3), n_jpeg, qb_s.err);
 				  n_jpeg = 0;
 				  ct_save();
 				  thr_last += thr_us; snd_wait_us = 0;
@@ -5189,7 +5206,7 @@ int main(int argc, char **argv)
 				iv = 1.0 / fr;
 				if (tq < due - iv * 0.3) {
 					if (was_idle) md_frame(vb[b.index], tq);	/* the motion check keeps its 4 samples a second */
-					ioctl(fd, VIDIOC_QBUF, &b);
+					qbuf_ret(&qb_s, fd, &b, "frame-skip");
 					continue;
 				}
 				due = tq - due > 2 * iv ? tq + iv : due + iv;
@@ -5198,10 +5215,10 @@ int main(int argc, char **argv)
 			if (prime) {
 				struct video_stream ps;
 
-				if (!dm) { memcpy(pf, vb[b.index], flen); ioctl(fd, VIDIOC_QBUF, &b); }
+				if (!dm) { memcpy(pf, vb[b.index], flen); qbuf_ret(&qb_s, fd, &b, "prime-copy"); }
 				memset(&ps, 0, sizeof ps);
 				if (!p_send(S[0].enc, cur, flen, &ps) && ps.data) p_release(S[0].enc, &ps);
-				if (dm) ioctl(fd, VIDIOC_QBUF, &b);	/* direct: back to the driver once encoded */
+				if (dm) qbuf_ret(&qb_s, fd, &b, "prime");	/* direct: back to the driver once encoded */
 				p_close(S[0].enc);
 				S[0].enc = p_open(&S[0].pa);
 				enc_gen++;
@@ -5348,7 +5365,7 @@ int main(int argc, char **argv)
 				if (dm) dm_clean(cur, W, H, bw && !bw_isp);
 			}
 			sub_us += (long)((t_pp1 - t_pp0) * 1e6); pp_us += (long)((now_s() - t_pp1) * 1e6);
-			if (!dm) ioctl(fd, VIDIOC_QBUF, &b);	/* direct: the buffer goes back once it has been encoded */
+			if (!dm) qbuf_ret(&qb_s, fd, &b, "copy");	/* direct: the buffer goes back once it has been encoded */
 			clock_gettime(CLOCK_MONOTONIC, &t1);
 			ts = (uint32_t)(((t1.tv_sec - t0.tv_sec) * 1000000ULL + (t1.tv_nsec - t0.tv_nsec) / 1000) * 9 / 100);
 			ts_us = (uint64_t)t1.tv_sec * 1000000ULL + (uint64_t)t1.tv_nsec / 1000;
@@ -5470,7 +5487,7 @@ int main(int argc, char **argv)
 					}
 				}
 			}
-			if (dm) PROF(5, ioctl(fd, VIDIOC_QBUF, &b));
+			if (dm) PROF(5, qbuf_ret(&qb_s, fd, &b, "direct"));
 		}
 #endif
 	}

@@ -160,8 +160,8 @@ class SourceChecks(unittest.TestCase):
     def test_stat_line_counts_jpeg_last(self):
         i = self.src.index('LOG("STAT cap %lu')
         line = self.src[i:self.src.index(';', i)]
-        self.assertIn('exit3 %lu jpeg %lu\\n"', line)
-        self.assertIn('ct_tot(CT_EXIT3), n_jpeg)', line)
+        self.assertIn('exit3 %lu jpeg %lu qbuf_err %lu\\n"', line)
+        self.assertIn('ct_tot(CT_EXIT3), n_jpeg, qb_s.err)', line)
         self.assertIn('n_jpeg = 0;', self.src[i:i + 2000])
         jr = func(self.src, 'jpeg_run')
         self.assertIn('n_jpeg++;', jr)
