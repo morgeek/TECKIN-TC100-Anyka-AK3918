@@ -596,7 +596,10 @@ Rules that apply to every entry:
   `set_api_token` (create / revoke) call `security-alert.sh change KIND`. Rate limits (RAM, `/tmp/security-alert`): one alert
   per address per 5 min, at most 6 lock alerts an hour, at most 6 change alerts an hour. The text holds the address or the
   name of the change, never a password, token or user name. A log shortened by `log-cap` can hide a lock line written in
-  the same 10 minutes (accepted).
+  the same 10 minutes is found again (cursor = line count + last line read; a rewritten log is rescanned). A 65-address attack
+  (shared overflow refusal) writes one "login failures from many addresses" line and gives one alert. The policy alert
+  fires only when `UPDATE_REQUIRE_SIG` really changes; each kind of change has its own 6 an hour. A presence profile with
+  notifications off does not hold a `security` alert.
 - **Switch to turn it off:** `NOTIFY_SECURITY=0` (default) in `notify.conf` or the page switch (the job is removed at once).
 - **Test:** (1) Switch on with one channel (Telegram or Ntfy) and save. (2) From a second device on the LAN, 10 wrong
   logins on `http://<camera>/` in a minute: one alert with that device's address within about 60 s, then no second one for

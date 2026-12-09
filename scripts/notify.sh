@@ -52,7 +52,8 @@ NOTIFY_SECURITY=0
 # available to Home Assistant.
 _presence_script="$PRESENCE_MODE_SCRIPT"
 [ -n "$_presence_script" ] || _presence_script=/mnt/scripts/presence-mode.sh
-if [ -r "$_presence_script" ]; then
+# [p36-06] a security alert does not depend on the presence profile (wifi_qr still does: left as it was)
+if [ "$1" != security ] && [ -r "$_presence_script" ]; then
   _presence_allowed="$(sh "$_presence_script" notifications 2>/dev/null)"
   [ "$_presence_allowed" = 0 ] && exit 0
 fi

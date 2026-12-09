@@ -152,6 +152,31 @@ class Watch(Base):
         self.run_sa('watch')
         self.assertEqual(len(self.notified()), 2)
 
+    def test_log_cap_rewrite_is_rescanned(self):
+        self.log(self.front, *[LOCK % ('10.2.0.%d' % i) for i in range(1, 6)])
+        self.run_sa('watch')
+        self.assertEqual(len(self.notified()), 5)
+        # log-cap keeps the last 2 lines, then a new lock arrives: the count (3) is below the cursor (5)
+        self.front.write_text(LOCK % '10.2.0.4' + '\n' + LOCK % '10.2.0.5' + '\n' + LOCK % '10.2.0.77' + '\n', newline='\n')
+        self.run_sa('watch')
+        n = self.notified()
+        self.assertEqual(len(n), 6)
+        self.assertIn('10.2.0.77', n[-1])
+        # rewritten and regrown past the old cursor: the line at the cursor is no longer the last one read
+        self.front.write_text(''.join(LOCK % ('10.3.0.%d' % i) + '\n' for i in range(1, 9)), newline='\n')
+        self.set_up(1000 + 4000)                    # a new hour: the budget is not the point here
+        self.run_sa('watch')
+        self.assertEqual(len(self.notified()), 12)  # the 6 of the new hour (budget), none of the old lines replayed
+        self.assertNotIn('10.2.0.1 ', ' '.join(self.notified()[6:]))
+
+    def test_many_addresses_line_alerts_once(self):
+        self.log(self.front, 'httpfront: login failures from many addresses, new addresses refused for 60 s')
+        self.log(self.https, 'tc100-httpsd: login failures from many addresses, new addresses refused for 60 s')
+        self.run_sa('watch')
+        n = self.notified()
+        self.assertEqual(len(n), 1)
+        self.assertIn('many addresses', n[0])
+
     def test_no_secret_in_what_is_sent(self):
         self.log(self.front, LOCK % '192.168.1.77')
         self.run_sa('watch')
@@ -183,17 +208,20 @@ class Change(Base):
         self.assertEqual(self.notified(), [])
         self.assertEqual(read(self.t / 'mqtt.out'), '')
 
-    def test_change_rate_limit(self):
+    def test_change_rate_limit_is_per_kind(self):
         for _ in range(9):
-            self.run_sa('change', 'password')
+            self.run_sa('change', 'update_policy')
         self.assertEqual(len(self.notified()), 6)
+        self.run_sa('change', 'password')           # a flood of one kind does not hide a password change
+        self.run_sa('change', 'api_token_create')
+        self.assertEqual(len(self.notified()), 8)
 
 
 @unittest.skipUnless(BB, 'busybox needed')
 class NotifyScript(Base):
     """scripts/notify.sh: the event goes out only with NOTIFY_SECURITY=1, never with a picture, not held by the cooldown"""
 
-    def run_notify(self, extra, msg='Login lockout: 10.0.0.5 was locked out'):
+    def run_notify(self, extra, msg='Login lockout: 10.0.0.5 was locked out', presence=None, event='security'):
         t = self.t
         (t / 'curl').write_text('#!/bin/sh\necho "curl $*" >> %s/curl.out\n' % t, newline='\n')
         (t / 'curl').chmod(0o755)
@@ -202,8 +230,8 @@ class NotifyScript(Base):
         (t / 'n.conf').write_text('WEBHOOK_ENABLE=1\nWEBHOOK_URL="http://ha/hook"\nNTFY_ENABLE=1\nNTFY_TOPIC=cam\n'
                                   'NOTIFY_ATTACH_SNAPSHOT=1\nNOTIFY_EVENTS="motion"\n' + extra, newline='\n')
         env = dict(os.environ, NOTIFY_CONF=str(t / 'n.conf'), NOTIFY_CURL=str(t / 'curl'), NOTIFY_SNAPSHOT_CMD=str(t / 'snap'),
-                   NOTIFY_STATE_DIR=str(t), NOTIFY_UPTIME=str(self.up), PRESENCE_MODE_SCRIPT=str(t / 'none'))
-        r = subprocess.run(SH + [str(ROOT / 'scripts/notify.sh'), 'security', msg], env=env, capture_output=True, text=True,
+                   NOTIFY_STATE_DIR=str(t), NOTIFY_UPTIME=str(self.up), PRESENCE_MODE_SCRIPT=presence or str(t / 'none'))
+        r = subprocess.run(SH + [str(ROOT / 'scripts/notify.sh'), event, msg], env=env, capture_output=True, text=True,
                            timeout=40)
         self.assertEqual(r.returncode, 0, r.stderr)
         import time
@@ -213,6 +241,19 @@ class NotifyScript(Base):
     def test_off_nothing_goes_out_even_when_events_list_it(self):
         self.assertEqual(self.run_notify('NOTIFY_SECURITY=0\nNOTIFY_EVENTS="motion security"\n'), '')
         self.assertEqual(self.run_notify(''), '')
+
+    def test_presence_off_does_not_hold_a_security_alert(self):
+        (self.t / 'presence').write_text('#!/bin/sh\necho 0\n', newline='\n')
+        (self.t / 'presence').chmod(0o755)
+        os.environ['PRESENCE_TEST'] = str(self.t / 'presence')
+        try:
+            out = self.run_notify('NOTIFY_SECURITY=1\n', presence=str(self.t / 'presence'))
+            self.assertIn('http://ha/hook', out)
+            (self.t / 'curl.out').unlink()
+            out = self.run_notify('NOTIFY_SECURITY=1\nNOTIFY_EVENTS="motion security"\n', presence=str(self.t / 'presence'), event='motion')
+            self.assertEqual(out, '')               # other events are still held by the presence profile
+        finally:
+            os.environ.pop('PRESENCE_TEST', None)
 
     def test_on_webhook_and_ntfy_without_picture_and_without_cooldown(self):
         out = self.run_notify('NOTIFY_SECURITY=1\n')
@@ -252,8 +293,35 @@ class Wiring(unittest.TestCase):
         s = self.text('scripts/action.d/system.sh')
         kinds = re.findall(r'security-alert\.sh\}" change (\w+) </dev/null', s)
         self.assertEqual(sorted(kinds), ['api_token_create', 'api_token_revoke', 'password', 'update_policy'])
+        self.assertEqual(len(re.findall(r'env -i PATH="\$PATH" sh "\$\{TC100_SECURITY_ALERT', s)), 4)
+        self.assertIn('[ "$_sec_old" = "$_sec_req" ] || env -i', s)
         for m in re.finditer(r'security-alert\.sh\}" change [^\n]*', s):
             self.assertNotRegex(m.group(0), r'\$(password|F_|_at_new|_sec_req)')
+
+    def test_background_hook_inherits_no_form_value(self):
+        s = self.text('scripts/action.d/system.sh')
+        m = re.search(r'(env -i PATH="\$PATH" sh "\$\{TC100_SECURITY_ALERT:-[^}]*\}" change password </dev/null >/dev/null 2>&1 &)', s)
+        stub = Path(tempfile.mkdtemp())
+        try:
+            (stub / 'sa.sh').write_text('#!/bin/sh\nenv > %s/env.out\necho "$@" > %s/args.out\n' % (stub, stub), newline='\n')
+            (stub / 'sa.sh').chmod(0o755)
+            env = dict(os.environ, F_password=SECRET, password=SECRET, F_allpassword=SECRET, TC100_SECURITY_ALERT=str(stub / 'sa.sh'))
+            subprocess.run(['sh', '-c', m.group(1) + '\nwait'], env=env, check=True, timeout=30)
+            import time
+            for _ in range(50):
+                if (stub / 'args.out').exists():
+                    break
+                time.sleep(0.1)
+            got = (stub / 'env.out').read_text() + (stub / 'args.out').read_text()
+            self.assertNotIn(SECRET, got)
+            self.assertNotIn('F_password', got)
+            self.assertEqual((stub / 'args.out').read_text().strip(), 'change password')
+        finally:
+            shutil.rmtree(stub, ignore_errors=True)
+
+    def test_overflow_lines_in_both_fronts(self):
+        self.assertIn('login failures from many addresses, new addresses refused for 60 s', self.text('src/httpfront/httpfront.c'))
+        self.assertIn('login failures from many addresses, new addresses refused for %d s', self.text('src/httpsd/tc100_httpsd.c'))
 
     def test_fronts_write_the_address_in_the_lock_line(self):
         f = self.text('src/httpfront/httpfront.c')

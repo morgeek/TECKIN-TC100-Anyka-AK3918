@@ -75,10 +75,19 @@ sa_send() {
 
 sa_lock_line() {
   # $1 = a log line; "...login failures, a.b.c.d locked out for ..." -> alert (rate limited)
-  case "$1" in *"login failures, "*" locked out for "*) ;; *) return 0 ;; esac
+  case "$1" in
+    *"login failures from many addresses"*) _sa_ip=many ;;
+    *"login failures, "*" locked out for "*) ;;
+    *) return 0 ;;
+  esac
+  if [ "$_sa_ip" = many ]; then
+    _sa_r=; _sa_msg="Login lockout: wrong logins from many addresses at once, new addresses are refused for a short time"
+  else
   _sa_r="${1#*login failures, }"; _sa_ip="${_sa_r%% *}"
   case "$_sa_ip" in ''|*[!0-9.]*|*.*.*.*.*) return 0 ;; esac
   case "$_sa_ip" in *.*.*.*) ;; *) return 0 ;; esac
+  _sa_msg="Login lockout: $_sa_ip was locked out for $((SA_LOCK_S / 60)) min after repeated wrong logins"
+  fi
   sa_now
   _sa_last=0
   [ -r "$SA_STATE/ip.$_sa_ip" ] && read -r _sa_last < "$SA_STATE/ip.$_sa_ip"
@@ -86,29 +95,41 @@ sa_lock_line() {
   if [ "$_sa_last" -gt 0 ] && [ "$_sa_n" -ge "$_sa_last" ] && [ $((_sa_n - _sa_last)) -lt "$SA_LOCK_S" ]; then return 0; fi
   sa_budget lock || return 0
   echo "$_sa_n" > "$SA_STATE/ip.$_sa_ip" 2>/dev/null
-  sa_send lockout "$_sa_ip" "Login lockout: $_sa_ip was locked out for $((SA_LOCK_S / 60)) min after repeated wrong logins"
+  sa_send lockout "$_sa_ip" "$_sa_msg"
 }
 
-# sa_pass MODE: one pass over the logs. MODE watch: alert on the new lines; arm: only move the cursors
+# sa_pass MODE: one pass over the logs. MODE watch: alert on the new lines; arm: only move the cursors.
+# The cursor file holds the number of lines read and the last line read. A log that log-cap rewrote in place (fewer lines,
+# or the line at the cursor is not the last one read) is rescanned from after the last line read, else from its start;
+# the per-address period then keeps an old lock from alerting twice.
 sa_pass() {
   _sa_on=0; [ "$1" = watch ] && sa_on && _sa_on=1
   mkdir -p "$SA_STATE" 2>/dev/null
   for _sa_f in $SA_LOGS; do
     _sa_k="${_sa_f##*/}"
     [ -r "$_sa_f" ] || { rm -f "$SA_STATE/cur.$_sa_k" 2>/dev/null; continue; }
-    _sa_cur=-1
-    [ -r "$SA_STATE/cur.$_sa_k" ] && read -r _sa_cur < "$SA_STATE/cur.$_sa_k"
+    _sa_cur=-1; _sa_last=
+    if [ -r "$SA_STATE/cur.$_sa_k" ]; then { read -r _sa_cur; IFS= read -r _sa_last; } < "$SA_STATE/cur.$_sa_k"; fi
     case "$_sa_cur" in ''|*[!0-9]*) _sa_cur=-1 ;; esac
     # no cursor: a log of this boot is read from its first line (watch), at the end for arm (old locks are not replayed)
     [ "$_sa_cur" -ge 0 ] || { [ "$1" = arm ] && _sa_cur=999999999 || _sa_cur=0; }
-    _sa_i=0
+    _sa_i=0; _sa_bad=0; _sa_m=0; _sa_tail=
     while IFS= read -r _sa_line || [ -n "$_sa_line" ]; do
-      _sa_i=$((_sa_i + 1))
-      [ "$_sa_i" -gt "$_sa_cur" ] || continue
-      [ "$_sa_on" = 1 ] && sa_lock_line "$_sa_line"
+      _sa_i=$((_sa_i + 1)); _sa_tail=$_sa_line
+      [ "$_sa_i" -eq "$_sa_cur" ] && [ "$_sa_line" != "$_sa_last" ] && _sa_bad=1
+      [ -n "$_sa_last" ] && [ "$_sa_line" = "$_sa_last" ] && _sa_m=$_sa_i
     done < "$_sa_f"
-    # a log that shrank (log-cap keeps its last lines): the cursor follows
-    echo "$_sa_i" > "$SA_STATE/cur.$_sa_k" 2>/dev/null
+    [ "$_sa_i" -lt "$_sa_cur" ] && [ "$_sa_cur" != 999999999 ] && _sa_bad=1
+    [ "$_sa_cur" = 999999999 ] && _sa_bad=0
+    if [ "$_sa_bad" = 1 ]; then _sa_from=$_sa_m; else _sa_from=$_sa_cur; fi
+    if [ "$_sa_on" = 1 ] && { [ "$_sa_bad" = 1 ] || [ "$_sa_i" -gt "$_sa_cur" ]; }; then
+      _sa_j=0
+      while IFS= read -r _sa_line || [ -n "$_sa_line" ]; do
+        _sa_j=$((_sa_j + 1))
+        [ "$_sa_j" -gt "$_sa_from" ] && sa_lock_line "$_sa_line"
+      done < "$_sa_f"
+    fi
+    printf '%s\n%s\n' "$_sa_i" "$_sa_tail" > "$SA_STATE/cur.$_sa_k" 2>/dev/null
   done
 }
 
@@ -123,7 +144,7 @@ sa_change() {
     *) return 0 ;;
   esac
   mkdir -p "$SA_STATE" 2>/dev/null
-  sa_budget change || return 0
+  sa_budget "c_$1" || return 0
   sa_send "$1" "" "$_sa_m"
 }
 

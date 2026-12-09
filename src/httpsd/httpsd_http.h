@@ -676,7 +676,8 @@ static inline int httpsd_lockout_blocked(const struct httpsd_lockout *l, uint32_
 	return l->full_until > now_s;
 }
 
-/* returns 1 when this failure locked the address out (the caller logs one line for the P36-06 alert), else 0 */
+/* returns 1 when this failure locked the address out, 2 when it armed the shared refusal of a full table, else 0 (the
+ * caller logs one line for each, read by scripts/security-alert.sh, P36-06) */
 static inline int httpsd_lockout_fail(struct httpsd_lockout *l, uint32_t host_ip, uint64_t now_s)
 {
 	int i, free_idx = -1, oldest_idx = -1;
@@ -726,6 +727,7 @@ static inline int httpsd_lockout_fail(struct httpsd_lockout *l, uint32_t host_ip
 			l->full_until = now_s + HTTPSD_OV_SEC;
 			l->ov_fails = 0;
 			l->ov_start = now_s + HTTPSD_OV_SEC;	/* the next window starts when the refusal ends */
+			return 2;
 		}
 		return 0;
 	}

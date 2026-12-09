@@ -514,7 +514,12 @@ static void lock_note(u32 ip, long t)
 		 * tunnel to it) always gets in; ssh/telnet stay; the entries already in the table are untouched. */
 		if (free_i < 0 && old < 0) {
 			if (t >= ov_first + OV_WINDOW) { ov_first = t; ov_n = 0; }
-			if (++ov_n >= LOCK_FAILS) { full_until = t + OV_S; ov_n = 0; ov_first = t + OV_S; }
+			if (++ov_n >= LOCK_FAILS) {
+				static const char m[] = "httpfront: login failures from many addresses, new addresses refused for 60 s\n";
+
+				full_until = t + OV_S; ov_n = 0; ov_first = t + OV_S;
+				write_file("/tmp/log/httpfront.log", m, sizeof m - 1, O_APPEND);	/* P36-06: once per arming (>= OV_S apart) */
+			}
 			return;
 		}
 		i = free_i >= 0 ? free_i : old; lk[i].ip = ip; lk[i].n = 0; lk[i].until = 0;
