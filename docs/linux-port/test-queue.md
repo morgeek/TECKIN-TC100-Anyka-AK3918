@@ -58,6 +58,12 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### RTSP-QBUF A failed VIDIOC_QBUF is counted, logged and ends a starved capture (`[rtsp-qbuf]`, branch `main`) — `to test` (one camera, normal stream; no flash write)
+
+- What: `tc100_rtsp` checks every `VIDIOC_QBUF` (`src/tc100rtsp/qbuf.h`). A failure is counted in the STAT line (`qbuf_err`, last field), logged at most every 10 s (`capture: VIDIOC_QBUF failed at <site>: buffer N, <errno>`), and when every capture buffer is out of the driver the server exits with status 3 (`capture: no capture buffer left in the driver`), the watchdog restarts it. A frame stall with buffers still queued stays with the existing 30 s `cap_stall` exit. Host tests: `test_qbuf.c`, `tests/test_tc100rtsp.py`. No switch; no fault-injection switch exists (the success path is unchanged).
+- Test: main stream (and sub stream, recording on) for 1 h on a camera; `grep STAT /tmp/tc100_rtsp.log | tail`.
+- Pass: stream and frame rate unchanged (`cap` per 5 s as before, `PROF` qbuf time unchanged with `RTSP_PROFILE=1`), `qbuf_err 0` on every STAT line, no `VIDIOC_QBUF failed` line, `exit3` unchanged.
+
 ### TAR-HARDEN Archive extraction hardened: web update package and configuration restore (`[tar-harden]`, branch `main`) — `to test` (one camera; the usual web update, flash write only with the owner's agreement)
 
 - What: `update.cgi` checks the unpacked package (expected names, regular files only, link count 1) before the signature check; `config_exchange.cgi` restore checks whole member names (no whitespace / control characters) and refuses duplicates. Host tests: `tests/test_tar_harden.py`. No switch (pure refusal of malformed archives).

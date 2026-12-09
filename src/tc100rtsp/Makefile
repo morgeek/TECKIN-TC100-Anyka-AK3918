@@ -24,7 +24,7 @@ tc100_rtsp-musl.dbg: tc100_rtsp.c rec.c mp4box.c aacenc.c livemp4.c clip.c talk.
 tc100_rtsp-musl: tc100_rtsp-musl.dbg
 	$(CROSS)strip --strip-unneeded -R .comment -o $@ $<
 
-tc100_rtsp.o: tc100_rtsp.c rec.h util.h sndq.h talk.h alisten.h livemp4.h clip.h acap.h adsp.h aec.h apb.h
+tc100_rtsp.o: tc100_rtsp.c rec.h util.h qbuf.h sndq.h talk.h alisten.h livemp4.h clip.h acap.h adsp.h aec.h apb.h
 	$(CROSS)gcc $(CFLAGS) -c tc100_rtsp.c -o $@
 
 acap.o: acap.c acap.h
@@ -96,8 +96,9 @@ tc100_rtsp.dbg: start.o $(OBJS) libpthread.so.0 libc.so.0 libdl.so.0
 		$$($(CROSS)gcc -print-libgcc-file-name)
 
 # host tests of the pure parts (util.h, rec.c): gcc of the build host, no camera needed
-test: test_util test_rec test_livemp4 test_clip test_rtsp test_adsp test_aec test_aacenc test_sndq
+test: test_util test_qbuf test_rec test_livemp4 test_clip test_rtsp test_adsp test_aec test_aacenc test_sndq
 	./test_util
+	./test_qbuf
 
 # the whole server without camera and encoder (RTSP, audio, backchannel, listeners): tests/test_tc100rtsp.py runs it
 test_rtsp: tc100_rtsp.c rec.c mp4box.c aacenc.c livemp4.c clip.c talk.c alisten.c acap.c adsp.c aec.c apb.c rec.h mp4box.h aacenc.h aacenc_tab.h livemp4.h clip.h talk.h alisten.h util.h sndq.h acap.h adsp.h aec.h apb.h ../h265enc/freeenc.h
@@ -118,6 +119,9 @@ test_aec: test_aec.c aec.c aec.h
 test_util: test_util.c util.h
 	gcc -O2 -Wall -Wextra -o $@ test_util.c -lm
 
+test_qbuf: test_qbuf.c qbuf.h
+	gcc -O2 -Wall -Wextra -o $@ test_qbuf.c
+
 test_rec: test_rec.c rec.c rec.h mp4box.c mp4box.h aacenc.c aacenc.h aacenc_tab.h
 	gcc -O2 -Wall -Wextra -DREC_HOST_TEST -o $@ test_rec.c rec.c mp4box.c aacenc.c -lpthread -lm
 
@@ -134,4 +138,4 @@ test_clip: test_clip.c clip.c clip.h mp4box.c mp4box.h
 	gcc -O2 -Wall -Wextra -o $@ test_clip.c clip.c mp4box.c
 
 clean:
-	rm -f tc100_rtsp tc100_rtsp.dbg *.o stubs.c stub_pthread.c defined.txt imports.txt libc.so.0 libpthread.so.0 libdl.so.0 test_util test_rec test_livemp4 test_clip test_rtsp test_adsp test_aec test_aacenc test_sndq
+	rm -f tc100_rtsp tc100_rtsp.dbg *.o stubs.c stub_pthread.c defined.txt imports.txt libc.so.0 libpthread.so.0 libdl.so.0 test_util test_qbuf test_rec test_livemp4 test_clip test_rtsp test_adsp test_aec test_aacenc test_sndq
