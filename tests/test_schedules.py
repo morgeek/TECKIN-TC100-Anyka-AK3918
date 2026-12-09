@@ -9,6 +9,7 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -51,6 +52,15 @@ class Base(unittest.TestCase):
         self.now = '2026 3 12 00'          # Wednesday noon
 
     def tearDown(self):
+        # the save action starts "schedules.sh now" in the background (the answer does not wait for the presence
+        # script): on a busy runner it can still be writing the log / status here when the test ends (CI DEV
+        # 5ea12f91, 2026-12-09: "Directory not empty"); give it up to 5 s before removing the folder
+        for _ in range(50):
+            try:
+                self.t.cleanup()
+                return
+            except OSError:
+                time.sleep(0.1)
         self.t.cleanup()
 
     def sch(self, *args, now=None, **env):

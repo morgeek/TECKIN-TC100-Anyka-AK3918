@@ -510,6 +510,7 @@ out:
 static ssize_t read_input(const char *path)
 {
 	size_t n = 0;
+	int failed = 0;
 	int fd = strcmp(path, "-") == 0 ? 0 : open(path, O_RDONLY | O_NOFOLLOW);
 	size_t lim = sizeof s_in - 1;
 
@@ -524,16 +525,21 @@ static ssize_t read_input(const char *path)
 	alarm(10);	/* an upload that stalls does not hold the process */
 	for (;;) {
 		ssize_t r;
+		size_t want;
 
 		if (n >= lim) break;
-		r = read(fd, s_in + n, lim - n);
-		if (r < 0) { if (errno == EINTR) continue; n = (size_t)-1; break; }
+		/* bounded by the buffer as well as by lim (lim never exceeds it): with _FORTIFY_SOURCE the compiler checks the
+		 * size given to read() against s_in, and the old "n = (size_t)-1" error value made it see a wrapped size */
+		want = lim - n;
+		if (want > sizeof s_in - 1 - n) want = sizeof s_in - 1 - n;
+		r = read(fd, s_in + n, want);
+		if (r < 0) { if (errno == EINTR) continue; failed = 1; break; }
 		if (r == 0) break;
 		n += (size_t)r;
 	}
 	alarm(0);
 	if (fd != 0) close(fd);
-	return (ssize_t)n;
+	return failed ? -1 : (ssize_t)n;
 }
 
 /* the new file is made 0600, mode set after the write; the old one stays until the rename */
