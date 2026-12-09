@@ -134,7 +134,8 @@ def block(s, start, end):
 def stub_functions(log, guard_pid=None):
     """the commands the stops call, as shell functions: the busybox-static ash of Debian runs its own applets (ps,
     killall, pidof, sleep, sync) before the PATH, so stand-in programs in the PATH would not be used"""
-    ps = 'echo "  PID USER TIME COMMAND"'
+    # [crond-dup] a crond of the camera's crontab folder runs (the scripts find it by its command line now)
+    ps = 'echo "  PID USER TIME COMMAND"; echo "4242 root 0:00 crond -c /mnt/config/cron/crontabs"'
     if guard_pid:
         ps += '; echo "%d root 0:00 /bin/sh /mnt/scripts/web-guard.sh run"' % guard_pid
     f = 'ps() { %s; }\npidof() { [ "$1" = crond ] && echo 4242; return 0; }\n' % ps

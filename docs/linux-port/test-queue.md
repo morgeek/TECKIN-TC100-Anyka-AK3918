@@ -58,6 +58,17 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### CROND-DUP One crond for the camera's crontab, also stopped during a flash write (`[crond-dup]`, branch `main`) — `to test` (one camera; no flash write by the test itself)
+
+- **What:** found on IPCAM1 (rc7 SD trial, 2026-12-09): two `crond` processes, each schedule fired twice. `pidof` and
+  `killall crond` miss a crond started as `busybox crond`. `action.cgi restart_crond_if_enabled` now kills every crond
+  of `/mnt/config/cron/crontabs` (by `ps`) and starts the `crond` applet by name; `update66.sh`, `install66.sh`,
+  `restore-stock.sh` find it by `ps` (`CROND_WAS`) and kill it before the flash write.
+- **Test:** Settings -> System, save the scheduled reboot three times: `ps | grep [c]rond` shows one crond. Start a
+  second one by hand (`/bin/busybox crond -c /mnt/config/cron/crontabs`), save again: one crond left. During a web
+  update, `ps | grep [c]rond` is empty until the reboot.
+- **Pass:** always one crond; none during the flash write. Host: `tests/test_crond_dup.py`, `tests/test_install_lock.py`.
+
 ### RTSP-QBUF A failed VIDIOC_QBUF is counted, logged and ends a starved capture (`[rtsp-qbuf]`, branch `main`) — `to test` (one camera, normal stream; no flash write)
 
 - What: `tc100_rtsp` checks every `VIDIOC_QBUF` (`src/tc100rtsp/qbuf.h`). A failure is counted in the STAT line (`qbuf_err`, last field), logged at most every 10 s (`capture: VIDIOC_QBUF failed at <site>: buffer N, <errno>`), and when every capture buffer is out of the driver the server exits with status 3 (`capture: no capture buffer left in the driver`), the watchdog restarts it. A frame stall with buffers still queued stays with the existing 30 s `cap_stall` exit. Host tests: `test_qbuf.c`, `tests/test_tc100rtsp.py`. No switch; no fault-injection switch exists (the success path is unchanged).

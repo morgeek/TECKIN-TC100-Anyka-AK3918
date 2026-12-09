@@ -199,7 +199,7 @@ class Au19UpdateButton(unittest.TestCase):
 
     def run_guards(self, status, ps_out, done=''):
         s = text('v3/install/update66.sh')
-        i = s.index('CROND_WAS=$(pidof crond)')
+        i = s.index('CROND_WAS=$(ps ')
         j = s.index('trap restore_guards EXIT\n', i) + len('trap restore_guards EXIT\n')
         d = Path(tempfile.mkdtemp())
         try:
