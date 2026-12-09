@@ -11,6 +11,9 @@ OUT=os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else '/tmp/tc100-shots'
 os.makedirs(OUT, exist_ok=True)
 import shutil; shutil.copytree('mock', OUT + '/mock-run', dirs_exist_ok=True)
 mock.MOCKDIR = OUT + '/mock-run'
+for f in os.listdir(mock.MOCKDIR):  # mock files that carry the version
+    q=os.path.join(mock.MOCKDIR,f); d=open(q,encoding='utf-8').read()
+    if '3.0.1' in d: open(q,'w',encoding='utf-8',newline='').write(d.replace('3.0.1',mock.VERSION))
 from playwright.sync_api import sync_playwright
 mock.STATUS['mqtt_last_pub_ts']=int(time.time())-20
 mock.start(8772)
@@ -46,7 +49,15 @@ with sync_playwright() as p:
     # SD mode: install-to-flash card
     mock.STATUS['storage']='sd'
     json.dump({"ok":True,"state":"idle","running":0,"log":""},open(mock.MOCKDIR+'/flashinstall.cgi.status.json','w'))
-    json.dump({"ok":True,"state":"idle","current":"3.0.1","staged":"","rollback_to":""},open(mock.MOCKDIR+'/update.cgi.status.json','w'))
+    json.dump({"ok":True,"state":"idle","current":mock.VERSION,"staged":"","rollback_to":""},open(mock.MOCKDIR+'/update.cgi.status.json','w'))
     pg=page(b); settings(pg,'tab-backup'); pg.screenshot(path=OUT+'/settings-install-to-flash.png')
     b.close()
 print(sorted(mock.unknown))
+# size reduction when pngquant / optipng are installed (apt-get install pngquant optipng): 256-colour palette like the
+# files already in docs/screenshots/ (about 2.5x smaller), then lossless recompression
+import shutil, subprocess, glob
+_png = sorted(glob.glob(OUT + '/*.png'))
+if shutil.which('pngquant'):
+    subprocess.run(['pngquant', '--force', '--ext', '.png', '--quality', '90-100', '--speed', '1', '256'] + _png, check=False)
+if shutil.which('optipng'):
+    subprocess.run(['optipng', '-quiet', '-o4', '-strip', 'all'] + _png, check=False)
