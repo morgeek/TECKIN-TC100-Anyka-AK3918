@@ -4,6 +4,20 @@
 
 ## Relais du 09/12 au soir (à lire en premier par l'agent suivant)
 
+**Décisions du propriétaire, 09/12 vers 18 h (réponses aux questions du relais) :**
+- **Pistes P36-01/02/03/06 : elles sortent dans la 3.5.0, éteintes par défaut** (testées sur caméra avec les rc).
+- **Deux branches gardées jusqu'au tag `v3.5.0`**, puis `DEV` -> `main` en avance rapide.
+- **rc7** (tout le travail du 09/12) : le 10/12 après le relevé de 24 h de la rc6 (11 h 03), sur IPCAM1 : SD, recette,
+  flash, redémarrages, consignation et corrections à chaque étape, jusqu'à une rc stable.
+- **IPCAM2 : flash direct** (sans carte SD) une fois IPCAM1 validée.
+- **WireGuard** (après les 24 h de la 6.18, éteint par défaut, sur `DEV`) : **intégré au noyau** (`=y`, +25 Ko),
+  **outil `wgctl`** (petit C, netlink), **la caméra appelle le pair** (`PersistentKeepalive`, pas de port ouvert).
+- **Publication : release `v3.5.0` directe** (signée) une fois les deux caméras validées ; pas de pré-release publique.
+- **Historique git réécrit le 09/12** (adresses réelles, utilisateur MQTT, SSID dérivé d'une MAC) : voir `AGENTS.md`.
+  **Tout clone antérieur est périmé : le supprimer et recloner, ne jamais pousser depuis un ancien clone.** Tags `v3*` :
+  le propriétaire les pousse (`~/Downloads/tc100-fix/history-rewrite/push-tags.sh`) ; refs de pull requests : demande
+  au Support GitHub par le propriétaire.
+
 **Branches (vérifié le 09/12 vers 17 h 30) :** `DEV` contient tout `main` plus 33 commits ; `main` n'a rien que `DEV`
 n'ait pas. `main` = `3.5.0-rc4` (Linux 6.6.164) ; `DEV` = `3.5.0-rc6` (Linux 6.18.67 + patch 0033 NR3D-UV,
 `.github/kernel-series` = `6.18`, retour : `6.6`). Pas de tag depuis `v3.4.0` (décision : pas de pré-release publique).
