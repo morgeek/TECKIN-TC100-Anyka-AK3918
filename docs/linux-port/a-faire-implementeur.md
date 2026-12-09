@@ -2,6 +2,58 @@
 
 **État 29/11 :** `main` porte 3.2.1 ainsi que les consolidations en vue d'une release unique `v3.2.2` : mode essai SD flexible + liste NOR 8 Mio étendue + rapport enrichi `sd-trial-report.txt` pour les issues #17/#18, `stock-hook.sh` raccourci sous 256 caractères (`AUDIT-1116-FLASHBOOT`), preuve T1 E6 vérifiée sur les deux caméras et câblée en opt-in (`RTSP_QP_SKIP=0`), plus les validations terrain (`recette.sh` 26 PASS / 0 FAIL, `NATIVE-02`, `SECRET-MODES`, `MQTT-ADMIN`, `PRES-01`, Push-to-Talk HTTPS). Le propriétaire a demandé de couper `v3.2.2` le 29/11 sans attendre les retours des issues #17 / #18 (support `anyka8` ajouté en `eed3095`, essai SD seulement) ni l'essai nocturne de `RTSP_QP_SKIP=1` (resté désactivé par défaut) : ces deux points restent à suivre après la release.
 
+## Relais du 09/12 au soir (à lire en premier par l'agent suivant)
+
+**Branches (vérifié le 09/12 vers 17 h 30) :** `DEV` contient tout `main` plus 33 commits ; `main` n'a rien que `DEV`
+n'ait pas. `main` = `3.5.0-rc4` (Linux 6.6.164) ; `DEV` = `3.5.0-rc6` (Linux 6.18.67 + patch 0033 NR3D-UV,
+`.github/kernel-series` = `6.18`, retour : `6.6`). Pas de tag depuis `v3.4.0` (décision : pas de pré-release publique).
+CI GitHub verte sur les deux ; le run « CI » prend 6 min depuis le découpage en 4 morceaux (`[ci-shard]`).
+
+**Faut-il garder deux branches ? (analyse remise au propriétaire le 09/12, pas encore tranchée)** Recommandation :
+les garder jusqu'au tag `v3.5.0` (`main` = base sûre en 6.6 pour un correctif urgent des caméras installées ; la 6.18
+n'y entre qu'après l'essai de 24 h et la .11, décision du 09/12) ; puis `DEV` -> `main` en avance rapide ; après la
+3.5.0 : soit une seule branche `main` + branches courtes par chantier, soit `DEV` gardée comme branche 3.6 si des
+3.5.x sont prévues. Coût constaté de deux branches : une fusion `main` -> `DEV` après chaque correctif, avec des
+conflits presque toujours dans `CHANGELOG.md`, `test-queue.md`, `a-faire-implementeur.md` et les marquages
+(`www/index.html`, `www/cgi-bin/wizard.cgi`, `www/scripts/i18n.js`).
+**Question ouverte au propriétaire :** la 3.5.0 sort-elle avec les pistes P36-01/02/03/06 (sur `DEV`, éteintes par
+défaut) ou faut-il les isoler pour la 3.6 avant la sortie ? Ne pas fusionner `DEV` dans `main` sans sa réponse.
+
+**Fait le 09/12 (tout poussé, relu, testé sur l'hôte ; rien encore sur caméra pour ces chantiers) :**
+- `main` : `recette.sh` (93 contrôles, dont 18 pour 3.5.0 ; `RECETTE_API_TOKEN` pour le jeton), CI en 4 morceaux,
+  doc 3.5.0 (tableau du README, `docs/translating.md`, 18 captures refaites), file de test triée, `[tar-harden]`
+  (paquet de mise à jour : seuls des fichiers ordinaires de la liste avant la signature ; import de configuration :
+  noms entiers, liens durs refusés, taille mesurée), `[ui-polish]`, `[leftovers]` (fd 2 de httpd, repli si
+  `httpd-open.conf` manque, message du verrou OTA), `[e2e-tests]` (PWA via httpfront sous qemu, verrouillage httpsd en
+  keep-alive), `[rtsp-qbuf]` (chaque `VIDIOC_QBUF` vérifié, compteur persistant `qbuf_err`, sortie 3 si tous les
+  tampons sont hors du pilote ; entrée `RTSP-QBUF`).
+- `DEV` : `[lts-watch]` (veille mensuelle 6.18.y / 6.6.y / Mbed TLS 4.1.x / Buildroot 2025.02.x), `[wg-study]`
+  ([upgrade-3.5/wireguard.md](upgrade-3.5/wireguard.md) : intégré +25 Ko, tient sous `0x1ce000` ; en module, non ;
+  3 questions au propriétaire après les 24 h), P36-01 (certificat HTTPS importé), P36-02 (plages horaires), P36-03
+  (filtre anti-faux positifs dans `tc100_rtsp`), P36-06 (alertes de sécurité) : chacun avec son entrée `test-queue.md`.
+
+**Reste faisable sans caméra (décision du 09/12 : commencer les pistes P36 sur `DEV`, éteintes par défaut) :**
+P36-04 (événements ONVIF Motion natifs dans `tc100-onvifd` : code réseau, relecture obligatoire), P36-05 (tableau de
+bord « flotte » mDNS), P36-07 (envoi S3/MinIO, signature AWS SigV4 dans `tc100-fetch` : relecture obligatoire).
+AU-41 reste « plus tard ». WireGuard : rien dans le code avant l'essai de 24 h de la 6.18.
+
+**Essais caméra en attente (propriétaire) :** 24 h de la rc6 sur IPCAM1 ; la .11 en rc6 (il faut une carte microSD) ;
+`recette.sh` ; puis les entrées `to test` (P36-01/02/03/06, `RTSP-QBUF`, `TAR-HARDEN`, `UPDATE-INSTALLCARD`,
+`SIGN-RELEASE`, `MQTT5-01`, `CLIP-01`, `QR-01`...).
+
+**Pièges rencontrés le 09/12 (pour les fusions et les tests) :**
+- les tests de `local-ci.sh` tournent en utilisateur non root (`node`) : lancer les CGI dans Docker avec
+  `su node -c ...`, sinon des défauts de droits passent inaperçus (vu : restauration de configuration refusée) ;
+- le busybox de l'image de test exécute ses applets en interne (`SH_STANDALONE`) : un faux `cp` placé dans `PATH`
+  n'est pas appelé sous `busybox ash` (utiliser `sh` pour ce genre de cas) ;
+- après une fusion, des blocs « Unreleased » du CHANGELOG ont atterri dans une section rc : vérifier
+  `grep -n '^## \|^### ' CHANGELOG.md` ;
+- conflits de marquages : prendre un côté puis relancer `src/webui/stamp-assets.sh` (et `build-index.sh` si
+  `src/webui/index/` a bougé) ; contrôler `i18n-strings.py --check/--missing/--unused` ;
+- depuis un worktree, copier l'arbre sans `.git` dans Docker (`tar --exclude=./.git ... | tar -x`) puis `git init` ;
+  ne pas utiliser `rm -rf` dans un `sh -c` de Docker (bloqué par la sécurité de Claude Code) ;
+- une fusion arrêtée sur conflit ne doit pas enchaîner sur les tests : vérifier `git status` avant de tester.
+
 ## Feuille de route 3.5.0 (plan validé par le propriétaire le 07/12)
 
 Source : [lts-maintenance.md](lts-maintenance.md) § 3. État vérifié dans le code de `DEV` le 07/12. Tout se fait sur
