@@ -177,6 +177,9 @@ Rules that apply to every entry:
     until a manual reboot; after it the UV went to the encoder pool (`(UV in venc pool)` at 0x82200000) and the video
     started at once. Cause: `alloc_ref()` falls back silently from the encoder pool (one exact 2 MiB window, a page there
     that cannot be migrated -> `-EBUSY` under `__GFP_NOWARN`) into the capture area. Same code under 6.6. Fix: NR3D-UV.
+  - After the reboot, `recette.sh --disruptive` 07:41-08:07 UTC on the flash: **27 PASS, 0 FAIL, 49 SKIP** (`kill-loop`
+    50/50, `stream-cycles` 20/20, `irq-sample` +851 for 848, GLOBAL `config-unchanged`, `fork-rate` 41/min); no
+    `alloc failed`. rc5 stays a step: IPCAM2 does not get it (it goes to rc6 or later).
 
 ### FLASH-RC4 rc3 -> 3.5.0-rc4 by the camera's update path, signed, settings kept; recette 27/0/49 — passed, IPCAM1, 2026-12-08
 
