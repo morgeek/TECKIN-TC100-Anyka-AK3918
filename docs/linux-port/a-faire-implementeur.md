@@ -281,6 +281,7 @@ changement.
 - **Pas de pré-release publique pour l'instant** (pas de tag rc) : DA-04, l'essai réel de `sign-release.sh`, attend le tag `v3.5.0` ou une décision ultérieure.
 - **F5 :** garder le bundle de certificats complet (item F5 fermé : décidé, rien à faire).
 - **WireGuard dans le noyau 6.18 :** à évaluer après l'essai de 24 h (module, outil `wg`, page de réglage simple, éteint par défaut, sur `DEV`, carte SD d'abord).
+  - Étude faite le 09/12 : [upgrade-3.5/wireguard.md](upgrade-3.5/wireguard.md) (intégré `=y` : +25 Ko, tient sous `0x1ce000` ; en module : ne tient pas, +232 Ko ; `wg` : 21 Ko xz).
 - **AU-41 et les tests de bout en bout** (PWA via `httpfront`, verrouillage `httpsd` avec keep-alive) : plus tard.
 
 ## Pistes post-3.5.0 (cycle 3.6.0+, consignées le 09/12 à la demande du propriétaire)
