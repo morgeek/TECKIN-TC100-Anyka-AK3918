@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed (crond-dup, 2026-12-09)
+- **Scheduled jobs could run twice, and crond could keep running during a flash write:** a crond started as
+  `busybox crond` (the Settings save of the scheduled reboot) has the process name `busybox`, so `killall crond` and
+  `pidof crond` did not see it: the next save started another crond (every job, the scheduled reboot included, then ran
+  twice), and `update66.sh` / `install66.sh` / `restore-stock.sh` did not stop it before writing the flash. They now
+  find crond by its command line, and the Settings save starts the `crond` applet by name. Test-queue `CROND-DUP`.
+
 ---
 
 ## [3.5.0-rc7] - 2026-12-09 (pre-release)

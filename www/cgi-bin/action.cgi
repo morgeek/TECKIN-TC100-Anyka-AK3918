@@ -433,8 +433,16 @@ restart_crond_if_enabled() {
   cron_bb="$(cron_busybox_bin)"
 
   if [ "$crond_enable" = "1" ]; then
+    # [crond-dup] every crond of our crontab folder stops first: one started as "busybox crond" is not seen by
+    # killall/pidof crond (its process name is busybox), and each save added one more crond, every job then running
+    # twice (rc7 trial 2026-12-09). The applet name is used to start it, so that the next killall finds it.
     killall crond >/dev/null 2>&1 || true
-    "$cron_bb" crond -c /mnt/config/cron/crontabs >/dev/null 2>&1 || true
+    for _cp in $(ps 2>/dev/null | awk '/crond -c \/mnt\/config\/cron/ && !/awk/ { print $1 }'); do kill "$_cp" 2>/dev/null; done
+    if command -v crond >/dev/null 2>&1; then
+      crond -c /mnt/config/cron/crontabs >/dev/null 2>&1 || true
+    else
+      "$cron_bb" crond -c /mnt/config/cron/crontabs >/dev/null 2>&1 || true
+    fi
   fi
 }
 

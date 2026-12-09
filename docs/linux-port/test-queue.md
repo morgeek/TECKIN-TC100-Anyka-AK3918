@@ -58,6 +58,17 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### CROND-DUP One crond for the camera's crontab, also stopped during a flash write (`[crond-dup]`, branch `main`) — `to test` (one camera; no flash write by the test itself)
+
+- **What:** found on IPCAM1 (rc7 SD trial, 2026-12-09): two `crond` processes, each schedule fired twice. `pidof` and
+  `killall crond` miss a crond started as `busybox crond`. `action.cgi restart_crond_if_enabled` now kills every crond
+  of `/mnt/config/cron/crontabs` (by `ps`) and starts the `crond` applet by name; `update66.sh`, `install66.sh`,
+  `restore-stock.sh` find it by `ps` (`CROND_WAS`) and kill it before the flash write.
+- **Test:** Settings -> System, save the scheduled reboot three times: `ps | grep [c]rond` shows one crond. Start a
+  second one by hand (`/bin/busybox crond -c /mnt/config/cron/crontabs`), save again: one crond left. During a web
+  update, `ps | grep [c]rond` is empty until the reboot.
+- **Pass:** always one crond; none during the flash write. Host: `tests/test_crond_dup.py`, `tests/test_install_lock.py`.
+
 ### RC7 3.5.0-rc7: every 09/12 change, WireGuard, P36-04/05/07 (branch `DEV`) — `to test` (IPCAM1 on 10/12 after the 24 h reading of rc6 (11:03): SD card, recette, then flash; IPCAM2 by direct flash once IPCAM1 passes)
 
 - **What:** VERSION 3.5.0-rc7; Linux 6.18.67 with `CONFIG_WIREGUARD=y` (local zImage 1,761,120 bytes, limit 1,892,352);

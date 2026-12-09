@@ -128,7 +128,8 @@ killall tc100_rtsp tc100-onvifd 2>/dev/null
 # the scheduled-reboot entry of crond and the reset button (hold 8 s = reboot) would restart the camera in the middle of
 # a flash write: both stop with the services (the camera restarts at the end of the run; a failed run puts them back
 # (restore_guards, EXIT trap))
-CROND_WAS=$(pidof crond)
+# [crond-dup] also a crond started as "busybox crond" (process name busybox: pidof and killall crond miss it)
+CROND_WAS=$(ps 2>/dev/null | awk '/crond -c \/mnt\/config\/cron/ && !/awk/ { print $1 }')
 # the reset button is put back only if it ran (the user can turn it off: no config/autostart entry)
 BUTTON_WAS=$(sh /mnt/controlscripts/button-actions status 2>/dev/null)
 [ -n "$BUTTON_WAS" ] || BUTTON_WAS=$(ps 2>/dev/null | awk '/button-watch\.sh/ && !/awk/ { print $1 }')
@@ -143,6 +144,7 @@ restore_guards() {
 }
 trap restore_guards EXIT
 killall crond 2>/dev/null
+for _cp in $CROND_WAS; do kill "$_cp" 2>/dev/null; done
 sh /mnt/controlscripts/button-actions stop >/dev/null 2>&1
 for p in $(ps 2>/dev/null | awk '/button-watch\.sh/ && !/awk/ { print $1 }'); do kill "$p" 2>/dev/null; done
 sleep 2; sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
