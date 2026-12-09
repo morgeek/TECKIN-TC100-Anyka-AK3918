@@ -40,6 +40,9 @@ for line in ${MBEDTLS_LINES:-3 4}; do
 	cd "$REPO"
 	WHEP_DEBUG="${WHEP_DEBUG:-}" WHEP_BIN="$B/tc100-whep" python3 tests/whep_interop.py -v
 	HTTPSD_BIN="$B/tc100-httpsd" python3 tests/httpsd_interop.py -v
+	# P36-01: the certificate import (needs the openssl command; keys and certificates are made in a temporary folder)
+	command -v openssl >/dev/null || { echo "whep-interop: openssl is needed for tests/httpsd_cert.py"; exit 1; }
+	HTTPSD_BIN="$B/tc100-httpsd" python3 tests/httpsd_cert.py -v
 	# test_fetch builds tc100_fetch.c itself; with this prefix it must take the HTTPS path (a skip is a failure here)
 	TC100_MBEDTLS_PREFIX="$P" TC100_FETCH_REQUIRE_TLS=1 python3 -m unittest tests.test_fetch -v
 	cd "$W"

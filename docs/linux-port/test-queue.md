@@ -58,6 +58,39 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### P36-01 HTTPS certificate imported from the web page: local CA or Let's Encrypt (`[p36-01]`, branch `DEV`) — `to test` (one camera, SD card first; owner at the browser; no flash write by the change itself)
+
+- **What:** Settings -> Update & backup -> new card *HTTPS certificate* (`www/cgi-bin/httpscert_admin.cgi`): shows the
+  certificate in use (subject, issuer, validity, SHA-256, imported or the camera's own), imports a PEM chain (leaf first,
+  at most 5 certificates) + PEM private key (RSA 2048-4096 or EC P-256 / P-384, no passphrase, upload <= 32 KB) and reverts
+  to the camera's own certificate. `tc100-httpsd --install-cert - DIR` validates before anything is written (parse, key
+  matches the leaf, not expired, key usage digitalSignature + serverAuth) and installs `https-cert-custom.pem` (0644) +
+  `https-key-custom.pem` (0600) with two renames; `tc100-httpsd` uses them at its next start while they load, match and are
+  not expired, and never regenerates over them. The HTTPS server is restarted 2 s after the answer; the settings are saved
+  to the flash slots by cfg-persist (`flush`). TLS 1.2 ECDHE-RSA suites added (RSA certificates). Nothing changes until a
+  certificate is imported. A warning shows 30 days before the expiry. Host tests: `tests/httpsd_cert.py` (whep-interop,
+  both Mbed TLS lines), `tests/test_httpscert_admin.py`, `src/httpsd/httpsd_test.c`.
+- **Switch:** the button *Revert to the camera's own certificate* (or delete the two `https-*-custom.pem` files in
+  `/mnt/config` and restart `controlscripts/https-server`). Way back: the previous package, which ignores the two files.
+- **Test (browser on a PC or a phone, camera LAN name `tc100` or its address in the SAN):**
+  1. Make a local CA and a leaf for the camera's name and IP (`openssl`, or mkcert), install the CA in the browser, import
+     leaf + CA + key: the card shows the new subject / issuer / fingerprint; after the restart `https://<name>/` shows no
+     warning in Chrome, Firefox and Safari/iOS; `curl --cacert ca.pem https://<name>/` works. `openssl s_client -connect <ip>:443`
+     shows the chain sent.
+  2. Same with a Let's Encrypt certificate (DNS name pointing at the camera's LAN address, DNS-01): no warning without
+     installing anything; also with an EC P-256 and an RSA 2048 key.
+  3. Refusals (the current certificate stays in use, no restart): a key that does not match, an expired certificate, a
+     chain of 6, a passphrase-protected key, a file of 40 KB, plain text.
+  4. Reboot (`reboot` from the card or the flash): the imported certificate is still served (it is in the settings slots:
+     check after `cfg-persist` ran, or Settings -> Backup).
+  5. *Revert*: the camera's own certificate is served again (the first import's browser warning returns), the two files are
+     gone, `https-cert.pem` was not touched. Then check `ls -l /mnt/config/https-*`: the key is 0600 and the log of
+     `https-server` and `/tmp/log/audit.log` never show key material.
+  6. Time: with the imported certificate in place the web pages, WebRTC and the PWA still load; a handshake costs the same
+     as before for EC (RSA 2048 signing costs more CPU: note the `tc100-httpsd` CPU while loading the live page).
+- **Pass:** steps 1-5 as written, no warning in the browser with the CA / Let's Encrypt certificate, refusals leave the
+  service running, the reboot keeps the certificate. Result: _(tester)_
+
 ### TAR-HARDEN Archive extraction hardened: web update package and configuration restore (`[tar-harden]`, branch `main`) — `to test` (one camera; the usual web update, flash write only with the owner's agreement)
 
 - What: `update.cgi` checks the unpacked package (expected names, regular files only, link count 1) before the signature check; `config_exchange.cgi` restore checks whole member names (no whitespace / control characters) and refuses duplicates. Host tests: `tests/test_tar_harden.py`. No switch (pure refusal of malformed archives).

@@ -290,6 +290,7 @@ Améliorations neuves à traiter après la sortie stable de `v3.5.0` (une branch
 - [ ] **P36-01. Import de certificat HTTPS personnalisé (CA locale / Let's Encrypt) dans l'UI :** permettre d'importer
   une paire certificat + clé `.pem` dans *Réglages → Sécurité* (en plus du certificat auto-signé généré sur la caméra)
   pour supprimer les avertissements navigateur sur le LAN et rendre l'installation PWA / WebRTC fluide sur iOS et Safari.
+  (code sur DEV, à tester : P36-01)
 - [ ] **P36-02. Planification horaire autonome (*Schedules*) basée sur les profils de présence :** programmer sur la
   caméra (via `crond` + `presence-mode.sh`, sans dépendre de Home Assistant) des plages horaires (ex. mode
   confidentialité en journée, détection + alertes la nuit, LED frontale éteinte selon l'heure).

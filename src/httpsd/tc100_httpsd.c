@@ -4,6 +4,10 @@
  *   - HTTP/1.1 Keep-Alive (+ chunked framing for CGI responses without Content-Length) so dashboards only handshake once
  *   - TLS session tickets (RFC 5077) + 32-entry server session cache across reconnects
  *   - ChaCha20-Poly1305 preferred before AES-128-GCM, X25519 + ECDSA P-256 self-signed cert cached in /mnt/config
+ *   - An imported certificate (P36-01, Settings -> Security): https-cert-custom.pem + https-key-custom.pem in the settings
+ *     folder win over the generated pair while they load, match and are not expired; the generated files are never
+ *     touched by an import and an import never by the regeneration. The CLI modes (--check-cert, --install-cert,
+ *     --cert-info, below) validate and install it for www/cgi-bin/httpscert_admin.cgi.
  *   - Drops root to uid:gid (-D) after loading https-key.pem and binding port 443; nice(+5) yields CPU to tc100_rtsp. */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -117,6 +121,11 @@ static struct {
 static const int CIPHERS[] = {
 	MBEDTLS_TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
 	MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+#ifdef MBEDTLS_KEY_EXCHANGE_ECDHE_RSA_ENABLED
+	/* P36-01: only used when an imported certificate has an RSA key (the camera's own is ECDSA) */
+	MBEDTLS_TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+	MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+#endif
 	0
 };
 
@@ -210,6 +219,403 @@ static int write_atomic(const char *path, const char *data, mode_t mode)
 	return rename(tmp, path);
 }
 
+/* ---- P36-01: imported certificate ---------------------------------------------------------------------------------
+ * Files (settings folder, kept by cfg-persist like https-cert.pem): https-cert-custom.pem (chain, leaf first, 0644) and
+ * https-key-custom.pem (0600). Their presence is the switch: no file, nothing changes. The pair is installed with two
+ * renames (key first, certificate last); a crash between them leaves a pair that does not match, which is refused at
+ * the next start (the camera's own certificate is used, the files stay for the admin to see and remove). */
+#define CUSTOM_CERT "https-cert-custom.pem"
+#define CUSTOM_KEY "https-key-custom.pem"
+#define CUSTOM_MAX 16384	/* cert chain + key as installed: the settings slots hold 36000 bytes packed in all */
+#define CLOCK_MIN 1735689600LL	/* 2025-01-01: an earlier clock is not set yet (no NTP), validity is not judged */
+#define EXPIRY_WARN_DAYS 30
+
+static int clock_ok(void)
+{
+	struct timespec t;
+
+	return clock_gettime(CLOCK_REALTIME, &t) == 0 && t.tv_sec >= CLOCK_MIN;
+}
+
+static int custom_load(void)
+{
+	char kp[160], cp[160];
+
+	snprintf(kp, sizeof kp, "%s/" CUSTOM_KEY, G.cdir);
+	snprintf(cp, sizeof cp, "%s/" CUSTOM_CERT, G.cdir);
+	if (access(cp, F_OK) != 0) {
+		if (access(kp, F_OK) == 0) LOG("ignoring " CUSTOM_KEY " in %s: no " CUSTOM_CERT, G.cdir);
+		return 0;
+	}
+	mbedtls_pk_init(&G.key);
+	mbedtls_x509_crt_init(&G.crt);
+	if (mbedtls_pk_parse_keyfile(&G.key, kp, NULL TC_RNG) || mbedtls_x509_crt_parse_file(&G.crt, cp)) {
+		LOG("imported certificate in %s cannot be read: using the camera's own certificate", G.cdir);
+	} else if (mbedtls_pk_check_pair(&G.crt.pk, &G.key TC_RNG)) {
+		LOG("imported certificate and key in %s do not match: using the camera's own certificate", G.cdir);
+	} else if (clock_ok() && mbedtls_x509_time_is_past(&G.crt.valid_to)) {
+		LOG("imported certificate in %s has expired: using the camera's own certificate (import a new one)", G.cdir);
+	} else {
+		LOG("using the imported certificate in %s", G.cdir);
+		return 1;
+	}
+	mbedtls_pk_free(&G.key);
+	mbedtls_x509_crt_free(&G.crt);
+	return 0;
+}
+
+struct cinfo {
+	char subject[200], issuer[200], nb[24], na[24], sha[96], ktype[16];
+	int self_signed, nchain, bits, expired, notyet, have_days;
+	long days_left;
+};
+struct verdict {
+	const char *code;
+	char msg[200];
+};
+static int vfail(struct verdict *v, const char *code, const char *fmt, ...)
+{
+	va_list ap;
+
+	v->code = code;
+	va_start(ap, fmt);
+	vsnprintf(v->msg, sizeof v->msg, fmt, ap);
+	va_end(ap);
+	return -1;
+}
+
+static void fmt_time(char *o, size_t n, const mbedtls_x509_time *t)
+{
+	snprintf(o, n, "%04d-%02d-%02dT%02d:%02d:%02dZ", t->year, t->mon, t->day, t->hour, t->min, t->sec);
+}
+
+static void cert_describe(const mbedtls_x509_crt *c, struct cinfo *ci)
+{
+	static const char hx[] = "0123456789ABCDEF";
+	unsigned char h[32];
+	size_t hl = 0, i;
+
+	memset(ci, 0, sizeof *ci);
+	if (mbedtls_x509_dn_gets(ci->subject, sizeof ci->subject, &c->subject) < 0) ci->subject[0] = 0;
+	if (mbedtls_x509_dn_gets(ci->issuer, sizeof ci->issuer, &c->issuer) < 0) ci->issuer[0] = 0;
+	for (i = 0; ci->subject[i]; i++) if ((unsigned char)ci->subject[i] < 32) ci->subject[i] = '?';
+	for (i = 0; ci->issuer[i]; i++) if ((unsigned char)ci->issuer[i] < 32) ci->issuer[i] = '?';
+	fmt_time(ci->nb, sizeof ci->nb, &c->valid_from);
+	fmt_time(ci->na, sizeof ci->na, &c->valid_to);
+	if (psa_hash_compute(PSA_ALG_SHA_256, c->raw.p, c->raw.len, h, sizeof h, &hl) == PSA_SUCCESS && hl == 32) {
+		for (i = 0; i < 32; i++) {
+			ci->sha[i * 3] = hx[h[i] >> 4];
+			ci->sha[i * 3 + 1] = hx[h[i] & 15];
+			ci->sha[i * 3 + 2] = i < 31 ? ':' : 0;
+		}
+	}
+	ci->self_signed = c->subject_raw.len == c->issuer_raw.len && memcmp(c->subject_raw.p, c->issuer_raw.p, c->subject_raw.len) == 0;
+	for (; c; c = c->next) ci->nchain++;
+}
+
+/* what depends on the clock and on the key of the leaf certificate */
+static void cert_describe_leaf(const mbedtls_x509_crt *c, struct cinfo *ci)
+{
+	struct tm tm;
+	struct timespec now;
+
+	cert_describe(c, ci);
+	ci->bits = (int)mbedtls_pk_get_bitlen(&c->pk);
+	snprintf(ci->ktype, sizeof ci->ktype, tc_tls_pk_kind(&c->pk) == 1 ? "RSA" : "EC");
+	if (clock_ok() && clock_gettime(CLOCK_REALTIME, &now) == 0) {
+		memset(&tm, 0, sizeof tm);
+		tm.tm_year = c->valid_to.year - 1900; tm.tm_mon = c->valid_to.mon - 1; tm.tm_mday = c->valid_to.day;
+		tm.tm_hour = c->valid_to.hour; tm.tm_min = c->valid_to.min; tm.tm_sec = c->valid_to.sec;
+		ci->have_days = 1;
+		ci->days_left = (long)((timegm(&tm) - now.tv_sec) / 86400);
+		ci->expired = mbedtls_x509_time_is_past(&c->valid_to);
+		ci->notyet = mbedtls_x509_time_is_future(&c->valid_from);
+	}
+}
+
+static void emit(const char *k, const char *v)
+{
+	printf("%s=", k);
+	for (; *v; v++) putchar((unsigned char)*v < 32 || *v == 127 ? '?' : *v);
+	putchar('\n');
+}
+
+static void emit_info(const struct cinfo *ci)
+{
+	char b[48];
+
+	emit("subject", ci->subject);
+	emit("issuer", ci->issuer);
+	emit("not_before", ci->nb);
+	emit("not_after", ci->na);
+	emit("sha256", ci->sha);
+	emit("self_signed", ci->self_signed ? "1" : "0");
+	if (ci->ktype[0]) {
+		snprintf(b, sizeof b, ci->ktype[0] == 'R' ? "RSA %d" : "EC P-%d", ci->bits);
+		emit("key", b);
+	}
+	snprintf(b, sizeof b, "%d", ci->nchain);
+	emit("chain", b);
+	if (ci->have_days) {
+		snprintf(b, sizeof b, "%ld", ci->days_left);
+		emit("days_left", b);
+		emit("expired", ci->expired ? "1" : "0");
+	}
+}
+
+static char s_in[HTTPSD_BUNDLE_MAX + 2], s_blk[HTTPSD_BUNDLE_MAX + 2], s_out_c[CUSTOM_MAX + 8], s_out_k[CUSTOM_MAX + 8];
+
+static void wipe(void *p, size_t n)
+{
+	volatile unsigned char *v = p;
+
+	while (n--) *v++ = 0;
+}
+
+/* Validate a bundle (certificate chain, leaf first, then the key). 0, or -1 with the verdict. Never prints the key. */
+static int bundle_validate(size_t n, struct httpsd_bundle *b, struct cinfo *ci, struct verdict *v, int *warn_notyet, int *warn_clock)
+{
+	static const char *const perr[] = { "OK", "EMPTY", "TOO_LARGE", "BAD_PEM", "NO_CERT", "NO_KEY", "TWO_KEYS",
+					    "TOO_MANY_CERTS", "ENCRYPTED_KEY", "UNSUPPORTED_BLOCK" };
+	static const char *const pmsg[] = {
+		"", "nothing to import", "the upload is larger than 32 KB", "a PEM block is malformed or cut",
+		"no certificate in the upload", "no private key in the upload (certificate and key go together)",
+		"more than one private key in the upload", "more than 5 certificates in the chain",
+		"the private key is encrypted: remove its passphrase first", "a block other than CERTIFICATE / PRIVATE KEY in the upload"
+	};
+	mbedtls_x509_crt crt;
+	mbedtls_pk_context key;
+	size_t tot = 0, i;
+	int r, rc = -1;
+
+	*warn_notyet = *warn_clock = 0;
+	r = httpsd_pem_bundle(s_in, n, b);
+	if (r) return vfail(v, perr[r], "%s", pmsg[r]);
+	for (i = 0; i < (size_t)b->ncerts; i++) tot += b->cert_len[i] + 1;
+	if (tot + b->key_len + 1 > CUSTOM_MAX)
+		return vfail(v, "TOO_LARGE", "certificate chain and key together are larger than %d bytes", CUSTOM_MAX);
+
+	mbedtls_x509_crt_init(&crt);
+	mbedtls_pk_init(&key);
+	for (i = 0; i < (size_t)b->ncerts; i++) {
+		memcpy(s_blk, s_in + b->cert_off[i], b->cert_len[i]);
+		s_blk[b->cert_len[i]] = '\n';
+		s_blk[b->cert_len[i] + 1] = 0;
+		if (mbedtls_x509_crt_parse(&crt, (unsigned char *)s_blk, b->cert_len[i] + 2)) {
+			vfail(v, "CERT_PARSE", "certificate %d of the upload cannot be parsed", (int)i + 1);
+			goto out;
+		}
+	}
+	memcpy(s_blk, s_in + b->key_off, b->key_len);
+	s_blk[b->key_len] = '\n';
+	s_blk[b->key_len + 1] = 0;
+	r = mbedtls_pk_parse_key(&key, (unsigned char *)s_blk, b->key_len + 2, NULL, 0 TC_RNG);
+	wipe(s_blk, sizeof s_blk);
+	if (r) {
+		vfail(v, "KEY_PARSE", "the private key cannot be read (RSA 2048-4096 or EC P-256 / P-384, PEM, no passphrase)");
+		goto out;
+	}
+	if (tc_tls_pk_kind(&key) == 1) {
+		size_t bits = mbedtls_pk_get_bitlen(&key);
+
+		if (bits < 2048 || bits > 4096) {
+			vfail(v, "KEY_SIZE", "RSA key of %d bits: 2048 to 4096 are accepted", (int)bits);
+			goto out;
+		}
+	} else if (tc_tls_pk_kind(&key) == 2) {
+		size_t bits = mbedtls_pk_get_bitlen(&key);
+
+		if (bits != 256 && bits != 384) {
+			vfail(v, "KEY_SIZE", "EC key of %d bits: only P-256 and P-384 are accepted", (int)bits);
+			goto out;
+		}
+	} else {
+		vfail(v, "KEY_TYPE", "key type not supported (RSA or EC P-256 / P-384)");
+		goto out;
+	}
+	if (mbedtls_pk_check_pair(&crt.pk, &key TC_RNG)) {
+		const mbedtls_x509_crt *c;
+
+		for (c = crt.next; c; c = c->next) {
+			if (mbedtls_pk_check_pair(&c->pk, &key TC_RNG) == 0) {
+				vfail(v, "LEAF_ORDER", "the key matches a later certificate: put the server certificate first, then the chain");
+				goto out;
+			}
+		}
+		vfail(v, "KEY_MISMATCH", "the private key does not match the first certificate");
+		goto out;
+	}
+	cert_describe_leaf(&crt, ci);
+	if (mbedtls_x509_crt_check_key_usage(&crt, MBEDTLS_X509_KU_DIGITAL_SIGNATURE) ||
+	    mbedtls_x509_crt_check_extended_key_usage(&crt, MBEDTLS_OID_SERVER_AUTH, MBEDTLS_OID_SIZE(MBEDTLS_OID_SERVER_AUTH))) {
+		vfail(v, "NOT_FOR_SERVER", "the certificate's key usage does not allow a TLS server (digitalSignature, serverAuth)");
+		goto out;
+	}
+	if (!ci->have_days) {
+		*warn_clock = 1;	/* clock not set: validity cannot be judged */
+	} else if (ci->expired) {
+		vfail(v, "EXPIRED", "the certificate expired on %s", ci->na);
+		goto out;
+	} else if (ci->notyet) {
+		*warn_notyet = 1;
+	}
+	rc = 0;
+out:
+	wipe(s_blk, sizeof s_blk);
+	mbedtls_pk_free(&key);
+	mbedtls_x509_crt_free(&crt);
+	return rc;
+}
+
+static ssize_t read_input(const char *path)
+{
+	size_t n = 0;
+	int fd = strcmp(path, "-") == 0 ? 0 : open(path, O_RDONLY | O_NOFOLLOW);
+	size_t lim = sizeof s_in - 1;
+
+	if (fd < 0) return -1;
+	/* standard input of a CGI is not always closed after the body: CONTENT_LENGTH, when set, ends the read */
+	if (fd == 0 && getenv("CONTENT_LENGTH") && *getenv("CONTENT_LENGTH")) {
+		char *e;
+		unsigned long cl = strtoul(getenv("CONTENT_LENGTH"), &e, 10);
+
+		if (*e == 0 && cl < lim) lim = cl;
+	}
+	alarm(10);	/* an upload that stalls does not hold the process */
+	for (;;) {
+		ssize_t r;
+
+		if (n >= lim) break;
+		r = read(fd, s_in + n, lim - n);
+		if (r < 0) { if (errno == EINTR) continue; n = (size_t)-1; break; }
+		if (r == 0) break;
+		n += (size_t)r;
+	}
+	alarm(0);
+	if (fd != 0) close(fd);
+	return (ssize_t)n;
+}
+
+/* the new file is made 0600, mode set after the write; the old one stays until the rename */
+static int write_new(char *tmp, size_t tsz, const char *path, const char *data, size_t n, mode_t mode)
+{
+	int fd;
+	size_t off = 0;
+
+	snprintf(tmp, tsz, "%s.new", path);
+	unlink(tmp);
+	fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+	if (fd < 0) return -1;
+	while (off < n) {
+		ssize_t w = write(fd, data + off, n - off);
+
+		if (w < 0 && errno == EINTR) continue;
+		if (w <= 0) { close(fd); unlink(tmp); return -1; }
+		off += (size_t)w;
+	}
+	if (fchmod(fd, mode) < 0 || fsync(fd) < 0) { close(fd); unlink(tmp); return -1; }
+	close(fd);
+	return 0;
+}
+
+static int install_pair(const struct httpsd_bundle *b, const char *dir)
+{
+	char kp[160], cp[160], kt[176], ct[176];
+	size_t cl = 0, kl;
+	int i, rc = -1;
+
+	for (i = 0; i < b->ncerts; i++) {
+		memcpy(s_out_c + cl, s_in + b->cert_off[i], b->cert_len[i]);
+		cl += b->cert_len[i];
+		s_out_c[cl++] = '\n';
+	}
+	memcpy(s_out_k, s_in + b->key_off, b->key_len);
+	kl = b->key_len;
+	s_out_k[kl++] = '\n';
+	snprintf(kp, sizeof kp, "%s/" CUSTOM_KEY, dir);
+	snprintf(cp, sizeof cp, "%s/" CUSTOM_CERT, dir);
+	if (write_new(kt, sizeof kt, kp, s_out_k, kl, 0600) == 0) {
+		if (write_new(ct, sizeof ct, cp, s_out_c, cl, 0644) == 0) {
+			if (rename(kt, kp) == 0 && rename(ct, cp) == 0) rc = 0;
+			else { unlink(kt); unlink(ct); }
+		} else {
+			unlink(kt);
+		}
+	}
+	wipe(s_out_k, sizeof s_out_k);
+	return rc;
+}
+
+/* --check-cert FILE|-  and  --install-cert FILE|- DIR: one `key=value` per line on standard output, never the key.
+ * exit 0 accepted (installed), 3 refused (error=CODE, message=...), 4 could not write, 2 usage */
+static int cli_import(const char *path, const char *dir)
+{
+	struct httpsd_bundle b;
+	struct cinfo ci;
+	struct verdict v = { NULL, "" };
+	ssize_t n = read_input(path);
+	int wn, wc, rc;
+
+	if (n < 0) { emit("error", "READ_FAILED"); emit("message", "the upload cannot be read"); rc = 3; goto out; }
+	if ((size_t)n > HTTPSD_BUNDLE_MAX) { emit("error", "TOO_LARGE"); emit("message", "the upload is larger than 32 KB"); rc = 3; goto out; }
+	if (bundle_validate((size_t)n, &b, &ci, &v, &wn, &wc)) {
+		emit("error", v.code);
+		emit("message", v.msg);
+		rc = 3;
+		goto out;
+	}
+	if (dir && install_pair(&b, dir)) {
+		emit("error", "WRITE_FAILED");
+		emit("message", "the certificate could not be written to the settings folder");
+		rc = 4;
+		goto out;
+	}
+	emit("ok", "1");
+	emit_info(&ci);
+	if (wn) emit("warn", "NOT_YET_VALID");
+	if (wc) emit("warn", "CLOCK_UNSET");
+	if (ci.have_days && ci.days_left <= EXPIRY_WARN_DAYS) emit("warn", "EXPIRES_SOON");
+	rc = 0;
+out:
+	wipe(s_in, sizeof s_in);
+	wipe(s_out_k, sizeof s_out_k);
+	return rc;
+}
+
+/* --cert-info FILE: the same facts about a certificate file (the camera's own, or the imported chain) */
+static int cli_info(const char *path)
+{
+	mbedtls_x509_crt crt;
+	struct cinfo ci;
+
+	mbedtls_x509_crt_init(&crt);
+	if (mbedtls_x509_crt_parse_file(&crt, path)) {
+		emit("error", "CERT_PARSE");
+		emit("message", "the certificate file cannot be read");
+		mbedtls_x509_crt_free(&crt);
+		return 3;
+	}
+	cert_describe_leaf(&crt, &ci);
+	emit("ok", "1");
+	emit_info(&ci);
+	if (ci.have_days && ci.days_left <= EXPIRY_WARN_DAYS) emit("warn", "EXPIRES_SOON");
+	mbedtls_x509_crt_free(&crt);
+	return 0;
+}
+
+static int cli_main(int argc, char **argv)
+{
+	int rc = 2;
+
+	if (psa_crypto_init() != PSA_SUCCESS) { emit("error", "NO_ENTROPY"); emit("message", "crypto library not ready"); return 4; }
+	if (strcmp(argv[1], "--check-cert") == 0 && argc == 3) rc = cli_import(argv[2], NULL);
+	else if (strcmp(argv[1], "--install-cert") == 0 && argc == 4) rc = cli_import(argv[2], argv[3]);
+	else if (strcmp(argv[1], "--cert-info") == 0 && argc == 3) rc = cli_info(argv[2]);
+	else fprintf(stderr, "usage: tc100-httpsd --check-cert FILE|- | --install-cert FILE|- DIR | --cert-info CERTFILE\n");
+	fflush(stdout);
+	return rc;
+}
+
 static int cert_init(void)
 {
 	char kp[160], cp[160], subj[128];
@@ -219,6 +625,7 @@ static int cert_init(void)
 	unsigned char serial[8], san[512];
 	int slen, r;
 
+	if (custom_load()) return 0;	/* P36-01: an imported certificate; the generated pair below is not touched */
 	snprintf(kp, sizeof kp, "%s/https-key.pem", G.cdir);
 	snprintf(cp, sizeof cp, "%s/https-cert.pem", G.cdir);
 	mbedtls_pk_init(&G.key);
@@ -897,6 +1304,7 @@ int main(int argc, char **argv)
 	int o, i;
 	const char *drop = NULL;
 
+	if (argc >= 2 && strncmp(argv[1], "--", 2) == 0) return cli_main(argc, argv);
 	G.port = 443;
 	G.be_port = 80;
 	G.max_conns = HTTPSD_MAX_CONNS;

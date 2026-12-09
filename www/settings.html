@@ -931,6 +931,37 @@
                     </div>
                 </div>
             </div>
+            <div class='card status_card mb-4' id="httpsCertCard">
+                <header class='card-header'><p class='card-header-title' id="https_cert_title">HTTPS certificate</p></header>
+                <div class='card-content'>
+                    <p class="is-size-7 mb-2">The camera uses its own self-signed certificate, so browsers warn about it. To remove the warning, import a certificate for this camera's name or address (from your own certificate authority or Let's Encrypt): the PEM certificate chain and its PEM private key. Nothing changes until you import one.</p>
+                    <p class="is-size-7 mb-2" id="httpsCertState" role="status" aria-live="polite">Loading…</p>
+                    <dl class="is-size-7 mb-3" id="httpsCertFacts" style="display:none">
+                        <dt>Subject</dt><dd id="hc_subject" class="is-family-monospace" style="word-break:break-all"></dd>
+                        <dt>Issuer</dt><dd id="hc_issuer" class="is-family-monospace" style="word-break:break-all"></dd>
+                        <dt>Valid from</dt><dd id="hc_from"></dd>
+                        <dt>Valid until</dt><dd id="hc_to"></dd>
+                        <dt>SHA-256 fingerprint</dt><dd id="hc_sha" class="is-family-monospace" style="word-break:break-all"></dd>
+                        <dt>Key</dt><dd id="hc_key"></dd>
+                        <dt>Certificates in the chain</dt><dd id="hc_chain"></dd>
+                    </dl>
+                    <p class="help is-warning mb-2" id="httpsCertWarn" style="display:none" role="alert"></p>
+                    <div class="field">
+                        <label class="label is-small" for="hc_cert_file">Certificate chain (PEM, server certificate first)</label>
+                        <input class="input is-small" type="file" id="hc_cert_file" accept=".pem,.crt,.cer,.cert,.txt">
+                    </div>
+                    <div class="field">
+                        <label class="label is-small" for="hc_key_file">Private key (PEM, without passphrase)</label>
+                        <input class="input is-small" type="file" id="hc_key_file" accept=".pem,.key,.txt">
+                        <p class="help">RSA 2048 to 4096 bits, or EC P-256 / P-384. The key is sent to the camera over this connection, kept only in its settings (readable by the system only) and never shown again.</p>
+                    </div>
+                    <div class="buttons">
+                        <button type="button" class="button is-small is-info" id="btnHttpsCertImport">Import certificate</button>
+                        <button type="button" class="button is-small is-danger is-light" id="btnHttpsCertRevert" disabled>Revert to the camera's own certificate</button>
+                    </div>
+                    <p id="httpsCertMsg" class="help" role="status" aria-live="polite"></p>
+                </div>
+            </div>
             <div class='card status_card mb-4' id="factoryResetCard">
                 <header class='card-header'><p class='card-header-title' id="fr_card_title">Factory reset &amp; data erase</p></header>
                 <div class='card-content'>
@@ -2000,6 +2031,88 @@
                 if (!window.confirm(T('Revoke the API token? Scripts that use it stop working.'))) return;
                 send('revoke');
             });
+        })();
+
+        // P36-01: the HTTPS certificate (httpscert_admin.cgi): the PEM chain and key are read here, sent once in one POST
+        // body (never stored in the page, never shown again), and the daemon restarts after the answer
+        (function initHttpsCert() {
+            var $ = function (id) { return document.getElementById(id); };
+            var bi = $('btnHttpsCertImport'), br = $('btnHttpsCertRevert');
+            if (!bi || !br) return;
+            var T = window.tc100T || function (s) { return s; };
+            var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+            var msg = $('httpsCertMsg'), warn = $('httpsCertWarn'), custom = false;
+            function say(t) { if (msg) msg.textContent = t; }
+            function render(d) {
+                var c = d && d.cert, facts = $('httpsCertFacts');
+                custom = !!(d && d.custom);
+                br.disabled = !custom;
+                if (warn) { warn.style.display = 'none'; warn.textContent = ''; }
+                if (!c) {
+                    $('httpsCertState').textContent = T('No certificate yet (it is made when the HTTPS server starts).');
+                    if (facts) facts.style.display = 'none';
+                    return;
+                }
+                $('httpsCertState').textContent = T('Current certificate:') + ' ' + (custom ? T('imported') : T("the camera's own (self-signed)"));
+                $('hc_subject').textContent = c.subject; $('hc_issuer').textContent = c.issuer;
+                $('hc_from').textContent = c.not_before; $('hc_to').textContent = c.not_after;
+                $('hc_sha').textContent = c.sha256; $('hc_key').textContent = c.key; $('hc_chain').textContent = String(c.chain);
+                if (facts) facts.style.display = '';
+                if (custom && c.expired) {
+                    warn.textContent = T('The imported certificate has expired: the camera uses its own certificate. Import a renewed one.');
+                    warn.style.display = '';
+                } else if (custom && d.expiring && c.days_left !== null) {
+                    warn.textContent = T('This certificate expires in') + ' ' + c.days_left + ' ' + T('days: import a renewed one.');
+                    warn.style.display = '';
+                }
+            }
+            function load() {
+                return fetch('cgi-bin/httpscert_admin.cgi', { cache: 'no-store' })
+                    .then(function (r) { return r.json(); })
+                    .then(render)
+                    .catch(function () { $('httpsCertState').textContent = T('Error:') + ' ' + T('status unavailable'); });
+            }
+            function read(f) {
+                return new Promise(function (ok, ko) {
+                    var fr = new FileReader();
+                    fr.onload = function () { ok(String(fr.result || '')); };
+                    fr.onerror = function () { ko(new Error('read')); };
+                    fr.readAsText(f);
+                });
+            }
+            function send(url, body) {
+                bi.disabled = true; br.disabled = true;
+                return cf(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: body })
+                    .then(function (r) { return r.json(); });
+            }
+            function done() { bi.disabled = false; br.disabled = !custom; }
+            bi.addEventListener('click', function () {
+                var fc = $('hc_cert_file').files[0], fk = $('hc_key_file').files[0];
+                if (!fc || !fk) { say(T('Choose both a certificate and a private key.')); return; }
+                if (fc.size + fk.size > 32000) { say(T('The files are larger than 32 KB.')); return; }
+                say(T('Importing…'));
+                Promise.all([read(fc), read(fk)]).then(function (t) {
+                    return send('cgi-bin/httpscert_admin.cgi?action=install', t[0] + '\n' + t[1] + '\n');
+                }).then(function (d) {
+                    $('hc_key_file').value = ''; $('hc_cert_file').value = '';
+                    if (!d || !d.ok) throw new Error(T('Certificate refused:') + ' ' + ((d && d.error) || ''));
+                    say(T('Certificate imported. The HTTPS server restarts: reload this page in a few seconds and accept the certificate if asked.'));
+                    custom = true; render({ custom: 1, cert: d.cert, expiring: 0 });
+                    if (d.warn && d.warn.indexOf('NOT_YET_VALID') >= 0) { warn.textContent = T('Warning: the certificate is not valid yet.'); warn.style.display = ''; }
+                    else if (d.warn && d.warn.indexOf('CLOCK_UNSET') >= 0) { warn.textContent = T('The camera clock is not set: the validity dates were not checked.'); warn.style.display = ''; }
+                }).catch(function (err) { say(err.message === 'read' ? T('Error:') + ' ' + T('file unreadable') : err.message); })
+                    .then(done);
+            });
+            br.addEventListener('click', function () {
+                if (!window.confirm(T("Revert to the camera's own certificate? Browsers will warn about it again."))) return;
+                say(T('Saving…'));
+                send('cgi-bin/httpscert_admin.cgi?action=revert', '').then(function (d) {
+                    if (!d || !d.ok) throw new Error(T('Error:') + ' ' + ((d && d.error) || ''));
+                    say(T("Back to the camera's own certificate. The HTTPS server restarts: reload this page in a few seconds."));
+                    custom = false; render({ custom: 0, cert: null });
+                }).catch(function (err) { say(err.message); }).then(done);
+            });
+            load();
         })();
 
         (function initFactoryReset() {
