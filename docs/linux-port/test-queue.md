@@ -582,6 +582,35 @@ Rules that apply to every entry:
   under `/tmp` after the window; streaming loses no more than 1 frame in 100 during a window; nothing running and no
   file when idle; then the entry can be closed (`QR_WIFI=1` is already the default).
 
+### P36-06 Active security alerts: lockout of an address, password / policy / token change (`[p36-06]`, branch `DEV`) — `to test` (one camera and a second device on the LAN, SD card first; nothing touches the flash)
+
+- **What:** `notify.conf` `NOTIFY_SECURITY=1` (Settings -> Alerts, *Alert when an address is locked out or the password or
+  security settings change*; default 0, owner's decision of 2026-12-09) sends one `security` event through the channels
+  already on (Telegram, Ntfy, webhook; `NOTIFY_EVENTS` does not filter it, no picture, no cooldown of its own) and one MQTT
+  event `{"type":"security","reason":...}` on the `event` topic. Sources: (a) the two web fronts write ONE line when they
+  lock an address (`httpfront: login failures, a.b.c.d locked out for 5 min` in `/tmp/log/httpfront.log`,
+  `tc100-httpsd: login failures, a.b.c.d locked out for 300 s` in `/tmp/logs/https-server.log`; needs `WEB_LOCKOUT=1`, the
+  default; the fronts start no process); `scripts/security-alert.sh watch`, a housekeeper job every 60 s that exists only
+  while the switch is on (registered at boot by `v3/autorun-linux66.sh`, added / removed by the Settings save), reads the
+  new lines with a line cursor; (b) the CGI paths `set_http_password` / `set_all_password`, `set_update_sig_policy`,
+  `set_api_token` (create / revoke) call `security-alert.sh change KIND`. Rate limits (RAM, `/tmp/security-alert`): one alert
+  per address per 5 min, at most 6 lock alerts an hour, at most 6 change alerts an hour. The text holds the address or the
+  name of the change, never a password, token or user name. A log shortened by `log-cap` can hide a lock line written in
+  the same 10 minutes (accepted).
+- **Switch to turn it off:** `NOTIFY_SECURITY=0` (default) in `notify.conf` or the page switch (the job is removed at once).
+- **Test:** (1) Switch on with one channel (Telegram or Ntfy) and save. (2) From a second device on the LAN, 10 wrong
+  logins on `http://<camera>/` in a minute: one alert with that device's address within about 60 s, then no second one for
+  that address during 5 min (more wrong logins while locked change nothing: the front already closes the connection).
+  (3) The same on `https://<camera>/`: one alert (the address may repeat after 5 min). (4) Change the web password in
+  Settings: one alert "The web password was changed" (and the password nowhere in it); change it back. (5) Save the update
+  signature policy (Settings -> Security): one alert. (6) Create then revoke the API token: two alerts. (7) Switch off,
+  repeat (2) and (4): nothing arrives, `sh /mnt/scripts/housekeeper.sh job list` has no `security-alert`. (8) Switch on
+  again: the locks of step (2) are not replayed. (9) `grep -ri "pass\|token" /tmp/security-alert` empty.
+- **Pass criteria:** exactly one alert for the 10 wrong logins (address correct, from both fronts at most one per 5 min),
+  one per change, none when off; no secret in any message, MQTT event or state file; the 6 per hour cap holds (loop of 8
+  addresses from a script: 6 alerts); web UI and RTSP unaffected, `housekeeper` CPU unchanged when off.
+- **Results:**
+
 ### CLIP-01 Short video clips in the motion alerts (`[clips-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (SD card first; nothing touches the flash)
 
 - **What:** `notify.conf` `NOTIFY_CLIP=1` (Settings -> Alerts, *Send a short video after a motion alert*; default 0) makes

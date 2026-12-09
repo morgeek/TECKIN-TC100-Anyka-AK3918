@@ -563,6 +563,10 @@ case "${_ira:=30}" in ''|*[!0-9]*) _ira=30 ;; esac
 # item 28: the logs in RAM that do not cap themselves, every 10 minutes (scripts/log-cap.sh, LOG_CAP_KB)
 sh /mnt/scripts/housekeeper.sh job add log-cap bg 600 600 - sh /mnt/scripts/log-cap.sh </dev/null >/dev/null 2>&1
 
+# P36-06: NOTIFY_SECURITY=1 (notify.conf, off by default): the lockouts of the web fronts are read from their logs every minute
+[ -f /mnt/scripts/security-alert.sh ] && on "$(svc_kv /mnt/config/notify.conf NOTIFY_SECURITY 0)" &&
+  sh /mnt/scripts/housekeeper.sh job add security-alert bg 60 90 - sh /mnt/scripts/security-alert.sh watch </dev/null >/dev/null 2>&1
+
 bt step_12b3
 # 12b3. Wi-Fi quality over time (boot.conf WIFI_QUALITY=1, off by default): one sample a minute in RAM
 #       (scripts/wifi-quality.sh), a housekeeper job, else a loop of its own.

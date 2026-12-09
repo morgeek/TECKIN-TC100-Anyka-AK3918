@@ -756,8 +756,10 @@ static void handle_conn(struct conn *c, uint64_t now)
 								     c->req.keepalive, &c->resp,
 								     c->txbuf, sizeof c->txbuf, &c->body_mode);
 					if (rw < 0) { conn_close_be(c); send_http_err(c, 502, "Bad Gateway"); break; }
-					if (G.lockout_on && c->resp.status == 401)
-						httpsd_lockout_fail(&G.lockout, c->ip, now / 1000ULL);
+					if (G.lockout_on && c->resp.status == 401 &&
+					    httpsd_lockout_fail(&G.lockout, c->ip, now / 1000ULL))	/* P36-06: one line, read by security-alert.sh */
+						LOG("login failures, %u.%u.%u.%u locked out for %d s", c->ip >> 24, (c->ip >> 16) & 255,
+						    (c->ip >> 8) & 255, c->ip & 255, HTTPSD_LOCK_SEC);
 					c->resp_hdr_len = (size_t)pr;
 					c->resp_body_rem = (c->body_mode == HTTPSD_BODY_CL) ? c->resp.content_length : 0;
 					c->tx_off = 0;

@@ -50,7 +50,7 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       N=/mnt/config/notify.conf; T=/mnt/config/tamper.conf; S=/mnt/config/sound_detection.conf
       _ev_wh_en=0; _ev_wh_url=""; _ev_wh_m=POST
       _ev_nt_en=0; _ev_nt_url="https://ntfy.sh"; _ev_nt_top=""; _ev_nt_pri=default; _ev_nt_auth=""
-      _ev_tg_en=0; _ev_att=1; _ev_cool=15; _ev_evs="motion sound tamper"; _ev_clip=0; _ev_clip_min=60
+      _ev_tg_en=0; _ev_att=1; _ev_cool=15; _ev_evs="motion sound tamper"; _ev_clip=0; _ev_clip_min=60; _ev_sec=0
       _ev_seen=" "
       if [ -r "$N" ]; then
         while IFS= read -r _ev_l || [ -n "$_ev_l" ]; do
@@ -75,6 +75,7 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
             NOTIFY_EVENTS) _ev_clean_val "${_ev_l#*=}" "motion sound tamper"; _ev_evs="$_ev_v" ;;
             NOTIFY_CLIP) _ev_clean_val "${_ev_l#*=}" 0; _ev_clip="$_ev_v" ;;
             NOTIFY_CLIP_MIN_S) _ev_clean_val "${_ev_l#*=}" 60; _ev_clip_min="$_ev_v" ;;
+            NOTIFY_SECURITY) _ev_clean_val "${_ev_l#*=}" 0; _ev_sec="$_ev_v" ;;
           esac
         done < "$N"
       fi
@@ -140,6 +141,7 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       _ev_int_to _ev_cool "$_ev_cool" 0 3600 15
       _ev_j_to _ev_evs_j "$_ev_evs"
       _ev_bool_to _ev_clip "$_ev_clip"
+      _ev_bool_to _ev_sec "$_ev_sec"
       _ev_int_to _ev_clip_min "$_ev_clip_min" 60 3600 60
       _ev_bool_to _ev_t_en "$_ev_t_en"
       _ev_int_to _ev_t_hold "$_ev_t_hold" 2 120 6
@@ -151,8 +153,8 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       _ev_bool_to _ev_s_al "$_ev_s_al"
       _ev_int_to _ev_s_ah "$_ev_s_ah" 5 120 15
       _ev_int_to _ev_s_ml "$_ev_s_ml" 1 10 1
-      printf '{"ok":true,"notify":{"webhook_enable":%s,"webhook_url":"%s","webhook_method":"%s","ntfy_enable":%s,"ntfy_url":"%s","ntfy_topic":"%s","ntfy_priority":"%s","ntfy_auth_set":%s,"telegram_enable":%s,"telegram_ready":%s,"attach":%s,"cooldown":%s,"events":"%s","clip":%s,"clip_min_s":%s},' \
-        "$_ev_wh_en" "$_ev_wh_url_j" "$_ev_wh_m_j" "$_ev_nt_en" "$_ev_nt_url_j" "$_ev_nt_top_j" "$_ev_nt_pri_j" "$_ev_auth" "$_ev_tg_en" "$_ev_tg" "$_ev_att" "$_ev_cool" "$_ev_evs_j" "$_ev_clip" "$_ev_clip_min"
+      printf '{"ok":true,"notify":{"webhook_enable":%s,"webhook_url":"%s","webhook_method":"%s","ntfy_enable":%s,"ntfy_url":"%s","ntfy_topic":"%s","ntfy_priority":"%s","ntfy_auth_set":%s,"telegram_enable":%s,"telegram_ready":%s,"attach":%s,"cooldown":%s,"events":"%s","clip":%s,"clip_min_s":%s,"security":%s},' \
+        "$_ev_wh_en" "$_ev_wh_url_j" "$_ev_wh_m_j" "$_ev_nt_en" "$_ev_nt_url_j" "$_ev_nt_top_j" "$_ev_nt_pri_j" "$_ev_auth" "$_ev_tg_en" "$_ev_tg" "$_ev_att" "$_ev_cool" "$_ev_evs_j" "$_ev_clip" "$_ev_clip_min" "$_ev_sec"
       printf '"tamper":{"enable":%s,"hold":%s,"drop_pct":%s,"luma_min":%s,"active":%s},' \
         "$_ev_t_en" "$_ev_t_hold" "$_ev_t_drop" "$_ev_t_lum" "$_ev_ta"
       printf '"sound":{"enable":%s,"vox_mode":%s,"vox_hold":%s,"alarm_detect":%s,"alarm_hold":%s,"min_loud":%s}}\n' \
@@ -176,6 +178,7 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       _cool="$(sanitize_int_range "${F_notify_cooldown:-15}" 0 3600 15)"
       _clip="$(normalize_bool "${F_notify_clip:-0}")"
       _clip_min="$(sanitize_int_range "${F_notify_clip_min_s:-60}" 60 3600 60)"
+      _sec="$(normalize_bool "${F_notify_security:-0}")"
       _evs=""
       [ "$(normalize_bool "${F_notify_event_motion:-0}")" = 1 ] && _evs="motion"
       [ "$(normalize_bool "${F_notify_event_sound:-0}")" = 1 ] && _evs="${_evs:+$_evs }sound"
@@ -208,6 +211,17 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       rewrite_config "$N" NOTIFY_EVENTS "\"$_evs\""
       rewrite_config "$N" NOTIFY_CLIP "$_clip"
       rewrite_config "$N" NOTIFY_CLIP_MIN_S "$_clip_min"
+      _sec_was=0; grep -q '^NOTIFY_SECURITY=1' "$N" 2>/dev/null && _sec_was=1
+      rewrite_config "$N" NOTIFY_SECURITY "$_sec"
+      # P36-06: the lock watcher is a housekeeper job only while the switch is on (as the tamper detection); the cursors
+      # start at the end of the logs, so that old locks are not replayed
+      if [ "$_sec" = 1 ]; then
+        [ "$_sec_was" = 1 ] || sh /mnt/scripts/security-alert.sh arm </dev/null >/dev/null 2>&1 || true
+        sh /mnt/scripts/housekeeper.sh job add security-alert bg 60 90 - sh /mnt/scripts/security-alert.sh watch \
+          </dev/null >/dev/null 2>&1 || true
+      else
+        sh /mnt/scripts/housekeeper.sh job del security-alert </dev/null >/dev/null 2>&1 || true
+      fi
       sh /mnt/scripts/presence-mode.sh manual
       json_body_ok "Alerts saved."
     ;;

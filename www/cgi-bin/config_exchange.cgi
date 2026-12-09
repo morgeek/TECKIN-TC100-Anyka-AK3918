@@ -300,6 +300,7 @@ _ce_row_table() {
     row("notify.conf";"flatd";"root";"NOTIFY_UPLOAD_AUTH";"ntfy_auth";"credential";.notify.upload_auth),
     row("notify.conf";"flat";"root";"NOTIFY_CLIP";"bool";"general";.notify.clip),
     row("notify.conf";"flat";"root";"NOTIFY_CLIP_MIN_S";"u:60:3600";"general";.notify.clip_min_s),
+    row("notify.conf";"flat";"root";"NOTIFY_SECURITY";"bool";"general";.notify.security),
 
     row("telegram.conf";"flat";"root";"TELEGRAM_ENABLE";"bool";"general";.telegram.enabled),
     row("boot.conf";"flat";"root";"SYSLOG_ENABLE";"bool";"general";.syslog.enabled),
