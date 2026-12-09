@@ -678,13 +678,16 @@ _ce_restore() {
   case "$_rs_cl" in ''|*[!0-9]*) _rs_cl=0 ;; esac
   if [ "$_rs_cl" -le 0 ] || [ "$_rs_cl" -gt 262144 ]; then _rs_fail "INVALID_SIZE" "The archive must be 1 byte to 256 KB"; return; fi
   head -c "$_rs_cl" > "$_rs/a.tgz" 2>/dev/null
-  if ! gunzip -c "$_rs/a.tgz" > "$_rs/a.tar" 2>/dev/null || ! tar -tvf "$_rs/a.tar" > "$_rs/list" 2>/dev/null; then
+  if ! gunzip -c "$_rs/a.tgz" > "$_rs/a.tar" 2>/dev/null || ! tar -tvf "$_rs/a.tar" > "$_rs/list" 2>/dev/null || ! tar -tf "$_rs/a.tar" > "$_rs/names" 2>/dev/null; then
     _rs_fail "INVALID_ARCHIVE" "Not a configuration archive of this camera (.tar.gz)"; return
   fi
   # regular files or directories only (no link, no device), names under config/, nothing above it, 1 MB in all
-  if ! awk '{ if ($1 !~ /^[-d]/) exit 1; n = $NF
-              if (n !~ /^config(\/[A-Za-z0-9._-]+)*\/?$/ || n ~ /(^|\/)\.\.?(\/|$)/) exit 1; t += $3 }
-            END { if (NR == 0 || t > 1048576) exit 1 }' "$_rs/list"; then
+  # (TAR-HARDEN) the names come from tar -tf (one whole name per line, a space or a control character is refused) and the
+  # types from tar -tvf: both lists must have the same number of lines
+  if ! awk '{ if ($1 !~ /^[-d]/) exit 1; t += $3 } END { if (NR == 0 || t > 1048576) exit 1 }' "$_rs/list" ||
+     [ "$(wc -l < "$_rs/list")" != "$(wc -l < "$_rs/names")" ] ||
+     ! LC_ALL=C awk '{ if ($0 !~ /^config(\/[A-Za-z0-9._-]+)*\/?$/ || $0 ~ /(^|\/)\.\.?(\/|$)/) exit 1 }' "$_rs/names" ||
+     [ "$(sort "$_rs/names" | uniq -d | wc -l)" != 0 ]; then
     _rs_fail "INVALID_ARCHIVE" "The archive holds something else than configuration files"; return
   fi
   if ! (cd "$_rs/x" && tar -xf "$_rs/a.tar") 2>/dev/null || [ ! -d "$_rs/x/config" ]; then

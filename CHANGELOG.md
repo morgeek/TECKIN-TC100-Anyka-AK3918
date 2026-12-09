@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security (tar-harden, 2026-12-09)
+- Web update (`update.cgi`, upload and one-click download): the package is unpacked into a private (mode 700) work
+  directory and every entry is checked before the signature check reads anything: only the expected names, each a regular
+  file with link count 1 (a symlink, hardlink or special file refuses the package and empties the folder). No extra copy
+  in RAM. Configuration restore (`config_exchange.cgi`): names come from `tar -tf` and are checked whole (a space or a
+  control character is refused), duplicate members refused. The Ed25519 signature check and the backups are unchanged.
+
 ### Internal (recette-35, 2026-12-09)
 - `tests/camera/recette.sh` checks most of the 3.5.0 "to test" entries in one run (18 read-only checks, SKIP with a
   reason when the feature is off): PWA-01, PWA-AUTH, APITOKEN-01, I18N-6, SCRYPTED-01, MBEDTLS4-HTTPS / -FETCH / -RAM,
