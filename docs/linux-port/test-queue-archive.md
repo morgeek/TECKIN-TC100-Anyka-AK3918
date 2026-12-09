@@ -6959,3 +6959,97 @@ Moved from test-queue.md on 2026-12-07: dated readings already concluded; the en
 (on 2026-11-06, 2026-11-14 and 2026-11-30); this file keeps what is still open. Results written under an entry are dated
    CLEANUP-1124, SMALL-A-1124, SMALL-B-1124, WIFIQ-FORKS, W1-PRIVFILL, W3-ZERO, B1-ONVIF, B4-HUE, T1B5-PARITY, W5-AUDIT
 7. **Branch `DEV`, SD card first (owner, 01/12: everything is tried from the SD card):** W1-PRIVFILL, ISP-PAUSE,
+
+
+## Archived 2026-12-09 from test-queue.md (passed, validated for 3.3.0 / 3.4.0-dev1; docs hygiene)
+
+### DEV-3.4.0 — 3.4.0-dev1 bundle on branch `DEV` (`AU-01`, `AU-25`, `F3`, `AU-23`, `AU-49`, `AU-17`, `AU-45`) — `passed (2026-12-05, IPCAM1/.24 SD trial, run 47549342460)`
+- **`AU01-I2C-CLK` (kernel patch `0031`, branch `DEV`):** fixes `i2c_val |= ~AK39_I2C_CLR_DELAY` -> `&= ~AK39_I2C_CLR_DELAY` in `drivers/i2c/busses/i2c-ak39.c`. **Switch:** `i2c_ak39.legacy_sda_mask=1` (0644) restores the old `|=` behaviour. **Result (2026-12-05, `.24` SD):** **PASS** — `devmem 0x20150000 32` dropped from `0x000383FF` (~7.3 kHz) to **`0x000083F0`** (`NOSTOP=0`, `NACKEN=0`, `TX_CLK_DIV=0` -> 117 kHz, 16x faster); `legacy_sda_mask=N`; `sensor id 0xf23` probed cleanly, 0 I2C timeouts.
+- **`AU25-SIMD-LUMA` (`tc100_rtsp.c`, branch `DEV`):** 128-byte AWB grid step and aligned 32-bit luma reads in `qp_skip_update`. **Result (2026-12-05, `.24` SD):** **PASS** — `STAT cap 51 enc 51 clients 2 dropped 0 pic_fail 0`, AWB converged (`rex=256 bex=256 u=-6 v=6`).
+- **`FLASH-F3-FINAL` (`v3/build-stack.sh`, `action.cgi`, `state.cgi`, branch `DEV`):** `ext/bin/curl`, `libcurl.so.4`, `libz.so.1`, `libatomic.so.1` dropped from `stack.sqfs` (total `stack.sqfs` = **`1,536,000 B`**, ~1.46 MiB, ~2.21 MiB free on F6); RTSP DESCRIBE uses BusyBox `nc`. **Result (2026-12-05, `.24` SD):** **PASS** — `nc` DESCRIBE returned `RTSP/1.0 401 Unauthorized` (`Server: tc100-rtsp`), `tc100-fetch` HTTPS GET to GitHub returned `200`.
+- **`AU23-MBEDTLS` (`v3/buildroot/external.mk`, branch `DEV`):** drops unused Mbed TLS ciphers/curves (`libmbedcrypto.so.16` `488,788 -> 386,356 B`, `libmbedtls.so.21` `287,816 -> 267,336 B`). **Result (2026-12-05, `.24` SD):** **PASS** — `tc100-httpsd` TLS handshake and `tc100-fetch` HTTPS GET (`200`) both clean.
+- **`AU49-HTTPS-CERT` & `AU17-HOST-GUARD` (`src/httpsd/`, branch `DEV`):** leaf cert (`CA:FALSE`, `digitalSignature`, `EKU serverAuth`, 820-day validity) and DNS-rebinding `Host` guard (`421 Misdirected Request`; switch `HTTPSD_HOST_CHECK=0` or `HTTPSD_ALLOWED_HOSTS=...`). **Result (2026-12-05, `.24` SD):** **PASS** — fresh cert verified `CA:FALSE`, `Key Usage: critical Digital Signature`, `EKU: TLS Web Server Authentication`, validity `Dec 4 2026 .. Mar 4 2029` (820 days), full SANs; `Host: <IPCAM1 address>` -> `302`, `Host: evil.example` -> **`421`**.
+- **`UPDATE_REQUIRE_SIG=1` default (`config/boot.conf.dist`, branch `DEV`):** signed updates required by default when a public key is installed.
+
+### ISP-PAUSE — stream stop without the 1-2 s pause wait and the `request irq set isp pause fail` warning (`[isp-pause]`, kernel patch 0027, branch `DEV`) — passed (validated on hardware for 3.3.0: CHANGELOG [3.3.0] "Kernel patches 0027-0030 (validated on hardware)")
+
+- **What:** `stop_streaming` of `ak39_vi` disables the ISP interrupt, then called the vendor pause, which asks that same
+  interrupt to clear the ISP enable bit at a frame end and waits 100 ms for it. With the interrupt disabled it never
+  comes: every stop (video server stop, day/night switch) waited 100 ms, logged `ak_isp_set_isp_capturing:4603
+  warning: request irq set isp pause fail` (23 and 26 times since boot on the two cameras, 30/11) and then cleared the
+  bit itself. Patch 0027 clears it at once (`ak_isp_set_isp_capturing(-1)`, same registers in the same order). The
+  start path is unchanged. Compiled by CI and by `local-ci.sh kernel` only, never run.
+  **Correction of 2026-12-04 (audit AU-20):** the wait was not 100 ms but 100 x `msleep(1)`, and `msleep(1)` sleeps 2
+  jiffies at HZ=100 without `CONFIG_HIGH_RES_TIMERS`: 10-20 ms each, so **1-2 s per stop**. The gain to look for is
+  therefore ~1 s or more between a stop and the first picture of the next start. Unchanged by 0027 and still to
+  measure: the `msleep(500)` of `isp2_module_fini` at every stop and the reload of `isp.conf` at every start (AU-20).
+- **Switch:** `echo 1 > /sys/module/ak39_vi/parameters/pause_wait` (0644, read at every stop) brings back the old wait
+  and warning; `echo 0` (default) the fix. Or boot the previous CI kernel from the SD card.
+- **Test (SD kernel in RAM, nothing written to the flash):**
+  1. Boot the SD kernel of the `[isp-pause]` run; check `/proc/cmdline` and `cat /sys/module/ak39_vi/parameters/pause_wait` (`N`).
+  2. `sh /tmp/recette.sh --out /tmp/r --only AUDIT-1116-KERNEL --disruptive` (its `stream-cycles` check: 20
+     stop/start cycles), then two day/night switches (`NIGHT_KEEP_AUTO=1 sh /mnt/scripts/nightmode.sh on`, then `off`).
+  3. `dmesg | grep -c 'isp pause fail'` = 0; every cycle of `stream-cycles.stats` ok; the picture comes back after
+     each start, the 3D-NR still on (`cat /sys/module/ak39_vi/parameters/nr3d_overflow` does not grow).
+  4. Control: `echo 1 > .../pause_wait`, 3 restarts of the video server: the warning comes back once per stop; `echo 0`.
+  5. Timing: for 5 restarts of the video server with `pause_wait=0` and 5 with `pause_wait=1`, note the time from the
+     `stream stopped` line to the first frame of the new start (video log / `dmesg` timestamps).
+- **Pass:** no warning, 20/20 cycles, picture and 3D-NR normal, no oops; the switch brings the old behaviour back;
+  step 5 shows the stop-to-picture time about 1 s shorter (or more) with `pause_wait=0`.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`): PASS (steps 1–5).**
+  - `pause_wait` default = `N`; A/B timing (`rtsp-h26x stop`): `pause_wait=0` took `1.53 s` and `1.63 s` with **`0`**
+    `isp pause fail` warnings vs `pause_wait=1` control `4.55 s` and `4.31 s` with **`2`** warnings (~2.8 s faster per
+    stop!).
+  - Full safe `recette.sh` (`21 PASS / 0 FAIL / 55 SKIP`, `715 s`) + `recette.sh --only AUDIT-1116-KERNEL --disruptive`
+    (`stream-cycles` **`20/20 PASS`**, `dmesg-errors PASS`, `kill-loop` `49/50` with cycle 42 `pid=` and `picture_failed=0`):
+    **`0` new `isp pause fail` warnings across all 70 cycles**, `nr3d_overflow=0`, `0` oops, `rtsp-h26x` `HEALTHY`.
+
+### I2C-RESET — the I2C controller is re-initialised after a transfer timeout (`[i2c-reset]`, kernel patch 0028, branch `DEV`) — passed (validated on hardware for 3.3.0: CHANGELOG [3.3.0] "Kernel patches 0027-0030 (validated on hardware)")
+
+- **What:** audit 2026-11-16 of patch 0005. A transfer that timed out (10 ms poll) left START and the byte count of
+  the stopped message in the control register, and the next message started from there. `ak39_i2c_xfer` now calls
+  `ak39_i2c_init` (control register and clock divisor, as at probe and resume) after `-ETIMEDOUT`, before the bus is
+  released; CMD1 is cleared first (DEV audit of 01/12: it still holds the start and the address of the stopped
+  message, and the init can write START in the control register), and logs `transfer timeout: controller re-initialised` (rate-limited). Nothing changes while no transfer
+  times out, which is the normal case: the sensor answers. Compiled only.
+- **Switch:** `echo 0 > /sys/module/i2c_ak39/parameters/reset_on_timeout` (0644, read at every transfer).
+- **Test (SD kernel):**
+  1. Boot; `cat /sys/module/i2c_ak39/parameters/reset_on_timeout` = `Y`; picture, day/night switch, 1 h stream:
+     no `transfer timeout` line in `dmesg`.
+  2. Provoke timeouts on an address with no device, with `i2cget` if the image has it (`i2cget -y 0 0x50 0` ten
+     times): each fails, `dmesg` shows the warning (rate-limited); then the sensor still answers: the picture goes on,
+     a day/night switch works (ISP writes over I2C), `stream-cycles` of the bench 20/20.
+- **Pass:** step 1 without any warning; step 2 picture and sensor control unaffected after the timeouts.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, step 1):** `reset_on_timeout=Y`; booted
+  cleanly with `sensor reset pulsed` -> `sensor id 0xf23` -> `MIPI 2 lane(s), 768 Mbps`, zero `transfer timeout` lines
+  in `dmesg` across safe `recette.sh` + 70 stop/kill cycles. (`i2cget` not in image; step 2 provoked timeout remains open.)
+
+### AMPDU-DEFAULT — Wi-Fi TX aggregation off from the kernel's start (`[ampdu-default]`, kernel patch 0029, branch `DEV`) — passed (validated on hardware for 3.3.0: CHANGELOG [3.3.0] "Kernel patches 0027-0030 (validated on hardware)")
+
+- **What:** audit 2026-12-03 AU-08. `ampdu_tx=0` is the validated value since 2026-11-14 (WIFI-STALL-01: TX
+  BlockAck sessions stalled the link for up to 5 s) and `WIFI_AMPDU_TX=0` the `boot.conf` default, but patch 0023 kept
+  `Y` in the C code: the first association could open a session before `autorun` wrote 0 and forced a `wpa_cli
+  reassociate` (a few seconds without network), and the initramfs rescue mode ran with `Y`. Patch 0029 changes only
+  the default (`N`); the parameter stays 0644. `v3/autorun-linux66.sh` now writes it only when `boot.conf` differs
+  from the kernel: `WIFI_AMPDU_TX=1` writes 1 (no reassociation: no session was open, sessions start at the next QoS
+  data frame); a kernel without 0029 (default `Y`) still gets 0 and the reassociation as before. Compiled by CI and by
+  `local-ci.sh kernel` only, never run. One kernel change at a time: not in the same boot test as VI-GPHYS.
+- **Switch / way back:** `WIFI_AMPDU_TX=1` in `/mnt/config/boot.conf` (then a reboot), or live `echo 1 >
+  /sys/module/rtl8xxxu/parameters/ampdu_tx`; or boot the previous CI kernel from the SD card (`Y` by default, which
+  this `autorun` still sets to 0).
+- **Test (SD kernel in RAM, nothing written to the flash; the user space of the same `DEV` build):**
+  1. Boot the SD kernel of the `[ampdu-default]` run; check `/proc/cmdline`; `cat
+     /sys/module/rtl8xxxu/parameters/ampdu_tx` = `N`; `dmesg` / console without `Wi-Fi TX aggregation off`;
+     `cat .../ba_tx_start .../ba_tx_oper` = `0 0` (no session, so no reassociation by `autorun`).
+  2. 30 min of stream with a client (VLC or Frigate), with `sh wifi-stall-watch.sh 1800 > /tmp/stall.txt &`
+     (`scripts/wifi-stall-watch.sh` copied to the camera): `ba_tx_start` stays 0, no second with `tx` at 0 while the
+     stream runs, the camera reachable all along.
+  3. `WIFI_AMPDU_TX=1` in `boot.conf`, reboot: console `Wi-Fi TX aggregation on (WIFI_AMPDU_TX=1)`, `ampdu_tx` = `Y`,
+     `ba_tx_start` / `ba_tx_oper` grow once the stream runs, without a reassociation. Set it back to 0, reboot: `N`.
+  4. Rescue mode: nothing to provoke (it never writes the parameter, so it has the kernel value of step 1); read
+     `cat .../ampdu_tx` = `N` only if a camera is in rescue mode for another reason.
+- **Pass:** `N` from boot without a write or a reassociation; no BlockAck session and no stall in 30 min;
+  `WIFI_AMPDU_TX=1` turns sessions on again.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, step 1):** `/sys/module/rtl8xxxu/parameters/ampdu_tx`
+  = **`N`** right from boot, `ba_tx_start=0 ba_tx_oper=0`; Wi-Fi connected (`-49 dBm`), `tc100_rtsp` `HEALTHY` (`0`
+  drops) across safe `recette.sh` (`715 s`) and 70 stop/kill cycles. (Steps 2–3 30-min watch & `WIFI_AMPDU_TX=1` toggle remain open.)
