@@ -400,12 +400,8 @@ config_check() {
   fi
 }
 
-# password for the curl calls on the camera: a config file (umask 077), so no argument list shows it
-mk_cfg() {
-  [ -n "$RECETTE_PASS" ] || return 1
-  _pw=$(printf '%s' "$RECETTE_PASS" | sed 's/\\/\\\\/g; s/"/\\"/g')
-  ( umask 077; printf 'user = "root:%s"\nsilent\n' "$_pw" > "$CFG" )
-}
+# acurl ARGS: curl (tc100-fetch since 3.5.0, no -K) with the admin login in TC100_FETCH_USER, never in the argument list
+acurl() { TC100_FETCH_USER="root:$RECETTE_PASS" curl -s "$@"; }
 
 # night mode: NIGHT_KEEP_AUTO=1 keeps the automatic mode (auto-night-detection is not stopped, so rtspserver.conf
 # keeps its daynight value). The only place the bench switches the night mode.
@@ -820,10 +816,9 @@ c_w3_log() {
 
 c_isp_diff() {
   if [ -z "$RECETTE_PASS" ]; then res SKIP "RECETTE_PASS not set"; return; fi
-  mk_cfg || { res SKIP "no password"; return; }
   REQUEST_METHOD=GET QUERY_STRING='cmd=isp_tune&format=json' STATE_RESPONSE_CACHE_BYPASS=1 \
     sh /mnt/www/cgi-bin/state.cgi 2>/dev/null | sed '1,/^$/d' > "$OUT/it-cgi.json"
-  _code=$(curl -s -K "$CFG" -o "$OUT/it-native.json" -w '%{http_code}' "http://127.0.0.1/cgi-bin/state.cgi?cmd=isp_tune&format=json")
+  _code=$(acurl -o "$OUT/it-native.json" -w '%{http_code}' "http://127.0.0.1/cgi-bin/state.cgi?cmd=isp_tune&format=json")
   if [ -s "$OUT/it-cgi.json" ] && [ "$_code" = 200 ] && cmp -s "$OUT/it-cgi.json" "$OUT/it-native.json"; then
     res PASS "isp_tune JSON of the native route equals the CGI ($(wc -c < "$OUT/it-cgi.json") bytes)"
   else
@@ -833,21 +828,19 @@ c_isp_diff() {
 
 c_fullconfig() {
   if [ -z "$RECETTE_PASS" ]; then res SKIP "RECETTE_PASS not set"; return; fi
-  mk_cfg || { res SKIP "no password"; return; }
-  curl -s -K "$CFG" -D "$OUT/fc.headers" -o /dev/null "http://127.0.0.1/cgi-bin/state.cgi?cmd=fullconfig"
+  acurl -D "$OUT/fc.headers" -o /dev/null "http://127.0.0.1/cgi-bin/state.cgi?cmd=fullconfig"
   _ct=$(grep -i '^content-type' "$OUT/fc.headers" 2>/dev/null | tr -d '\r')
   res $(echo "$_ct" | grep -qi 'text/plain' && echo PASS || echo FAIL) "fullconfig answered: '$_ct'"
 }
 
 c_hw_state() {
   if [ -z "$RECETTE_PASS" ]; then res SKIP "RECETTE_PASS not set"; return; fi
-  mk_cfg || { res SKIP "no password"; return; }
   if [ ! -f /tmp/log/audit.log ]; then res SKIP "no /tmp/log/audit.log: nothing to count"; return; fi
   _n0=$(grep -c 'cmd=hw_state' /tmp/log/audit.log 2>/dev/null); _n0=${_n0:-0}
   _hw_n=0; _codes=
   while [ "$_hw_n" -lt 5 ]; do
     _hw_n=$((_hw_n + 1))
-    _c=$(curl -s -K "$CFG" -o /dev/null -w '%{http_code}' "http://127.0.0.1/cgi-bin/action.cgi?cmd=hw_state&format=json")
+    _c=$(acurl -o /dev/null -w '%{http_code}' "http://127.0.0.1/cgi-bin/action.cgi?cmd=hw_state&format=json")
     _codes="$_codes $_c"
   done
   _n1=$(grep -c 'cmd=hw_state' /tmp/log/audit.log 2>/dev/null); _n1=${_n1:-0}
@@ -976,11 +969,6 @@ WWW=/mnt/www
 BAD_LOGIN=recette-wrong-login
 
 have_curl() { command -v curl >/dev/null 2>&1; }
-# curl is tc100-fetch since 3.5.0 (no -K): the login then goes in TC100_FETCH_USER, never in the argument list
-curl_is_fetch() { case "$(readlink -f "$(command -v curl 2>/dev/null)" 2>/dev/null)" in *tc100-fetch*) return 0 ;; esac; return 1; }
-acurl() {
-  if curl_is_fetch; then TC100_FETCH_USER="root:$RECETTE_PASS" curl -s "$@"; else mk_cfg && curl -K "$CFG" "$@"; fi
-}
 
 # conf_val FILE KEY: KEY=value of a settings file, read and not sourced (empty when absent)
 conf_val() { sed -n "s/^$2=[\"']\{0,1\}\([^\"' #]*\).*\$/\1/p" "$1" 2>/dev/null | tail -n 1; }

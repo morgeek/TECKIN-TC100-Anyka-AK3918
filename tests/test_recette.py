@@ -662,6 +662,12 @@ class Bench35Checks(unittest.TestCase):
             out = resfile.read_text(encoding='utf-8')
             self.assertTrue(out.startswith('PASS|5 of 5 dictionaries'), out)
 
+    def test_no_curl_config_file_option(self):
+        # curl is tc100-fetch since 3.5.0: no -K / --config; the login goes through TC100_FETCH_USER (acurl)
+        for line in code_lines(BENCH):
+            self.assertIsNone(re.search(r'curl[^|;]*\s(-K|--config)', line), line)
+        self.assertIn('TC100_FETCH_USER=', self.src)
+
     def test_conf_val_reads_without_sourcing(self):
         with tempfile.TemporaryDirectory() as tmp:
             conf = Path(tmp) / 'mqtt.conf'
