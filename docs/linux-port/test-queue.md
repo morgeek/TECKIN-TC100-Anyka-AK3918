@@ -68,6 +68,10 @@ Rules that apply to every entry:
   picture, MemAvailable vs rc6 (the image keeps ~77 KB more kernel); then the feature entries above as far as the
   owner's devices allow; flash by `update66.sh apply`, recette again, 10 restarts; record each step here.
 - **Pass:** same recette and restart results as rc6; no new kernel warning; WIREGUARD-01 steps 1-5 and 7.
+- **Built (09/12, run 48377912087, commit `d4927f03`):** Linux 6.18.67 (SBOM), `c66.img` 1,761,540 bytes (md5
+  `fa320ad6`), 119 `wg_` symbols in System.map; `stack.sqfs` holds `bin/wgctl`, `bin/tc100-mdnsbrowse`,
+  `scripts/wireguard.sh`, `scripts/action.d/{wireguard,fleet}.sh`; update package signed with key `b0b2065e` and
+  verified on the owner's Mac (`tc100-fix/rc7`); CI green.
 
 ### P36-05 Fleet card: the TC100 cameras of the network and one action for all (`[p36-05]`, branch `DEV`, rc7) — `to test` (IPCAM1 on rc7 with IPCAM2 on 3.4.0 on the same Wi-Fi; no flash write)
 
