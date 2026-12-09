@@ -32,7 +32,7 @@ HARDENED = os.environ.get('HARDEN') != '0'     # [harden] src/musl.mk HARDEN: th
 
 PROGRAMS = {'mqttd': 'tc100-mqttd', 'onvifd': 'tc100-onvifd', 'supervisord': 'tc100-supervisord',
             'logfwd': 'tc100-logfwd', 'rwconf': 'rwconf', 'pcm': 'tc100-pcm', 'sigcheck': 'tc100-sigcheck', 'qrscan': 'tc100-qrscan',
-            'wgctl': 'wgctl'}
+            'wgctl': 'wgctl', 'mdnsbrowse': 'tc100-mdnsbrowse'}
 
 SERVER = r'''
 #include <arpa/inet.h>
@@ -65,7 +65,7 @@ int main(int argc, char **argv)
 
 def build_all(t):
     """the Makefiles of the repository, in a copy, against MUSL"""
-    for sub in list(PROGRAMS) + ['netacl', 'common']:
+    for sub in list(PROGRAMS) + ['netacl', 'common', 'mdnsd']:
         shutil.copytree(ROOT / 'src' / sub, t / 'src' / sub,
                         ignore=shutil.ignore_patterns('*.o', '*.so', 'imports.txt', 'stubs.c', '*.dbg', *PROGRAMS.values()))
     shutil.copy(ROOT / 'src/musl.mk', t / 'src/musl.mk')

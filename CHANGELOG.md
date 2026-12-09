@@ -7,6 +7,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (p36-05, 2026-12-09)
+- **Fleet card (P36-05, off by default):** Settings -> System -> Fleet lists the TC100 cameras of the network from one
+  DNS-SD browse (new `tc100-mdnsbrowse`, musl, 9 KB, the packet parser of `tc100-mdnsd`): name, address, version, load,
+  uptime (new `up=` in the TXT records of `tc100-mdnsd -v`) and Wi-Fi level, each a link to its page; one action for
+  the selected cameras: presence mode Present / Away / Night, or "Check for update". This camera runs it here; the others
+  are asked over HTTP the way their own page does (statusline for the CSRF token, then `presence_apply` or
+  `update.cgi?cmd=check`), with the web password typed for that request only (in the environment of `tc100-fetch`,
+  never saved or logged) and only at the addresses of the last browse. `FLEET_ENABLE=0` in `boot.conf`. English plus
+  the five dictionaries. Test-queue entry `P36-05`.
 ### Added (p36-07, 2026-12-09)
 - **Alert pictures to an S3 / MinIO bucket (P36-07, off by default):** `tc100-fetch` takes curl's `--aws-sigv4
   "aws:amz:REGION:SERVICE"` and signs the request with AWS Signature Version 4 (its own SHA-256 / HMAC-SHA-256, no

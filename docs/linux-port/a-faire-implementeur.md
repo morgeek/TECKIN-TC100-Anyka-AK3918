@@ -377,7 +377,9 @@ Améliorations neuves à traiter après la sortie stable de `v3.5.0` (une branch
   Pas de notification « push » `Subscribe` (WS-BaseNotification) : à faire seulement si un NVR du propriétaire l'exige.)
 - [ ] **P36-05. Tableau de bord « Flotte » (Multi-caméras mDNS) :** en complément de Multi-View, une vue des caméras
   TC100 du LAN (version, uptime, RAM, signal Wi-Fi, drops) avec action groupée en un clic (basculer un mode présence ou
-  lancer la vérification des mises à jour sur toute la flotte).
+  lancer la vérification des mises à jour sur toute la flotte). (09/12 : code sur DEV pour la rc7, éteint par défaut, entrée
+  P36-05 : carte Réglages -> Système -> Flotte, `tc100-mdnsbrowse`, `up=` dans le TXT mDNS ; RAM et pertes de paquets
+  pas encore affichées : elles demanderaient le mot de passe de chaque caméra rien que pour lire.)
 - [ ] **P36-06. Alertes de sécurité actives (anti-intrusion LAN) :** notification optionnelle (Telegram / MQTT) lorsqu'une
   IP est bannie par `httpfront` / `tc100-httpsd` après échecs répétés (brute-force) ou lors d'un changement de mot de
   passe / politique de sécurité (code sur DEV, éteint par défaut, à tester : P36-06).

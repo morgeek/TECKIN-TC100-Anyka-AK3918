@@ -140,7 +140,7 @@ static int first(const char *path, char *b, int max, int word)
 
 static void add(char *d, int *l, int max, const char *s) { while (*s && *l < max - 1) d[(*l)++] = *s++; d[*l] = 0; }
 
-/* -v: "model=TC100\nfw=<version>\nload=<1 min>\nrssi=<dBm>" (strings of the TXT records), read for each DNS-SD
+/* -v: "model=TC100\nfw=<version>\nload=<1 min>\nup=<uptime s>\nrssi=<dBm>" (strings of the TXT records), read for each DNS-SD
  * answer and only then (mdns_sd_answer_lazy) */
 static void info_txt(char *t, int max)
 {
@@ -151,6 +151,13 @@ static void info_txt(char *t, int max)
 	add(t, &l, max, "model=TC100");
 	if (first("/mnt/VERSION", b, sizeof b, 0)) { add(t, &l, max, "\nfw="); add(t, &l, max, b); }
 	if (first("/proc/loadavg", b, sizeof b, 1)) { add(t, &l, max, "\nload="); add(t, &l, max, b); }
+	if (first("/proc/uptime", b, sizeof b, 1)) {	/* [p36-05] "up=<s>", whole seconds, for the fleet page */
+		int i = 0;
+
+		while (b[i] >= '0' && b[i] <= '9') i++;
+		b[i] = 0;
+		if (i) { add(t, &l, max, "\nup="); add(t, &l, max, b); }
+	}
 	if (first("/tmp/wifi-signal.avg", b, sizeof b, 0)) {	/* "<uptime s> <dBm>" (wifi-quality.sh) */
 		int i = 0, k = 0;
 

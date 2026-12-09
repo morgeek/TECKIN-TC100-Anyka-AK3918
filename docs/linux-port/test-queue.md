@@ -58,6 +58,20 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### P36-05 Fleet card: the TC100 cameras of the network and one action for all (`[p36-05]`, branch `DEV`, rc7) — `to test` (IPCAM1 on rc7 with IPCAM2 on 3.4.0 on the same Wi-Fi; no flash write)
+
+- **What:** `bin/tc100-mdnsbrowse` (one `_http._tcp.local` PTR query, legacy unicast, 1.5 s, the cameras with TXT
+  `model=TC100`), `tc100-mdnsd` TXT `up=`, `scripts/action.d/fleet.sh` (`fleet_info` read, `fleet_save`, `fleet_apply`),
+  Settings -> System -> Fleet card, `boot.conf FLEET_ENABLE=0`.
+- **Switch / way back:** `FLEET_ENABLE=0` (default): no browse, the card shows only its switch.
+- **Test:** (1) Fleet on, "Search the network": IPCAM1 "(this camera)" and IPCAM2 (version 3.4.0, no uptime: the 3.4
+  responder has no `up=`), each link opens that camera. (2) Action "Presence mode: Away" on IPCAM1 only: applied, the
+  Presence card shows Away. (3) Both cameras, "Check for update", with IPCAM2's web password: both "done" (IPCAM2 may
+  answer "refused" if 3.4.0 lacks the command: note it). (4) A wrong password: IPCAM2 "password refused", IPCAM1 still
+  done. (5) `ps` and `logread` during (3): no password. (6) Fleet off: the list empties, an action is refused.
+- **Pass:** (1), (2), (4), (5), (6); (3) as noted. Host: `tests/test_fleet.py` (fake responders, the real responder
+  under qemu, the action commands with a fake `tc100-fetch`).
+
 ### P36-07 Alert pictures to an S3 / MinIO bucket, AWS Signature V4 in `tc100-fetch` (`[p36-07]`, branch `DEV`, rc7) — `to test` (IPCAM1; a MinIO on the NAS (Docker) or any S3 bucket; no flash write)
 
 - **What:** `tc100-fetch --aws-sigv4 provider1:provider2:region:service` (curl's option): SigV4 `Authorization`,

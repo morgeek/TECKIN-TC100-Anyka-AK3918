@@ -102,6 +102,7 @@ _ce_row_table() {
     row("boot.conf";"flat";"root";"WIFI_AIM";"bool";"general";.boot.wifi_aim),
     row("boot.conf";"flat";"root";"MDNS_SERVICES";"bool";"general";.boot.mdns_services),
     row("boot.conf";"flat";"root";"MDNS_INFO";"bool";"general";.boot.mdns_info),
+    row("boot.conf";"flat";"root";"FLEET_ENABLE";"bool";"general";.boot.fleet_enable),
     row("boot.conf";"flat";"root";"WHEP";"bool";"general";.boot.whep),
     row("boot.conf";"flat";"root";"WHEP_STREAM";"whep_stream";"general";.boot.whep_stream),
     row("boot.conf";"flat";"root";"WHEP_MAX";"u:1:2";"general";.boot.whep_max),

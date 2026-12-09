@@ -555,6 +555,7 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" WIFI_AIM bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" MDNS_SERVICES bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" MDNS_INFO bool "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" FLEET_ENABLE bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" WHEP bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" WHEP_STREAM whep_stream "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" WHEP_MAX u:1:2 "$_tc_rel" || return 1

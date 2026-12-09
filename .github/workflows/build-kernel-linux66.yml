@@ -24,6 +24,7 @@ on:
       - 'src/onvifd/**'
       - 'src/mdnsd/**'
       - 'src/wgctl/**'
+      - 'src/mdnsbrowse/**'
       - 'src/ispflip/**'
       - 'src/rwconf/**'
       - 'src/pcm/**'
@@ -334,6 +335,9 @@ jobs:
           # [wireguard] wgctl: the WireGuard helper (link, keys, peers over netlink; X25519 of src/sigcheck/monocypher.c)
           make -C src/wgctl CROSS=arm-linux-gnueabi- >/dev/null
           cp src/wgctl/wgctl bin/wgctl
+          # [p36-05] tc100-mdnsbrowse: the DNS-SD browse of the fleet page (the packet code of src/mdnsd)
+          make -C src/mdnsbrowse CROSS=arm-linux-gnueabi- >/dev/null
+          cp src/mdnsbrowse/tc100-mdnsbrowse bin/tc100-mdnsbrowse
           # libnetacl-musl: the accept/bind filter for the base system's musl busybox telnetd/ftpd
           make -C src/netacl CROSS=arm-linux-gnueabi- musl >/dev/null
           mkdir -p lib

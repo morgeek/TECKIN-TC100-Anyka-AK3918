@@ -122,6 +122,11 @@ dist/
 /src/wgctl/wgctl.dbg
 /src/wgctl/wgctl-host
 /bin/wgctl
+# [p36-05] tc100-mdnsbrowse build products
+/src/mdnsbrowse/tc100-mdnsbrowse
+/src/mdnsbrowse/tc100-mdnsbrowse.dbg
+/src/mdnsbrowse/tc100-mdnsbrowse-host
+/bin/tc100-mdnsbrowse
 /src/qrscan/test_wifi_qr
 /bin/tc100-qrscan
 /bin/isp_flip

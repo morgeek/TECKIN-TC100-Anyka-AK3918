@@ -822,6 +822,32 @@
                 </div>
             </div>
 
+            <div class="card status_card mb-4" id="fleet_card">
+                <header class="card-header"><p class="card-header-title">Fleet</p></header>
+                <div class="card-content">
+                    <p class="is-size-7 mb-3">The TC100 cameras of this network, found by their mDNS records (version, load, uptime, Wi-Fi level), with one action for all of them at once. The other cameras need their web password for an action: it is used for this request only and never saved. Off by default.</p>
+                    <div class="field"><input class="switch is-small" id="fleet_enable" type="checkbox"><label for="fleet_enable">Enable the fleet view</label></div>
+                    <div id="fleet_body" hidden>
+                        <div class="buttons mb-2"><button class="button is-light is-small" type="button" id="fleet_refresh">Search the network</button></div>
+                        <div class="table-container"><table class="table is-narrow is-fullwidth is-size-7">
+                            <thead><tr><th><input type="checkbox" id="fleet_all" aria-label="All cameras" checked></th><th>Camera</th><th>Address</th><th>Version</th><th>Load</th><th>Uptime</th><th>Wi-Fi</th><th>Result</th></tr></thead>
+                            <tbody id="fleet_rows"></tbody>
+                        </table></div>
+                        <div class="field is-grouped is-grouped-multiline">
+                            <div class="control"><div class="select is-small"><select id="fleet_do" aria-label="Action">
+                                <option value="present">Presence mode: Present</option>
+                                <option value="away">Presence mode: Away</option>
+                                <option value="night">Presence mode: Night</option>
+                                <option value="update_check">Check for update</option>
+                            </select></div></div>
+                            <div class="control"><input class="input is-small" id="fleet_password" type="password" autocomplete="off" placeholder="Password of the other cameras" aria-label="Password of the other cameras"></div>
+                            <div class="control"><button class="button is-primary is-small" type="button" id="fleet_apply">Apply to the selected cameras</button></div>
+                        </div>
+                    </div>
+                    <p class="help mt-2" id="fleet_feedback" role="status" aria-live="polite"></p>
+                </div>
+            </div>
+
             <div class='card status_card'>
                 <header class='card-header'><p class='card-header-title'>Password</p></header>
                 <div class='card-content'>

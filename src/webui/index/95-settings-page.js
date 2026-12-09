@@ -21,6 +21,7 @@
     initPresenceModes(dash);
     initSchedules(dash);
     initWireguard(dash);
+    initFleet(dash);
 
     function applyFullConfig(res) {
         if (!window.isHostStillActive(dash)) return;
@@ -977,6 +978,137 @@
 
     document.querySelectorAll('#settings_nav [data-tab="tab-network"]').forEach(function (link) {
       link.addEventListener("click", function () { phoneConf.hidden = true; phoneConf.textContent = ""; refresh().catch(function () {}); });
+    });
+    refresh().catch(function (error) { setFeedback(error.message, "danger"); });
+  }
+
+  // Settings -> System: the fleet of TC100 cameras (P36-05, scripts/action.d/fleet.sh). The password typed for the other
+  // cameras is sent with the one request and the field is emptied after it.
+  function initFleet(dash) {
+    var card = dash.querySelector("#fleet_card");
+    if (!card) return;
+    var translate = window.tc100T || function (s) { return s; };
+    var el = function (id) { return card.querySelector("#" + id); };
+    var rows = el("fleet_rows");
+    var busy = false;
+
+    function setFeedback(message, kind) {
+      el("fleet_feedback").textContent = message || "";
+      el("fleet_feedback").className = "help mt-2" + (kind ? " has-text-" + kind : "");
+    }
+
+    function uptime(s) {
+      var n = parseInt(s, 10);
+      if (!(n >= 0)) return "-";
+      if (n < 3600) return Math.floor(n / 60) + " min";
+      if (n < 172800) return Math.floor(n / 3600) + " h";
+      return Math.floor(n / 86400) + " d";
+    }
+
+    function cell(row, text) {
+      var td = document.createElement("td");
+      td.textContent = text;
+      row.appendChild(td);
+      return td;
+    }
+
+    function show(result) {
+      rows.textContent = "";
+      (result.cameras || []).forEach(function (cam) {
+        var tr = document.createElement("tr");
+        var box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = el("fleet_all").checked;
+        box.setAttribute("data-ip", cam.ip);
+        box.setAttribute("aria-label", cam.host || cam.ip);
+        var first = document.createElement("td");
+        first.appendChild(box);
+        tr.appendChild(first);
+        var link = document.createElement("a");
+        link.href = "http://" + cam.ip + "/";
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = (cam.host || cam.ip) + (cam.ip === result.self ? " " + translate("(this camera)") : "");
+        var nameCell = document.createElement("td");
+        nameCell.appendChild(link);
+        tr.appendChild(nameCell);
+        cell(tr, cam.ip);
+        cell(tr, cam.fw || "-");
+        cell(tr, cam.load || "-");
+        cell(tr, uptime(cam.up));
+        cell(tr, cam.rssi ? cam.rssi + " dBm" : "-");
+        cell(tr, "").setAttribute("data-result", cam.ip);
+        rows.appendChild(tr);
+      });
+      if (!(result.cameras || []).length) setFeedback(translate("No TC100 camera answered (mDNS service records off, or another network)."), "warning");
+    }
+
+    function refresh() {
+      return fetch("cgi-bin/action.cgi?cmd=fleet_info&format=json&_=" + Date.now(), { cache: "no-store" })
+        .then(function (response) { return response.json(); })
+        .then(function (result) {
+          if (!result || !result.ok) throw new Error((result && result.error) || translate("The fleet could not be loaded."));
+          el("fleet_enable").checked = result.enabled === true;
+          el("fleet_body").hidden = result.enabled !== true;
+          if (result.enabled) show(result);
+        });
+    }
+
+    function post(command, values) {
+      var body = new URLSearchParams();
+      Object.keys(values).forEach(function (key) { body.set(key, values[key]); });
+      return csrfFetch("cgi-bin/action.cgi?cmd=" + command + "&format=json", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString()
+      }).then(function (response) { return response.json(); })
+        .then(function (result) {
+          if (!result || !result.ok) throw new Error((result && result.error) || translate("The camera refused the request."));
+          return result;
+        });
+    }
+
+    el("fleet_enable").addEventListener("change", function () {
+      post("fleet_save", { fleet_enable: el("fleet_enable").checked ? "1" : "0" })
+        .then(function () { setFeedback("", ""); return refresh(); })
+        .catch(function (error) { setFeedback(error.message, "danger"); });
+    });
+    el("fleet_refresh").addEventListener("click", function () {
+      setFeedback(translate("Searching…"), "");
+      refresh().then(function () { if (rows.children.length) setFeedback("", ""); })
+        .catch(function (error) { setFeedback(error.message, "danger"); });
+    });
+    el("fleet_all").addEventListener("change", function () {
+      rows.querySelectorAll("input[data-ip]").forEach(function (box) { box.checked = el("fleet_all").checked; });
+    });
+    el("fleet_apply").addEventListener("click", function () {
+      if (busy) return;
+      var ips = [];
+      rows.querySelectorAll("input[data-ip]").forEach(function (box) { if (box.checked) ips.push(box.getAttribute("data-ip")); });
+      if (!ips.length) { setFeedback(translate("Select at least one camera."), "danger"); return; }
+      busy = true;
+      el("fleet_apply").disabled = true;
+      setFeedback(translate("Working…"), "");
+      var password = el("fleet_password").value;
+      el("fleet_password").value = "";
+      post("fleet_apply", { fleet_do: el("fleet_do").value, fleet_ips: ips.join(" "), fleet_password: password })
+        .then(function (result) {
+          var done = 0;
+          (result.results || []).forEach(function (r) {
+            var td = rows.querySelector('[data-result="' + r.ip + '"]');
+            if (td) {
+              td.textContent = r.ok ? translate("done") : translate(r.why || "failed");
+              td.className = r.ok ? "has-text-success" : "has-text-danger";
+            }
+            if (r.ok) done += 1;
+          });
+          setFeedback(done + " / " + (result.results || []).length + " " + translate("cameras done."), done ? "success" : "danger");
+        })
+        .catch(function (error) { setFeedback(error.message, "danger"); })
+        .finally(function () { busy = false; el("fleet_apply").disabled = false; });
+    });
+    document.querySelectorAll('#settings_nav [data-tab="tab-system"]').forEach(function (link) {
+      link.addEventListener("click", function () { refresh().catch(function () {}); });
     });
     refresh().catch(function (error) { setFeedback(error.message, "danger"); });
   }

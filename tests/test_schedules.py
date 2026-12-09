@@ -346,7 +346,7 @@ class Action(Base):
         a = (ROOT / 'www/cgi-bin/action.cgi').read_text(encoding='utf-8')
         self.assertIn('schedules_info|schedules_save)\n      _action_group=schedules ;;', a)
         self.assertIn(' schedules_info ', a)                                  # a read: not audited
-        self.assertIn('|timelapse_info|schedules_info|wireguard_info) ;;', a)                 # a read: no CSRF token
+        self.assertIn('|timelapse_info|schedules_info|wireguard_info|fleet_info) ;;', a)                 # a read: no CSRF token
 
 
 class Wiring(unittest.TestCase):
