@@ -162,7 +162,14 @@ static inline int md_triggered(int changed, int watched, int sens)
  * (headlights, a cloud, a room light, the IR day/night switch), or within hold_s seconds of a day/night (bw) switch; a run of
  * triggered samples must last min_ms before it counts (a one-cell pulse is two samples: rise and fall). Off: returns trig and
  * touches nothing (the event stream is the one without the filter). Zeroed memory is a valid, off state. */
-struct mdf { int on, pct, min_ms, hold_ms, inrun, passed, rej, have_bw, prev_bw; double run0, hold; unsigned filtered; };
+struct mdf { int on, pct, min_ms, hold_ms, inrun, nrun, passed, rej, have_bw, prev_bw; double run0, hold; unsigned filtered; };
+
+/* detection paused (off, privacy mode): the run, the last bw and the hold start again when it resumes */
+static inline void mdf_reset(struct mdf *f)
+{
+	f->inrun = f->nrun = f->passed = f->rej = f->have_bw = 0;
+	f->hold = 0;
+}
 
 static inline void mdf_cfg(struct mdf *f, int on, int pct, int min_ms, int hold_s)
 {
@@ -172,7 +179,7 @@ static inline void mdf_cfg(struct mdf *f, int on, int pct, int min_ms, int hold_
 	if (min_ms > 5000) min_ms = 5000;
 	if (hold_s < 0) hold_s = 0;
 	if (hold_s > 60) hold_s = 60;
-	if (!on != !f->on) { f->inrun = f->passed = f->rej = f->have_bw = 0; f->hold = 0; }
+	if (!on != !f->on) mdf_reset(f);
 	f->on = !!on; f->pct = pct; f->min_ms = min_ms; f->hold_ms = hold_s * 1000;
 }
 
@@ -184,17 +191,19 @@ static inline int mdf_sample(struct mdf *f, int chg, int watch, int trig, int bw
 	f->have_bw = 1; f->prev_bw = bw;
 	if (!trig) {
 		if (f->inrun && !f->passed) f->filtered++;	/* a pulse that ended before min_ms */
-		f->inrun = f->passed = f->rej = 0;
+		f->inrun = f->nrun = f->passed = f->rej = 0;
 		return 0;
 	}
 	if (tn < f->hold || (watch > 0 && chg * 100 > watch * f->pct)) {
 		if (!f->rej) f->filtered++;
-		f->rej = 1; f->inrun = f->passed = 0;
+		f->rej = 1; f->inrun = f->nrun = f->passed = 0;
 		return 0;
 	}
 	f->rej = 0;
-	if (!f->inrun) { f->inrun = 1; f->run0 = tn; }
-	if (!f->passed && (tn - f->run0) * 1000.0 + 1.0 >= f->min_ms) f->passed = 1;
+	if (!f->inrun) { f->inrun = 1; f->nrun = 0; f->run0 = tn; }
+	f->nrun++;
+	/* at least two samples, as the unfiltered rule; the caller then fires at once (no second md_hits wait on top of min_ms) */
+	if (!f->passed && f->nrun >= 2 && (tn - f->run0) * 1000.0 + 1.0 >= f->min_ms) f->passed = 1;
 	return f->passed;
 }
 

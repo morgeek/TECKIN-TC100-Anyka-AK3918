@@ -174,7 +174,14 @@ int main(void)
 		CHECK(mdf_sample(&f, 150, 2304, 1, 1, 200.25) == 0 && mdf_sample(&f, 150, 2304, 1, 1, 200.5) == 0 && mdf_sample(&f, 150, 2304, 1, 1, 200.75) == 1);
 		/* min_ms 0: every triggered sample counts; clamps */
 		mdf_cfg(&f, 1, 65, 0, 0);
-		CHECK(mdf_sample(&f, 150, 2304, 1, 1, 300.0) == 1);
+		(void)mdf_sample(&f, 0, 2304, 0, 1, 299.75);
+		CHECK(mdf_sample(&f, 150, 2304, 1, 1, 300.0) == 0 && mdf_sample(&f, 150, 2304, 1, 1, 300.25) == 1);	/* two samples, as unfiltered */
+		/* detection paused (privacy, off) during a run: the run, the last bw and the hold start again */
+		mdf_cfg(&f, 1, 65, 500, 5);
+		(void)mdf_sample(&f, 0, 2304, 0, 1, 400.0);
+		CHECK(mdf_sample(&f, 150, 2304, 1, 1, 400.25) == 0);
+		mdf_reset(&f);	/* the camera was in night mode (bw 1), it is day when detection resumes: no hold from the old bw */
+		CHECK(mdf_sample(&f, 150, 2304, 1, 0, 400.5) == 0 && mdf_sample(&f, 150, 2304, 1, 0, 400.75) == 0 && mdf_sample(&f, 150, 2304, 1, 0, 401.0) == 1);	/* min_ms counted again */
 		mdf_cfg(&f, 1, 500, -5, 999);
 		CHECK(f.pct == 100 && f.min_ms == 0 && f.hold_ms == 60000);
 	}

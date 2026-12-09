@@ -50,6 +50,9 @@ class MotionFilterConfig(unittest.TestCase):
         self.assertIn('CONF "motion.conf"', c)
         u = (ROOT / 'src/tc100rtsp/util.h').read_text(encoding='utf-8')
         self.assertIn('if (!f->on) return trig;', u)
+        self.assertIn('mdf_reset(&md_f)', c)
+        self.assertIn('static int cfg_flag', c)
+        self.assertIn('O_NOFOLLOW', c[c.index('static void wfile'):c.index('static void qr_dump')])
 
 
 class MotionFilterPage(unittest.TestCase):
