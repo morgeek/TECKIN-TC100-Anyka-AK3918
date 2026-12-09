@@ -272,6 +272,8 @@ changement.
     plus (93) : PWA-01/PWA-AUTH, APITOKEN-01 (jeton fourni par le testeur : `RECETTE_API_TOKEN`), I18N-6, SCRYPTED-01,
     MBEDTLS4-HTTPS/FETCH/RAM, SD-BUSYBOX, HTTPSD-AU19D (configuration et exemption de 127.0.0.1 seulement), MQTT5-01 ;
     les anciens contrôles `curl -K` passent par `tc100-fetch` (`TC100_FETCH_USER`). À lancer sur la caméra.
+  - [ ] **Mettre à jour `.github/workflows/lts-watch.yml` pour la stack `3.5.0` (09/12) :** aligner la veille mensuelle
+    sur Linux `6.18.y` (via `.github/kernel-series` / `.github/ci-pins.sh`), Mbed TLS `4.1.x` et Buildroot `2025.02.x`.
   - **Plus tard (décision du propriétaire du 09/12) :** AU-41 et les tests de bout en bout (PWA via `httpfront`, `httpsd` avec keep-alive : interopérabilité).
 
 **Décisions du propriétaire du 09/12 :**
@@ -280,6 +282,31 @@ changement.
 - **F5 :** garder le bundle de certificats complet (item F5 fermé : décidé, rien à faire).
 - **WireGuard dans le noyau 6.18 :** à évaluer après l'essai de 24 h (module, outil `wg`, page de réglage simple, éteint par défaut, sur `DEV`, carte SD d'abord).
 - **AU-41 et les tests de bout en bout** (PWA via `httpfront`, verrouillage `httpsd` avec keep-alive) : plus tard.
+
+## Pistes post-3.5.0 (cycle 3.6.0+, consignées le 09/12 à la demande du propriétaire)
+
+Améliorations neuves à traiter après la sortie stable de `v3.5.0` (une branche / une entrée `test-queue.md` chacune) :
+
+- [ ] **P36-01. Import de certificat HTTPS personnalisé (CA locale / Let's Encrypt) dans l'UI :** permettre d'importer
+  une paire certificat + clé `.pem` dans *Réglages → Sécurité* (en plus du certificat auto-signé généré sur la caméra)
+  pour supprimer les avertissements navigateur sur le LAN et rendre l'installation PWA / WebRTC fluide sur iOS et Safari.
+- [ ] **P36-02. Planification horaire autonome (*Schedules*) basée sur les profils de présence :** programmer sur la
+  caméra (via `crond` + `presence-mode.sh`, sans dépendre de Home Assistant) des plages horaires (ex. mode
+  confidentialité en journée, détection + alertes la nuit, LED frontale éteinte selon l'heure).
+- [ ] **P36-03. Filtre anti-faux-positifs sur la détection de mouvement :** ignorer automatiquement les changements
+  globaux de luminosité (> 60–70 % des cellules actives simultanément : phares, nuages, allumage d'une pièce, bascule IR)
+  et les micro-impulsions d'une seule cellule (< 0,5 s).
+- [ ] **P36-04. Événements ONVIF Motion natifs (`PullPoint` / `CellMotionDetector`) dans `tc100-onvifd` :** remonter
+  les détections de mouvement directement aux NVR standards (Synology Surveillance Station, Blue Iris, Shinobi, NVR
+  matériels) sans nécessiter MQTT.
+- [ ] **P36-05. Tableau de bord « Flotte » (Multi-caméras mDNS) :** en complément de Multi-View, une vue des caméras
+  TC100 du LAN (version, uptime, RAM, signal Wi-Fi, drops) avec action groupée en un clic (basculer un mode présence ou
+  lancer la vérification des mises à jour sur toute la flotte).
+- [ ] **P36-06. Alertes de sécurité actives (anti-intrusion LAN) :** notification optionnelle (Telegram / MQTT) lorsqu'une
+  IP est bannie par `httpfront` / `tc100-httpsd` après échecs répétés (brute-force) ou lors d'un changement de mot de
+  passe / politique de sécurité.
+- [ ] **P36-07. Upload S3 / MinIO (en plus de WebDAV) :** support `PUT` signé AWS SigV4 via `tc100-fetch` vers un bucket
+  MinIO / Garage / S3 local ou distant pour archiver les clips d'alerte de manière chiffrée et immuable.
 
 ## Audit détaillé du 2026-12-03 (demande du propriétaire)
 
