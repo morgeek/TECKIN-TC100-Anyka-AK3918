@@ -1126,6 +1126,7 @@ window.tc100I18nZh = {
     "Upload & check": "上传并检查",
     "Upload a": "上传一个",
     "Uptime": "运行时间",
+    "Drops": "丢包",
     "Uptime:": "运行时间：",
     "Use Parse cap to keep the browser responsive on large logs; raw download still keeps full fetched text.": "使用“解析上限”可在日志很大时保持浏览器响应；原始下载仍会保留完整获取的文本。",
     "Use another Wi-Fi network": "使用其他 Wi-Fi 网络",

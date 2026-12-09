@@ -35,7 +35,7 @@
 #define MAXCAM 32
 #define SVC "_http._tcp.local"
 
-struct cam { unsigned int ip; int port; char host[64], fw[40], load[16], up[16], rssi[8]; };
+struct cam { unsigned int ip; int port; char host[64], fw[40], load[16], up[16], rssi[8], mem[12], drop[12]; };
 static struct cam cams[MAXCAM];
 static int ncam;
 
@@ -91,6 +91,8 @@ static int txt_fields(const unsigned char *d, int n, struct cam *c)
 		field(kv, "load=", c->load, sizeof c->load);
 		field(kv, "up=", c->up, sizeof c->up);
 		field(kv, "rssi=", c->rssi, sizeof c->rssi);
+		field(kv, "mem=", c->mem, sizeof c->mem);
+		field(kv, "drop=", c->drop, sizeof c->drop);
 	}
 	return tc100;
 }
@@ -207,6 +209,10 @@ int main(int argc, char **argv)
 		put_json(cams[i].up);
 		printf(",\"rssi\":");
 		put_json(cams[i].rssi);
+		printf(",\"mem\":");
+		put_json(cams[i].mem);
+		printf(",\"drop\":");
+		put_json(cams[i].drop);
 		putchar('}');
 	}
 	printf("]\n");

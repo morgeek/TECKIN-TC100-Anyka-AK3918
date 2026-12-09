@@ -88,9 +88,9 @@ class Browse(unittest.TestCase):
         return json.loads(out.stdout), r.queries
 
     def test_query_and_answer(self):
-        cams, qs = self.browse([lambda i: answer(i, 'ipcam1', ['fw=3.5.0-rc7', 'load=0.42', 'up=3600', 'rssi=-51'])])
+        cams, qs = self.browse([lambda i: answer(i, 'ipcam1', ['fw=3.5.0-rc7', 'load=0.42', 'up=3600', 'rssi=-51', 'mem=14500', 'drop=2'])])
         self.assertEqual(cams, [{'host': 'ipcam1', 'ip': '127.0.0.1', 'port': 80, 'fw': '3.5.0-rc7', 'load': '0.42',
-                                 'up': '3600', 'rssi': '-51'}])
+                                 'up': '3600', 'rssi': '-51', 'mem': '14500', 'drop': '2'}])
         q = qs[0]
         self.assertEqual(struct.unpack('>HH', q[4:8]), (1, 0))                  # one question
         self.assertEqual(q[12:12 + len(name('_http._tcp.local'))], name('_http._tcp.local'))
@@ -98,7 +98,7 @@ class Browse(unittest.TestCase):
 
     def test_old_camera_and_other_devices(self):
         cams, _ = self.browse([answer(1, 'printer', ['ty=x'], model=False), answer(1, 'ipcam2', ['fw=3.4.0', 'load=1.0'])])
-        self.assertEqual([(c['host'], c['fw'], c['up'], c['rssi']) for c in cams], [('ipcam2', '3.4.0', '', '')])
+        self.assertEqual([(c['host'], c['fw'], c['up'], c['rssi'], c['mem'], c['drop']) for c in cams], [('ipcam2', '3.4.0', '', '', '', '')])
 
     def test_hostile_packets(self):
         junk = [b'', b'\x00' * 12, b'\x00\x00\x84\x00\x00\x00\xff\xff\x00\x00\x00\x00' + b'\xc0\x0c' * 50,

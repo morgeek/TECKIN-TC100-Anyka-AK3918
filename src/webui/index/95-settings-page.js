@@ -1022,6 +1022,12 @@
       return Math.floor(n / 86400) + " d";
     }
 
+    function ramMb(kb) {
+      var n = parseInt(kb, 10);
+      if (!(n > 0)) return "-";
+      return (n / 1024).toFixed(1) + " MB";
+    }
+
     function cell(row, text) {
       var td = document.createElement("td");
       td.textContent = text;
@@ -1053,6 +1059,8 @@
         cell(tr, cam.fw || "-");
         cell(tr, cam.load || "-");
         cell(tr, uptime(cam.up));
+        cell(tr, ramMb(cam.mem));
+        cell(tr, cam.drop !== undefined && cam.drop !== "" ? cam.drop : "-");
         cell(tr, cam.rssi ? cam.rssi + " dBm" : "-");
         cell(tr, "").setAttribute("data-result", cam.ip);
         rows.appendChild(tr);

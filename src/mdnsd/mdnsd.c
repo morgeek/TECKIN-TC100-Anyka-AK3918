@@ -138,10 +138,38 @@ static int first(const char *path, char *b, int max, int word)
 	return k;
 }
 
+/* extract MemAvailable (kB) digits from /proc/meminfo; returns length or 0 */
+static int mem_avail_kb(char *b, int max)
+{
+	int f = (int)sc(SYS_open, (long)"/proc/meminfo", 0, 0, 0, 0, 0), n, k = 0;
+	char t[256];
+	const char *key = "MemAvailable:";
+
+	b[0] = 0;
+	if (f < 0) return 0;
+	n = (int)sc(SYS_read, f, (long)t, sizeof t - 1, 0, 0, 0);
+	sc(SYS_close, f, 0, 0, 0, 0, 0);
+	if (n <= 0) return 0;
+	t[n] = 0;
+	for (int i = 0; i < n; i++) {
+		int j = 0;
+
+		if (i > 0 && t[i - 1] != '\n') continue;
+		while (key[j] && i + j < n && t[i + j] == key[j]) j++;
+		if (key[j]) continue;
+		i += j;
+		while (i < n && (t[i] == ' ' || t[i] == '\t')) i++;
+		while (i < n && t[i] >= '0' && t[i] <= '9' && k < max - 1) b[k++] = t[i++];
+		break;
+	}
+	b[k] = 0;
+	return k;
+}
+
 static void add(char *d, int *l, int max, const char *s) { while (*s && *l < max - 1) d[(*l)++] = *s++; d[*l] = 0; }
 
-/* -v: "model=TC100\nfw=<version>\nload=<1 min>\nup=<uptime s>\nrssi=<dBm>" (strings of the TXT records), read for each DNS-SD
- * answer and only then (mdns_sd_answer_lazy) */
+/* -v: "model=TC100\nfw=<version>\nload=<1 min>\nup=<uptime s>\nrssi=<dBm>\nmem=<kB>\ndrop=<N>" (strings of the TXT records),
+ * read for each DNS-SD answer and only then (mdns_sd_answer_lazy) */
 static void info_txt(char *t, int max)
 {
 	char b[64], w[16];
@@ -167,6 +195,8 @@ static void info_txt(char *t, int max)
 		w[k] = 0;
 		if (k) { add(t, &l, max, "\nrssi="); add(t, &l, max, w); }
 	}
+	if (mem_avail_kb(b, sizeof b)) { add(t, &l, max, "\nmem="); add(t, &l, max, b); }
+	if (first("/sys/class/net/wlan0/statistics/rx_dropped", b, sizeof b, 1)) { add(t, &l, max, "\ndrop="); add(t, &l, max, b); }
 }
 
 /* seconds of the monotonic clock, -1 when it cannot be read (the limit is then not applied) */
@@ -214,7 +244,7 @@ int run(int argc, char **argv)
 	struct timeval tv = { 60, 0 };
 	unsigned char q[1500], out[1500];
 	int s, on = 1, ttl = 255, loop = 0, svcs = 0, info = 0;
-	char txt[160], h[64];
+	char txt[224], h[64];
 	struct mdns_ip_rl rl;
 	u32 ip = 0, mask = 0;	/* the cache of W6: h, ip and mask read at c_at (monotonic s), -1 = not read */
 	long c_at = -1;

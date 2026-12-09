@@ -1126,6 +1126,7 @@ window.tc100I18nDe = {
     "Upload & check": "Hochladen & prüfen",
     "Upload a": "Laden Sie eine",
     "Uptime": "Betriebszeit",
+    "Drops": "Verluste",
     "Uptime:": "Betriebszeit:",
     "Use Parse cap to keep the browser responsive on large logs; raw download still keeps full fetched text.": "Verwenden Sie Parse-Limit, damit der Browser bei großen Protokollen reaktionsfähig bleibt; der Roh-Download enthält weiterhin den vollständig abgerufenen Text.",
     "Use another Wi-Fi network": "Anderes Wi-Fi-Netzwerk verwenden",
