@@ -160,8 +160,8 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       _ev_bool_to _ev_s_al "$_ev_s_al"
       _ev_int_to _ev_s_ah "$_ev_s_ah" 5 120 15
       _ev_int_to _ev_s_ml "$_ev_s_ml" 1 10 1
-      printf '{"ok":true,"notify":{"webhook_enable":%s,"webhook_url":"%s","webhook_method":"%s","ntfy_enable":%s,"ntfy_url":"%s","ntfy_topic":"%s","ntfy_priority":"%s","ntfy_auth_set":%s,"telegram_enable":%s,"telegram_ready":%s,"attach":%s,"cooldown":%s,"events":"%s","clip":%s,"clip_min_s":%s,"security":%s,"upload_url":"%s","upload_auth_set":%s,"upload_sigv4":"%s"},' \
-        "$_ev_wh_en" "$_ev_wh_url_j" "$_ev_wh_m_j" "$_ev_nt_en" "$_ev_nt_url_j" "$_ev_nt_top_j" "$_ev_nt_pri_j" "$_ev_auth" "$_ev_tg_en" "$_ev_tg" "$_ev_att" "$_ev_cool" "$_ev_evs_j" "$_ev_clip" "$_ev_clip_min" "$_ev_sec" "$_ev_up_url_j" "$_ev_up_auth_set" "$_ev_up_sig_j"
+      printf '{"ok":true,"notify":{"webhook_enable":%s,"webhook_url":"%s","webhook_method":"%s","ntfy_enable":%s,"ntfy_url":"%s","ntfy_topic":"%s","ntfy_priority":"%s","ntfy_auth_set":%s,"telegram_enable":%s,"telegram_ready":%s,"attach":%s,"cooldown":%s,"events":"%s","upload_url":"%s","upload_auth_set":%s,"upload_sigv4":"%s","clip":%s,"clip_min_s":%s,"security":%s},' \
+        "$_ev_wh_en" "$_ev_wh_url_j" "$_ev_wh_m_j" "$_ev_nt_en" "$_ev_nt_url_j" "$_ev_nt_top_j" "$_ev_nt_pri_j" "$_ev_auth" "$_ev_tg_en" "$_ev_tg" "$_ev_att" "$_ev_cool" "$_ev_evs_j" "$_ev_up_url_j" "$_ev_up_auth_set" "$_ev_up_sig_j" "$_ev_clip" "$_ev_clip_min" "$_ev_sec"
       printf '"tamper":{"enable":%s,"hold":%s,"drop_pct":%s,"luma_min":%s,"active":%s},' \
         "$_ev_t_en" "$_ev_t_hold" "$_ev_t_drop" "$_ev_t_lum" "$_ev_ta"
       printf '"sound":{"enable":%s,"vox_mode":%s,"vox_hold":%s,"alarm_detect":%s,"alarm_hold":%s,"min_loud":%s}}\n' \
