@@ -692,6 +692,12 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" TIMELAPSE_EXPORT_URL url_optional "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" TIMELAPSE_EXPORT_AUTH ntfy_auth "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" TIMELAPSE_EXPORT_SIGV4 sigv4_optional "$_tc_rel" || return 1 ;;
+    backup.conf)
+      tc_check_flat "$_tc_file" BACKUP_ENABLE bool "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" BACKUP_URL url_optional "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" BACKUP_AUTH ntfy_auth "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" BACKUP_SIGV4 sigv4_optional "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" BACKUP_INCLUDE_SECRETS bool "$_tc_rel" || return 1 ;;
     tamper.conf)
       tc_check_flat "$_tc_file" ENABLE bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" TAMPER_HOLD_SEC u:1:600 "$_tc_rel" || return 1

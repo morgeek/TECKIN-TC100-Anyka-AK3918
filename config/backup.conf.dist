@@ -1,0 +1,13 @@
+# Scheduled off-site configuration backup (scripts/config-backup.sh, off by default).
+# Packs /mnt/config into a .tar.gz and uploads it via HTTP PUT (WebDAV or S3/MinIO with AWS SigV4)
+# as <hostname>_config_<YYYYMMDD>.tar.gz. Mode 0600 (contains BACKUP_AUTH).
+BACKUP_ENABLE=0
+# Destination WebDAV folder or S3/MinIO bucket URL (http:// or https://, 200 chars max).
+BACKUP_URL=""
+# Optional login: "user:password" (WebDAV) or "ACCESS_KEY:SECRET_KEY" (S3/MinIO). Never logged.
+BACKUP_AUTH=""
+# Optional AWS Signature V4 (empty = WebDAV PUT; e.g. "aws:amz:us-east-1:s3" for S3/MinIO).
+BACKUP_SIGV4=""
+# 0 (default): exclude secret files (passwords, Wi-Fi PSK, WireGuard/HTTPS keys, tokens, backup.conf).
+# 1: include all config files except backup.conf itself (use only on an encrypted/private bucket).
+BACKUP_INCLUDE_SECRETS=0
