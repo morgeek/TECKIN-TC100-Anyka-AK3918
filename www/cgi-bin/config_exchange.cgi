@@ -678,20 +678,31 @@ _ce_restore() {
   case "$_rs_cl" in ''|*[!0-9]*) _rs_cl=0 ;; esac
   if [ "$_rs_cl" -le 0 ] || [ "$_rs_cl" -gt 262144 ]; then _rs_fail "INVALID_SIZE" "The archive must be 1 byte to 256 KB"; return; fi
   head -c "$_rs_cl" > "$_rs/a.tgz" 2>/dev/null
-  if ! gunzip -c "$_rs/a.tgz" > "$_rs/a.tar" 2>/dev/null || ! tar -tvf "$_rs/a.tar" > "$_rs/list" 2>/dev/null; then
+  # the unpacked tar is bounded (3 MB: 1 MB of files plus headers); the size of the files is measured after extraction
+  gunzip -c "$_rs/a.tgz" 2>/dev/null | head -c 3145729 > "$_rs/a.tar" 2>/dev/null
+  if [ ! -s "$_rs/a.tar" ] || [ "$(wc -c < "$_rs/a.tar")" -gt 3145728 ] || ! tar -tvf "$_rs/a.tar" > "$_rs/list" 2>/dev/null || ! tar -tf "$_rs/a.tar" > "$_rs/names" 2>/dev/null; then
     _rs_fail "INVALID_ARCHIVE" "Not a configuration archive of this camera (.tar.gz)"; return
   fi
   # regular files or directories only (no link, no device), names under config/, nothing above it, 1 MB in all
-  if ! awk '{ if ($1 !~ /^[-d]/) exit 1; n = $NF
-              if (n !~ /^config(\/[A-Za-z0-9._-]+)*\/?$/ || n ~ /(^|\/)\.\.?(\/|$)/) exit 1; t += $3 }
-            END { if (NR == 0 || t > 1048576) exit 1 }' "$_rs/list"; then
+  # (TAR-HARDEN) the names come from tar -tf (one whole name per line, a space or a control character is refused) and the
+  # types from tar -tvf: both lists must have the same number of lines
+  # busybox lists a hardlink as a "-" line with " -> target": refused too; the size is not read from the listing
+  if ! awk '{ if ($1 !~ /^[-d]/ || index($0, " -> ")) exit 1 } END { if (NR == 0) exit 1 }' "$_rs/list" ||
+     [ "$(wc -l < "$_rs/list")" != "$(wc -l < "$_rs/names")" ] ||
+     ! LC_ALL=C awk '{ if ($0 !~ /^config(\/[A-Za-z0-9._-]+)*\/?$/ || $0 ~ /(^|\/)\.\.?(\/|$)/) exit 1 }' "$_rs/names" ||
+     [ "$(sort "$_rs/names" | uniq -d | wc -l)" != 0 ]; then
     _rs_fail "INVALID_ARCHIVE" "The archive holds something else than configuration files"; return
   fi
   if ! (cd "$_rs/x" && tar -xf "$_rs/a.tar") 2>/dev/null || [ ! -d "$_rs/x/config" ]; then
     _rs_fail "INVALID_ARCHIVE" "The archive could not be unpacked"; return
   fi
-  # the modes come from the archive: a directory without its x bit would hide its files from everyone but root
+  # the modes come from the archive: a directory without its x bit would hide its files from everyone but root (and from
+  # the checks below when the CGI does not run as root): made readable first
   chmod -R u+rwX "$_rs/x" 2>/dev/null
+  # 1 MB of file data at most (measured on what was extracted; the listing's size column shifts with a name with spaces)
+  if [ -n "$(find "$_rs/x" ! -type f ! -type d 2>/dev/null)" ] || [ "$(find "$_rs/x" -type f -exec cat {} + 2>/dev/null | wc -c)" -gt 1048576 ]; then
+    _rs_fail "INVALID_ARCHIVE" "The archive holds something else than configuration files"; return
+  fi
   # [up-sign] a restore never installs (or removes) update keys and never changes the update signature policy: the keys
   # of config/update-keys/ are skipped and UPDATE_REQUIRE_SIG keeps the value this camera has now (an archive can only be
   # a way to loosen the policy otherwise). Changing it on purpose: the configuration editor (audit-logged) or boot.conf.

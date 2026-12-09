@@ -58,6 +58,12 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
+### TAR-HARDEN Archive extraction hardened: web update package and configuration restore (`[tar-harden]`, branch `main`) — `to test` (one camera; the usual web update, flash write only with the owner's agreement)
+
+- What: `update.cgi` checks the unpacked package (expected names, regular files only, link count 1) before the signature check; `config_exchange.cgi` restore checks whole member names (no whitespace / control characters) and refuses duplicates. Host tests: `tests/test_tar_harden.py`. No switch (pure refusal of malformed archives).
+- Test: (1) a normal web update (upload or one-click) of a signed package: still staged, signature "signed", install as usual. (2) Settings -> back up the configuration, then restore it: still accepted.
+- Pass: both work as before; a package with a link member answers `invalid` and `/tmp/update66` (or the card's `tc100-3/update`) is empty afterwards.
+
 ### MQTT5-01 MQTT 5 in `tc100-mqttd`, auto by default (`[mqtt5]`, branch `DEV`) — `to test` (one camera, SD card first; the owner's broker; no flash write)
 
 - **What:** the C MQTT bridge connects with MQTT 5 and falls back to 3.1.1 at once when the broker speaks only 3.1.1

@@ -264,10 +264,10 @@ changement.
   - [x] **Documentation & communauté `3.5.0` (08/12 ; fait le 09/12, `[docs-35]`) :** tableau du `README.md` complété des
     ajouts de 3.5.0, guide `docs/translating.md`, les 18 captures de `docs/screenshots/` refaites (`src/webui/screenshots`,
     version lue dans `VERSION`, PNG en palette : 743 Ko). Défauts d'interface vus sur les captures, à corriger :
-    - [ ] texte fixe « Firmware 3.0 (Linux 6.6) » dans plusieurs sections des Réglages (faux en 3.5.0 / Linux 6.18) ;
-    - [ ] sélecteur de langue de la barre du haut vide et coupé sur la page *Installer en flash* ;
-    - [ ] boîte de recherche des Réglages coupée en largeur téléphone (« Search settin… ») ;
-    - [ ] maquette des captures : la ligne « port undefined: undefined client(s) » (donnée manquante dans `mock.py`).
+    - [x] texte fixe « Firmware 3.0 (Linux 6.6) » dans plusieurs sections des Réglages (faux en 3.5.0 / Linux 6.18) ;
+    - [x] sélecteur de langue de la barre du haut vide et coupé sur la page *Installer en flash* ;
+    - [x] boîte de recherche des Réglages coupée en largeur téléphone (« Search settin… ») ;
+    - [x] maquette des captures : la ligne « port undefined: undefined client(s) » (donnée manquante dans `mock.py`) : fait le 09/12 (`[ui-polish]`) pour les quatre.
   - [x] **Vérifications 3.5.0 automatisées dans `tests/camera/recette.sh` (09/12, `[recette-35]`) :** 18 contrôles de
     plus (93) : PWA-01/PWA-AUTH, APITOKEN-01 (jeton fourni par le testeur : `RECETTE_API_TOKEN`), I18N-6, SCRYPTED-01,
     MBEDTLS4-HTTPS/FETCH/RAM, SD-BUSYBOX, HTTPSD-AU19D (configuration et exemption de 127.0.0.1 seulement), MQTT5-01 ;

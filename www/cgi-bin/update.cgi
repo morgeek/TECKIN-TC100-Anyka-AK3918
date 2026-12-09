@@ -187,7 +187,27 @@ make_room() {
 # stage_tail ERROR MESSAGE: the end of upload and fetch, once the tar went into $WORK: something unpacked (else ERROR
 # MESSAGE), update66.sh check (signature -> SHA256SUMS -> md5 -> sizes -> images; it writes nothing), then staged. A
 # download (OTA_TAG set) must also be signed by a key of this camera and carry the version of its release tag.
+# TAR-HARDEN: the package is a stream (no seek, no second copy in RAM): it is unpacked into the private empty $WORK
+# (mode 700, made by the caller) and, BEFORE anything reads a file (stage_tail, the signature check), every entry is
+# checked: only the expected names, each a regular file (no symlink, no hardlink: link count 1). Anything else is
+# deleted and the package refused (PKG_BAD=1; stage_tail then answers "invalid").
+PKG_BAD=
+# unpack_pkg is the LAST stage of a pipeline (a subshell): it only extracts; pkg_check runs in the CGI itself afterwards.
+unpack_pkg() {
+	( cd "$WORK" && tar xf - VERSION stack.sqfs c66.img c66rd.gz MD5SUMS SHA256SUMS SHA256SUMS.sig 2>/dev/null )
+}
+pkg_check() {
+	PKG_BAD=
+	for _e in "$WORK"/* "$WORK"/.[!.]* "$WORK"/..?*; do
+		[ -e "$_e" ] || [ -L "$_e" ] || continue
+		case "${_e##*/}" in VERSION|stack.sqfs|c66.img|c66rd.gz|MD5SUMS|SHA256SUMS|SHA256SUMS.sig) ;; *) PKG_BAD=1; rm -rf "$_e"; continue ;; esac
+		if [ -L "$_e" ] || [ ! -f "$_e" ] || [ "$(stat -c %h "$_e" 2>/dev/null)" != 1 ]; then PKG_BAD=1; rm -rf "$_e"; fi
+	done
+	[ -z "$PKG_BAD" ] || rm -rf "$WORK"/* "$WORK"/.[!.]* "$WORK"/..?* 2>/dev/null
+	return 0
+}
 stage_tail() {
+	[ -z "$PKG_BAD" ] || fail_upload invalid "Not a valid firmware update package (unexpected member, link or special file): refused."
 	t=0; for f in VERSION stack.sqfs c66.img c66rd.gz MD5SUMS; do [ -f "$WORK/$f" ] && t=$((t + $(wc -c < "$WORK/$f"))); done
 	[ "$t" -gt 0 ] || fail_upload "$1" "$2"
 	rm -f "$SIGST"
@@ -248,7 +268,7 @@ fetch_run() {
 	# the lock order (fetch: FLOCK then running; install: running then FLOCK) makes this impossible; checked anyway
 	[ -e /tmp/update66.running ] && { echo '{"ok":false,"error":"busy","message":"Already installing."}'; exit 0; }
 	rm -rf "$WORK"; rm -f /tmp/update66.idle "$STAGED_MARK"
-	mkdir -p "$WORK" || fail_upload space "Cannot store the package."
+	mkdir -p -m 700 "$WORK" || fail_upload space "Cannot store the package."
 	echo room > "$FLOCK/phase"
 	make_room "$OTA_SIZE" || fail_upload memory "Not enough free memory for the package ($MR_AVAIL KB free, $MR_NEED KB needed): put a FAT32 card in the camera and try again."
 	echo download > "$FLOCK/phase"
@@ -256,7 +276,8 @@ fetch_run() {
 	# -L follows GitHub's redirect to its CDN (new TLS session, host name checked for that host); head -c caps the size
 	{ "$CURL" -s -S -f -L --max-redirs 5 --connect-timeout 15 --max-time 900 -H "User-Agent: TC100-Updater" \
 		${CURL_CA_BUNDLE:+--cacert "$CURL_CA_BUNDLE"} -o - "$OTA_URL" 2> "$FLOCK/err"; echo $? > "$FLOCK/rc"; } |
-		head -c $MAX_BYTES | ( cd "$WORK" && tar xf - VERSION stack.sqfs c66.img c66rd.gz MD5SUMS SHA256SUMS SHA256SUMS.sig 2>/dev/null )
+		head -c $MAX_BYTES | unpack_pkg
+	pkg_check
 	rc=$(cat "$FLOCK/rc" 2>/dev/null)
 	_d=",\"detail\":\"$(js "$(head -c 200 "$FLOCK/err" 2>/dev/null)")\""	# the client's own error text (-S)
 	case "$rc" in
@@ -351,13 +372,14 @@ POST:upload)
 	[ "$n" -gt 0 ] && [ "$n" -le $MAX_BYTES ] || { echo '{"ok":false,"error":"size","message":"Not a valid firmware update package (size)."}'; exit 0; }
 	take_flock
 	rm -rf "$WORK"; rm -f /tmp/update66.idle "$FRES"
-	mkdir -p "$WORK" || fail_upload space "Cannot store the package."
+	mkdir -p -m 700 "$WORK" || fail_upload space "Cannot store the package."
 	# without a card: room made in RAM, services stopped if needed (make_room)
 	make_room "$n" || {
 		head -c "$n" > /dev/null
 		fail_upload memory "Not enough free memory for the package ($MR_AVAIL KB free, $MR_NEED KB needed): put a FAT32 card in the camera and upload again."
 	}
-	head -c "$n" | ( cd "$WORK" && tar xf - VERSION stack.sqfs c66.img c66rd.gz MD5SUMS SHA256SUMS SHA256SUMS.sig 2>/dev/null )
+	head -c "$n" | unpack_pkg
+	pkg_check
 	stage_tail upload "Upload incomplete or not a valid firmware update package." ;;
 POST:install)
 	staged_ok || { echo '{"ok":false,"error":"state","message":"Upload a package first."}'; exit 0; }
