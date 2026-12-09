@@ -41,7 +41,7 @@ def touched(series):
 
 class Series(unittest.TestCase):
     def test_same_numbers_and_names_as_66(self):
-        self.assertEqual(len(S618), 31)
+        self.assertEqual(len(S618), 32)   # 0033 (3D-NR UV, 2026-12-09) in both series
         self.assertEqual([Path(p).name for p in S618], [Path(p).name for p in S66])
         self.assertFalse([p for p in S618 if Path(p).name.startswith('0013-')])
 

@@ -79,7 +79,7 @@ class Patch0013Dropped(unittest.TestCase):
                 if 'fifo32' in line:
                     self.assertIn('dropped', line, f)
         readme = (ROOT / 'patches/kernel-6.6/series/README.md').read_text(encoding='utf-8')
-        self.assertIn('31 patches', readme)
+        self.assertIn('32 patches', readme)   # 0033 (3D-NR UV, 2026-12-09)
         self.assertIn('`0013` is a gap', readme)
 
 

@@ -1,0 +1,67 @@
+From aa7faffa039baec6004ea622ff4ba62fd09f4f40 Mon Sep 17 00:00:00 2001
+From: morgeek <morgeek@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 08:00:00 +0100
+Subject: [PATCH] media: anyka-isp: keep the 3D-NR UV reference out of the
+ capture CMA area
+
+The UV plane of the 3D-NR reference (2 MiB) is taken from the free tail of
+the encoder pool, a window of just that size. When a movable page could not
+be migrated out of it (-EBUSY, silent with __GFP_NOWARN), alloc_ref() fell
+back to the CMA area of the capture, where the 2 MiB took the slot of capture
+buffer 0: the three 3.3 MiB capture buffers no longer fitted (cma_alloc
+-EBUSY, 845 pages) and the camera had no picture until a reboot. Seen on
+IPCAM1 with 3.5.0-rc5 (Linux 6.18.67), first boot after the flash update,
+2026-12-09; the code is the same under 6.6.
+
+Try the encoder pool up to five times (100 ms apart), then leave 3D-NR off
+for this start (-ENOMEM, already handled by the boot script and tc100_rtsp)
+instead of taking the capture's memory. nr3d_uv_fallback=1 restores the old
+fallback.
+---
+ drivers/media/platform/anyka-isp/ak39_vi.c | 23 ++++++++++++++++++++--
+ 1 file changed, 21 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/platform/anyka-isp/ak39_vi.c b/drivers/media/platform/anyka-isp/ak39_vi.c
+index 88f587e..2e858a4 100644
+--- a/drivers/media/platform/anyka-isp/ak39_vi.c
++++ b/drivers/media/platform/anyka-isp/ak39_vi.c
+@@ -391,6 +391,19 @@ static void free_ref(struct ak39_vi *vi)
+ }
+ 
+ /* the reference frame of the largest picture (try_fmt), kept until the driver goes. 0 or -ENOMEM */
++/*
++ * The UV plane of the 3D-NR reference (2 MiB) goes to the free tail of the encoder pool, a window just that size. A
++ * movable page that cannot be migrated out of it at that moment (-EBUSY, silent: __GFP_NOWARN) made the old code fall
++ * back to the CMA area of the capture, where the 2 MiB landed in the slot of capture buffer 0: the three 3.3 MiB
++ * capture buffers no longer fitted and the camera had no picture until a reboot (IPCAM1, 3.5.0-rc5 / Linux 6.18,
++ * first boot after the flash update, 2026-12-09; the same code under 6.6). Now: a few more tries in the encoder pool,
++ * then 3D-NR stays off for this start (-ENOMEM, which the boot script and tc100_rtsp already handle) instead of taking
++ * the capture's memory. nr3d_uv_fallback=1 brings the old fallback back.
++ */
++static bool nr3d_uv_fallback;
++module_param(nr3d_uv_fallback, bool, 0644);
++MODULE_PARM_DESC(nr3d_uv_fallback, "3D-NR UV reference: fall back to the capture CMA area when the encoder pool has no room (default off)");
++
+ static int alloc_ref(struct ak39_vi *vi)
+ {
+ 	size_t px = CROP_W * CROP_H;
+@@ -399,11 +412,17 @@ static int alloc_ref(struct ak39_vi *vi)
+ 	vi->ref_uv_bytes = px;
+ 	vi->ref_y = dma_alloc_coherent(vi->dev, vi->ref_y_bytes,
+ 				       &vi->ref_y_dma, GFP_KERNEL);
+-	vi->ref_uv = ak39_venc_aux_alloc(vi->ref_uv_bytes, &vi->ref_uv_dma);
++	for (int i = 0; vi->ref_y && !vi->ref_uv && i < 5; i++) {
++		if (i)
++			msleep(100);
++		vi->ref_uv = ak39_venc_aux_alloc(vi->ref_uv_bytes, &vi->ref_uv_dma);
++	}
+ 	vi->ref_uv_venc = !!vi->ref_uv;
+-	if (!vi->ref_uv)
++	if (!vi->ref_uv && vi->ref_y && nr3d_uv_fallback)
+ 		vi->ref_uv = dma_alloc_coherent(vi->dev, vi->ref_uv_bytes,
+ 						&vi->ref_uv_dma, GFP_KERNEL);
++	else if (!vi->ref_uv && vi->ref_y)
++		dev_warn(vi->dev, "3D-NR: no room for the UV reference in the encoder pool, kept out of the capture area\n");
+ 	if (!vi->ref_y || !vi->ref_uv) {
+ 		free_ref(vi);
+ 		dev_warn(vi->dev, "no memory for the 3D-NR reference frame, 3D-NR off\n");

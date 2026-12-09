@@ -9,6 +9,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [3.5.0-rc6] - 2026-12-09 (pre-release)
+
+Release candidate for testing; the stable release is still 3.4.0. It adds to rc5:
+
+### Fixed (NR3D-UV, 2026-12-09)
+- **No picture after an update, until a reboot:** the 3D noise-reduction buffer could take the memory the video capture
+  needs when its usual place was briefly busy; the capture then failed at every start. Seen once on a test camera, at
+  the first boot after flashing rc5 (Linux 6.18); the same code was in 6.6 (and likely behind the rc3 "CMA-FRAG"
+  failures from the SD card). Now the noise reduction waits a little for its own place and, failing that, stays off
+  for that start: the picture always comes first. Kernel patch 0033 (both kernel series); `ak39_vi.nr3d_uv_fallback=1`
+  restores the old behaviour.
+
+---
+
 ## [3.5.0-rc5] - 2026-12-09 (pre-release)
 
 Release candidate for testing; the stable release is still 3.4.0. It adds to rc4:

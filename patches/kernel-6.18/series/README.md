@@ -1,6 +1,6 @@
 # Linux 6.18 series for the TECKIN TC100 (AK3918EV300), roadmap 3.5.0 R4
 
-The 31 patches of `../../kernel-6.6/series/` ported to the stable tag `LINUX618_TAG` of `.github/ci-pins.sh`
+The 32 patches of `../../kernel-6.6/series/` (31 ported, plus 0033 written for both on 2026-12-09) ported to the stable tag `LINUX618_TAG` of `.github/ci-pins.sh`
 (`v6.18.67`), same numbers and file names (`0013` stays a gap, new patches take the next free number at the end). Study
 and plan: `docs/linux-port/upgrade-3.5/kernel-lts.md`; owner's decisions of 2026-12-07 in
 `docs/linux-port/a-faire-implementeur.md` (R4). **6.6 stays the shipped kernel**: this series is built by its own CI job
@@ -39,6 +39,7 @@ neighbours), the `rtl8xxxu_stop()` prototype next to the 0020 counter block, and
 | 0023 rtl8xxxu `ampdu_tx` + BlockAck counters | applies unchanged: `rtl8xxxu_tx()` and `rtl8xxxu_ampdu_action()` are the same around the hunks |
 | 0030 | context only (the lookup above the new check is `vb2_get_buffer()`) |
 | 0009, 0011, 0012, 0014-0017, 0021, 0022, 0024-0028, 0031, 0032 | unchanged (offsets only) |
+| 0033 3D-NR UV kept out of the capture CMA area (2026-12-09) | written for both series, the same change (`alloc_ref()` is identical) |
 
 ### The capture buffer count (videobuf2 since 6.8)
 

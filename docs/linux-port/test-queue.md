@@ -119,7 +119,19 @@ Rules that apply to every entry:
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
 
-### RC5-618 3.5.0-rc5: Linux 6.18.67 with dead-code elimination, HOSTNAME-SD (`[kernel-series]`, branch `DEV`) — `SD passed` (IPCAM1, 2026-12-09; flash waits for the owner's go)
+### NR3D-UV 3D-NR UV reference never in the capture CMA area: kernel patch 0033, both series (`[nr3d-uv]`, branch `DEV`) — `to test` (IPCAM1, rc6)
+
+- **What:** `alloc_ref()` (`ak39_vi.c`) tries the encoder pool up to 5 times, 100 ms apart, then refuses (-ENOMEM: 3D-NR
+  off for that start, which `autorun-linux66.sh` and `tc100_rtsp` already handle) instead of falling back into the
+  capture's CMA area. Found at the rc5 flash (RC5-618). Host test `tests/test_nr3d_uv.py`.
+- **Switch:** `ak39_vi.nr3d_uv_fallback=1` (module parameter, 0644) restores the old fallback; NR3D=0 in boot.conf turns
+  3D-NR off altogether. Way back: the rc5 / rc4 packages.
+- **Test:** rc6 from the card then the flash on IPCAM1: `dmesg | grep 3D-NR` shows `(UV in venc pool)`; 10 restarts
+  (`reboot`) each with the picture within 30 s (`STAT` lines, no `alloc failed`); if the warning `no room for the UV
+  reference in the encoder pool` ever shows, the picture must still be there with 3D-NR off; recette as rc5.
+- **Pass:** a picture after every restart.
+
+### RC5-618 3.5.0-rc5: Linux 6.18.67 with dead-code elimination, HOSTNAME-SD (`[kernel-series]`, branch `DEV`) — `SD passed; flash: NR3D-UV found` (IPCAM1, 2026-12-09)
 
 - **What:** the packages are built with the 6.18 series (`.github/kernel-series` = `6.18`: `patches/kernel-6.18`,
   `LINUX618_TAG`, its defconfig with `CONFIG_LD_DEAD_CODE_DATA_ELIMINATION=y`); everything else is rc4 + HOSTNAME-SD.
@@ -153,6 +165,18 @@ Rules that apply to every entry:
     `night-cycles`, `pp-privacy`, `start-lines`, GLOBAL `config-unchanged`; `fork-rate` 32/min; `cma_alloc_fail` 0.
   - Next: the signed flash update rc4 -> rc5 (`tc100-3.5.0-rc5-update-signed.tar`, `b0b2065e`, on the owner's Mac),
     then recette and 24 h, then IPCAM2 (it has no SD card: flash only, after IPCAM1's 24 h).
+- **Flash 2026-12-09 (owner's go):** card boot off (`c66.img.rc5-trial`), restart on the rc4 flash (6.6.164), signed
+  `tc100-3.5.0-rc5-update-signed.tar` unpacked to `tc100-3/update-3.5.0-rc5`, `check` ok, `apply` 07:33 UTC: kernel
+  (1735484 bytes, backup `kernel-20261209-073356.bin` = the 6.6 kernel), initrd and stack written and read back, `DONE`
+  07:35:06. After: 3.5.0-rc5, `uname -r` 6.18.67+ from the flash, settings md5 identical, nine autostart services,
+  MQTT 5; `boot`, `mac`, `env`, `vendor` unchanged.
+  - **NR3D-UV found:** on that first boot `tc100_rtsp` never got its capture buffers: 24 x `cma_alloc ... reserved:
+    alloc failed, req-size: 845 pages, ret: -16`, 1302 of 4608 pages free in pieces; the 3D-NR UV reference (2025 KiB)
+    had landed at 0x83300000 in the capture CMA area (the slot of capture buffer 0) instead of the encoder pool. The
+    rc4 REQBUFS retry (CMA-FRAG-FIX) ran and could not help (the memory was not fragmented, it was taken). No picture
+    until a manual reboot; after it the UV went to the encoder pool (`(UV in venc pool)` at 0x82200000) and the video
+    started at once. Cause: `alloc_ref()` falls back silently from the encoder pool (one exact 2 MiB window, a page there
+    that cannot be migrated -> `-EBUSY` under `__GFP_NOWARN`) into the capture area. Same code under 6.6. Fix: NR3D-UV.
 
 ### FLASH-RC4 rc3 -> 3.5.0-rc4 by the camera's update path, signed, settings kept; recette 27/0/49 — passed, IPCAM1, 2026-12-08
 
