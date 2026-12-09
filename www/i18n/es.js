@@ -960,7 +960,7 @@ window.tc100I18nEs = {
     "Remove": "Quitar",
     "Repeat it": "Repítala",
     "Resolution": "Resolución",
-    "Restart setup wizard": "Reiniciar el asistente de configuración",
+    "Restart setup wizard": "Reiniciar asistente",
     "Restart the initial setup wizard (profile, security, MQTT). The current configuration is unchanged until the wizard is submitted.": "Reinicia el asistente de configuración inicial (perfil, seguridad, MQTT). La configuración actual no cambia hasta que se envíe el asistente.",
     "Restarts": "Reinicios",
     "Restore Known-Good Snapshot": "Restaurar la instantánea válida",

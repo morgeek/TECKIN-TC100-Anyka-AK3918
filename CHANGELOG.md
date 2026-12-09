@@ -18,6 +18,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Fleet card RAM & drops (`[fleet-metrics]`):** `tc100-mdnsd -v` now publishes `mem=<kB>` (`MemAvailable`) and
   `drop=<N>` (`wlan0` `rx_dropped`) in its DNS-SD TXT record; `tc100-mdnsbrowse` and the Fleet table display RAM (MB)
   and Drops across all 6 languages (gracefully showing `-` for older 3.4.0 cameras).
+- **3.5.0 UI polish (`[ui-3.5-polish]`):** Alerts and Timelapse cards now expose WebDAV/S3 upload URL, write-only
+  login, and AWS SigV4 fields; WireGuard adds Copy config and Download `.conf` buttons next to the QR code; Fleet
+  adds grouped Privacy mode On / Off actions.
+- **Complete 3.5.0 config exchange (`[config-exchange-3.5]`):** `config_exchange.cgi` now exports and imports
+  `timelapse.conf` (including `TIMELAPSE_EXPORT_SIGV4`), `schedules.conf` (`SCHEDULES_ENABLE`, `SCHEDULE_1..16`), and
+  `WEBHOOK_ATTACH_IMAGE`.
+- **ONVIF WS-BaseNotification Push (`[onvif-push]`):** `tc100-onvifd` now advertises
+  `WSSubscriptionPolicySupport="true"` and supports `Subscribe` / `Notify` HTTP POST push delivery on motion changes
+  (strict SSRF guard: `http://` private LAN or loopback IPv4 only, non-blocking 300 ms cap), alongside PullPoint.
+- **POSIX & WireGuard NTP boot polish (`[polish-posix-wg-ntp]`):** `tests/camera/recette.sh` avoids nested `case`
+  inside `$(...)` for full POSIX portability; `scripts/wireguard.sh` polls the clock every 2 s for the first 30 s
+  (with a 10 s `ntpd -q` nudge if still unset) before falling back to 5 s polls.
 
 ---
 

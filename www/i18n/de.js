@@ -918,7 +918,7 @@ window.tc100I18nDe = {
     "Performance and security": "Leistung und Sicherheit",
     "Picture": "Bild",
     "Port": "Port",
-    "Port must be 1-65535": "Der Port muss zwischen 1 und 65535 liegen",
+    "Port must be 1-65535": "Port muss 1-65535 sein",
     "Prefix": "Präfix",
     "Preset Name": "Name der Voreinstellung",
     "Presets": "Voreinstellungen",

@@ -20,8 +20,8 @@
   var LANGS = [
     { code: "en", name: "English" },
     { code: "fr", name: "Français", v: "cf4181b7" },
-    { code: "es", name: "Español", v: "1cd85b3f" },
-    { code: "de", name: "Deutsch", v: "6ae7a122" },
+    { code: "es", name: "Español", v: "2f43f949" },
+    { code: "de", name: "Deutsch", v: "bfdef8c5" },
     { code: "pt", name: "Português", v: "bf3c0d98" },
     { code: "zh", name: "中文", v: "f7320b69" }
   ];
