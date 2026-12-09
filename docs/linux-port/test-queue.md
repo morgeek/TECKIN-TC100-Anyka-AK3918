@@ -11,36 +11,20 @@ Finished entries (passed and made the default, superseded or abandoned) are move
 (on 2026-11-06, 2026-11-14, 2026-11-30, 2026-12-07 and 2026-12-09); this file keeps what is still open. Results written under an entry are dated
 snapshots: the summary just below is the current state.
 
-**Current state (2026-11-30, triage):** both cameras run 3.2.x from the flash (3.2.1 installed by signed web
-update on 28-29/11, the UP32 entries passed; 3.2.2 released on 29/11). The finished entries were moved to
-test-queue-archive.md on 2026-11-30 (section "From: triage of 2026-11-30"): the 14/11 snapshot, TOOLS-CLEANUP-1125,
-SUBSTREAM-LOOP, NIGHT-CEIL-AUTO, NIGHT-KBPS-DEFAULT, MQTT-ADMIN, UP321-HTTPS, UP32-KERNEL, UP32-SIGN, UP32-BASE,
-UP32-PRIVDROP, UP32-SD-ESSAI, UP32-FLASH, AUDIT-1116-BOOT, -RECOVERY, -FLASHBOOT, -FTP, MEMWATCH, T1-QP-BENCH, NATIVE-02,
-KRN-02, HRTIMER-01, WIFI-STALL-01, AWB-01, INST-01 and the dated readings of 25-28/11. Nothing was marked passed
-without a recorded result or an owner's decision.
+**Current state (2026-12-09):** `v3.4.0` is the published release (Linux 6.6.163 LTS); `main` is `3.5.0-rc4` + `[crond-dup]`
+(Linux 6.6.164 LTS); `DEV` is `3.5.0-rc8` (Linux 6.18.67 LTS with WireGuard built in, Mbed TLS 4.1.2 LTS, P36-01..07 all
+off by default). **IPCAM1** runs `3.5.0-rc8` from flash (recette 43/0/51, 10/10 restarts, morning reading scheduled for
+2026-12-10 11:03); **IPCAM2** runs `3.4.0` from flash and will be flashed directly with `rc8` once IPCAM1's reading
+passes. Finished entries from earlier cycles were archived to `test-queue-archive.md`.
 
-**What is left, by what closes it:**
-1. **Testers outside the project:** HW-ANYKA8 (issues #17 / #18), and UP32-ONBOARD, which the same SD trials exercise;
-   the TS100 of #18: HW-TS100-SENSOR (3.2.3-rc2), then HW-TS100-GPIO (after a control run on one TC100).
-2. **One bench run per camera on 3.2.x** with the web password and the MQTT host, `--disruptive --wifi`
-   (RECETTE-BENCH). It reads the scriptable parts of AUDIT-1116-KERNEL, -VENCIRQ, -USB (bench part), -RTSP, -NET,
-   CLEANUP-1124, SMALL-A-1124, SMALL-B-1124, WIFIQ-FORKS, W3-ZERO, B1-ONVIF, B4-HUE, T1B5-PARITY, W5-AUDIT
-   and R3-MQTT. The safe runs of 29/11 (26 PASS / 0 FAIL on both) did not keep their `RESULT` lines: paste them under
-   the entries this time, then close what passed.
-3. **Time only (read, nothing to set):** FAILCOUNT and HARDEN (24 h on 3.2.x; the overnight readings of 29/11 are
-   clean), DN-FLAP (the .11 over two evenings), AWB-NIGHT.
-4. **One switch, then a night or an hour:** T1-QP-SKIP (`RTSP_QP_SKIP=1` on the .11), VBR-QP-01, WIFI-RESCUE-GW
-   (`WIFI_RESCUE=1` for an hour, then a real Wi-Fi cut).
-5. **The owner's hands, eye or password:** SECRET-MODES (the ONVIF login, steps 3-4), PRES-01 (reboot, Home
-   Assistant), MDNS-01 (iPhone, Windows, HA), RTSP-AUTH-01, ONVIF-02 (b), UPD-01 (b), WHEP-02, WHEP-ONDEMAND, WEB-01,
-   AEC-01, AWB-05-SAVED, R2-BUTTON (the reset button), UP32-FUZZ (ONVIF events).
-6. **The other `to test` entries** (each says what it needs): AUDIT-1116-UPDATE, -INSTALL, -WIFI, B2B3-CONF, R1-MDENC,
-   POLISH-01, ENC-01, ENC-02, IDLE-MIC-01, RTSP-UDP-NB, and the owner's list of 2026-11-10 near the end.
-7. **Branch `DEV`, SD card first (owner, 01/12: everything is tried from the SD card):** WIFI-RESCUE-F2,
-   VI-GPHYS, FLASH-F6 (its partition writes only with the owner's agreement).
-8. **The owner, on GitHub or as a decision:** UP32-SBOM (read `cve-report.md` of a `main` run), CI-PIN (two runs of one
-   commit give the same SHA-256), and the signature policy: both cameras run with `UPDATE_REQUIRE_SIG=1` and the key
-   `b0b2065e` (shipped in `v3/install/update-keys/`), `config/boot.conf.dist` still says `0`.
+**Priority before `v3.5.0`:**
+1. **IPCAM1 morning reading (`RC8`)** -> then **IPCAM2 direct flash** (`rc8` signed package).
+2. **Owner hands-on checks:** WireGuard from a phone outside the LAN (`WIREGUARD-01`), real MinIO/S3 (`P36-07`), ONVIF
+   events in HA/NVR (`P36-04`), Fleet remote action with IPCAM2 password (`P36-05`), real-world motion filter (`P36-03`),
+   security alerts to Telegram/Ntfy (`P36-06`), browser checks (`PWA-01`, `I18N-6`, `MBEDTLS4-WHEP`), `QR-01`, `CLIP-01`,
+   `TIMELAPSE-01`, `OTA-01` / `SIGN-RELEASE` at tag `v3.5.0`.
+3. **External / lower-priority open entries below** (3.2.x–3.4.x carryover, hardware variants #17/#18, opt-in features
+   such as `RTSP_SENDER_THREAD=1` and ONVIF backchannel talk).
 
 Rules that apply to every entry:
 - Test kernels boot from the SD card in RAM (`pack66/boot66b.sh`, `tc100test/c66.img`); nothing is written to the flash.

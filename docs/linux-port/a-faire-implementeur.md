@@ -1,7 +1,5 @@
 # Liste de l'implémenteur — état courant au 2026-12-09 23 h (`main` : `3.5.0-rc4` + correctif `[crond-dup]`, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc8`, Linux 6.18.67 avec WireGuard, flashée sur IPCAM1 avec toutes les nouveautés actives)
 
-**État 29/11 :** `main` porte 3.2.1 ainsi que les consolidations en vue d'une release unique `v3.2.2` : mode essai SD flexible + liste NOR 8 Mio étendue + rapport enrichi `sd-trial-report.txt` pour les issues #17/#18, `stock-hook.sh` raccourci sous 256 caractères (`AUDIT-1116-FLASHBOOT`), preuve T1 E6 vérifiée sur les deux caméras et câblée en opt-in (`RTSP_QP_SKIP=0`), plus les validations terrain (`recette.sh` 26 PASS / 0 FAIL, `NATIVE-02`, `SECRET-MODES`, `MQTT-ADMIN`, `PRES-01`, Push-to-Talk HTTPS). Le propriétaire a demandé de couper `v3.2.2` le 29/11 sans attendre les retours des issues #17 / #18 (support `anyka8` ajouté en `eed3095`, essai SD seulement) ni l'essai nocturne de `RTSP_QP_SKIP=1` (resté désactivé par défaut) : ces deux points restent à suivre après la release.
-
 ## Relais du 09/12 au soir (à lire en premier par l'agent suivant)
 
 **FAIT le 09/12 au soir (session « audit / essais caméra ») :**
@@ -64,15 +62,7 @@ n'ait pas. `main` = `3.5.0-rc4` (Linux 6.6.164) ; `DEV` = `3.5.0-rc6` (Linux 6.1
 `.github/kernel-series` = `6.18`, retour : `6.6`). Pas de tag depuis `v3.4.0` (décision : pas de pré-release publique).
 CI GitHub verte sur les deux ; le run « CI » prend 6 min depuis le découpage en 4 morceaux (`[ci-shard]`).
 
-**Faut-il garder deux branches ? (analyse remise au propriétaire le 09/12, pas encore tranchée)** Recommandation :
-les garder jusqu'au tag `v3.5.0` (`main` = base sûre en 6.6 pour un correctif urgent des caméras installées ; la 6.18
-n'y entre qu'après l'essai de 24 h et la .11, décision du 09/12) ; puis `DEV` -> `main` en avance rapide ; après la
-3.5.0 : soit une seule branche `main` + branches courtes par chantier, soit `DEV` gardée comme branche 3.6 si des
-3.5.x sont prévues. Coût constaté de deux branches : une fusion `main` -> `DEV` après chaque correctif, avec des
-conflits presque toujours dans `CHANGELOG.md`, `test-queue.md`, `a-faire-implementeur.md` et les marquages
-(`www/index.html`, `www/cgi-bin/wizard.cgi`, `www/scripts/i18n.js`).
-**Question ouverte au propriétaire :** la 3.5.0 sort-elle avec les pistes P36-01/02/03/06 (sur `DEV`, éteintes par
-défaut) ou faut-il les isoler pour la 3.6 avant la sortie ? Ne pas fusionner `DEV` dans `main` sans sa réponse.
+**Faut-il garder deux branches ? (tranché le 09/12 jusqu'à `v3.5.0` ; à revoir ensuite)** Les deux branches sont gardées jusqu'au tag `v3.5.0`, puis `DEV` -> `main` en avance rapide. Après la 3.5.0 : soit une seule branche `main` + branches courtes par chantier, soit `DEV` gardée comme branche 3.6 si des 3.5.x sont prévues. Coût constaté de deux branches : une fusion `main` -> `DEV` après chaque correctif, avec des conflits presque toujours dans `CHANGELOG.md`, `test-queue.md`, `a-faire-implementeur.md` et les marquages (`www/index.html`, `www/cgi-bin/wizard.cgi`, `www/scripts/i18n.js`).
 
 **Fait le 09/12 (tout poussé, relu, testé sur l'hôte ; rien encore sur caméra pour ces chantiers) :**
 - `main` : `recette.sh` (93 contrôles, dont 18 pour 3.5.0 ; `RECETTE_API_TOKEN` pour le jeton), CI en 4 morceaux,
@@ -391,37 +381,36 @@ changement.
   - Étude faite le 09/12 : [upgrade-3.5/wireguard.md](upgrade-3.5/wireguard.md) (intégré `=y` : +25 Ko, tient sous `0x1ce000` ; en module : ne tient pas, +232 Ko ; `wg` : 21 Ko xz).
 - **AU-41** : plus tard (les tests de bout en bout PWA / verrouillage `httpsd` sont faits, `[e2e-tests]`).
 
-## Pistes post-3.5.0 (cycle 3.6.0+, consignées le 09/12 à la demande du propriétaire)
+## Pistes P36 (initialement prévues post-3.5.0, intégrées à 3.5.0-rc7/rc8 sur décision du 09/12, éteintes par défaut)
 
-Améliorations neuves à traiter après la sortie stable de `v3.5.0` (une branche / une entrée `test-queue.md` chacune) :
+Implémentées sur `DEV` (rc7/rc8, toutes éteintes par défaut) et vérifiées sur IPCAM1 (voir `test-queue.md`, entrées `P36-01` à `P36-07` pour les essais restants côté propriétaire) :
 
-- [ ] **P36-01. Import de certificat HTTPS personnalisé (CA locale / Let's Encrypt) dans l'UI :** permettre d'importer
+- [x] **P36-01. Import de certificat HTTPS personnalisé (CA locale / Let's Encrypt) dans l'UI :** permettre d'importer
   une paire certificat + clé `.pem` dans *Réglages → Sécurité* (en plus du certificat auto-signé généré sur la caméra)
   pour supprimer les avertissements navigateur sur le LAN et rendre l'installation PWA / WebRTC fluide sur iOS et Safari.
-  (code sur DEV, à tester : P36-01)
-- [ ] **P36-02. Planification horaire autonome (*Schedules*) basée sur les profils de présence :** programmer sur la
+  (fait sur DEV, `P36-01` passé sur IPCAM1 rc7)
+- [x] **P36-02. Planification horaire autonome (*Schedules*) basée sur les profils de présence :** programmer sur la
   caméra (via `crond` + `presence-mode.sh`, sans dépendre de Home Assistant) des plages horaires (ex. mode
-  confidentialité en journée, détection + alertes la nuit, LED frontale éteinte selon l'heure). (code sur DEV, éteint par défaut, à tester : P36-02)
-- [ ] **P36-03. Filtre anti-faux-positifs sur la détection de mouvement :** ignorer automatiquement les changements
+  confidentialité en journée, détection + alertes la nuit, LED frontale éteinte selon l'heure). (fait sur DEV, éteint par défaut, vérifié sur IPCAM1 rc7/rc8)
+- [x] **P36-03. Filtre anti-faux-positifs sur la détection de mouvement :** ignorer automatiquement les changements
   globaux de luminosité (> 60–70 % des cellules actives simultanément : phares, nuages, allumage d'une pièce, bascule IR)
-  et les micro-impulsions d'une seule cellule (< 0,5 s). (code sur DEV, éteint par défaut, à tester : P36-03)
-- [ ] **P36-04. Événements ONVIF Motion natifs (`PullPoint` / `CellMotionDetector`) dans `tc100-onvifd` :** remonter
+  et les micro-impulsions d'une seule cellule (< 0,5 s). (fait sur DEV, éteint par défaut ; bascule jour/nuit validée, tests lumière/phares/passage côté propriétaire)
+- [x] **P36-04. Événements ONVIF Motion natifs (`PullPoint` / `CellMotionDetector`) dans `tc100-onvifd` :** remonter
   les détections de mouvement directement aux NVR standards (Synology Surveillance Station, Blue Iris, Shinobi, NVR
   matériels) sans nécessiter MQTT. (09/12 : déjà en place depuis le 05/11, `e7ac59b6` : PullPoint, `MotionAlarm` et
   `CellMotionDetector`, 4 abonnements ; ajouté pour la rc7 l'en-tête WS-Addressing des réponses Events, entrée P36-04.
   Pas de notification « push » `Subscribe` (WS-BaseNotification) : à faire seulement si un NVR du propriétaire l'exige.)
-- [ ] **P36-05. Tableau de bord « Flotte » (Multi-caméras mDNS) :** en complément de Multi-View, une vue des caméras
+- [x] **P36-05. Tableau de bord « Flotte » (Multi-caméras mDNS) :** en complément de Multi-View, une vue des caméras
   TC100 du LAN (version, uptime, RAM, signal Wi-Fi, drops) avec action groupée en un clic (basculer un mode présence ou
-  lancer la vérification des mises à jour sur toute la flotte). (09/12 : code sur DEV pour la rc7, éteint par défaut, entrée
+  lancer la vérification des mises à jour sur toute la flotte). (09/12 : fait sur DEV pour la rc7, éteint par défaut, entrée
   P36-05 : carte Réglages -> Système -> Flotte, `tc100-mdnsbrowse`, `up=` dans le TXT mDNS ; RAM et pertes de paquets
   pas encore affichées : elles demanderaient le mot de passe de chaque caméra rien que pour lire.)
-- [ ] **P36-06. Alertes de sécurité actives (anti-intrusion LAN) :** notification optionnelle (Telegram / MQTT) lorsqu'une
+- [x] **P36-06. Alertes de sécurité actives (anti-intrusion LAN) :** notification optionnelle (Telegram / MQTT) lorsqu'une
   IP est bannie par `httpfront` / `tc100-httpsd` après échecs répétés (brute-force) ou lors d'un changement de mot de
-  passe / politique de sécurité (code sur DEV, éteint par défaut, à tester : P36-06).
-- [ ] **P36-07. Upload S3 / MinIO (en plus de WebDAV) :** support `PUT` signé AWS SigV4 via `tc100-fetch` vers un bucket
-  MinIO / Garage / S3 local ou distant pour archiver les clips d'alerte de manière chiffrée et immuable. (09/12 : code sur DEV pour
-  la rc7, éteint par défaut : `tc100-fetch --aws-sigv4`, `NOTIFY_UPLOAD_SIGV4` de `notify.conf`, entrée P36-07 ; les
-  images d'alerte seulement, pas encore les clips MP4 ni le time-lapse (WebDAV avec MKCOL).)
+  passe / politique de sécurité (fait sur DEV, éteint par défaut, alerte MQTT vérifiée sur IPCAM1 rc7 ; Telegram/Ntfy côté propriétaire).
+- [x] **P36-07. Upload S3 / MinIO (en plus de WebDAV) :** support `PUT` signé AWS SigV4 via `tc100-fetch` vers un bucket
+  MinIO / Garage / S3 local ou distant pour archiver les clips d'alerte de manière chiffrée et immuable. (09/12 : fait sur DEV pour
+  la rc7, éteint par défaut : `tc100-fetch --aws-sigv4`, `NOTIFY_UPLOAD_SIGV4` de `notify.conf`, entrée P36-07 ; signature validée hors ligne, vrai MinIO côté propriétaire ; images d'alerte seulement, pas encore les clips MP4 ni le time-lapse.)
 
 ## Audit détaillé du 2026-12-03 (demande du propriétaire)
 

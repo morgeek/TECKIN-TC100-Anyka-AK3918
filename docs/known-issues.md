@@ -2,15 +2,7 @@
 
 Moved out of the README in 2.0.0. History of every fix: [CHANGELOG.md](../CHANGELOG.md).
 
-## SD mode: `/mnt/bin/busybox` (SD-BUSYBOX, fixed on `main`, to test)
-
-In SD mode (trial from the card) `/mnt/bin/busybox` was the uClibc busybox of the 2.x era, which 3.x cannot run
-("not found"): MQTT, the Telegram bot, FTP, the syslog forward, the memory guard, the NTP sync of the wizard and of
-*Settings -> System*, and the periodic jobs (crontab `run-parts`) failed. All releases since at least 3.2.2; **the flash
-is not affected** (there the file is a link to `/bin/busybox`). The scripts now call `/bin/busybox`, and a saved crontab is
-rewritten at boot. Test-queue `SD-BUSYBOX`.
-
-## SD mode: `/mnt/bin/busybox` (SD-BUSYBOX, fixed on `main`, to test)
+## SD mode: `/mnt/bin/busybox` (SD-BUSYBOX, fixed on `main` and `DEV`, verified on `DEV` rc3)
 
 In SD mode (trial from the card) `/mnt/bin/busybox` was the uClibc busybox of the 2.x era, which 3.x cannot run
 ("not found"): MQTT, the Telegram bot, FTP, the syslog forward, the memory guard, the NTP sync of the wizard and of
@@ -85,22 +77,26 @@ The 2.x-era notes (remote syslog 2.1.5, reading the camera logs 2.1.2, the 2026 
 
 ## On the development branch (3.5.0-dev, not released)
 
-Everything below is on `main` and `DEV` since 2026-12-08 (`VERSION` `3.5.0-rc4` on `main`, `3.5.0-rc5` with Linux 6.18 on `DEV`), **being tested on cameras**; it is not in the 3.4.0 release. Details:
-[CHANGELOG.md](../CHANGELOG.md) ([Unreleased]), [linux-port/test-queue.md](linux-port/test-queue.md),
+Everything below is on `main` and `DEV` as of 2026-12-09 (`VERSION` `3.5.0-rc4` + `[crond-dup]` on `main`, `3.5.0-rc8` with Linux 6.18.67 on `DEV`, flashed on IPCAM1 for overnight soak), **being tested on cameras**; it is not in the 3.4.0 release. Details:
+[CHANGELOG.md](../CHANGELOG.md), [linux-port/test-queue.md](linux-port/test-queue.md),
 [linux-port/upgrade-3.5/mbedtls4.md](linux-port/upgrade-3.5/mbedtls4.md).
 
 What changes for a tester of a DEV build:
+- **Linux 6.18.67 LTS** (supported until December 2028) with dead-code elimination (`CONFIG_LD_DEAD_CODE_DATA_ELIMINATION`) and **WireGuard built in** (`CONFIG_WIREGUARD=y`, `WG_ENABLE=0` by default; `wgctl` netlink helper). Flashed and running on IPCAM1 (`rc8`); IPCAM2 flash pending after the 24 h reading.
 - **Mbed TLS 4.1.2 LTS only** (supported until March 2029): `tc100-httpsd`, `tc100-whep` and `tc100-fetch` use it through
-  the PSA API. The migration has **not been run on a camera yet**: HTTPS, WebRTC and fetch are the first things to check.
+  the PSA API. HTTPS and `tc100-fetch` are verified on IPCAM1; WebRTC (`MBEDTLS4-WHEP`) and loaded RAM checks remain in the test queue.
 - **curl and libcurl are gone, and so is the `FETCH_CURL` switch of `boot.conf`** (it still works on 3.4.x / `main`).
   `tc100-fetch` is the only HTTP(S) client, and `/mnt/bin/curl` runs it. Anything that needed real curl (for example
   `rtsp://`, `mqtt://` or `-F` uploads) now fails with exit code 2 and one line in `/tmp/logs/tc100-fetch.log`. The legacy
   curl `mqtt://` subscription of the MQTT bridge falls back to polling.
 - **Six web UI languages** (English, French, Spanish, German, Brazilian Portuguese, Simplified Chinese), chosen with a
   language selector that replaces the EN/FR toggle. The new translations are machine-made and need review.
-- **New, off by default or opt-in:** timelapse (SD card only, never flash or RAM), local AI vision for Home Assistant
-  (best shot over MQTT, blueprint in [ha/](ha/)), installable web app (PWA), ready-to-paste go2rtc and Scrypted snippets
-  in Diagnostics.
+- **New, off by default or opt-in:** WireGuard VPN (`WG_ENABLE=0`), weekly presence schedules (`SCHEDULES_ENABLE=0`),
+  Fleet multi-camera mDNS card (`FLEET_ENABLE=0`), alert pictures to S3/MinIO via AWS SigV4 (`NOTIFY_UPLOAD_SIGV4`),
+  custom HTTPS certificate import, motion false-positive filter (`MOTION_FILTER=0`), active security alerts
+  (`NOTIFY_SECURITY=0`), ONVIF WS-Addressing event headers, timelapse (SD card only, never flash or RAM), local AI vision
+  for Home Assistant (best shot over MQTT, blueprint in [ha/](ha/)), installable web app (PWA), ready-to-paste go2rtc
+  and Scrypted snippets in Diagnostics.
 - **Wi-Fi by QR code** (test-queue `QR-01`): the reset button held 3-7 s (with the rescue access point) or the boot of a
   camera with no network configured opens a 60 s window; show a phone's *Share Wi-Fi* QR code to the lens. Limits of
   this first version: WPA/WPA2 with a password only (open and WPA3-only networks are refused; a WPA2/WPA3 mixed network
@@ -108,4 +104,4 @@ What changes for a tester of a DEV build:
   after 60 s), the 640x360 sub picture limits long codes (fill the phone screen, 20-40 cm, lit room; the IR light at
   night washes out a screen). `QR_WIFI=0` in `boot.conf` turns it off.
 - **Kernel:** the memory guards are removed and patch `0013` is dropped.
-- **Telegram** works through `tc100-fetch` (this fix is also on `main`).
+- **Telegram** works through `tc100-fetch`, and **`crond` duplication** (`[crond-dup]`) is fixed (both are also on `main`).

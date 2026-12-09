@@ -13,10 +13,11 @@ Contents: [Status](#status) · [Hardware facts](#hardware-facts-verified-on-the-
 
 ## Status
 
-**Field status (2026-11-30):** **`v3.2.2`** is the current release and **`v3.2.3-rc2`** a test build (`VERSION` on `main`);
-both TC100 test cameras run 3.2.1 from the flash, and the TECKIN TS100 of issue #18 runs 3.2.3-rc2 in trial mode
-([compatibility.md](../compatibility.md)). See [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and the latest
-reports in [test-queue.md](test-queue.md).
+**Field status (2026-12-09):** **`v3.4.0`** is the current published release (Linux 6.6.163 LTS); `main` carries
+`3.5.0-rc4` + `[crond-dup]` (Linux 6.6.164 LTS) and `DEV` carries **`3.5.0-rc8`** (Linux 6.18.67 LTS with WireGuard
+built in, Mbed TLS 4.1.2 LTS, flashed on IPCAM1 for its 24 h reading; IPCAM2 runs 3.4.0 from flash and will move to
+rc8 once IPCAM1's reading passes). The TECKIN TS100 of issue #18 runs in trial mode ([compatibility.md](../compatibility.md)).
+See [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and the latest reports in [test-queue.md](test-queue.md).
 
 | Area | State |
 |---|---|
@@ -32,7 +33,7 @@ reports in [test-queue.md](test-queue.md).
 | Free hardware video encoder (`src/h265enc/freeenc.h`) | works (default since 3.0.1-rc34): free H.265/H.264 engine driving the ASIC core directly without vendor libraries (`RTSP_FREE_ENC=1`, 1080p & 720p H.265/H.264 + 360p H.264 sub-stream) |
 | Hardware JPEG (free code, `src/jpegenc`, also inside `tc100_rtsp`) | works (web UI pictures, snapshots) |
 | H.264 / H.265 + RTSP (`src/tc100rtsp`) | works: free hardware encoding via `musl` and `freeenc.h`, H.264/H.265 at 1080p and 720p, H.264 640x360 sub-stream; 25 fps supported. All main-stream modes were decoded without errors on IPCAM2; the latest short field captures on both cameras also decoded cleanly. The asynchronous sender is opt-in as `RTSP_SENDER_THREAD=1`; any default change follows a separate decision after its four-client and mixed TCP/UDP camera qualification. Long soak, UDP, recording, and end-to-end talk checks remain in the [test queue](test-queue.md) |
-| V3 user space on 6.6 (`v3/`) | core services field-tested on both cameras: Pico web UI, CSRF-protected setup, Wi-Fi configuration, ONVIF, MQTT, supervisor, day/night, motion, WebRTC (enabled by default), and web updates. The timezone and Wi-Fi country are available in the wizard. Current release: `3.2.2`, test builds `3.2.3-rc2` (see [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and [current status and remaining work](a-faire-implementeur.md)) |
+| V3 user space on 6.6 / 6.18 (`v3/`) | core services field-tested on both cameras: Pico web UI (6 languages on DEV), CSRF-protected setup, Wi-Fi configuration, ONVIF, MQTT (v5 on DEV), supervisor, day/night, motion, WebRTC (enabled by default), native HTTPS (Mbed TLS 4.1.2 LTS on DEV), and signed web updates. Current published release: `3.4.0`, DEV test build `3.5.0-rc8` (see [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and [current status and remaining work](a-faire-implementeur.md)) |
 | SPI NOR (`spi-ak39`, polled PIO, 4 KiB erase) | works: read and write; `kernel`, `initrd`, `stack`, `vendor`, `cfga`, `cfgb` writable, `boot`, `mac`, `env` read-only |
 | Boot from flash without the SD card | works since 2026-10-24 (cold boot without a card verified: video, snapshots, services) |
 
@@ -53,7 +54,7 @@ reports in [test-queue.md](test-queue.md).
 
 ## Building the 6.6 kernel
 
-The port is a series of 30 patches on the stable tag `v6.6.164` (`LINUX_TAG` in `.github/ci-pins.sh`), in `patches/kernel-6.6/series/`:
+The 6.6 port is a series of 32 patches (`0001`–`0033`, with `0013` dropped) on the stable tag `v6.6.164` (`LINUX_TAG` in `.github/ci-pins.sh`), in `patches/kernel-6.6/series/`. On `DEV`, the active release-candidate kernel is the matching 32-patch Linux 6.18 LTS series (`LINUX618_TAG=v6.18.67`, `.github/kernel-series=6.18`) in `patches/kernel-6.18/series/` (built by `.github/workflows/build-kernel-linux618.yml`, with `CONFIG_LD_DEAD_CODE_DATA_ELIMINATION` and `CONFIG_WIREGUARD=y`).
 
 1. `ARM: anyka` — `ARCH_ANYKA`, machine, interrupt controller, system timer, UART
 2. `soc: anyka` — L2 buffer engine helper and the SD/MMC host (`akmci`)
@@ -67,7 +68,7 @@ The port is a series of 30 patches on the stable tag `v6.6.164` (`LINUX_TAG` in 
 10. `spi` — the AK3918EV300 SPI controller (polled PIO) and the SPI NOR partitions
 11. `media: anyka-isp` — USERPTR capture buffers
 12. `media: anyka-isp` — cached capture buffers
-13. `usb: host: anyka` — optional 32-bit FIFO access
+13. *(dropped — optional 32-bit USB FIFO access removed; number kept as a gap)*
 14. `media: anyka-isp` — OSD ioctls for main and sub channels
 15. `misc: ak39_venc` — encoder pool from reusable CMA area
 16. `media: anyka-isp` — a smaller main format (1280x720) scaled from the whole sensor window
@@ -85,6 +86,9 @@ The port is a series of 30 patches on the stable tag `v6.6.164` (`LINUX_TAG` in 
 28. `i2c: ak39` — re-initialise the controller after a transfer timeout (audit 2026-11-16); `i2c_ak39.reset_on_timeout=0` turns it off
 29. `wifi: rtl8xxxu` — `ampdu_tx` off by default, the validated value since 2026-11-14 (audit 2026-12-03 AU-08); `WIFI_AMPDU_TX=1` in `boot.conf` (or `echo 1 > /sys/module/rtl8xxxu/parameters/ampdu_tx`) turns it on
 30. `media: anyka-isp` — `AK39_VI_G_PHYS` only for MMAP buffers: `-EINVAL` instead of a NULL dereference for a USERPTR or DMABUF buffer (audit 2026-12-03 AU-07)
+31. `i2c: ak39` — fix SDA delay mask (`&` instead of `|`) and clock divider (bus back to ~117 kHz; `i2c_ak39.legacy_sda_mask=1` restores the old mask)
+32. `media: anyka-isp` — bounded wait on ISP fini (fast teardown)
+33. `media: anyka-isp` — keep the 3D-NR UV reference plane out of the capture CMA area (prevents first-boot video failure on 6.18)
 
 ```
 git clone --depth 1 -b v6.6.164 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
