@@ -15,6 +15,8 @@
 #
 # Environment (never written to the repository, never printed):
 #   RECETTE_PASS          the camera's web / RTSP password (root). Without it the password checks are SKIPped.
+#   RECETTE_API_TOKEN     optional: the read-only API token (Settings shows it once, the camera keeps only its hash), for the
+#                         APITOKEN-01 bearer check; sent like the password (/tmp/recette.token, mode 0600, deleted at once)
 #   RECETTE_CAMERA_USER   ssh user, default root (ssh key or agent: no password is asked here)
 #   RECETTE_SSH_OPTS      extra ssh options for every ssh call of this script, split on spaces (no spaces inside a
 #                         value), for example "-i /home/me/.ssh/cam_key -o IdentitiesOnly=yes -o UserKnownHostsFile=/home/me/.ssh/cam_hosts"
@@ -377,6 +379,9 @@ if ssh_cam 'true'; then
   if [ "$PASS_OK" = 1 ]; then
     printf '%s\n' "$RECETTE_PASS" | ssh_cam_in 'umask 077; cat > /tmp/recette.pass'
   fi
+  if [ -n "${RECETTE_API_TOKEN:-}" ]; then
+    printf '%s\n' "$RECETTE_API_TOKEN" | ssh_cam_in 'umask 077; cat > /tmp/recette.token'
+  fi
   args=
   [ -n "$ONLY" ] && args="$args --only $ONLY"
   [ "$DISRUPT" = 1 ] && args="$args --disruptive"
@@ -401,7 +406,7 @@ if ssh_cam 'true'; then
     hres RECETTE-BENCH finished FAIL "no done file after $limit s; results so far are on the camera in $RUN"
     echo "bench still running or stopped: $RUN on the camera" >&2
   fi
-  ssh_cam 'rm -f /tmp/recette.pass' >/dev/null 2>&1
+  ssh_cam 'rm -f /tmp/recette.pass /tmp/recette.token' >/dev/null 2>&1
 fi
 
 echo

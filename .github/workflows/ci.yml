@@ -46,10 +46,56 @@ jobs:
           echo "Checked $count scripts"
           exit $fail
 
-  host-tests:
-    name: Host regression tests
+  # [ci-shard] (roadmap R5) the Python regressions (~2200 tests, ~140 modules) ran one after the other, 18-22 min. They are
+  # split into SHARDS shards that run at the same time; tests/ci_shard.py gives each module to exactly one of them (greedy
+  # packing on tests/ci-durations.json) and fails a shard if the shards do not cover tests/test_*.py exactly once.
+  # fail-fast is off: every shard reports, and the workflow concludes "failure" if any job fails (the release step of
+  # build-kernel-linux66.yml waits for the conclusion of the ci.yml run). To change the count, change the matrix AND the
+  # `--of` value of both steps (tests/test_ci_shards.py checks that they agree).
+  host-tests-shard:
+    name: Python regressions (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     # a hung test (2026-11-27: an orphan daemon holding the pipe of "unittest | tee") fails the job instead of 6 h
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22'
+      - name: Shards cover every test module exactly once
+        run: python3 tests/ci_shard.py check 4
+      - name: Packages of the tests (arm gcc, busybox, ffmpeg, awks)
+        # arm-linux-gnueabi-gcc: some tests compile with it (skipped without); the other packages as tests/docker/local-ci.sh tests
+        # squashfs-tools: tests/test_isp_from_stock.py builds squashfs images (skipped without it: the 3.2.3-rc1 bug of
+        # issue #18 went through unseen)
+        # [ci-1204] AU-46: ffmpeg (the recording and stream tests) and gawk, mawk, original-awk (the awk portability tests
+        # skip a missing awk)
+        run: sudo apt-get update -qq -o Acquire::Retries=3 && sudo apt-get install -y -qq -o Acquire::Retries=3 gcc-arm-linux-gnueabi busybox-static squashfs-tools ffmpeg gawk mawk original-awk
+      - name: Python regressions (this shard)
+        run: |
+          set -o pipefail
+          python3 tests/ci_shard.py list ${{ matrix.shard }} 4 | tee /tmp/modules.txt
+          # the failing tests also go to the run's annotations, which can be read without access to the logs
+          python3 tests/ci_shard.py run ${{ matrix.shard }} 4 2>&1 | tee /tmp/py.log || {
+            grep -E '^(FAIL|ERROR): ' /tmp/py.log | sort -u | while read -r l; do echo "::error title=unittest (shard ${{ matrix.shard }})::$l"; done
+            awk '/^(FAIL|ERROR): /{n=12} n>0{print; n--}' /tmp/py.log | grep -E 'Error|assert|line [0-9]+' | head -20 |
+              while read -r l; do echo "::error title=detail (shard ${{ matrix.shard }})::$l"; done
+            exit 1; }
+          # as local-ci.sh: no "Ran N tests" line (python3 missing, an import error) is not a pass
+          grep -q "^Ran [1-9]" /tmp/py.log || { echo "python tests did not run"; tail -20 /tmp/py.log; exit 1; }
+
+  # [ci-shard] the steps that are not the plain regressions, in one place: the freestanding ARM build check, the privilege
+  # drop as root, the musl programs and httpfront under qemu-arm (a skip fails them), the Node frontend tests.
+  host-tests-extra:
+    name: Host tests under root, qemu-arm and Node
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -72,27 +118,16 @@ jobs:
         # [ci-1204] AU-46: the packages of tests/docker/local-ci.sh tests, so that the same tests run here: ffmpeg (the
         # recording and stream tests) and gawk, mawk, original-awk (the awk portability tests skip a missing awk)
         run: sudo apt-get install -y -qq -o Acquire::Retries=3 busybox-static squashfs-tools ffmpeg gawk mawk original-awk
-      - name: Python regressions
-        run: |
-          set -o pipefail
-          # the failing tests also go to the run's annotations, which can be read without access to the logs
-          python3 -m unittest discover -s tests -v 2>&1 | tee /tmp/py.log || {
-            grep -E '^(FAIL|ERROR): ' /tmp/py.log | sort -u | while read -r l; do echo "::error title=unittest::$l"; done
-            awk '/^(FAIL|ERROR): /{n=12} n>0{print; n--}' /tmp/py.log | grep -E 'Error|assert|line [0-9]+' | head -20 |
-              while read -r l; do echo "::error title=detail::$l"; done
-            exit 1; }
-          # as local-ci.sh: no "Ran N tests" line (python3 missing, an import error) is not a pass
-          grep -q "^Ran [1-9]" /tmp/py.log || { echo "python tests did not run"; tail -20 /tmp/py.log; exit 1; }
       # [audit 3.2] the privilege-drop tests that need root (ONVIF password after the drop, files already right, rwconf as
-      # another user) skip above as the runner user: run the module again as root, as tests/docker/local-ci.sh does
+      # another user) skip in the shards as the runner user: run the module again as root, as tests/docker/local-ci.sh does
       - name: Privilege drop as root
         run: |
           sudo env "PATH=$PATH" python3 -m unittest tests.test_privdrop 2>&1 | tee /tmp/privroot.log
           grep -qE "^OK" /tmp/privroot.log || { grep -E '^(FAIL|ERROR): ' /tmp/privroot.log | while read -r l; do echo "::error title=privdrop-root::$l"; done; exit 1; }
       # 2026-11-07: tc100-mqttd, -onvifd, -supervisord, -logfwd, rwconf and libnetacl-musl are musl programs (the camera's
       # libc): build musl 1.2.6 and run the ARM builds under qemu with the real musl loader. A step of its own, after the
-      # regressions above (which run without qemu-arm, as before).
-      # [ci-1204] AU-46: tests.test_harden too (its class Built skipped silently in the regressions above: no qemu-arm and
+      # regression shards (which run without qemu-arm, as before).
+      # [ci-1204] AU-46: tests.test_harden too (its class Built skipped silently in the regression shards: no qemu-arm and
       # no musl sysroot yet), as local-ci.sh cross does; a skip here fails the step
       - name: Cached musl sysroot
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
@@ -106,14 +141,29 @@ jobs:
           python3 -m unittest -v tests.test_musl_programs_qemu tests.test_harden 2>&1 | tee /tmp/musl.log
           grep -q '^OK' /tmp/musl.log && ! grep -q 'skipped' /tmp/musl.log
       # audit 2026-11-24 T1: the native routes of httpfront (status line, dash, daynight, hw_state, health, isp_tune)
-      # against their CGIs under busybox ash, as local-ci.sh cross. They skip without qemu-arm (the "Python regressions"
-      # step above runs before it is installed): here a skip fails the step.
+      # against their CGIs under busybox ash, as local-ci.sh cross. They skip without qemu-arm (the regression shards
+      # do not install it): here a skip fails the step.
       - name: httpfront under qemu-arm
         run: |
           python3 -m unittest -v tests.test_httpfront_qemu tests.test_httpfront_native tests.test_httpfront_dash tests.test_httpfront_poll tests.test_httpfront_apitoken 2>&1 | tee /tmp/hf.log
           grep -q '^OK' /tmp/hf.log && ! grep -q 'skipped' /tmp/hf.log
       - name: Frontend tests
         run: node --test tests/frontend.test.js tests/settings-save.test.js tests/live-video.test.js tests/whep-live.test.js tests/records-timeline.test.js
+
+  # [ci-shard] the former single job "Host regression tests": the check name that stays when the work is split above. It is
+  # green only if every shard and the extra job are (a skipped or cancelled needed job is a failure too).
+  host-tests:
+    name: Host regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [host-tests-shard, host-tests-extra]
+    if: ${{ always() }}
+    steps:
+      - name: Every shard and the extra job passed
+        run: |
+          echo "shards: ${{ needs.host-tests-shard.result }}, extra: ${{ needs.host-tests-extra.result }}"
+          [ "${{ needs.host-tests-shard.result }}" = success ] && [ "${{ needs.host-tests-extra.result }}" = success ] || {
+            echo "::error title=host-tests::a regression shard or the extra job did not pass"; exit 1; }
 
   whep-interop:
     timeout-minutes: 30

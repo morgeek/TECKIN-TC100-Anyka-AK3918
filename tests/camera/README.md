@@ -41,6 +41,7 @@ MQTT and open-time checks wait a minute each). Shorter runs: `RECETTE_KILLS=10 R
 | Variable | Used by | Meaning |
 |---|---|---|
 | `RECETTE_PASS` | host, camera | the camera's web / RTSP password (root). Sent to the camera on stdin into `/tmp/recette.pass` (umask 077), read and deleted at once. Without it the password checks are SKIPped. |
+| `RECETTE_API_TOKEN` | host, camera | optional: the read-only API token (shown once; the camera keeps only its hash), sent like the password into `/tmp/recette.token` (0600, deleted at once). Without it `APITOKEN-01 bearer` is SKIPped. |
 | `RECETTE_CAMERA` / `--camera` | host | IP or name of the camera. ssh as `RECETTE_CAMERA_USER` (default root), with a key or agent. |
 | `RECETTE_SSH_OPTS` | host | extra options for every ssh call of the host script, split on spaces (no space inside a value). For example `-i /home/me/.ssh/cam_key -o IdentitiesOnly=yes -o UserKnownHostsFile=/home/me/.ssh/cam_hosts`. The cameras have no `scp`: the copy and the fetch go over ssh (`cat`). |
 | `RECETTE_ONVIF_PORT` | host | default 8081 (`onvif.conf` ONVIF_PORT) |

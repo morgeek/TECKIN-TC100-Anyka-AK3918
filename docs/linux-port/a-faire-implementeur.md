@@ -1,4 +1,4 @@
-# Liste de l'implémenteur — état courant au 2026-12-08 (`main` : `3.5.0-rc4`, fusion de `DEV` le 08/12 sur ordre du propriétaire, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc5` avec Linux 6.18, feuille de route 3.5.0 ci-dessous)
+# Liste de l'implémenteur — état courant au 2026-12-09 (`main` : `3.5.0-rc4`, fusion de `DEV` le 08/12 sur ordre du propriétaire, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc6` avec le noyau Linux 6.18.67 et le patch 0033 `nr3d-uv`, feuille de route 3.5.0 ci-dessous)
 
 **État 29/11 :** `main` porte 3.2.1 ainsi que les consolidations en vue d'une release unique `v3.2.2` : mode essai SD flexible + liste NOR 8 Mio étendue + rapport enrichi `sd-trial-report.txt` pour les issues #17/#18, `stock-hook.sh` raccourci sous 256 caractères (`AUDIT-1116-FLASHBOOT`), preuve T1 E6 vérifiée sur les deux caméras et câblée en opt-in (`RTSP_QP_SKIP=0`), plus les validations terrain (`recette.sh` 26 PASS / 0 FAIL, `NATIVE-02`, `SECRET-MODES`, `MQTT-ADMIN`, `PRES-01`, Push-to-Talk HTTPS). Le propriétaire a demandé de couper `v3.2.2` le 29/11 sans attendre les retours des issues #17 / #18 (support `anyka8` ajouté en `eed3095`, essai SD seulement) ni l'essai nocturne de `RTSP_QP_SKIP=1` (resté désactivé par défaut) : ces deux points restent à suivre après la release.
 
@@ -33,7 +33,7 @@ changement.
   - [ ] Caméra : `MBEDTLS4-HTTPS`, `-WHEP`, `-FETCH`, `-RAM`, puis l'essai d'une nuit (test-queue.md), carte SD d'abord.
     **08/12 (.24, rc2 et rc3, carte puis flash) :** HTTPS conforme (ChaCha20-Poly1305 + X25519, reprise de session,
     certificat gardé, `tc100net`) ; FETCH conforme (GitHub, refus exit 60) ; RAM partielle (httpsd 910 Ko) ; restent
-    les navigateurs, WHEP, la mesure sous charge et la nuit.
+    les navigateurs, WHEP, la mesure sous charge et la nuit. **09/12 :** rien de plus (à confirmer : `MBEDTLS4-WHEP`, `MBEDTLS4-RAM`, `to test`).
 - [ ] **R3. Fonctions sans noyau (en parallèle de R1-R2, un chantier par fonction) :**
   - [x] interface en 6 langues (ES, ZH, DE, PT en plus de FR ; sélecteur, `navigator.languages`, tests de couverture) : fait sur DEV, à tester (`I18N-6`) ; traductions faites par machine (ES, DE, PT-BR, ZH-CN), relecture par des locuteurs bienvenue ;
   - [x] application installable (PWA, `manifest.webmanifest` + icônes), fait sur DEV, à tester (`PWA-01`) ;
@@ -51,6 +51,7 @@ changement.
   - [x] configuration Wi-Fi par QR code (`quirc`, seulement sur une caméra sans réseau configuré ou sur appui volontaire du
     bouton) : fait sur DEV (`[qrwifi-3.5]`), à tester (`QR-01`) ; `scripts/qr-wifi.sh`, `src/qrscan` (`tc100-qrscan`, quirc
     épinglé), vidage de la luminance dans `tc100_rtsp` seulement pendant la fenêtre, retour arrière si pas de lien en 60 s.
+  **État 09/12 :** aucune des entrées R3 n'est passée dans `test-queue.md` (à confirmer : `I18N-6`, `PWA-01`, `APITOKEN-01`, `OTA-01`, `CLIP-01`, `FAILOVER-01`, `TIMELAPSE-01`, `SCRYPTED-01`, `AIVISION-01`, `QR-01`, toutes `to test`).
   Déjà faits : `metrics.cgi`, pré-enregistrement en RAM (`REC_RING_KB`), photos en WebDAV. (L'ancienne capture timelapse avait été retirée en 15d25d4b ; la nouvelle, plus légère, est faite sur DEV, à tester : `TIMELAPSE-01`.)
 **Décisions du propriétaire du 07/12 (R3) :**
 - **Mise à jour en un clic :** adresse du dépôt figée dans le firmware ; bouton refusé si `UPDATE_REQUIRE_SIG=0` ou sans
@@ -122,7 +123,7 @@ changement.
   - **Essai après correctif :** refaire `SD-BOOT-RC1` sur la .24 (carte déjà prête : remplacer les fichiers du paquet,
     garder `config/`), avec MQTT / Home Assistant, Telegram, l'heure (*Système* -> synchroniser), une tâche périodique.
 
-- [x] **R4c. (fait le 08/12 sur `DEV`, `[sign-release]`, à tester sur la rc2 : `SIGN-RELEASE` ; commande
+- [x] **R4c. (fait le 08/12 sur `DEV`, `[sign-release]` ; les paquets rc2 à rc6 ont été signés par `b0b2065e` et installés par la mise à jour web, mais l'essai réel de `sign-release.sh` sur une release publiée attend le tag v3.5.0 (à confirmer : `SIGN-RELEASE`, `to test`) ; commande
   `sh scripts/sign-release.sh v3.5.0-rc2`, détail dans [upgrade-3.2/sign.md](upgrade-3.2/sign.md) étape 3) Signature des
   releases en une commande (demande du propriétaire du 08/12 : « il faut que cela soit simple
   sinon c'est trop lourd comme process »).** Aujourd'hui la CI publie `tc100-<version>-update.tar` **non signé** (elle ne
@@ -179,6 +180,7 @@ changement.
     (Chrome les récupère à part), laisser `manifest.webmanifest` et `icons/` hors connexion dans `httpfront` (aucune
     donnée sensible : nom, couleurs, deux PNG). Test hôte (la balise porte l'attribut) puis PWA-01 dans Chrome et
     Safari avec un mot de passe défini.
+    **Vérifié le 08/12 (`FLASH-RC3`) :** manifeste et icônes en 200 sans connexion, `/index.html` et `state.cgi` en 401.
     **Fait (`[pwa-auth]`, branche `pwa-auth`) :** lien `crossorigin="use-credentials"` et `httpfront` sert sans connexion exactement
     `manifest.webmanifest` et `icons/icon-192.png`, `icon-512.png` (`src/httpfront/openpaths.h`, `/etc/httpd-open.conf`) ;
     reste le test navigateur (test-queue `PWA-01`).
@@ -230,7 +232,7 @@ changement.
   dans le nouveau code réseau ; ce qui manque, c'est la validation sur caméra. **Bloquant pour 3.5.0 :** DA-01 essai
   du correctif CMA-FRAG (rc4, SD puis flash) ; DA-02 file `to test` (89 entrées), 3.5.0 jamais lancée sur la .11 ;
   DA-03 noyau 6.18 jamais démarré sur une caméra ; DA-04 signature jamais faite sur une vraie release (publier une rc
-  en pré-version) ; DA-05 essai de 24 h et une nuit ; DA-06 adresse réelle retirée (fait dans le commit de l'audit).
+  en pré-version ; décision du 09/12 : pas de pré-release, voir plus bas) ; DA-05 essai de 24 h et une nuit ; DA-06 adresse réelle retirée (fait dans le commit de l'audit).
   **À corriger — fait le 08/12 :** DA-07 README, DA-08 fuzz de `quirc` (il a trouvé un défaut de `perspective_map()`,
   conversion NaN vers entier, sans erreur mémoire : correctif local `src/qrscan/quirc-patches/`, fuzz.md F2), DA-09
   JSON du webhook, DA-10 branches en double de `scripts.cgi`, DA-11 identifiant hors de la ligne de commande
@@ -241,26 +243,43 @@ changement.
   ne s'est produit : la nouvelle tentative n'a pas encore servi) ; DA-02 : la .11 n'a pas de carte microSD, essai SD
   dès qu'une carte y est mise ; DA-05 : la .24 reste en rc4 sur flash pour la nuit et les 24 h. Trouvé et corrigé :
   HOSTNAME-SD (nom remplacé par `tc100` en mode SD), vérifié sur la caméra, pour la rc suivante.
-- [ ] **R5. Sortie & consolidation pré-3.5.0 :** trier `test-queue.md` (archiver les anciennes entrées 3.2.x–3.4.0 déjà
+  **Avancement du 09/12 (rc5, rc6, IPCAM1 ; `test-queue.md` de `DEV`) :** DA-01 fait sur `DEV` (`CMA-FRAG-FIX` passé : un `-EBUSY` réel réessayé en rc6, cycle réussi) ; DA-03 démarré (6.18.67 en SD puis en flash, voir R4) ; DA-04 pas d'essai réel, décision du 09/12 (voir plus bas) ; DA-02 (la .11) et DA-05 (24 h en rc6) restent ouverts.
+- [ ] **R5. Sortie & consolidation pré-3.5.0 (en cours le 09/12 : automatisation de `recette.sh`, découpage de la CI, archivage de `test-queue.md`, documentation 3.5.0) :** trier `test-queue.md` (archiver les anciennes entrées 3.2.x–3.4.0 déjà
   validées pour garder la file centrée sur 3.5.0) ; vérifier le premier passage de la CI GitHub (cache du noyau, étape
   CVE, artefact réduit) ; dernières versions correctives au moment de la sortie (Buildroot 2025.02.x, Mbed TLS 4.1.x,
   noyau) ; relever `STACK_MAX` à la taille F6 (3,57 Mio) une fois toutes les caméras passées par 3.4.x ; passer les
   entrées `to test` de `DEV` ; essai long de 24 h sur les deux caméras ; fusion `DEV` -> `main` (décision du
   propriétaire) ; tag `v3.5.0` ; **une fois la release publiée par la CI : `sh scripts/sign-release.sh v3.5.0` sur le
   Mac** (R4c ; tant que ce n'est pas fait, les caméras ne proposent pas la version).
-  - [ ] **Automatiser les vérifications `3.5.0` dans `tests/camera/recette.sh` (08/12) :** ajouter les contrôles
+  - [x] **Automatiser les vérifications `3.5.0` dans `tests/camera/recette.sh` (08/12 ; fait le 09/12, détail plus bas) :** ajouter les contrôles
     scriptables (`APITOKEN-01` jeton Bearer lecture seule, `PWA-01` routes ouvertes sans login, `I18N-6` dictionnaires,
     `SCRYPTED-01` snippets, `MBEDTLS4-HTTPS`/`FETCH`/`RAM`, `SD-BUSYBOX`, `HTTPSD-AU19D`) pour valider en une commande
     la majorité de la file `test-queue.md` et ne laisser à la main que les essais physiques (QR code, soak 24 h 6.18,
     clips Telegram).
-  - [ ] **Accélérer la CI GitHub (08/12) :** paralléliser `Host regression tests` (aujourd'hui ~18–22 min en séquentiel)
+  - [ ] **Accélérer la CI GitHub (08/12 ; en cours (09/12)) :** paralléliser `Host regression tests` (aujourd'hui ~18–22 min en séquentiel)
     en 2–3 shards / workers Python pour ramener le retour CI autour de 6–7 min par push à couverture identique.
-  - [ ] **Synchroniser `main` -> `DEV` et finaliser `6.18-DCE` + WireGuard (08/12) :** fusionner `update-installcard`
-    (`d2b781af`) depuis `main` dans `DEV` ; après validation 24 h de `KERNEL-6.18-A` et `KERNEL-6.18-DCE` (≈137 Ko sous
-    `0x1ce000`), évaluer l'ajout optionnel de `CONFIG_WIREGUARD` (~70 Ko).
-  - [ ] **Documentation & communauté `3.5.0` (08/12) :** rafraîchir les captures d'écran (`docs/screenshots/`) et le
-    `README.md` (6 langues, PWA, Timelapse, QR Wi-Fi, OTA 1-clic) + ajouter un court guide `docs/translating.md` pour
-    faciliter la relecture humaine des traductions `ES`/`DE`/`PT`/`ZH`.
+  - [x] **Synchroniser `main` -> `DEV` (08/12) : fait le 08/12** (`update-installcard`, `d2b781af`, fusionné dans `DEV` par `73d4136d`, puis `899f55b1`).
+  - [ ] **Finaliser `6.18-DCE` + WireGuard (08/12) :** après validation 24 h de `KERNEL-6.18-DCE` (≈137 Ko sous
+    `0x1ce000` ; déjà démarré en SD et en flash avec la rc5 / rc6, 27/0/49), évaluer l'ajout optionnel de `CONFIG_WIREGUARD` (~70 Ko) : voir les décisions du 09/12.
+  - [x] **Documentation & communauté `3.5.0` (08/12 ; fait le 09/12, `[docs-35]`) :** tableau du `README.md` complété des
+    ajouts de 3.5.0, guide `docs/translating.md`, les 18 captures de `docs/screenshots/` refaites (`src/webui/screenshots`,
+    version lue dans `VERSION`, PNG en palette : 743 Ko). Défauts d'interface vus sur les captures, à corriger :
+    - [ ] texte fixe « Firmware 3.0 (Linux 6.6) » dans plusieurs sections des Réglages (faux en 3.5.0 / Linux 6.18) ;
+    - [ ] sélecteur de langue de la barre du haut vide et coupé sur la page *Installer en flash* ;
+    - [ ] boîte de recherche des Réglages coupée en largeur téléphone (« Search settin… ») ;
+    - [ ] maquette des captures : la ligne « port undefined: undefined client(s) » (donnée manquante dans `mock.py`).
+  - [x] **Vérifications 3.5.0 automatisées dans `tests/camera/recette.sh` (09/12, `[recette-35]`) :** 18 contrôles de
+    plus (93) : PWA-01/PWA-AUTH, APITOKEN-01 (jeton fourni par le testeur : `RECETTE_API_TOKEN`), I18N-6, SCRYPTED-01,
+    MBEDTLS4-HTTPS/FETCH/RAM, SD-BUSYBOX, HTTPSD-AU19D (configuration et exemption de 127.0.0.1 seulement), MQTT5-01 ;
+    les anciens contrôles `curl -K` passent par `tc100-fetch` (`TC100_FETCH_USER`). À lancer sur la caméra.
+  - **Plus tard (décision du propriétaire du 09/12) :** AU-41 et les tests de bout en bout (PWA via `httpfront`, `httpsd` avec keep-alive : interopérabilité).
+
+**Décisions du propriétaire du 09/12 :**
+- **3.5.0 finale avec le noyau 6.18 :** on attend l'essai de 24 h et la .11 en 6.18 (rc6 de `DEV`), puis `DEV` passe dans `main` avant le tag `v3.5.0`.
+- **Pas de pré-release publique pour l'instant** (pas de tag rc) : DA-04, l'essai réel de `sign-release.sh`, attend le tag `v3.5.0` ou une décision ultérieure.
+- **F5 :** garder le bundle de certificats complet (item F5 fermé : décidé, rien à faire).
+- **WireGuard dans le noyau 6.18 :** à évaluer après l'essai de 24 h (module, outil `wg`, page de réglage simple, éteint par défaut, sur `DEV`, carte SD d'abord).
+- **AU-41 et les tests de bout en bout** (PWA via `httpfront`, verrouillage `httpsd` avec keep-alive) : plus tard.
 
 ## Audit détaillé du 2026-12-03 (demande du propriétaire)
 
@@ -402,7 +421,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   simultanées perdent une modification, et l'éditeur réécrit le fichier entier lu au chargement de la page.
   Correction : un verrou `mkdir` par fichier (reprise d'un verrou périmé comme `SavesOneAtATime`), et l'éditeur
   refuse si le fichier a changé depuis sa lecture. Effort M. Plausible.
-- [ ] **AU-19. ((a) et (b) faits le 04/12 sur `main` (`BOOT-1204`, `HTTPSD-1204`), (d) fait le 08/12 sur `main` (`HTTPSD-AU19D`), (e) fait sur `DEV` (`v3/dev/vi_gphys_probe.c`, paquet de test), (c) fait sur `DEV` (`[au19c]`, `SDFORMAT-AU19C`) ; tout est fait, reste les essais) Petits restes des corrections du 04/12.** (a) `update66.sh` relance toujours le bouton reset après
+- [ ] **AU-19. ((a) et (b) faits le 04/12 sur `main` (`BOOT-1204`, `HTTPSD-1204`), (d) fait le 08/12 sur `main` (`HTTPSD-AU19D`), (e) fait sur `DEV` (`v3/dev/vi_gphys_probe.c`, paquet de test), (c) fait sur `DEV` (`[au19c]`, `SDFORMAT-AU19C`) ; tout est fait, reste les essais au 09/12 : à confirmer : `BOOT-1204`, `HTTPSD-1204`, `HTTPSD-AU19D`, `SDFORMAT-AU19C`, toutes `to test`) Petits restes des corrections du 04/12.** (a) `update66.sh` relance toujours le bouton reset après
   une mise à jour, même s'il était coupé (`install66.sh` et `restore-stock.sh` ne le font plus) ; (b) httpsd : un
   *corps* de requête envoyé lentement n'est borné que par l'inactivité de 30 s ; (c) une copie de la flash d'origine
   réduite aux sauvegardes par partition de la première installation (si `flash-stock.bin` a été effacé) ne bloque
@@ -493,7 +512,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
     livré. Correction : envoyer `tc100_rtsp-musl` et reprendre `/proc/$OLD/environ`.
 
   Effort M, accord du propriétaire pour retirer les cibles.
-- [ ] **AU-41. (`RTSP_OSD_NIBBLE` et `RTSP_FE_FPS` faits le 07/12, le reste ouvert) Interrupteurs de `tc100_rtsp` à retirer une fois validés, un par un, chacun avec son entrée
+- [ ] **AU-41. (plus tard : décision du propriétaire du 09/12 ; `RTSP_OSD_NIBBLE` et `RTSP_FE_FPS` faits le 07/12, le reste ouvert) Interrupteurs de `tc100_rtsp` à retirer une fois validés, un par un, chacun avec son entrée
   test-queue :** `RTSP_DIRECT=0` (et tout le mode copie), `RTSP_CACHED`, `RTSP_HWSUB=0`, `RTSP_ISPTUNE` /
   `ISPMASK` / `ISPOSD` / `ISPAWB=0`, `RTSP_OSD_NIBBLE` et `RTSP_FE_FPS=0` (R1 passé le 15/11 ; ces deux derniers retirés le 07/12, `[au41]`). Garder seulement les
   replis automatiques pour un ioctl qu'un autre capteur pourrait refuser (A3). Effort M, risque moyen.
@@ -564,7 +583,7 @@ dans `DEV` ; le noyau et tout ce qui touche la table flash vont sur `DEV`.
   3.2.3-rc1/rc2), actifs par défaut, et les deux caméras les font tourner depuis la flash. Corriger les deux entrées
   (ce que les bancs du 28/11 et du 30/11 couvrent déjà, ce qui reste). Noter aussi que la règle « carte SD d'abord »
   a été contournée sans être notée.
-- [ ] `test-queue.md` fait 197 Ko : archiver les relevés datés et les parties passées (ENC-02 : 257 lignes ;
+- [ ] (en cours le 09/12 : ENC-02, AWB-NIGHT, DN-FLAP, HW-TS100-SENSOR faits le 07/12 ; le 09/12 `ISP-PAUSE`, `I2C-RESET`, `AMPDU-DEFAULT`, `DEV-3.4.0` archivés ; renvois morts à revoir) `test-queue.md` fait 197 Ko : archiver les relevés datés et les parties passées (ENC-02 : 257 lignes ;
   AWB-NIGHT ; la moitié TS100 de HW-TS100-SENSOR). Corriger les renvois morts (« R16 below », « R12-07 ») et
   UP32-SBOM, qui renvoie encore à la branche retirée `upgrade-3.2`.
 - [x] (fait le 03/12) `docs/linux-port/README.md:35` dit « Current release: `3.0.1` » (contre `v3.2.2` à la ligne 16), et la ligne 94
@@ -741,7 +760,7 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
   `/tmp/tc100-pcm.log`). Entrée `test-queue.md` `FLASH-F4`. **Reste, à la version suivante, après le passage sur les deux
   caméras :** retirer `ext/bin/alsa`, `libasound.so.2`, `ext/share/alsa` et alsa-lib / alsa-utils de la base (~230 Ko
   dans le squashfs `stack`, à relire avec `flash_budget.py`).
-- [ ] **F5. Bundle de certificats (-100 Ko au plus) : décision du propriétaire.** Le bundle Mozilla complet sert les
+- [x] **F5. (décidé le 09/12 : garder le bundle complet, rien à faire) Bundle de certificats (-100 Ko au plus) : décision du propriétaire.** Le bundle Mozilla complet sert les
   webhooks et serveurs choisis par l'utilisateur. Option : un bundle réduit (Telegram, GitHub, ntfy, Let's Encrypt,
   grandes AC) plus un bundle personnel dans `/mnt/config`. Ne rien faire sans accord.
 - [x] **F6. (validé PASS sur `.11` legacy loop et `.24` natif `/dev/mtdblock6`, fusionné dans `main` en `3.3.0`) Nouveau découpage : `stack` 3,75 Mo, `vendor` 128 Kio (+896 Kio pour `stack`, +32 %).** Conçu le
@@ -945,13 +964,13 @@ les tests caméra `AUDIT-1116-*` de `test-queue.md`. Ce qui reste ouvert, par or
   *Décision du propriétaire 25/11 :* le telnet en clair réservé au réseau local reste la porte du mode secours ; pas de
   point d'accès de secours dans l'initramfs (un `wpa_supplicant.conf` sur la carte SD suffit) ; pas de périphérique
   loop dans le noyau (réécriture de `stack` à la main avec `flashw`).
-- [ ] Patch 0003 (hôte USB) : un unlink d'URB actif attend une IRQ, `endpoint_disable` n'a pas de verrou, l'ep0 passe par
+- [ ] (à confirmer : `AUDIT-1116-USB`, `to test` au 09/12) Patch 0003 (hôte USB) : un unlink d'URB actif attend une IRQ, `endpoint_disable` n'a pas de verrou, l'ep0 passe par
   l'index -1. **Corrigé par le patch 0024** (`[usb0003]`, interrupteur `otg_hs.unlink_wait_irq=1` pour revenir à
   l'ancien unlink), **dans toutes les versions publiées depuis v3.0.2-rc1, actif par défaut** (audit du 03/12, section 4) : reste le test caméra **AUDIT-1116-USB** de `test-queue.md` (le Wi-Fi
   en dépend, noyau SD d'abord). Non traités : le `BUG()` du timer de reprise et le code DMA mort.
   Reporté après le test caméra du 0024 : dans `done()`, vérifier RXPKTRDY / TXPKTRDY avant de traiter une IRQ (IRQ
   périmée d'un paquet arrêté), puis relancer l'URB suivant de l'endpoint après un unlink de l'URB actif.
-- [ ] Encodeur (patch 0008, `ak39_venc_wait_irq`) : après un délai dépassé de 2 s, un signal pendant l'attente ou
+- [ ] (à confirmer : `AUDIT-1116-VENCIRQ`, `to test` au 09/12) Encodeur (patch 0008, `ak39_venc_wait_irq`) : après un délai dépassé de 2 s, un signal pendant l'attente ou
   la dernière fermeture (`kill -TERM` de `tc100_rtsp` : le cas le plus fréquent), une IRQ tardive est mémorisée
   (masquage paresseux, contrôleur sans `IRQ_LEVEL`) et rejouée au prochain `enable_irq` : `AKUIO_WAIT_IRQ` peut
   rendre 0 sans image encodée, et libakuio rend alors le résultat 0 (état de fin vide), pris pour une réussite.
@@ -961,7 +980,7 @@ les tests caméra `AUDIT-1116-*` de `test-queue.md`. Ce qui reste ouvert, par or
   publiées depuis v3.0.2-rc1, actif par défaut (audit du 03/12) : reste le
   test caméra **AUDIT-1116-VENCIRQ** de `test-queue.md` (noyau SD d'abord). Non traité, plus large : marquer
   `IRQ_LEVEL` toutes les lignes du contrôleur (patch 0001), qui change le comportement de tous les pilotes.
-- [ ] I2C (patch 0005) : après un `-ETIMEDOUT` le contrôleur n'est pas remis à zéro avant le message suivant.
+- [x] (validé sur matériel pour la 3.3.0 : `I2C-RESET` passé, archivé le 09/12 ; l'étape 2, timeout provoqué, resterait facultative) I2C (patch 0005) : après un `-ETIMEDOUT` le contrôleur n'est pas remis à zéro avant le message suivant.
   Mineur (10 ms suffisent largement à environ 117 kHz ; mais voir AU-01 : le bus tourne peut-être à environ 7 kHz). **Corrigé sur `DEV` le 01/12 (patch `0028`)** : après un
   délai dépassé, `ak39_i2c_init` remet le contrôleur dans l'état du démarrage avant de libérer le bus ;
   `i2c_ak39.reset_on_timeout=0` coupe. À tester sur carte SD (`test-queue.md` I2C-RESET).
