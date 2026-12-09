@@ -26,7 +26,7 @@ window.tc100I18nEs = {
     "The download stopped before the end or the file is not a firmware update package. Nothing was written to the flash.": "La descarga se detuvo antes del final o el archivo no es un paquete de actualización del firmware. No se escribió nada en la flash.",
     "The downloaded package is not signed by a key of this camera: refused.": "El paquete descargado no está firmado con una clave de esta cámara: rechazado.",
     "GitHub could not be reached (internet connection, clock or certificate).": "No se pudo contactar con GitHub (conexión a internet, reloj o certificado).",
-    "A download of the firmware is under way.": "Hay una descarga del firmware en curso.",
+    "A firmware upload, download or discard is under way.": "Hay una subida, descarga o descarte del firmware en curso.",
     "The download stopped before the end. Nothing was written to the flash.": "La descarga se detuvo antes del final. No se escribió nada en la flash.",
     "Compatibility check": "Comprobación de compatibilidad",
     "For a camera of the TC100 family (TECKIN TC100, TS100 and cameras with the same board): the camera checks what it can measure (sensor, picture, Wi-Fi, microphone, card, U-Boot), then asks you about what it cannot see or hear. Nothing is written to the flash. Send the report in a GitHub issue \"Hardware compatibility report\".": "Para una cámara de la familia TC100 (TECKIN TC100, TS100 y cámaras con la misma placa): la cámara comprueba lo que puede medir (sensor, imagen, Wi-Fi, micrófono, tarjeta, U-Boot) y después le pregunta lo que no puede ver ni oír. No se escribe nada en la flash. Envíe el informe en una incidencia de GitHub «Hardware compatibility report».",

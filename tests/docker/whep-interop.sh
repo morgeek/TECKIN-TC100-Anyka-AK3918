@@ -40,6 +40,9 @@ for line in ${MBEDTLS_LINES:-3 4}; do
 	cd "$REPO"
 	WHEP_DEBUG="${WHEP_DEBUG:-}" WHEP_BIN="$B/tc100-whep" python3 tests/whep_interop.py -v
 	HTTPSD_BIN="$B/tc100-httpsd" python3 tests/httpsd_interop.py -v
+	# [e2e-tests] the 401 lockout on a kept-alive TLS connection (a skip is a failure here: the address of the container is needed)
+	HTTPSD_BIN="$B/tc100-httpsd" python3 -m unittest -v tests.test_httpsd_keepalive_lockout 2>&1 | tee /tmp/lock.log
+	! grep -q skipped /tmp/lock.log
 	# test_fetch builds tc100_fetch.c itself; with this prefix it must take the HTTPS path (a skip is a failure here)
 	TC100_MBEDTLS_PREFIX="$P" TC100_FETCH_REQUIRE_TLS=1 python3 -m unittest tests.test_fetch -v
 	cd "$W"

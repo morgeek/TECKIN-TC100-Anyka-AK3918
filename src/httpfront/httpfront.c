@@ -564,6 +564,15 @@ static const char *open_conf = "/etc/httpd-open.conf";	/* media types, no login 
 static const char *api_conf = "/dev/null";	/* httpd configuration of a bearer request: no login line (TC100_HTTPD_API_CONF: tests) */
 static int native_status;	/* TC100_NATIVE_STATUS=1: GET /cgi-bin/statusline.cgi answered here (status.h) */
 
+static int file_exists(const char *path)
+{
+	long fd = sc(SYS_open, (long)path, 0, 0, 0, 0);
+
+	if (fd < 0) return 0;
+	sc(SYS_close, fd, 0, 0, 0, 0);
+	return 1;
+}
+
 static void busy(int c)
 {
 	static const char m[] = "HTTP/1.0 503 Service Unavailable\r\nRetry-After: 2\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
@@ -594,6 +603,14 @@ __attribute__((noreturn)) static void run_httpd(int c, const char *home, char **
 	sc(SYS_dup2, c, 0, 0, 0, 0);
 	sc(SYS_dup2, c, 1, 0, 0, 0);
 	if (c > 2) sc(SYS_close, c, 0, 0, 0, 0);
+	/* fd 2 is whatever the listener inherited (closed, or even the client socket when the front was started without
+	 * stderr): httpd's own error messages must never reach the client. */
+	{
+		long nul = sc(SYS_open, (long)"/dev/null", O_WRONLY, 0, 0, 0);
+
+		if (nul >= 0 && nul != 2) { sc(SYS_dup2, nul, 2, 0, 0, 0); sc(SYS_close, nul, 0, 0, 0, 0); }
+		else if (nul < 0) sc(SYS_close, 2, 0, 0, 0, 0);
+	}
 	sc(SYS_execve, (long)httpd_bin, (long)argv, (long)envp, 0, 0);
 	_exit_(1);
 }
@@ -665,7 +682,9 @@ static void serve(int c, const char *home, const char *target, char **envp, u32 
 			_exit_(0);
 		}
 	}
-	if (open_route(b)) run_httpd(c, home, envp, open_conf);	/* PWA-AUTH: manifest and icons, no login (openpaths.h) */
+	/* PWA-AUTH: manifest and icons, no login (openpaths.h); without its configuration file (web-auth has not run) the
+	 * normal route with the login answers, never an empty reply */
+	if (open_route(b) && file_exists(open_conf)) run_httpd(c, home, envp, open_conf);
 	{
 		/* item 55: the status line, natively, for a complete request whose Basic login is right (no login, a wrong
 		 * one, anything the native code cannot answer exactly: httpd as before, which answers 401 or the CGI) */

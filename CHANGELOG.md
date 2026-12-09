@@ -24,6 +24,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in RAM. Configuration restore (`config_exchange.cgi`): names come from `tar -tf` and are checked whole (a space or a
   control character is refused), duplicate members refused. The Ed25519 signature check and the backups are unchanged.
 
+### Fixed (leftovers, 2026-12-09)
+- `httpfront`: httpd now always gets `/dev/null` as stderr (it inherited the front's own descriptor 2: closed, or a
+  socket when the front was started without stderr), so an httpd error message never reaches a client. The open PWA
+  paths (manifest, icons) fall back to the normal login route when `/etc/httpd-open.conf` is missing, instead of an
+  empty reply; the exact-match list (`openpaths.h`) is unchanged.
+- `update.cgi`: the busy message of the package lock no longer says "A download of the firmware is under way." when an
+  upload holds it: "A firmware upload, download or discard is under way." (five dictionaries updated).
+
+### Internal (leftovers, 2026-12-09)
+- `tests/ci-durations.json`: `test_tar_harden` added to the shard balance (it was missing).
+
+### Internal (e2e-tests, 2026-12-09)
+- Two end-to-end host tests: `tests/test_httpfront_e2e.py` (the real `httpfront` under qemu-arm in front of a real
+  `busybox httpd`, configurations written by `web-auth`: the three PWA paths open over real TCP, GET and HEAD; everything
+  else and every look-alike refused; a protected request pipelined after an open one never served; open configuration
+  missing) and `tests/test_httpsd_keepalive_lockout.py` (the real `tc100-httpsd` over TLS: after 10 wrong logins from a
+  non-loopback address a kept-alive connection is closed and nothing reaches the backend, pipelined requests included).
+  The first runs in `host-tests-extra` and `local-ci.sh cross`, the second in `whep-interop`; both skip without their
+  prerequisites. No production code changed.
+
 ### Internal (recette-35, 2026-12-09)
 - `tests/camera/recette.sh` checks most of the 3.5.0 "to test" entries in one run (18 read-only checks, SKIP with a
   reason when the feature is off): PWA-01, PWA-AUTH, APITOKEN-01, I18N-6, SCRYPTED-01, MBEDTLS4-HTTPS / -FETCH / -RAM,

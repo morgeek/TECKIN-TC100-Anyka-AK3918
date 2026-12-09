@@ -273,7 +273,8 @@ changement.
     les anciens contrôles `curl -K` passent par `tc100-fetch` (`TC100_FETCH_USER`). À lancer sur la caméra.
   - [x] **Mettre à jour `.github/workflows/lts-watch.yml` pour la stack `3.5.0` (09/12 ; fait le 09/12, `[lts-watch]`) :** la veille mensuelle
     (logique dans `scripts/lts-watch.py`, `tests/test_lts_watch.py` avec de fausses données amont) suit Linux `6.18.y` (`LINUX618_TAG`) et `6.6.y` (`LINUX_TAG`), le rôle « images » / « retour arrière » venant de `.github/kernel-series`, Buildroot `2025.02.x`, Mbed TLS `4.1.x` (image) et `3.6.x` (tests hôte) ; permissions et actions épinglées inchangées.
-  - **Plus tard (décision du propriétaire du 09/12) :** AU-41 et les tests de bout en bout (PWA via `httpfront`, `httpsd` avec keep-alive : interopérabilité).
+  - [x] **Tests de bout en bout (fait le 09/12, `[e2e-tests]`) :** `tests/test_httpfront_e2e.py` (le vrai `httpfront` sous qemu-arm devant un vrai `busybox httpd`, fichiers de `web-auth` : les trois chemins PWA ouverts en GET/HEAD, tout le reste et les variantes en 401, deux requêtes sur une connexion, configuration ouverte absente ; ignoré sans qemu-arm, lancé par `host-tests-extra` et `local-ci.sh cross`) et `tests/test_httpsd_keepalive_lockout.py` (vrai `tc100-httpsd` en TLS, 10 mauvais mots de passe depuis l'adresse non-loopback de la machine sur une connexion keep-alive : la 11e requête n'est ni répondue ni transmise au backend, y compris pipelinée ; ignoré sans `HTTPSD_BIN`, lancé par `whep-interop.sh`).
+  - **Plus tard (décision du propriétaire du 09/12) :** AU-41.
 
 **Décisions du propriétaire du 09/12 :**
 - **3.5.0 finale avec le noyau 6.18 :** on attend l'essai de 24 h et la .11 en 6.18 (rc6 de `DEV`), puis `DEV` passe dans `main` avant le tag `v3.5.0`.
@@ -281,7 +282,7 @@ changement.
 - **F5 :** garder le bundle de certificats complet (item F5 fermé : décidé, rien à faire).
 - **WireGuard dans le noyau 6.18 :** à évaluer après l'essai de 24 h (module, outil `wg`, page de réglage simple, éteint par défaut, sur `DEV`, carte SD d'abord).
   - Étude faite le 09/12 : [upgrade-3.5/wireguard.md](upgrade-3.5/wireguard.md) (intégré `=y` : +25 Ko, tient sous `0x1ce000` ; en module : ne tient pas, +232 Ko ; `wg` : 21 Ko xz).
-- **AU-41 et les tests de bout en bout** (PWA via `httpfront`, verrouillage `httpsd` avec keep-alive) : plus tard.
+- **AU-41** : plus tard (les tests de bout en bout PWA / verrouillage `httpsd` sont faits, `[e2e-tests]`).
 
 ## Pistes post-3.5.0 (cycle 3.6.0+, consignées le 09/12 à la demande du propriétaire)
 
