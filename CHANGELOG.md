@@ -7,6 +7,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (3.5.0 polish, 2026-12-09)
+- **WireGuard QR code (`[wireguard-qr]`):** Settings -> Network -> VPN now renders a scannable SVG QR code
+  (self-contained ISO/IEC 18004 encoder in `src/webui/index/94-qrcode.js`, no external dependencies, verified
+  round-trip with `quirc`) right above the one-time phone `.conf` when clicking *Add a phone*.
+- **S3 / MinIO SigV4 for alert MP4 clips and daily timelapse (`[s3-clips-timelapse]`):** `scripts/notify.sh` now
+  uploads motion MP4 clips to `NOTIFY_UPLOAD_URL` with `NOTIFY_UPLOAD_SIGV4` (and triggers clip capture even when
+  upload is the only configured channel); `scripts/timelapse.sh` adds `TIMELAPSE_EXPORT_SIGV4` (validated in
+  `config-transaction.sh` and `action.d/timelapse.sh`), skipping WebDAV `MKCOL` and signing PUTs with `--aws-sigv4`.
+- **Fleet card RAM & drops (`[fleet-metrics]`):** `tc100-mdnsd -v` now publishes `mem=<kB>` (`MemAvailable`) and
+  `drop=<N>` (`wlan0` `rx_dropped`) in its DNS-SD TXT record; `tc100-mdnsbrowse` and the Fleet table display RAM (MB)
+  and Drops across all 6 languages (gracefully showing `-` for older 3.4.0 cameras).
+
 ---
 
 ## [3.5.0-rc8] - 2026-12-09 (pre-release)
