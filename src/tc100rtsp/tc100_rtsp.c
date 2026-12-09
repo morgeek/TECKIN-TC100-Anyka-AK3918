@@ -315,7 +315,7 @@ static void wfile(const char *name, const void *d, size_t n)
 	int f;
 
 	snprintf(tmp, sizeof tmp, "%s.tmp", name);
-	f = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+	f = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0644);
 	if (f < 0) return;
 	if (write(f, d, n) == (ssize_t)n) { close(f); rename(tmp, name); }
 	else { close(f); unlink(tmp); }
@@ -3550,6 +3550,7 @@ static unsigned char md_mask[MD_GW * MD_GH];
 static unsigned md_starts;
 static unsigned char md_prev[MD_GW * MD_GH];
 static int md_have, md_hits;
+static struct mdf md_f;	/* P36-03: motion.conf MOTION_FILTER*, off by default */
 static double md_t, md_tlast, md_since;
 static int idle_fps, idle_after = 10;	/* boot.conf IDLE_FPS (0 = off), IDLE_AFTER: lower rate while nothing moves */
 /* boot.conf IDLE_WHEN (item 31): still = while nothing moves (needs motion detection, the default); unwatched = while no
@@ -3608,7 +3609,7 @@ static void md_reload(int conf_changed, int zones_changed)
 	} else if (md_on) {
 		LOG("motion detection off\n");
 		if (md_motion) wfile("/tmp/rec_control", "0\n", 2);
-		md_motion = 0; md_have = 0; md_hits = 0;
+		md_motion = 0; md_have = 0; md_hits = 0; mdf_reset(&md_f);
 	}
 	md_on = on;
 }
@@ -3621,7 +3622,7 @@ static void md_frame(const unsigned char *sy, double tn)
 	if (tn - md_t < 0.25) return;
 	md_t = tn;
 	if (!md_on || priv_on) {	/* privacy mode: nothing is watched */
-		md_have = 0;
+		md_have = 0; mdf_reset(&md_f);
 		if (priv_on && md_motion) { md_motion = 0; wfile("/tmp/rec_control", "0\n", 2); }
 		return;
 	}
@@ -3630,7 +3631,12 @@ static void md_frame(const unsigned char *sy, double tn)
 	if (md_have) {
 		for (n = 0; n < MD_GW * MD_GH; n++)
 			if (md_mask[n]) { int d = cur[n] - md_prev[n]; if (d < 0) d = -d; if (d > 20) chg++; }
-		if (md_triggered(chg, md_watch, md_sens)) md_hits++; else md_hits = 0;
+		{
+			unsigned fo = md_f.filtered;
+
+			if (mdf_sample(&md_f, chg, md_watch, md_triggered(chg, md_watch, md_sens), bw_want, tn)) md_hits += md_f.on ? 2 : 1; else md_hits = 0;
+			if (md_f.filtered != fo) { char st[32]; int sn = snprintf(st, sizeof st, "filtered=%u\n", md_f.filtered); wfile("/tmp/md_filter_stats", st, sn); }
+		}
 		if (md_hits >= 2) { md_tlast = tn; if (!md_motion) { md_motion = 1; wfile("/tmp/rec_control", "1\n", 2); } }
 	}
 	memcpy(md_prev, cur, sizeof cur); md_have = 1;
@@ -3720,6 +3726,14 @@ static const char *rec_dir = "/mnt/DCIM";
 static int rec_sub, rec_mode;
 static uint32_t rec_client;		/* network order, 0 = any client */
 static time_t snd_pulse;		/* sound event for the motion recording (controlscripts/sound-detection) */
+
+/* the words of config-transaction.sh's bool type: 1 true on yes enabled (a hand edit must read the same here and in the page) */
+static int cfg_flag(const char *file, const char *key)
+{
+	char v[16];
+
+	return cfg_get(file, "", key, v, sizeof v) && (!strcmp(v, "1") || !strcmp(v, "true") || !strcmp(v, "on") || !strcmp(v, "yes") || !strcmp(v, "enabled"));
+}
 
 static int cfg_num(const char *file, const char *key, int def)
 {
@@ -4411,17 +4425,17 @@ static void sub_start(int want)
 /* ---- settings read while running (every 2 s: a stat() per file) ---- */
 static void cfg_reload(double tn)
 {
-	static const char *fn[6] = { CONF "boot.conf", CONF "isp_tune.conf", CONF "rtspserver.conf",
-				     CONF "sound_detection.conf", CONF "motion_zones.conf", CONF "frigate_live.conf" };
-	static time_t mt[6];
-	static off_t sz[6];
+	static const char *fn[7] = { CONF "boot.conf", CONF "isp_tune.conf", CONF "rtspserver.conf",
+				     CONF "sound_detection.conf", CONF "motion_zones.conf", CONF "frigate_live.conf", CONF "motion.conf" };
+	static time_t mt[7];
+	static off_t sz[7];
 	static double chk = -10;
 	struct stat sb;
-	int i, ch[6], pic = 0;
+	int i, ch[7], pic = 0;
 
 	if (tn - chk < 2.0) return;
 	chk = tn;
-	for (i = 0; i < 6; i++) {
+	for (i = 0; i < 7; i++) {
 		time_t m = 0;
 		off_t z = 0;
 
@@ -4453,6 +4467,11 @@ static void cfg_reload(double tn)
 	if (ch[0] || ch[5]) rec_reload();
 	if (ch[3]) snd_reload();
 	md_reload(ch[2], ch[4]);
+	if (ch[6]) {	/* P36-03: the false-positive filter of the motion grid (motion.conf, off unless MOTION_FILTER=1) */
+		mdf_cfg(&md_f, cfg_flag(CONF "motion.conf", "MOTION_FILTER"), cfg_num(CONF "motion.conf", "MOTION_FILTER_GLOBAL_PCT", 65),
+			cfg_num(CONF "motion.conf", "MOTION_FILTER_MIN_MS", 500), cfg_num(CONF "motion.conf", "MOTION_FILTER_IR_HOLD_S", 5));
+		LOG("motion filter: %s (global %d %%, min %d ms, IR hold %d s)\n", md_f.on ? "on" : "off", md_f.pct, md_f.min_ms, md_f.hold_ms / 1000);
+	}
 }
 
 #ifdef TC100_HOST_TEST

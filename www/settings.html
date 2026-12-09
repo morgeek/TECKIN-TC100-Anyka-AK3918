@@ -327,6 +327,13 @@
                         <div class="field"><input class="switch is-small" id="motion_led" name="motion_trigger_led" type="checkbox"><label for="motion_led">Blink LED on Motion</label></div>
                         <div class="field"><input class="switch is-small" id="motion_best_shot" name="motion_best_shot" type="checkbox"><label for="motion_best_shot">Best-shot selection (3 rapid JPEG bursts, keeps the sharpest)</label></div>
                         <input type="hidden" name="motion_best_shot_present" value="1">
+                        <div class="field"><input class="switch is-small" id="motion_filter" name="motion_filter" type="checkbox"><label for="motion_filter">Ignore false alarms (light changes, IR switch, brief flickers)</label></div>
+                        <input type="hidden" name="motion_filter_present" value="1">
+                        <div class="columns">
+                            <div class="column is-one-third"><label class="label is-small" for="motion_filter_global_pct">Whole-picture change (% of the cells, 30-100)</label><input class="input is-small" name="motion_filter_global_pct" id="motion_filter_global_pct" type="number" min="30" max="100" step="1"></div>
+                            <div class="column is-one-third"><label class="label is-small" for="motion_filter_min_ms">Shortest movement (ms, 0-5000)</label><input class="input is-small" name="motion_filter_min_ms" id="motion_filter_min_ms" type="number" min="0" max="5000" step="50"></div>
+                            <div class="column is-one-third"><label class="label is-small" for="motion_filter_ir_hold_s">Pause after a day/night switch (s, 0-60)</label><input class="input is-small" name="motion_filter_ir_hold_s" id="motion_filter_ir_hold_s" type="number" min="0" max="60" step="1"></div>
+                        </div>
                         <div class="is-divider" data-content="Motion zones"></div>
                         <p class="help mb-2">Drag on the picture to mark up to 4 areas the camera's motion detection ignores (a tree, a road, a TV). This is the camera's own detection (MQTT event, picture on motion); Frigate has its own zones and masks.</p>
                         <div class="mask-editor" id="mdz_editor"><img id="mdz_preview" alt="Current camera picture" draggable="false"><div class="mask-layer" id="mdz_layer"></div></div>
@@ -2345,6 +2352,10 @@
             "brbitrate1": "Target bit rate of the secondary stream (640×360): recorder detection and the live view.",
             "video_codec1": "Codec of the secondary stream; H.264 is the safe choice for detection in a recorder such as Frigate.",
             "mdsens": "How small a change counts as motion. Higher catches smaller movements, and more false alarms (leaves, rain, headlights).",
+            "motion_filter": "Off by default. Ignores a change of most of the picture at once (headlights, a cloud, a lamp switched on), what follows the day/night switch, and a flicker shorter than the time below.",
+            "motion_filter_global_pct": "When more than this share of the watched cells changes at the same time, it is a light change, not a movement.",
+            "motion_filter_min_ms": "A change must last this long to count as motion; a single cell that flickers for less is ignored.",
+            "motion_filter_ir_hold_s": "Seconds during which motion is ignored after the camera switches between day and night mode.",
             "motion_led": "Blinks the front LED while motion is detected.",
             "motion_best_shot": "On motion, takes 3 quick pictures and keeps the sharpest for the alert and MQTT.",
             "sound_det_enable": "Measures the microphone level and makes a sound event (MQTT, alerts) above the threshold.",

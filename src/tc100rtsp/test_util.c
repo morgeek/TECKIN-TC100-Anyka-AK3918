@@ -115,6 +115,77 @@ int main(void)
 	CHECK(md_triggered(10, 0, 100) == 0);
 	CHECK(md_triggered(3, 100, 100) == 1);		/* fewer watched cells: a smaller count is enough */
 
+	/* P36-03 motion false-positive filter: 4 samples a second, 2304 cells watched, sensitivity 60 (trigger above 4.5 %, 104 cells) */
+	{
+		struct mdf f, off;
+		int seq_chg[40], i, n = 0, hits_on, ev;
+
+		memset(&f, 0, sizeof f); memset(&off, 0, sizeof off);
+		/* off (zeroed or configured off): the trigger passes through, byte for byte, and no state moves */
+		for (i = 0; i < 400; i++) {
+			int chg = (i * 37) % 2304, bw = (i / 50) & 1, t = md_triggered(chg, 2304, 60);
+
+			CHECK(mdf_sample(&off, chg, 2304, t, bw, i * 0.25) == t);
+		}
+		CHECK(off.filtered == 0 && !off.inrun && !off.have_bw);
+		mdf_cfg(&f, 0, 65, 500, 5);
+		CHECK(mdf_sample(&f, 2304, 2304, 1, 0, 1.0) == 1 && f.filtered == 0);
+		mdf_cfg(&f, 1, 65, 500, 5);
+		/* a global flash: 90 % of the cells for one sample, then quiet: no hit */
+		hits_on = 0;
+		for (i = 0; i < 12; i++) { int chg = i == 4 ? 2100 : 0; hits_on += mdf_sample(&f, chg, 2304, md_triggered(chg, 2304, 60), 0, i * 0.25); }
+		CHECK(hits_on == 0 && f.filtered == 1);
+		/* a one-cell pulse: rise and fall are two triggered samples (150 changed cells here) = 250 ms: no hit */
+		hits_on = 0;
+		for (i = 0; i < 12; i++) { int chg = (i == 4 || i == 5) ? 150 : 0; hits_on += mdf_sample(&f, chg, 2304, md_triggered(chg, 2304, 60), 0, 10 + i * 0.25); }
+		CHECK(hits_on == 0 && f.filtered == 2);
+		/* a single sample (200 ms burst) too */
+		CHECK(mdf_sample(&f, 150, 2304, 1, 0, 20.0) == 0 && mdf_sample(&f, 0, 2304, 0, 0, 20.25) == 0 && f.filtered == 3);
+		/* real motion, a few cells for 2 s: a hit from the third sample on, like the one without the filter two samples later */
+		for (i = 0; i < 8; i++) seq_chg[i] = 150;
+		hits_on = 0; ev = -1;
+		for (i = 0; i < 8; i++) {
+			int on_ = mdf_sample(&f, seq_chg[i], 2304, md_triggered(seq_chg[i], 2304, 60), 0, 30 + i * 0.25);
+
+			hits_on += on_;
+			if (on_ && ev < 0) ev = i;
+		}
+		CHECK(hits_on == 6 && ev == 2);
+		/* motion that begins with a flash: the flash sample goes, the rest counts */
+		mdf_cfg(&f, 1, 65, 500, 5);
+		n = 0;
+		for (i = 0; i < 10; i++) { int chg = i == 0 ? 2200 : 150; n += mdf_sample(&f, chg, 2304, md_triggered(chg, 2304, 60), 0, 40 + i * 0.25); }
+		CHECK(n == 7);
+		/* the percentage is a setting: 65 % of 2304 = 1497.6 cells: 1497 passes as motion, 1498 is a flash */
+		(void)mdf_sample(&f, 0, 2304, 0, 0, 49.75);
+		CHECK(mdf_sample(&f, 1497, 2304, 1, 0, 50.0) == 0 && f.inrun && !f.rej);
+		CHECK(mdf_sample(&f, 1498, 2304, 1, 0, 50.25) == 0 && f.rej);
+		/* the IR switch: samples for 5 s after the bw change are ignored, even a long run of changes */
+		mdf_cfg(&f, 0, 65, 500, 5); mdf_cfg(&f, 1, 65, 500, 5);
+		CHECK(mdf_sample(&f, 0, 2304, 0, 0, 100.0) == 0);
+		n = 0;
+		for (i = 0; i < 20; i++) n += mdf_sample(&f, 150, 2304, 1, 1, 100.25 + i * 0.25);	/* bw 0 -> 1 at 100.25; ends 105.0 */
+		CHECK(n == 0);
+		n = 0;
+		for (i = 0; i < 8; i++) n += mdf_sample(&f, 150, 2304, 1, 1, 105.25 + i * 0.25);	/* hold over: the run restarts, 6 hits of 8 */
+		CHECK(n == 6);
+		mdf_cfg(&f, 1, 65, 500, 0);		/* hold 0: no pause after a switch */
+		(void)mdf_sample(&f, 0, 2304, 0, 0, 200.0);
+		CHECK(mdf_sample(&f, 150, 2304, 1, 1, 200.25) == 0 && mdf_sample(&f, 150, 2304, 1, 1, 200.5) == 0 && mdf_sample(&f, 150, 2304, 1, 1, 200.75) == 1);
+		/* min_ms 0: every triggered sample counts; clamps */
+		mdf_cfg(&f, 1, 65, 0, 0);
+		(void)mdf_sample(&f, 0, 2304, 0, 1, 299.75);
+		CHECK(mdf_sample(&f, 150, 2304, 1, 1, 300.0) == 0 && mdf_sample(&f, 150, 2304, 1, 1, 300.25) == 1);	/* two samples, as unfiltered */
+		/* detection paused (privacy, off) during a run: the run, the last bw and the hold start again */
+		mdf_cfg(&f, 1, 65, 500, 5);
+		(void)mdf_sample(&f, 0, 2304, 0, 1, 400.0);
+		CHECK(mdf_sample(&f, 150, 2304, 1, 1, 400.25) == 0);
+		mdf_reset(&f);	/* the camera was in night mode (bw 1), it is day when detection resumes: no hold from the old bw */
+		CHECK(mdf_sample(&f, 150, 2304, 1, 0, 400.5) == 0 && mdf_sample(&f, 150, 2304, 1, 0, 400.75) == 0 && mdf_sample(&f, 150, 2304, 1, 0, 401.0) == 1);	/* min_ms counted again */
+		mdf_cfg(&f, 1, 500, -5, 999);
+		CHECK(f.pct == 100 && f.min_ms == 0 && f.hold_ms == 60000);
+	}
+
 	/* idle frame rate: off, needs motion detection, waits idle_after, never while recording continuously */
 	CHECK(idle_fps_now(15, 0, 10, 1, 0, 100, 0) == 15);		/* IDLE_FPS=0: off */
 	CHECK(idle_fps_now(15, 5, 10, 0, 0, 100, 0) == 15);		/* no motion detection: nothing changes */

@@ -12,3 +12,13 @@ motion_trigger_led=true
 # the sharpest image (highest detail / byte size) for the alert and notification.
 # Set to 0 (default) to take a single snapshot.
 motion_best_shot=0
+
+# False-positive filter of the motion grid (P36-03), read by tc100_rtsp while it runs. Off by default.
+# MOTION_FILTER=1 ignores a change of the whole picture (headlights, a cloud, a room light, the IR day/night switch:
+# more than MOTION_FILTER_GLOBAL_PCT percent of the watched cells changed at once), whatever follows a day/night switch for
+# MOTION_FILTER_IR_HOLD_S seconds, and a change that lasts less than MOTION_FILTER_MIN_MS milliseconds (a single cell).
+# The number of events it filtered: /tmp/md_filter_stats. The motion detection from the encoder (RTSP_MD_ENC) is not filtered.
+MOTION_FILTER=0
+MOTION_FILTER_GLOBAL_PCT=65
+MOTION_FILTER_MIN_MS=500
+MOTION_FILTER_IR_HOLD_S=5

@@ -157,6 +157,56 @@ static inline int md_triggered(int changed, int watched, int sens)
 	return watched > 0 && changed * 1000 > watched * (5 + (100 - sens));
 }
 
+/* P36-03, motion.conf MOTION_FILTER=1 (default off): the false-positive filter between "this sample changed enough cells" (trig,
+ * md_triggered) and "this sample counts as a hit". A sample is thrown away when more than pct % of the watched cells changed at once
+ * (headlights, a cloud, a room light, the IR day/night switch), or within hold_s seconds of a day/night (bw) switch; a run of
+ * triggered samples must last min_ms before it counts (a one-cell pulse is two samples: rise and fall). Off: returns trig and
+ * touches nothing (the event stream is the one without the filter). Zeroed memory is a valid, off state. */
+struct mdf { int on, pct, min_ms, hold_ms, inrun, nrun, passed, rej, have_bw, prev_bw; double run0, hold; unsigned filtered; };
+
+/* detection paused (off, privacy mode): the run, the last bw and the hold start again when it resumes */
+static inline void mdf_reset(struct mdf *f)
+{
+	f->inrun = f->nrun = f->passed = f->rej = f->have_bw = 0;
+	f->hold = 0;
+}
+
+static inline void mdf_cfg(struct mdf *f, int on, int pct, int min_ms, int hold_s)
+{
+	if (pct < 1) pct = 1;
+	if (pct > 100) pct = 100;
+	if (min_ms < 0) min_ms = 0;
+	if (min_ms > 5000) min_ms = 5000;
+	if (hold_s < 0) hold_s = 0;
+	if (hold_s > 60) hold_s = 60;
+	if (!on != !f->on) mdf_reset(f);
+	f->on = !!on; f->pct = pct; f->min_ms = min_ms; f->hold_ms = hold_s * 1000;
+}
+
+/* one sample (every 250 ms): chg changed cells of watch watched ones, trig = md_triggered(), bw = black and white (night) now, tn = seconds */
+static inline int mdf_sample(struct mdf *f, int chg, int watch, int trig, int bw, double tn)
+{
+	if (!f->on) return trig;
+	if (f->have_bw && bw != f->prev_bw) f->hold = tn + f->hold_ms / 1000.0;
+	f->have_bw = 1; f->prev_bw = bw;
+	if (!trig) {
+		if (f->inrun && !f->passed) f->filtered++;	/* a pulse that ended before min_ms */
+		f->inrun = f->nrun = f->passed = f->rej = 0;
+		return 0;
+	}
+	if (tn < f->hold || (watch > 0 && chg * 100 > watch * f->pct)) {
+		if (!f->rej) f->filtered++;
+		f->rej = 1; f->inrun = f->nrun = f->passed = 0;
+		return 0;
+	}
+	f->rej = 0;
+	if (!f->inrun) { f->inrun = 1; f->nrun = 0; f->run0 = tn; }
+	f->nrun++;
+	/* at least two samples, as the unfiltered rule; the caller then fires at once (no second md_hits wait on top of min_ms) */
+	if (!f->passed && f->nrun >= 2 && (tn - f->run0) * 1000.0 + 1.0 >= f->min_ms) f->passed = 1;
+	return f->passed;
+}
+
 /* Frame rate of the capture loop. idle_fps (boot.conf IDLE_FPS, 0 = off) applies when it is lower than the stream
  * rate, its condition holds (may: motion detection running for IDLE_WHEN=still, nobody watching for unwatched, night
  * mode for night), the recorder is not writing continuously (rec_full) and nothing happened (motion, sound event, motion
