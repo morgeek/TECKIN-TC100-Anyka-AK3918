@@ -696,12 +696,13 @@ _ce_restore() {
   if ! (cd "$_rs/x" && tar -xf "$_rs/a.tar") 2>/dev/null || [ ! -d "$_rs/x/config" ]; then
     _rs_fail "INVALID_ARCHIVE" "The archive could not be unpacked"; return
   fi
+  # the modes come from the archive: a directory without its x bit would hide its files from everyone but root (and from
+  # the checks below when the CGI does not run as root): made readable first
+  chmod -R u+rwX "$_rs/x" 2>/dev/null
   # 1 MB of file data at most (measured on what was extracted; the listing's size column shifts with a name with spaces)
   if [ -n "$(find "$_rs/x" ! -type f ! -type d 2>/dev/null)" ] || [ "$(find "$_rs/x" -type f -exec cat {} + 2>/dev/null | wc -c)" -gt 1048576 ]; then
     _rs_fail "INVALID_ARCHIVE" "The archive holds something else than configuration files"; return
   fi
-  # the modes come from the archive: a directory without its x bit would hide its files from everyone but root
-  chmod -R u+rwX "$_rs/x" 2>/dev/null
   # [up-sign] a restore never installs (or removes) update keys and never changes the update signature policy: the keys
   # of config/update-keys/ are skipped and UPDATE_REQUIRE_SIG keeps the value this camera has now (an archive can only be
   # a way to loosen the policy otherwise). Changing it on purpose: the configuration editor (audit-logged) or boot.conf.
