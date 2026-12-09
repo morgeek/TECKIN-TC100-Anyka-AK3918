@@ -1471,7 +1471,7 @@ window.tc100I18nEs = {
     ["^Running processes \\((\\d+)\\)$", "Procesos en ejecución ($1)"],
     ["^(\\d+) samples · blue: load · green: available memory · red: incident$", "$1 muestras · azul: carga · verde: memoria disponible · rojo: incidente"],
     ["^(\\d+) service issue\\(s\\)$", "$1 problema(s) de servicio"],
-    ["^Lite server on port (\\d+): (\\d+) client\\(s\\), (\\d+) frame\\(s\\) skipped(.*)\\.$", "Servidor ligero en el puerto $1: $2 cliente(s), $3 fotograma(s) omitido(s)$4."],
+    ["^Free server tc100_rtsp on port (\\d+): (\\d+|\\?) client\\(s\\) connected\\.$", "Servidor libre tc100_rtsp en el puerto $1: $2 cliente(s) conectado(s)."],
     ["^Applied: (\\d+) of the (\\d+) × (\\d+) detection cells ignored\\.$", "Aplicado: $1 de las $2 × $3 celdas de detección ignoradas."],
     ["^Applied on the camera: brightness (.+?), contrast (.+?), saturation (.+?), sharpness (.+?), noise reduction (.+?), hue (.+)$", "Aplicado en la cámara: brillo $1, contraste $2, saturación $3, nitidez $4, reducción de ruido $5, tono $6"],
     ["^(\\d+) file\\(s\\) this session$", "$1 archivo(s) en esta sesión"],

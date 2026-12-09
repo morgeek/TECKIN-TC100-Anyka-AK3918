@@ -1471,7 +1471,7 @@ window.tc100I18nZh = {
     ["^Running processes \\((\\d+)\\)$", "运行中的进程 ($1)"],
     ["^(\\d+) samples · blue: load · green: available memory · red: incident$", "$1 个采样 · 蓝：负载 · 绿：可用内存 · 红：故障"],
     ["^(\\d+) service issue\\(s\\)$", "$1 个服务问题"],
-    ["^Lite server on port (\\d+): (\\d+) client\\(s\\), (\\d+) frame\\(s\\) skipped(.*)\\.$", "轻量服务器端口 $1：$2 个客户端，跳过 $3 帧$4。"],
+    ["^Free server tc100_rtsp on port (\\d+): (\\d+|\\?) client\\(s\\) connected\\.$", "自由服务器 tc100_rtsp 端口 $1：已连接 $2 个客户端。"],
     ["^Applied: (\\d+) of the (\\d+) × (\\d+) detection cells ignored\\.$", "已应用：$2 × $3 个检测单元中有 $1 个被忽略。"],
     ["^Applied on the camera: brightness (.+?), contrast (.+?), saturation (.+?), sharpness (.+?), noise reduction (.+?), hue (.+)$", "已应用到摄像头：亮度 $1，对比度 $2，饱和度 $3，锐度 $4，降噪 $5，色调 $6"],
     ["^(\\d+) file\\(s\\) this session$", "本次会话 $1 个文件"],

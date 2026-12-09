@@ -1544,8 +1544,8 @@ window.tc100I18nFr = {
       "$1 problème(s) de service"
     ],
     [
-      "^Lite server on port (\\d+): (\\d+) client\\(s\\), (\\d+) frame\\(s\\) skipped(.*)\\.$",
-      "Serveur léger sur le port $1 : $2 client(s), $3 image(s) sautée(s)$4."
+      "^Free server tc100_rtsp on port (\\d+): (\\d+|\\?) client\\(s\\) connected\\.$",
+      "Serveur libre tc100_rtsp sur le port $1 : $2 client(s) connecté(s)."
     ],
     [
       "^Applied: (\\d+) of the (\\d+) × (\\d+) detection cells ignored\\.$",
