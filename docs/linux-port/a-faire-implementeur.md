@@ -410,7 +410,18 @@ Implémentées sur `DEV` (rc7/rc8, toutes éteintes par défaut) et vérifiées 
   passe / politique de sécurité (fait sur DEV, éteint par défaut, alerte MQTT vérifiée sur IPCAM1 rc7 ; Telegram/Ntfy côté propriétaire).
 - [x] **P36-07. Upload S3 / MinIO (en plus de WebDAV) :** support `PUT` signé AWS SigV4 via `tc100-fetch` vers un bucket
   MinIO / Garage / S3 local ou distant pour archiver les clips d'alerte de manière chiffrée et immuable. (09/12 : fait sur DEV pour
-  la rc7, éteint par défaut : `tc100-fetch --aws-sigv4`, `NOTIFY_UPLOAD_SIGV4` de `notify.conf`, entrée P36-07 ; signature validée hors ligne, vrai MinIO côté propriétaire ; images d'alerte seulement, pas encore les clips MP4 ni le time-lapse.)
+  la rc7, éteint par défaut : `tc100-fetch --aws-sigv4`, `NOTIFY_UPLOAD_SIGV4` de `notify.conf`, entrée P36-07 ; 10/12 : étendu aux clips MP4 d'alerte, à l'export time-lapse `TIMELAPSE_EXPORT_SIGV4` et aux champs UI *Alertes* et *Timelapse*.)
+
+## Refactoring post-3.5.0 (dette technique — chantiers indépendants, consigné le 10/12)
+
+À traiter **après la sortie stable de `v3.5.0`**, chaque fichier dans sa propre branche courte dédiée (zéro changement fonctionnel, tests hôte + QEMU + essai caméra SD/flash obligatoires, sans augmenter la taille flash ni la RAM) :
+
+- [ ] **REF-01. Découper `src/tc100rtsp/tc100_rtsp.c` (~5 530 lignes) :** concentre la capture V4L2/ISP, l'encodage H.264/H.265/JPEG, le serveur RTSP/RTP (TCP/UDP), la détection de mouvement + filtre, l'audio/backchannel, l'OSD et l'enregistrement. À découper en unités de compilation propres (`rtsp_proto.c`, `motion_detect.c`, `audio_io.c`, `osd.c`, etc.) tout en gardant les tests `test_rtsp` / `test_util` / `test_rec` / `test_livemp4` 100 % verts.
+- [ ] **REF-02. Découper `scripts/mqtt-bridge.sh` (~3 330 lignes) :** script shell très dense (Home Assistant Discovery, commandes, télémétrie, reconnexion). Extraire des modules sourçables (`scripts/mqtt.d/` : discovery, handlers, telemetry) ou migrer les boucles chaudes vers `tc100-mqttd` pour réduire les forks et les risques de régressions `busybox ash`.
+- [ ] **REF-03. Découper `www/settings.html` (~2 850 lignes) et `src/webui/index/95-settings-page.js` (~1 410 lignes) :** séparer le script inline de `settings.html` dans `src/webui/index/` et scinder `95-settings-page.js` par onglet/domaine (VPN, Flotte, Horaires, Certificat, Détection).
+- [ ] **REF-04. Découper `src/onvifd/onvifd.c` (~2 340 lignes) :** séparer SOAP/XML, WS-Discovery, Media/Profiles et Events (PullPoint + WS-BaseNotification Push) en fichiers dédiés.
+- [ ] **REF-05. Découper `www/cgi-bin/state.cgi` (~1 780 lignes) et `www/cgi-bin/action.cgi` (~1 305 lignes) :** poursuivre l'extraction vers `scripts/action.d/` / `scripts/state.d/` pour garder les points d'entrée CGI courts et lisibles.
+- [ ] **REF-06. Consolidation post-3.5.0 (décisions du 09/12) :** passage en branche unique `main` + branches courtes par chantier ; archivage/retrait de la série noyau `patches/kernel-6.6/` (et de son workflow CI) une fois Linux 6.18 validé sur IPCAM1 et IPCAM2 ; relèvement de `STACK_MAX` à la taille F6 (3,57 Mio).
 
 ## Audit détaillé du 2026-12-03 (demande du propriétaire)
 
