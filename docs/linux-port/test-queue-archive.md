@@ -7053,3 +7053,354 @@ Moved from test-queue.md on 2026-12-07: dated readings already concluded; the en
 - **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, step 1):** `/sys/module/rtl8xxxu/parameters/ampdu_tx`
   = **`N`** right from boot, `ba_tx_start=0 ba_tx_oper=0`; Wi-Fi connected (`-49 dBm`), `tc100_rtsp` `HEALTHY` (`0`
   drops) across safe `recette.sh` (`715 s`) and 70 stop/kill cycles. (Steps 2–3 30-min watch & `WIFI_AMPDU_TX=1` toggle remain open.)
+
+## From: triage of 2026-12-09 (superseded 3.5.0 rc1–rc7 stepping stones)
+
+Passed on IPCAM1 and superseded by `RC8` (3.5.0-rc8 flashed on IPCAM1).
+
+### RC7 3.5.0-rc7: every 09/12 change, WireGuard, P36-04/05/07 (branch `DEV`) — `SD passed, superseded by rc8` (IPCAM1, 2026-12-09) (IPCAM1 on 10/12 after the 24 h reading of rc6 (11:03): SD card, recette, then flash; IPCAM2 by direct flash once IPCAM1 passes)
+
+- **What:** VERSION 3.5.0-rc7; Linux 6.18.67 with `CONFIG_WIREGUARD=y` (local zImage 1,761,120 bytes, limit 1,892,352);
+  new programs `bin/wgctl`, `bin/tc100-mdnsbrowse`; entries WIREGUARD-01, P36-01..07, MQTT5-01, RTSP-QBUF, TAR-HARDEN.
+  All new features off by default.
+- **Way back:** the rc6 package (signed, `~/Downloads/tc100-fix/rc6`); SD trial first (`c66.img.rc7-trial`).
+- **Test (owner's rule of 09/12):** SD: recette `--disruptive` (expect 27/0/49 or better, no new FAIL), 5 restarts with a
+  picture, MemAvailable vs rc6 (the image keeps ~77 KB more kernel); then the feature entries above as far as the
+  owner's devices allow; flash by `update66.sh apply`, recette again, 10 restarts; record each step here.
+- **Pass:** same recette and restart results as rc6; no new kernel warning; WIREGUARD-01 steps 1-5 and 7.
+- **Built (09/12, run 48377912087, commit `d4927f03`):** Linux 6.18.67 (SBOM), `c66.img` 1,761,540 bytes (md5
+  `fa320ad6`), 119 `wg_` symbols in System.map; `stack.sqfs` holds `bin/wgctl`, `bin/tc100-mdnsbrowse`,
+  `scripts/wireguard.sh`, `scripts/action.d/{wireguard,fleet}.sh`; update package signed with key `b0b2065e` and
+  verified on the owner's Mac (`tc100-fix/rc7`); CI green.
+- **Result (09/12 evening, IPCAMERA1):** SD: recette 42/0/52, 5/5 restarts with a picture. Found: two crond after a Schedules save and after a reboot with Schedules on (each row fired twice) -> CROND-DUP (main + DEV), rc8. Not flashed.
+
+### NR3D-UV 3D-NR UV reference never in the capture CMA area: kernel patch 0033, both series (`[nr3d-uv]`, branch `DEV`) — `passed` (IPCAM1, rc6 SD + flash, 2026-12-09; 24 h next)
+
+- **What:** `alloc_ref()` (`ak39_vi.c`) tries the encoder pool up to 5 times, 100 ms apart, then refuses (-ENOMEM: 3D-NR
+  off for that start, which `autorun-linux66.sh` and `tc100_rtsp` already handle) instead of falling back into the
+  capture's CMA area. Found at the rc5 flash (RC5-618). Host test `tests/test_nr3d_uv.py`.
+- **Switch:** `ak39_vi.nr3d_uv_fallback=1` (module parameter, 0644) restores the old fallback; NR3D=0 in boot.conf turns
+  3D-NR off altogether. Way back: the rc5 / rc4 packages.
+- **Test:** rc6 from the card then the flash on IPCAM1: `dmesg | grep 3D-NR` shows `(UV in venc pool)`; 10 restarts
+  (`reboot`) each with the picture within 30 s (`STAT` lines, no `alloc failed`); if the warning `no room for the UV
+  reference in the encoder pool` ever shows, the picture must still be there with 3D-NR off; recette as rc5.
+- **Pass:** a picture after every restart.
+- **rc6 SD 2026-12-09 (IPCAM1):** CI run 48254541842 (`ae618f3c`, Linux 6.18.67, kernel 1735556 bytes), update tar
+  signed `b0b2065e`. Card: rc6 package (its `wifi.txt` left out), 59 settings files, `isp.conf`; boot 08:09 UTC:
+  3.5.0-rc6, 6.18.67+, `IPCAMERA1`, every service up, `ak39_vi.nr3d_uv_fallback` present (N), 3D-NR
+  `(UV in venc pool)`.
+  - `recette.sh --disruptive` 08:10-08:36 UTC: **27 PASS, 0 FAIL, 49 SKIP**; `kill-loop` 50/50, `stream-cycles` 20/20,
+    `irq-sample` PASS, `config-unchanged`. One `cma_alloc ... -EBUSY` (845 pages) at a stream-cycle restart, retried
+    by REQBUFS and the cycle passed: the first live trigger of CMA-FRAG-FIX, which worked.
+  - **5 restarts in a row** (`reboot`, check at about 100 s): 5/5 with STAT lines, 0 `alloc failed`, 3D-NR UV in the
+    encoder pool every time.
+- **rc6 flash 2026-12-09 (IPCAM1):** card boot off (`c66.img.rc6-trial`), restart on the rc5 flash (picture there,
+  0 `alloc failed`), signed rc6 unpacked to `tc100-3/update-3.5.0-rc6`, `check` ok, `apply` 08:50 UTC, `DONE` 08:52:08.
+  After: 3.5.0-rc6 / 6.18.67+ from the flash, **picture at the first boot**, 3D-NR `(UV in venc pool)`, 0 `alloc
+  failed`; the 6 settings files identical, 9 autostart services, MQTT 5; only `kernel`, `initrd`, `stack` (and the
+  `cfga` / `cfgb` slots) changed.
+  - `recette.sh --disruptive` 08:54-09:20 UTC: **27 PASS, 0 FAIL, 49 SKIP**; one `cma_alloc -EBUSY` at a stream cycle,
+    retried, the cycle passed (20/20).
+  - **10 restarts with a picture** (STAT lines at about 100 s, 0 `alloc failed`, UV in the encoder pool each time).
+    Note for this test: restarts 4-10 of the first series came up in SAFE MODE (no video server, by design): boot-guard
+    counts a run shorter than 300 s ended by an automatic restart (`reboot` over ssh counts as automatic), and after 3
+    in a row the next start is safe mode. `sh /mnt/v3/linux66-sd/boot-guard clear` before each restart (what a person's
+    restart from the web UI does) gives a normal start; the 7 missing restarts were redone that way, all with a picture.
+    boot-guard worked as described (`status`: `count=4 max=3`, `safe mode: 3 short runs in a row`).
+- **rc6, new recette (DEV `4e2b9579`, 18 read-only 3.5.0 checks), read-only run 2026-12-09 11:06-11:19 UTC, IPCAM1
+  up 1 h 14 (no restart, the 24 h reading goes on):** 35 PASS, 3 FAIL, 56 SKIP; the 3 FAILs were the checks, not the
+  firmware, and are fixed in `recette.sh`:
+  - `W3-ZERO open-log`: the encoder open lines had left the rotated video log; now read from the log and its rotated
+    copies, SKIP when none is left (as `start-lines`).
+  - `PWA-AUTH closed-paths`: `/icons/` (a folder without index) answers 404 without a login, before any login is
+    asked; nothing is served or listed, every file path answers 401 (`/nope.html`, `/icons/nope.png`, `/index.html`),
+    `/icons/icon-192.png` 200 as meant. A folder now passes with 401 or 404.
+  - `I18N-6 dictionaries`: the image carries the web UI minified (`v3/build-stack.sh`): `i18n.js` lists the languages on
+    one line and the dictionaries differ from their source, whose md5 is the `v=` stamp (it still changes with the
+    source, which is what the cache needs). Both formats are read now; the md5 is compared only on a source tree.
+  - Re-run of those three on the camera with the fixed script: `W3-ZERO` SKIP (reason given), `PWA-AUTH` PASS (7 of 7
+    closed), `I18N-6` PASS (5 of 5), `config-unchanged` PASS.
+
+### RC5-618 3.5.0-rc5: Linux 6.18.67 with dead-code elimination, HOSTNAME-SD (`[kernel-series]`, branch `DEV`) — `SD passed; flash: NR3D-UV found` (IPCAM1, 2026-12-09)
+
+- **What:** the packages are built with the 6.18 series (`.github/kernel-series` = `6.18`: `patches/kernel-6.18`,
+  `LINUX618_TAG`, its defconfig with `CONFIG_LD_DEAD_CODE_DATA_ELIMINATION=y`); everything else is rc4 + HOSTNAME-SD.
+  This is KERNEL-6.18-DCE in a full package. KERNEL-6.18-A (no dead-code elimination, SD only, the
+  `tc100-linux618-kernel-nodce` artifact) is the diagnostic if rc5 misbehaves: it tells the port from the option.
+- **Switch / way back:** `.github/kernel-series` = `6.6` rebuilds the 6.6 packages; on a camera, the flash backups of
+  the update (`tc100-3/backup`) or the rc4 signed package.
+- **Test (SD, IPCAM1):** boot and `uname -r` `6.18.67+`; `dmesg` clean (no oops / WARN / lockup), `/proc/iomem` pool at
+  0x81800000 and CMA, `/proc/mtd` identical to 6.6 (9 partitions, same sizes) and a read-only md5 of each partition
+  equal to the 6.6 reading (the SPI-NOR core changed); Wi-Fi link and rate, `tx_atten` / `ampdu_*` parameters and the
+  rtl8xxxu counters; video 10 fps with 3 capture buffers (`REQBUFS` count), sub stream, audio, ISP day/night;
+  hostname (HOSTNAME-SD); `recette.sh --disruptive` against rc4's 27/0/49.
+- **Test (flash, after the owner's go):** signed update rc4 -> rc5, `imgcheck` accepts the kernel (under 0x1ce000),
+  settings kept, recette, then 24 h on IPCAM1 before IPCAM2.
+- **Pass:** recette as rc4 or better, nothing lost, 24 h without a lost picture.
+- **SD result 2026-12-09 (IPCAM1):** CI run 48164502398 (`4549f593`); flash md5 of the 9 partitions and `/proc/mtd`
+  saved under 6.6 (rc4 from the flash), card: rc5 package (its `wifi.txt` left out; `c66.img` / `c66rd.gz` md5
+  checked), the 59 settings files and `isp.conf` (`926b0a2a`). Boot 06:59:34 -> ssh 07:01:18 UTC.
+  - `VERSION` 3.5.0-rc5, **`uname -r` 6.18.67+**; dmesg 164 lines, no oops / WARN / lockup / BUG (only the
+    wireless-extensions notice of `mqtt-bridge.sh`).
+  - **`/proc/mtd` identical to 6.6, and the read-only md5 of all 9 partitions read by 6.18 equal to the 6.6 reading**
+    (the SPI-NOR core change reads the flash the same).
+  - Memory: `Reserved memory: created CMA memory pool at 0x81800000, size 12 MiB` (venc assigned), `cma: Reserved 18
+    MiB`, CmaTotal 30720 kB, MemAvailable 15.8 MB. **3 capture buffers** (`direct capture: buffer 0..2`, 3460096 bytes
+    each): the vb2 minimum of 6.8+ is held off as planned.
+  - Wi-Fi: rtl8xxxu parameters and counters present (`ampdu_tx=N`, `tx_atten=0`, `rx_urb_lost=0`, `tx_urb_err=0`).
+  - Hostname `IPCAMERA1` (HOSTNAME-SD fix in the package); 7 services up; MQTT protocol 5; 10 fps, `dropped 0`;
+    milestones network 15.4 s, RTSP 19.1 s, web 20.7 s, boot complete 71.2 s (rc4: 67.7 s).
+  - **`recette.sh --disruptive` 07:02-07:28 UTC: 27 PASS, 0 FAIL, 49 SKIP** (rc4: 27/0/49): `kill-loop` 50/50,
+    `stream-cycles` 20/20, `irq-sample` PASS (irq +856 for 855 pictures), `dmesg-errors`, `urb-counters`,
+    `night-cycles`, `pp-privacy`, `start-lines`, GLOBAL `config-unchanged`; `fork-rate` 32/min; `cma_alloc_fail` 0.
+  - Next: the signed flash update rc4 -> rc5 (`tc100-3.5.0-rc5-update-signed.tar`, `b0b2065e`, on the owner's Mac),
+    then recette and 24 h, then IPCAM2 (it has no SD card: flash only, after IPCAM1's 24 h).
+- **Flash 2026-12-09 (owner's go):** card boot off (`c66.img.rc5-trial`), restart on the rc4 flash (6.6.164), signed
+  `tc100-3.5.0-rc5-update-signed.tar` unpacked to `tc100-3/update-3.5.0-rc5`, `check` ok, `apply` 07:33 UTC: kernel
+  (1735484 bytes, backup `kernel-20261209-073356.bin` = the 6.6 kernel), initrd and stack written and read back, `DONE`
+  07:35:06. After: 3.5.0-rc5, `uname -r` 6.18.67+ from the flash, settings md5 identical, nine autostart services,
+  MQTT 5; `boot`, `mac`, `env`, `vendor` unchanged.
+  - **NR3D-UV found:** on that first boot `tc100_rtsp` never got its capture buffers: 24 x `cma_alloc ... reserved:
+    alloc failed, req-size: 845 pages, ret: -16`, 1302 of 4608 pages free in pieces; the 3D-NR UV reference (2025 KiB)
+    had landed at 0x83300000 in the capture CMA area (the slot of capture buffer 0) instead of the encoder pool. The
+    rc4 REQBUFS retry (CMA-FRAG-FIX) ran and could not help (the memory was not fragmented, it was taken). No picture
+    until a manual reboot; after it the UV went to the encoder pool (`(UV in venc pool)` at 0x82200000) and the video
+    started at once. Cause: `alloc_ref()` falls back silently from the encoder pool (one exact 2 MiB window, a page there
+    that cannot be migrated -> `-EBUSY` under `__GFP_NOWARN`) into the capture area. Same code under 6.6. Fix: NR3D-UV.
+  - After the reboot, `recette.sh --disruptive` 07:41-08:07 UTC on the flash: **27 PASS, 0 FAIL, 49 SKIP** (`kill-loop`
+    50/50, `stream-cycles` 20/20, `irq-sample` +851 for 848, GLOBAL `config-unchanged`, `fork-rate` 41/min); no
+    `alloc failed`. rc5 stays a step: IPCAM2 does not get it (it goes to rc6 or later).
+
+### FLASH-RC4 rc3 -> 3.5.0-rc4 by the camera's update path, signed, settings kept; recette 27/0/49 — passed, IPCAM1, 2026-12-08
+
+- **Package:** `tc100-3.5.0-rc4-update.tar` of CI run 48142496574, signed on the owner's Mac (`b0b2065e`, `verify` ok).
+  Card boot switched off (`tc100test/c66.img` -> `c66.img.rc4-trial`), restart on the rc3 flash, card mounted on
+  `/mnt/sd`, package unpacked to `tc100-3/update-3.5.0-rc4`. `update66.sh check`: `ok`; `apply` 20:30:31 UTC:
+  `signed b0b2065e`, backups of stack, kernel, initrd to `tc100-3/backup`, flash writes verified by read-back,
+  `DONE: 3.5.0-rc4 written, restarting` 20:32:33; ssh back about 40 s later.
+- **After:** `VERSION` 3.5.0-rc4 from the flash (`flashroot=1`), kernel `6.6.164+`; hostname `IPCAMERA1`; every service
+  up; MQTT protocol 5; 2 RTSP clients, `dropped 0`. `user.pwd`, `wpa_supplicant.conf`, `mqtt.conf`, `boot.conf`,
+  `timezone.conf`, `hostname.conf` md5 identical to before; the same nine services in `autostart/`.
+- **Flash md5 before -> after:** `boot`, `kernel` (rc3 and rc4 kernels identical), `mac`, `env`, `vendor` unchanged;
+  `initrd`, `stack` changed; `cfga` / `cfgb` changed (`cfg-persist`).
+- **`recette.sh --disruptive`, 20:34-20:59 UTC: 27 PASS, 0 FAIL, 49 SKIP** (rc3 from the flash: 26/1/49).
+  `kill-loop` 50/50, `stream-cycles` 20/20, `irq-sample` PASS (irq +840 for 838 pictures), `dmesg-errors` clean,
+  GLOBAL `config-unchanged`; `fork-rate` 36/min (SKIP without a limit); `cma_alloc_fail 0`.
+- **Left on the camera:** IPCAM1 stays on rc4 from the flash for the 24 h / night reading (DA-05).
+- **Night reading 2026-12-09 06:58 UTC (DA-05, first part):** up 10 h 25 since the flash, no reboot (`last-reboot-reason`:
+  the requested update restart); `starts` 71 = the recette's own 50 kills + 20 cycles + 1, so no stream restart overnight;
+  `exit3` 0; the last 463 STAT windows `dropped`, `cap_stall`, `pic_fail`, `enc_reopen` all 0; `cma_alloc_fail` 0,
+  `compact_stall` 0; MemAvailable 15.9 MB; MQTT protocol 5, last publish ok; Wi-Fi -57/-58 dBm; dmesg: only the
+  wireless-extensions notice of `mqtt-bridge.sh`; every service up. The 24 h mark was not reached: the camera went to
+  the rc5 SD trial at 06:59 UTC (owner's plan). The card keeps the
+  rc4 package (boot off), the settings copy, the update folder and the flash backups.
+
+### SD-BOOT-RC4 3.5.0-rc4 from the card, settings of the flash, recette 27/0/49 — passed, IPCAM1, 2026-12-08
+
+- **Package:** `tc100-3.5.0-rc4-sd.zip` of CI run 48142496574 (`de67a3f6`), SHA-256 checked; the update tar of the
+  same run signed on the owner's Mac (`b0b2065e`, `verify` ok) for the flash step. On the card: the package (its
+  `wifi.txt` template left out), the 59 settings files of the flash copied to `config/`, `/vendor/isp.conf` as
+  `config/isp_f23_mipi_2lane.conf` (md5 `926b0a2a`), `ESSAI.txt`; flash md5 of `boot`..`vendor` taken before.
+- **Boot:** 1 min 40 to ssh; `VERSION` 3.5.0-rc4, card mode (no `flashroot=1`); every service up; 2 RTSP clients,
+  10 fps, `dropped 0`; the STAT line ends with `jpeg N` (about 20 per 5 s with the dashboard open).
+- **`recette.sh --disruptive`, 19:56-20:19 UTC: 27 PASS, 0 FAIL, 49 SKIP** (rc3 from the flash: 26/1/49).
+  `kill-loop` 50/50, **`stream-cycles` 20/20 in SD mode** (rc3: 16/20), `irq-follows-kills` 50/50, **`irq-sample`
+  PASS** (irq +855 for 854 pictures = enc + sub_enc + jpeg), `night-cycles`, `pp-privacy`, `no-spurious-exit`,
+  GLOBAL `config-unchanged`. `fork-rate` measured 40/min (SKIP without a limit). `cma_alloc_fail 0`: no CMA failure
+  this time, so the CMA-FRAG retry was not needed (it is in place; see CMA-FRAG-FIX).
+- **Flash after:** `boot`, `kernel`, `mac`, `env`, `initrd`, `stack`, `vendor` md5 unchanged (the trial wrote nothing).
+- **Found:** HOSTNAME-SD (below), older than rc4.
+
+### HOSTNAME-SD The card mounted at /mnt before anything reads it, SD mode (`[hostname-sd]`, branch `DEV`) — `passed` (IPCAM1, rc4 card + the fixed script, 2026-12-08)
+
+- **Found:** rc4 from the card on IPCAM1 (2026-12-08): `hostname` and the DHCP request said `tc100` although the
+  card's `config/hostname.conf` said the camera's name. `v3/autorun-linux66.sh` starts from `/mnt/sd/v3` in SD mode
+  and mounted the card at `/mnt` only at step 0b: everything before it read an empty `/mnt` (host name fell back to
+  `tc100` and `udhcpc` was restarted with it; boot milestones, `wifi-country.sh boot`, `WIFI_AMPDU_TX`, `VM_TUNE` and
+  `privdrop_harden` skipped). Flash mode (the cameras' daily mode) was not affected. Older than 3.5.0 (the boot scripts
+  did not change since rc1).
+- **Fix:** the SD-mode mount block (same conditions) moved to the top of the script. `tests/test_hostname_sd.py`.
+- **Way back:** the previous card package; no switch (the steps now run in SD mode as they always did in flash mode).
+- **Test:** SD boot: `hostname` and `/tmp/dhcp-hostname` are the configured name, the router lists it; `boot-trace.txt`
+  and `boot-milestones.txt` complete; `/proc/sys/vm/vfs_cache_pressure` 150; video and the recette as before.
+- **Pass:** the name, and nothing else changed.
+- **Result 2026-12-08 (IPCAM1):** the rc4 card with `v3/autorun-linux66.sh` of `bf9361e9` (md5 `5ea13a5b`, the rc4 one
+  kept as `autorun-linux66.sh.rc4`): `hostname` and `/tmp/dhcp-hostname` `IPCAMERA1`; `udhcpc` is the boot script's
+  one (pid 128, cached address `-r`), no longer restarted with `tc100`; `vfs_cache_pressure` 150 (VM_TUNE applied);
+  milestones network 15.3 s, RTSP 18.9 s, web 20.5 s, boot complete 67.7 s (same as before); every service up.
+
+### CMA-FRAG-FIX REQBUFS retried after memory compaction; JPEG counted in STAT (`[cma-irq]`, branch `DEV`) — `passed` (rc4 SD 2026-12-08: 20/20, irq-sample PASS; rc6 SD 2026-12-09: one live -EBUSY retried, cycle passed)
+
+- **What:** `src/tc100rtsp/tc100_rtsp.c`: `reqbufs_retry()` replaces the single `VIDIOC_REQBUFS`: on `ENOMEM` it writes
+  `1` to `/proc/sys/vm/compact_memory` (from the second retry also `sync` and `1` to `/proc/sys/vm/drop_caches`) and
+  tries again after 1, 2, 3 s; log lines `REQBUFS: Out of memory, compacting memory and trying again (try N of M)` and
+  `REQBUFS: capture buffers allocated at try N (after memory compaction)`. `EBUSY` is not retried. The STAT line ends
+  with `jpeg N` (JPEG pictures of the window: `stream.jpg`, snapshots, thumbnails); `tests/camera/recette.sh`
+  `irq-sample` counts them with `enc` and `sub_enc`. `LOG` buffer 300 -> 400 bytes.
+- **Switch:** `RTSP_REQBUFS_RETRY=0` in `/mnt/config/rtsp.env` (the rc3 behaviour); `1`..`10` extra tries.
+- **Test:** on IPCAM1 in SD mode (where 4/20 failed) `recette.sh --disruptive`: `stream-cycles` 20/20, and any
+  `cma_alloc` failure in `dmesg` followed by `allocated at try` in the video log (no cycle without a STAT line);
+  `irq-sample` PASS at 10 fps with `jpeg` about 240 a minute while the dashboard is open. Then the same from the flash.
+  Host test: `tests/test_cma_frag.py` (retry run with a fake driver; STAT and bench checks).
+- **Pass:** no lost restart in SD mode, `irq-sample` PASS at 10 and 25 fps, nothing else changed in the recette.
+
+### FLASH-RC3 rc2 -> 3.5.0-rc3 by the camera's web-update path, signed, settings kept; recette 26/1/49 — passed, IPCAM1, 2026-12-08
+
+- **Package:** the rc3 update tar of the same CI run as SD-BOOT-RC3, signed on the owner's Mac (`sign_update.py sign`,
+  key `b0b2065e`, `verify` ok). Card boot switched off (`tc100test/c66.img` renamed `c66.img.rc3-trial`), restart on
+  the rc2 flash, card mounted by hand on `/mnt/sd` (the rc2 updater predates the install-card backups of rc3).
+  `update66.sh check`: `ok`, `signed b0b2065e`. `apply`: backups of stack, kernel, initrd to `tc100-3/backup`, writes
+  of stack (1,699,840), kernel (1,805,452), initrd (2,012,654), `DONE` 15:31:24, restart.
+- **After:** `VERSION` 3.5.0-rc3, kernel `6.6.164+`; 11 service processes; MQTT connected, **protocol 5**
+  (`tc100-mqttd.proto`); 2 RTSP clients, `dropped 0`; `/mnt/bin/busybox -> /bin/busybox`. Settings byte-identical to
+  the rc2 copy on the card (`user.pwd`, `wpa_supplicant.conf`, `mqtt.conf`, `boot.conf`, `timezone.conf`,
+  `hostname.conf`); the same nine services in `autostart/`.
+- **Flash md5 before -> after:** `boot`, `kernel` (rc2 and rc3 kernels identical), `mac`, `env`, `vendor` unchanged;
+  `initrd`, `stack` changed; `cfga` / `cfgb` changed (`cfg-persist`).
+- **HTTPS and PWA:** ChaCha20-Poly1305 + X25519, session resumed, same certificate; `/manifest.webmanifest` and the two
+  icons 200 without a login, `/index.html` and `/cgi-bin/state.cgi` 401. `update-check.sh --force`: GitHub reached,
+  `latest v3.4.0, current 3.5.0-rc3, update_available 0`; `expired.badssl.com` refused (exit 60).
+- **`recette.sh --disruptive`, 15:34-15:59: 26 PASS, 1 FAIL, 49 SKIP.** `kill-loop` 50/50, **`stream-cycles` 20/20**
+  (no `cma_alloc` failure: `cma_alloc_fail 0` in `/proc/vmstat`; CMA-FRAG was seen in SD mode only so far),
+  `irq-follows-kills` 50/50, `counters-term` 50/50, `pp-privacy`, `night-cycles`, `smash-illegal`, GLOBAL
+  `config-unchanged`. FAIL `irq-sample`: `irq +841 for 607 pictures` at 10 fps. Across the three runs of the day the
+  surplus is the same, about 250 interrupts a minute whatever the frame rate (rc2 flash 25 fps: 1728 for 1474; rc3 SD
+  10 fps: 856 for 607; rc3 flash 10 fps: 841 for 607): a fixed source (JPEG snapshots, about 4 a second?), so the
+  ratio passes at 25 fps and fails at 10 fps. A check threshold to fix (implementer item IRQ-SAMPLE), not a defect
+  seen in the video (`pic_fail 0`).
+- **Left on the camera:** 3.5.0-rc3 from the flash, running; the card holds the rc3 package (boot switched off), the
+  updates of the day and the flash backups.
+
+### SD-BOOT-RC3 3.5.0-rc3 from the SD card with the settings of the rc2 flash — passed except the video memory (CMA-FRAG), IPCAM1, 2026-12-08
+
+- **Package:** CI artifact of `DEV` `32fd8a0b` (run `48080036414`, SHA256SUMS checked). Card of IPCAM1 (cleaned the
+  same day) given the package, `ESSAI.txt`, the settings of the running rc2 (`/mnt/config` without `*.dist`, pid, lock,
+  tmp: 69 files; `user.pwd`, `wpa_supplicant.conf`, `mqtt.conf`, `boot.conf`, `timezone.conf`, `hostname.conf`
+  byte-identical) and `isp_f23_mipi_2lane.conf` from `/vendor/isp.conf` (md5 926b0a2a...). Up 65 s after `reboot`.
+- **SD-BUSYBOX fixed:** `tc100-mqttd` runs from the card and is connected (`ESTABLISHED` :1883, `mqtt_last_pub.status`
+  ok); `get_busybox_bin` answers `/bin/busybox` at once; in the card's 3.x scripts `/mnt/bin/busybox` is left only as
+  a fallback after `/bin/busybox` (`common_functions.sh`, `action.cgi`) and in `migrate-sd-busybox-crontab.sh`.
+  `crond` not running: no job in the crontab (by design, `autorun-linux66.sh` line ~491).
+- **MQTT 5:** `tc100-mqttd.proto` = `5` with the owner's broker (`MQTT_PROTOCOL=auto`, not set in `mqtt.conf`: default
+  of the `.dist`). Home Assistant entities not checked from here.
+- **PWA-AUTH fixed:** without a login `/manifest.webmanifest` 200 `application/manifest+json`, `/icons/icon-192.png`
+  and `icon-512.png` 200 `image/png`; `/index.html`, `/cgi-bin/state.cgi`, `/i18n/fr.js` still 401.
+- **HTTPS:** `ECDHE-ECDSA-CHACHA20-POLY1305` + X25519, same certificate fingerprint as on the flash.
+- **`recette.sh --disruptive` (no `--wifi`, no password), 14:57-15:25: 25 PASS, 2 FAIL, 49 SKIP.** PASS includes
+  `kill-loop` 50/50, `irq-follows-kills` 50/50, `counters-term` 50/50, `pp-privacy`, `night-cycles`, `dmesg-errors`,
+  GLOBAL `config-unchanged`. FAIL:
+  - `stream-cycles` **16/20**: cycles 8, 9, 16 and 17 (`rtsp-h26x stop`, 2 s, `start`): `tc100_rtsp` started and
+    exited at once with `REQBUFS: Out of memory`; kernel: `cma: cma_alloc: reserved: alloc failed, req-size: 845
+    pages, ret: -16` (and `-12`), `ak39-vi 8000000.video-input: dma alloc of size 3461120 failed`, 5 lines in all;
+    `/proc/vmstat` `cma_alloc_fail 4`, `cma_alloc_success 286`; `CmaFree` 11.8 MB of 30 MB afterwards: the 3.4 MB
+    contiguous capture buffer did not fit (fragmentation, or pages busy for `-16`). Each time video came back by
+    itself at the next start, about 90 s later. Nothing was being written to the card (`Dirty` and `Writeback` 0).
+    Probably the cause of the unexplained 19/20 of 2026-11-30. See `CMA-FRAG` in the implementer list.
+  - `irq-sample`: `irq +856 for 607 pictures` (ratio 1.41; the check expects about 1 per picture: "a replay or a lost
+    interrupt"). The camera was at 10 fps (low light by day, `cap 50`), `sub_enc 0`. On the rc2 flash at 25 fps the
+    same check passed (1728 for 1474, ratio 1.17). To look at: JPEG snapshots and other encoder interrupts weigh more
+    at 10 fps, or a real extra interrupt; not seen as a picture failure (`pic_fail 0`).
+- **Flash:** md5 of the 9 partitions identical before and after the SD trial.
+
+### FLASH-RC2 3.4.0 -> 3.5.0-rc2 by the camera's own web-update path, signed package, settings kept — passed on IPCAM1, 2026-12-08
+
+- **Package:** CI artifact of `DEV` `4ef41ba7` (run `48042342976`, SHA256SUMS checked), signed on the owner's Mac with
+  `scripts/sign_update.py sign` (key `b0b2065e`, the public key shipped in `v3/install/update-keys/`; the private key
+  was neither printed nor copied), `verify` on the Mac: `signed b0b2065e`, every file matches `SHA256SUMS`.
+- **Path:** IPCAM1 restarted from its 3.4.0 flash (the rc1 card's `tc100test/c66.img` renamed `c66.img.rc1-trial`);
+  the install card is not mounted in flash mode by design (`sd-diag`: "Boot or install card ... not used for
+  recordings"), so it was mounted by hand at `/mnt/sd` for the backups. `update66.sh check DIR` of 3.4.0: `ok`,
+  `signed b0b2065e` (policy `UPDATE_REQUIRE_SIG=1`); `apply DIR`: stop services, backups of stack / kernel / initrd
+  to `tc100-3/backup`, write stack (1,691,648), kernel (1,805,452), initrd (2,012,654), read-back, `DONE` at 11:15:59,
+  restart. Up again within about 60 s.
+- **After:** `VERSION` 3.5.0-rc2, kernel `6.6.164+`, from the flash; `/mnt/bin/busybox -> /bin/busybox`. Running:
+  `tc100_rtsp` (25 fps by day, 2 clients back, `dropped 0`), `httpfront`, `tc100-httpsd`, `tc100-onvifd`,
+  `tc100-mdnsd`, `dropbear`, `wpa_supplicant`, `cfg-persist` and **`tc100-mqttd`: connected to the broker
+  (`ESTABLISHED` :1883, `mqtt_last_pub.status` ok)**. Settings byte-identical to the 3.4.0 copy of the morning:
+  `user.pwd`, `wpa_supplicant.conf`, `mqtt.conf`, `boot.conf`, `timezone.conf`, `hostname.conf`; `autostart/` the
+  same nine services.
+- **Flash md5 before -> after:** `boot`, `mac`, `env`, `vendor` unchanged; `kernel`, `initrd`, `stack` changed (the
+  update); `cfga` / `cfgb` changed (`cfg-persist` saves after the restarts, as usual).
+- **`recette.sh` on the camera, 2026-12-08 11:28-11:54 (`--disruptive`, no `--wifi`, no `RECETTE_PASS`): 27 PASS,
+  0 FAIL, 49 SKIP** (manual, password or Wi-Fi checks). PASS: preflight, `dmesg-errors` (166 lines, nothing bad),
+  `kill-loop` 50/50, `stream-cycles` 20/20, `irq-switch` (`irq_unlazy=Y`), `irq-follows-kills` 50/50, `irq-sample`
+  (+1728 irq for 1474 pictures, none failed), `no-spurious-exit`, `ssh-netacl-maps`, `no-unfiltered-log`,
+  `console-larger`, `pwd-file`, `status-hue`, `night-cycles` (2, HUE stays 0), `pp-privacy` (no frame lost, pp_ms 2),
+  `open-log`, `stat-fields`, `start-lines`, `daynight-lines`, `config-tmp`, `ssh-pidfile`, `wifiq-files`,
+  `counters-stat` (starts 73, pic_fail 0, exit3 0), `counters-term` 50/50, `smash-illegal`, `top-snapshot`
+  (`tc100_rtsp` 12 % CPU, idle 76 %), **GLOBAL `config-unchanged`**. Notable SKIPs: `fork-rate` 41 per minute measured
+  (no `RECETTE_FORK_MAX` set), `memory-hourly` (uptime < 1 h), `arecord-kill` (microphone read by `tc100_rtsp`).
+  After the run: video 25 fps, 2 clients, `dropped 0`; MQTT connected; `MemAvailable` 16.7 MB. Bench files removed.
+- **Bench defect (minor, `tests/camera/recette.sh` preflight):** it printed `card: mounted on /mnt/sd` while `/mnt/sd`
+  was the 16 KB tmpfs placeholder (the card unmounted): the test must match the vfat line (`' /mnt/sd vfat '`), as
+  `flashmode-prep.sh` does.
+- **Card after the cleanup:** stays unmounted until the next restart (`flashmode-prep.sh` decides at boot), so no
+  recording on the card for now; expected, the owner was told.
+- **Still to do on this build:** SD-BUSYBOX re-check in SD mode (the card still holds the rc1 package, not rc2), the
+  R3 features one by one (CLIP-01, QR-01, OTA-01 with a signed release, I18N-6, PWA-01, APITOKEN-01, TIMELAPSE-01,
+  FAILOVER-01, AIVISION-01, SCRYPTED-01), `MBEDTLS4-*`, a night.
+
+### SD-BOOT-RC1 3.5.0-rc1 starts from the SD card with the settings of a 3.4.0 flash camera — passed (boot, settings, no flash write) on IPCAM1, 2026-12-08; MQTT failed: see SD-BUSYBOX
+
+- **What:** the CI SD package `tc100-3.5.0-rc1-sd.zip` (run `48014356638`, commit `1c505add`, SHA256SUMS checked) on the
+  card of IPCAM1 (3.4.0 from the flash, F6 layout), `ESSAI.txt` at the root. The 3.4.0-dev1 trial files of 12-05 were
+  moved to `_old_3.4.0-dev1_trial/` on the card (recordings, `tc100-3/backup` kept). The settings of the running 3.4.0
+  (`/mnt/config`, without `*.dist`, pid, lock and tmp files) copied over the card's `config/` after the package:
+  `user.pwd`, `wpa_supplicant.conf`, `mqtt.conf`, `boot.conf`, `timezone.conf`, `hostname.conf` byte-identical,
+  `autostart/` with `cpu-scaler` and `onvif`; `isp_f23_mipi_2lane.conf` from the old card config (same md5 as
+  `/vendor/isp.conf`, 926b0a2a...).
+- **Result:** up 60 s after `reboot`, same address, `VERSION` 3.5.0-rc1, kernel `6.6.164+`, `/mnt` on the card.
+  Running: `tc100_rtsp` (main H.265 + sub H.264, recording on, 2 clients back, `dropped 0`), `httpfront` :80,
+  `tc100-httpsd` :443, `tc100-onvifd`, `tc100-mdnsd`, `dropbear` (same keys), `wpa_supplicant`; TZ of the services
+  `CET-1CEST,...`. Web: HTTP and HTTPS 302 to the login page, `state.cgi` 401 without a login. **Flash: md5 of the 9
+  partitions (`/dev/mtdNro`) identical before and after.**
+- **Failed:** MQTT (`mqtt-bridge`): restarted every minute by the service watchdog, no `tc100-mqttd` process, no log.
+  Started by hand with other paths, `tc100-mqttd` connects to the broker at once: the daemon is fine, the start is not.
+  Cause: SD-BUSYBOX.
+- **Side note:** `fsck.fat -a` on the 64 GB card, started by hand by the tester from the camera, was killed by the OOM
+  killer (17 MB RSS, ~17 MB free): the other services were not touched. Not a firmware defect: `scripts/sd-diag.sh`
+  already measures what fsck needs (`fsck_need_kb`), skips it when the memory is short (`dirty-not-checked`) and runs it
+  with `oom_score_adj` 1000. The card had only its dirty flag (removed without eject); it mounts and works.
+
+### SD-BUSYBOX `/mnt/bin/busybox` on the card cannot run on 3.x: MQTT, Telegram, FTP, syslog forward, memory guard and some web actions fail in SD mode — `fixed on main, to test` (found 2026-12-08, IPCAM1, 3.5.0-rc1 SD trial)
+
+- **What:** the SD package ships `bin/busybox`, the uClibc busybox of the 2.x era (1,108,856 bytes, interpreter
+  `/lib/ld-uClibc.so.0`): the stock firmware needs it for the SD hook. The 3.x system has only `/lib/ld-musl-arm.so.1`,
+  so in SD mode `/mnt/bin/busybox` gives `not found`. `get_busybox_bin` (`scripts/common_functions.sh`) picks
+  `/mnt/bin/busybox` first because it is executable (`-x`), and `mqtt-bridge` runs `"$BB" nohup tc100-mqttd`, which
+  fails with 127. From the flash the file is not in `stack.sqfs` (`/mnt/bin/busybox` is a link to `/bin/busybox`), so
+  3.4.0 from the flash is not affected.
+- **Users of `get_busybox_bin` or `/mnt/bin/busybox` (13 files on the card):** `controlscripts/mqtt-bridge`,
+  `telegram-bot`, `ftp-server`, `syslog-forward`, `memory-guard`; `scripts/action.d/setup.sh`, `system.sh`,
+  `common_functions.sh`; `www/cgi-bin/action.cgi`, `devinfo.cgi`, `func.cgi`, `network.cgi`, `scripts.cgi`.
+- **Since when:** the SD packages of v3.2.2 and v3.4.0 ship the same uClibc `bin/busybox`, and their initramfs has no
+  uClibc loader either: SD mode is probably affected since then (to confirm on one of them); the 12-05 DEV SD trials
+  did not check MQTT.
+- **Checked on 2026-12-08 (host, camera untouched):** the 36 ELF files of the rc1 SD package: 24 musl, 11 without an
+  interpreter, 1 uClibc (`bin/busybox`, the only one). `bin/busybox` is the only flash-only link of `stack.sqfs`
+  (`-p` entry of `build-stack.sh`): no other path differs between flash and card that way. Direct callers in SD mode,
+  broken: `mqtt-bridge`, `telegram-bot` (`nohup`), `ftp-server` (`tcpsvd` / `ftpd`), `syslog-forward`, `memory-guard`
+  (`nohup`), `action.d/setup.sh` and `system.sh` (`ntpd -q`, time sync), `action.cgi` `cron_busybox_bin` (crontab
+  `run-parts` lines and the `crond` restart after a settings save). Not broken (fallback or system tool first):
+  `devinfo.cgi`, `run_strings`, `run_with_timeout`, `func.cgi`, `hwcheck.sh` / `inventory.sh` (card busybox only for
+  an applet the 3.x busybox lacks: none).
+- **Fix to make (implementer, owner's OK):** item R4b of `a-faire-implementeur.md`: 3.x scripts call `/bin/busybox`
+  (what `/mnt/bin/busybox` already points to from the flash), `get_busybox_bin` / `cron_busybox_bin` keep a candidate
+  only if it runs, a boot migration rewrites `/mnt/bin/busybox run-parts` in a saved crontab, host tests; the file
+  stays on the card for the stock hook. Then re-run SD-BOOT on IPCAM1 with MQTT, Telegram, the time sync and a
+  periodic job.
+- **Workaround on a card (test only):** none applied; renaming `bin/busybox` on the card would break the stock hook of
+  a camera that still has its stock firmware.
+- **Fix (`[sd-busybox]`, branch `main`):** in SD mode
+  `/mnt/bin/busybox` is the uClibc busybox of the 2.x era (the stock firmware's helper for the SD hook), which 3.x cannot
+  run; in flash it is a link to `/bin/busybox`. The 3.x scripts now call `/bin/busybox`; `get_busybox_bin` and
+  `cron_busybox_bin` keep a candidate only if it runs (`"$x" true`), `/bin/busybox` first; the scripts that run under
+  the stock firmware (`stock-hook.sh`, `hwcheck.sh`, `inventory.sh`, `wifitest/`) keep the card's busybox, and
+  `bin/busybox` stays in the SD package. At boot `scripts/migrate-sd-busybox-crontab.sh` rewrites `/mnt/bin/busybox
+  run-parts` to `/bin/busybox run-parts` in a saved crontab (flash and SD mode, idempotent, logged in
+  `config/migrations.log`). Flash mode is unchanged by design (same binary). No switch: the change is a path.
+- **Test (SD-BOOT on IPCAM1, no flash write):** boot from the card with the settings of the camera, then: MQTT with Home
+  Assistant (`tc100-mqttd` runs, entities appear), Telegram (bot answers, `nohup` starts), time sync (*Settings -> System*
+  and the wizard: `ntpd -q`), a periodic job (`grep run-parts /mnt/config/cron/crontabs/root` shows `/bin/busybox`,
+  `crond` runs, `config/migrations.log` has one line), FTP / syslog forward / memory guard if enabled.
+- **Pass:** all of the above work in SD mode; the same checks on a flash camera are unchanged.
