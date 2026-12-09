@@ -1127,6 +1127,8 @@ window.tc100I18nZh = {
     "Upload a": "上传一个",
     "Uptime": "运行时间",
     "Drops": "丢包",
+    "Digital zoom": "数码变焦",
+    "Save view": "保存视角",
     "Copy config": "复制配置",
     "Download .conf": "下载 .conf",
     "Empty uses WebDAV (MKCOL + PUT); set for an S3 / MinIO bucket (login = ACCESS_KEY:SECRET_KEY).": "留空使用 WebDAV（MKCOL + PUT）；填写后使用 S3 / MinIO 存储桶（凭据为 ACCESS_KEY:SECRET_KEY）。",

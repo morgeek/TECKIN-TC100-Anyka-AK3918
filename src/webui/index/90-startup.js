@@ -155,6 +155,7 @@
     }
     setLiveToggleButtonState();
     initLiveModeSwitch();
+    initLiveEptz();
     liveVideoSync();
 
     statusRefreshButton = byId("status_refresh");

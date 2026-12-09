@@ -27,7 +27,7 @@
          css/ui.pico.min.css = css/pico-2.0.6.min.css + css/pico-shim.css (the Bulma classes of the pages drawn with
          Pico) + css/ui.css, built by src/webui/build-css.sh, which stamps the ?v=. Edit the sources, not the bundle. -->
     <link href="css/ui.pico.min.css?v=0cc307f1" rel="stylesheet">
-    <script src="scripts/i18n.js?v=bc266c2f"></script>
+    <script src="scripts/i18n.js?v=6106b3af"></script>
     <script src="scripts/tzlist.js?v=f3386a2e"></script>
     <link href="icomoon/style.css" rel="stylesheet">
     <!-- Prefer lightweight bundles; global jQuery removed to lower client CPU and memory -->
@@ -288,6 +288,22 @@
                     <button type="button" class="button is-small cam-toggle" data-cam-control="front-led" aria-pressed="false">Blue LED</button>
                     <button type="button" class="button is-small cam-toggle" data-cam-control="red-led" aria-pressed="false">Red LED</button>
                 </div>
+                <div class="cam-group" id="eptz_controls" role="group" aria-label="Digital zoom">
+                    <span class="cam-label">Digital zoom</span>
+                    <div class="buttons has-addons">
+                        <button type="button" class="button is-small" data-eptz-zoom="1" aria-pressed="true">1x</button>
+                        <button type="button" class="button is-small" data-eptz-zoom="1.5" aria-pressed="false">1.5x</button>
+                        <button type="button" class="button is-small" data-eptz-zoom="2" aria-pressed="false">2x</button>
+                        <button type="button" class="button is-small" data-eptz-zoom="3" aria-pressed="false">3x</button>
+                        <button type="button" class="button is-small" data-eptz-zoom="4" aria-pressed="false">4x</button>
+                    </div>
+                    <div class="buttons has-addons">
+                        <button type="button" class="button is-small" data-eptz-preset="1">P1</button>
+                        <button type="button" class="button is-small" data-eptz-preset="2">P2</button>
+                        <button type="button" class="button is-small" data-eptz-preset="3">P3</button>
+                        <button type="button" class="button is-small is-light" id="eptz_save_btn" aria-pressed="false">Save view</button>
+                    </div>
+                </div>
                 <small class="cam-status" id="cam_status" aria-live="polite"></small>
             </section>
 
@@ -320,7 +336,7 @@
     </section>
 
     <!-- Prefer lightweight bundled scripts to reduce CPU and allow caching -->
-    <script src="scripts/index.bundle.min.js?v=edbe121b" type="text/javascript" defer></script>
+    <script src="scripts/index.bundle.min.js?v=b5ea3c3c" type="text/javascript" defer></script>
     <script>
         (function () {
             var loading = false;

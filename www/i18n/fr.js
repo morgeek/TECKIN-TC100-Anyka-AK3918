@@ -1127,6 +1127,8 @@ window.tc100I18nFr = {
     "Upload a": "Envoyez un paquet",
     "Uptime": "Allumée depuis",
     "Drops": "Pertes",
+    "Digital zoom": "Zoom numérique",
+    "Save view": "Mémoriser",
     "Copy config": "Copier la configuration",
     "Download .conf": "Télécharger .conf",
     "Empty uses WebDAV (MKCOL + PUT); set for an S3 / MinIO bucket (login = ACCESS_KEY:SECRET_KEY).": "Vide = WebDAV (MKCOL + PUT) ; renseigner pour un bucket S3 / MinIO (identifiant = ACCESS_KEY:SECRET_KEY).",
