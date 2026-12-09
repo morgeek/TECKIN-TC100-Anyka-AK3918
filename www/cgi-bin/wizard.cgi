@@ -462,7 +462,7 @@ cat << 'HTMLEOF'
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TC100 — Initial setup</title>
-<script src="/scripts/i18n.js?v=b3ee263b"></script>
+<script src="/scripts/i18n.js?v=7f149c9a"></script>
 <script src="/scripts/tzlist.js?v=f3386a2e"></script>
 <style>
 /* no Bulma here (item 54): the wizard uses only its own wz-* classes; this is the part of Bulma's reset it relied on */

@@ -851,6 +851,8 @@
     var peersBox = el("wg_peers");
     var phoneConf = el("wg_phone_conf");
     var phoneQr = el("wg_phone_qr");
+    var phoneActions = el("wg_phone_actions");
+    var lastPhoneName = "phone";
     var busy = false;
 
     function setFeedback(message, kind) {
@@ -967,11 +969,13 @@
     el("wg_add_phone").addEventListener("click", function () {
       if (busy) return;
       busy = true;
+      lastPhoneName = (el("wg_phone_name").value.trim() || "phone").replace(/[^A-Za-z0-9._-]/g, "_");
       post("wireguard_add_phone", { wg_name: el("wg_phone_name").value.trim() || "phone" })
         .then(function (result) {
           var conf = result.conf || "";
           phoneConf.textContent = conf;
           phoneConf.hidden = !conf;
+          if (phoneActions) phoneActions.hidden = !conf;
           if (phoneQr) {
             phoneQr.textContent = "";
             var svg = conf && typeof tc100QrSvgElement === "function" ? tc100QrSvgElement(conf, 220) : null;
@@ -988,10 +992,44 @@
         .finally(function () { busy = false; });
     });
 
+    if (el("wg_phone_copy")) {
+      el("wg_phone_copy").addEventListener("click", function () {
+        var text = phoneConf.textContent || "";
+        if (!text) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { setFeedback(translate("Copied."), "success"); }).catch(function () {});
+        } else {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); setFeedback(translate("Copied."), "success"); } catch (e) {}
+          document.body.removeChild(ta);
+        }
+      });
+    }
+
+    if (el("wg_phone_dl")) {
+      el("wg_phone_dl").addEventListener("click", function () {
+        var text = phoneConf.textContent || "";
+        if (!text) return;
+        var blob = new Blob([text], { type: "text/plain" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = (lastPhoneName || "phone") + ".conf";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      });
+    }
+
     document.querySelectorAll('#settings_nav [data-tab="tab-network"]').forEach(function (link) {
       link.addEventListener("click", function () {
         phoneConf.hidden = true;
         phoneConf.textContent = "";
+        if (phoneActions) phoneActions.hidden = true;
         if (phoneQr) { phoneQr.hidden = true; phoneQr.textContent = ""; }
         refresh().catch(function () {});
       });

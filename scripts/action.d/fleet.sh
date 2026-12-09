@@ -51,7 +51,7 @@
     fleet_apply)
       _fl_pw="${F_fleet_password:-}"
       F_fleet_password=
-      case "${F_fleet_do:-}" in present|away|night|update_check) ;; *) _fl_bad=do ;; esac
+      case "${F_fleet_do:-}" in present|away|night|privacy_on|privacy_off|update_check) ;; *) _fl_bad=do ;; esac
       # no control byte in the password (it goes into one header of tc100-fetch)
       case "$_fl_pw" in *[[:cntrl:]]*) _fl_bad=password ;; esac
       [ "${#_fl_pw}" -le 64 ] || _fl_bad=password
@@ -76,6 +76,8 @@
           elif [ "$_fl_ip" = "$_fl_me" ]; then
             case "$F_fleet_do" in
               update_check) sh /mnt/scripts/update-check.sh --force >/dev/null 2>&1 && _fl_ok=true || _fl_why="check failed" ;;
+              privacy_on) /mnt/controlscripts/privacy start >/dev/null 2>&1 && { sh /mnt/scripts/presence-mode.sh manual >/dev/null 2>&1 || true; _fl_ok=true; } || _fl_why="refused" ;;
+              privacy_off) /mnt/controlscripts/privacy stop >/dev/null 2>&1 && { sh /mnt/scripts/presence-mode.sh manual >/dev/null 2>&1 || true; _fl_ok=true; } || _fl_why="refused" ;;
               *) _fl_r="$(sh /mnt/scripts/presence-mode.sh apply "$F_fleet_do" 2>/dev/null)"
                  case "$_fl_r" in *'"ok":true'*) _fl_ok=true ;; *) _fl_why="refused" ;; esac ;;
             esac
@@ -96,6 +98,14 @@
                 update_check)
                   _fl_r="$(TC100_FETCH_USER="root:$_fl_pw" "$_fl_fetch" -s -m 40 -X POST ${_fl_tok:+-H "X-CSRF-Token: $_fl_tok"} \
                     "http://$_fl_ip/cgi-bin/update.cgi?cmd=check" 2>/dev/null | head -c 8192)" ;;
+                privacy_on)
+                  _fl_r="$(TC100_FETCH_USER="root:$_fl_pw" "$_fl_fetch" -s -m 15 -X POST ${_fl_tok:+-H "X-CSRF-Token: $_fl_tok"} \
+                    "http://$_fl_ip/cgi-bin/scripts.cgi?cmd=start&script=privacy" 2>/dev/null | head -c 8192)"
+                  case "$_fl_r" in *'"ok":true'*|*'"status":"ok"'*|*started*|*running*) _fl_r='{"ok":true}' ;; esac ;;
+                privacy_off)
+                  _fl_r="$(TC100_FETCH_USER="root:$_fl_pw" "$_fl_fetch" -s -m 15 -X POST ${_fl_tok:+-H "X-CSRF-Token: $_fl_tok"} \
+                    "http://$_fl_ip/cgi-bin/scripts.cgi?cmd=stop&script=privacy" 2>/dev/null | head -c 8192)"
+                  case "$_fl_r" in *'"ok":true'*|*'"status":"ok"'*|*stopped*) _fl_r='{"ok":true}' ;; esac ;;
                 *)
                   _fl_r="$(TC100_FETCH_USER="root:$_fl_pw" "$_fl_fetch" -s -m 15 ${_fl_tok:+-H "X-CSRF-Token: $_fl_tok"} \
                     -d "mode=$F_fleet_do" "http://$_fl_ip/cgi-bin/action.cgi?cmd=presence_apply&format=json" 2>/dev/null | head -c 8192)" ;;

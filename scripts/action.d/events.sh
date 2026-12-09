@@ -51,6 +51,7 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       _ev_wh_en=0; _ev_wh_url=""; _ev_wh_m=POST
       _ev_nt_en=0; _ev_nt_url="https://ntfy.sh"; _ev_nt_top=""; _ev_nt_pri=default; _ev_nt_auth=""
       _ev_tg_en=0; _ev_att=1; _ev_cool=15; _ev_evs="motion sound tamper"; _ev_clip=0; _ev_clip_min=60; _ev_sec=0
+      _ev_up_url=""; _ev_up_auth=""; _ev_up_sig=""
       _ev_seen=" "
       if [ -r "$N" ]; then
         while IFS= read -r _ev_l || [ -n "$_ev_l" ]; do
@@ -76,10 +77,14 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
             NOTIFY_CLIP) _ev_clean_val "${_ev_l#*=}" 0; _ev_clip="$_ev_v" ;;
             NOTIFY_CLIP_MIN_S) _ev_clean_val "${_ev_l#*=}" 60; _ev_clip_min="$_ev_v" ;;
             NOTIFY_SECURITY) _ev_clean_val "${_ev_l#*=}" 0; _ev_sec="$_ev_v" ;;
+            NOTIFY_UPLOAD_URL) _ev_clean_val "${_ev_l#*=}" ""; _ev_up_url="$_ev_v" ;;
+            NOTIFY_UPLOAD_AUTH) _ev_clean_val "${_ev_l#*=}" ""; _ev_up_auth="$_ev_v" ;;
+            NOTIFY_UPLOAD_SIGV4) _ev_clean_val "${_ev_l#*=}" ""; _ev_up_sig="$_ev_v" ;;
           esac
         done < "$N"
       fi
       _ev_auth=0; [ -n "$_ev_nt_auth" ] && _ev_auth=1
+      _ev_up_auth_set=0; [ -n "$_ev_up_auth" ] && _ev_up_auth_set=1
       _ev_tg=0
       if [ -r /mnt/config/telegram.conf ]; then
         while IFS= read -r _ev_l || [ -n "$_ev_l" ]; do
@@ -143,6 +148,8 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       _ev_bool_to _ev_clip "$_ev_clip"
       _ev_bool_to _ev_sec "$_ev_sec"
       _ev_int_to _ev_clip_min "$_ev_clip_min" 60 3600 60
+      _ev_j_to _ev_up_url_j "$_ev_up_url"
+      _ev_j_to _ev_up_sig_j "$_ev_up_sig"
       _ev_bool_to _ev_t_en "$_ev_t_en"
       _ev_int_to _ev_t_hold "$_ev_t_hold" 2 120 6
       _ev_int_to _ev_t_drop "$_ev_t_drop" 10 90 50
@@ -153,8 +160,8 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       _ev_bool_to _ev_s_al "$_ev_s_al"
       _ev_int_to _ev_s_ah "$_ev_s_ah" 5 120 15
       _ev_int_to _ev_s_ml "$_ev_s_ml" 1 10 1
-      printf '{"ok":true,"notify":{"webhook_enable":%s,"webhook_url":"%s","webhook_method":"%s","ntfy_enable":%s,"ntfy_url":"%s","ntfy_topic":"%s","ntfy_priority":"%s","ntfy_auth_set":%s,"telegram_enable":%s,"telegram_ready":%s,"attach":%s,"cooldown":%s,"events":"%s","clip":%s,"clip_min_s":%s,"security":%s},' \
-        "$_ev_wh_en" "$_ev_wh_url_j" "$_ev_wh_m_j" "$_ev_nt_en" "$_ev_nt_url_j" "$_ev_nt_top_j" "$_ev_nt_pri_j" "$_ev_auth" "$_ev_tg_en" "$_ev_tg" "$_ev_att" "$_ev_cool" "$_ev_evs_j" "$_ev_clip" "$_ev_clip_min" "$_ev_sec"
+      printf '{"ok":true,"notify":{"webhook_enable":%s,"webhook_url":"%s","webhook_method":"%s","ntfy_enable":%s,"ntfy_url":"%s","ntfy_topic":"%s","ntfy_priority":"%s","ntfy_auth_set":%s,"telegram_enable":%s,"telegram_ready":%s,"attach":%s,"cooldown":%s,"events":"%s","clip":%s,"clip_min_s":%s,"security":%s,"upload_url":"%s","upload_auth_set":%s,"upload_sigv4":"%s"},' \
+        "$_ev_wh_en" "$_ev_wh_url_j" "$_ev_wh_m_j" "$_ev_nt_en" "$_ev_nt_url_j" "$_ev_nt_top_j" "$_ev_nt_pri_j" "$_ev_auth" "$_ev_tg_en" "$_ev_tg" "$_ev_att" "$_ev_cool" "$_ev_evs_j" "$_ev_clip" "$_ev_clip_min" "$_ev_sec" "$_ev_up_url_j" "$_ev_up_auth_set" "$_ev_up_sig_j"
       printf '"tamper":{"enable":%s,"hold":%s,"drop_pct":%s,"luma_min":%s,"active":%s},' \
         "$_ev_t_en" "$_ev_t_hold" "$_ev_t_drop" "$_ev_t_lum" "$_ev_ta"
       printf '"sound":{"enable":%s,"vox_mode":%s,"vox_hold":%s,"alarm_detect":%s,"alarm_hold":%s,"min_loud":%s}}\n' \
@@ -179,6 +186,9 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       _clip="$(normalize_bool "${F_notify_clip:-0}")"
       _clip_min="$(sanitize_int_range "${F_notify_clip_min_s:-60}" 60 3600 60)"
       _sec="$(normalize_bool "${F_notify_security:-0}")"
+      _up_url="${F_notify_upload_url:-}"; _up_url="${_up_url%/}"
+      _up_auth="${F_notify_upload_auth:-}"
+      _up_sig="${F_notify_upload_sigv4:-}"
       _evs=""
       [ "$(normalize_bool "${F_notify_event_motion:-0}")" = 1 ] && _evs="motion"
       [ "$(normalize_bool "${F_notify_event_sound:-0}")" = 1 ] && _evs="${_evs:+$_evs }sound"
@@ -188,6 +198,16 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
                      case "$1" in *[!A-Za-z0-9._~:/?#@%=\&+-]*) return 1 ;; esac; [ "${#1}" -le 300 ]; }
       _ev_url_ok "$_wh_url" || { _ev_fail "The webhook address must start with http:// or https:// and hold no spaces or quotes."; return 0 2>/dev/null || exit 0; }
       _ev_url_ok "$_nt_url" || { _ev_fail "The Ntfy server must start with http:// or https:// and hold no spaces or quotes."; return 0 2>/dev/null || exit 0; }
+      _ev_url_ok "$_up_url" || { _ev_fail "The upload address must start with http:// or https:// and hold no spaces or quotes."; return 0 2>/dev/null || exit 0; }
+      case "$_up_auth" in *[\\$\`\;\&\|\<\>\"\']*) _ev_fail "The upload login holds characters that are not allowed."; return 0 2>/dev/null || exit 0 ;; esac
+      [ "${#_up_auth}" -le 250 ] || { _ev_fail "The upload login is too long (250 characters at most)."; return 0 2>/dev/null || exit 0; }
+      case "$_up_sig" in
+        '') ;;
+        *:*:*:*)
+          case "$_up_sig" in *[!A-Za-z0-9:._-]*) _ev_fail "The S3 SigV4 setting holds characters that are not allowed."; return 0 2>/dev/null || exit 0 ;; esac
+          [ "${#_up_sig}" -le 64 ] || { _ev_fail "The S3 SigV4 setting is too long."; return 0 2>/dev/null || exit 0; } ;;
+        *) _ev_fail "The S3 SigV4 setting must look like aws:amz:REGION:s3."; return 0 2>/dev/null || exit 0 ;;
+      esac
       case "$_wh_m" in POST|PUT) ;; *) _wh_m=POST ;; esac
       case "$_nt_topic" in *[!A-Za-z0-9_-]*) _ev_fail "The Ntfy topic may hold letters, digits, - and _ only."; return 0 2>/dev/null || exit 0 ;; esac
       [ "${#_nt_topic}" -le 64 ] || { _ev_fail "The Ntfy topic is too long (64 characters at most)."; return 0 2>/dev/null || exit 0; }
@@ -211,6 +231,10 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       rewrite_config "$N" NOTIFY_EVENTS "\"$_evs\""
       rewrite_config "$N" NOTIFY_CLIP "$_clip"
       rewrite_config "$N" NOTIFY_CLIP_MIN_S "$_clip_min"
+      rewrite_config "$N" NOTIFY_UPLOAD_URL "\"$_up_url\""
+      if [ "$_up_auth" = "-" ]; then rewrite_config "$N" NOTIFY_UPLOAD_AUTH '""'
+      elif [ -n "$_up_auth" ]; then rewrite_config "$N" NOTIFY_UPLOAD_AUTH "\"$_up_auth\""; fi
+      rewrite_config "$N" NOTIFY_UPLOAD_SIGV4 "\"$_up_sig\""
       _sec_was=0; grep -q '^NOTIFY_SECURITY=1' "$N" 2>/dev/null && _sec_was=1
       rewrite_config "$N" NOTIFY_SECURITY "$_sec"
       # P36-06: the lock watcher is a housekeeper job only while the switch is on (as the tamper detection); the cursors

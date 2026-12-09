@@ -404,6 +404,7 @@
                         <div class="columns is-multiline">
                             <div class="column is-half"><label class="label is-small" for="tl_export_url">Daily export address (optional)</label><input class="input is-small" name="tl_export_url" id="tl_export_url" type="url" maxlength="200" autocomplete="off" placeholder="https://cloud.example.org/remote.php/dav/files/USER/timelapse"></div>
                             <div class="column is-half"><label class="label is-small" for="tl_export_auth">Export login (user:password, optional)</label><input class="input is-small" name="tl_export_auth" id="tl_export_auth" type="password" maxlength="200" autocomplete="off" placeholder="user:password"><p class="help" id="tl_export_auth_help">Empty keeps the saved login; a single - removes it.</p></div>
+                            <div class="column is-half"><label class="label is-small" for="tl_export_sigv4">S3 / MinIO SigV4 (optional)</label><input class="input is-small" name="tl_export_sigv4" id="tl_export_sigv4" type="text" maxlength="64" autocomplete="off" placeholder="aws:amz:us-east-1:s3"><p class="help">Empty uses WebDAV (MKCOL + PUT); set for an S3 / MinIO bucket (login = ACCESS_KEY:SECRET_KEY).</p></div>
                         </div>
                         <p class="help">With an export address, each finished day is sent there after midnight (WebDAV or HTTP PUT, one file per picture, in a folder named after the camera and the day), slowly and at low priority, and the pictures stay on the card.</p>
                         <p class="help">A start hour after the end hour runs over midnight; the same hour twice means the whole day. The oldest days are deleted first when a limit is reached. A new interval applies when the timelapse is next started: the save restarts it if it runs.</p>
@@ -505,6 +506,12 @@
                         <div class="columns">
                             <div class="column"><label class="label is-small" for="webhook_url">Address</label><input class="input is-small" name="webhook_url" id="webhook_url" type="url" placeholder="http://192.168.1.10:8123/api/webhook/camera"></div>
                             <div class="column is-3"><label class="label is-small" for="webhook_method">Method</label><div class="select is-small is-fullwidth"><select name="webhook_method" id="webhook_method"><option value="POST">POST</option><option value="PUT">PUT</option></select></div></div>
+                        </div>
+                        <div class="is-divider" data-content="WebDAV / S3 / MinIO upload"></div>
+                        <div class="columns is-multiline">
+                            <div class="column is-half"><label class="label is-small" for="notify_upload_url">Upload address (optional)</label><input class="input is-small" name="notify_upload_url" id="notify_upload_url" type="url" maxlength="300" autocomplete="off" placeholder="http://nas:9000/tc100-clips"></div>
+                            <div class="column is-half"><label class="label is-small" for="notify_upload_auth">Upload login (optional)</label><input class="input is-small" name="notify_upload_auth" id="notify_upload_auth" type="password" maxlength="250" autocomplete="off" placeholder="user:password or ACCESS:SECRET"><p class="help" id="notify_upload_auth_help">Empty keeps the saved login; a single - removes it.</p></div>
+                            <div class="column is-half"><label class="label is-small" for="notify_upload_sigv4">S3 / MinIO SigV4 (optional)</label><input class="input is-small" name="notify_upload_sigv4" id="notify_upload_sigv4" type="text" maxlength="64" autocomplete="off" placeholder="aws:amz:us-east-1:s3"><p class="help">Empty uses WebDAV PUT; set for an S3 / MinIO bucket (pictures and MP4 clips).</p></div>
                         </div>
                         <div class="buttons is-right mt-2"><button class="button is-primary is-small" type="submit">Save alerts</button></div>
                     </div>
@@ -711,6 +718,10 @@
                         <div class="control"><button class="button is-light is-small" type="button" id="wg_add_phone">Add a phone</button></div>
                     </div>
                     <div id="wg_phone_qr" class="my-2" hidden></div>
+                    <div id="wg_phone_actions" class="buttons are-small my-2" hidden>
+                        <button class="button is-light" type="button" id="wg_phone_copy">Copy config</button>
+                        <button class="button is-light" type="button" id="wg_phone_dl">Download .conf</button>
+                    </div>
                     <pre class="is-size-7" id="wg_phone_conf" hidden></pre>
                     <p class="help mt-2" id="wg_feedback" role="status" aria-live="polite"></p>
                 </div>
@@ -839,6 +850,8 @@
                                 <option value="present">Presence mode: Present</option>
                                 <option value="away">Presence mode: Away</option>
                                 <option value="night">Presence mode: Night</option>
+                                <option value="privacy_on">Privacy mode: On</option>
+                                <option value="privacy_off">Privacy mode: Off</option>
                                 <option value="update_check">Check for update</option>
                             </select></div></div>
                             <div class="control"><input class="input is-small" id="fleet_password" type="password" autocomplete="off" placeholder="Password of the other cameras" aria-label="Password of the other cameras"></div>
@@ -1368,6 +1381,9 @@
                     put('telegram_notify_enable', n.telegram_enable);
                     put('ntfy_enable', n.ntfy_enable); put('ntfy_url', n.ntfy_url); put('ntfy_topic', n.ntfy_topic); put('ntfy_priority', n.ntfy_priority);
                     put('webhook_enable', n.webhook_enable); put('webhook_url', n.webhook_url); put('webhook_method', n.webhook_method);
+                    put('notify_upload_url', n.upload_url || ''); put('notify_upload_sigv4', n.upload_sigv4 || '');
+                    var uh = document.getElementById('notify_upload_auth_help');
+                    if (uh) uh.textContent = (n.upload_auth_set ? 'A login is saved. ' : '') + 'Empty keeps the saved login; a single - removes it.';
                     var tr = document.getElementById('telegram_notify_ready');
                     if (tr) tr.textContent = n.telegram_ready ? '' : '(no bot token yet: Integrations, Telegram)';
                     var ah = document.getElementById('ntfy_auth_help');
@@ -1392,7 +1408,7 @@
                     if (!form || form.getAttribute('data-dirty') === 'true') return;
                     function put(id, v) { var el = document.getElementById(id); if (el) el.value = v; }
                     put('tl_interval', t.interval); put('tl_start', t.start); put('tl_end', t.end);
-                    put('tl_keep', t.keep); put('tl_max_mb', t.max_mb); put('tl_export_url', t.export_url || '');
+                    put('tl_keep', t.keep); put('tl_max_mb', t.max_mb); put('tl_export_url', t.export_url || ''); put('tl_export_sigv4', t.export_sigv4 || '');
                     var xh = document.getElementById('tl_export_auth_help');
                     if (xh) xh.textContent = (t.export_auth_set ? T('A login is saved. ') : '') + T('Empty keeps the saved login; a single - removes it.');
                     for (var i = 1; i <= 7; i++) { var c = document.getElementById('tl_day_' + i); if (c) c.checked = String(t.days).indexOf(i) >= 0; }
