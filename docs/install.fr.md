@@ -83,7 +83,13 @@ il n'écrit que `tc100-inventory.txt` sur la carte) et envoyez ce fichier dans u
 ## 4. Assistant de configuration et mot de passe
 
 1. Ouvrez **https://tc100/** (le HTTPS est actif par défaut depuis la 3.2.2 : acceptez une fois l'avertissement de
-   certificat auto-signé dans votre navigateur, ou utilisez `http://tc100/`). Si ça ne marche pas, prenez l'adresse de la
+   certificat auto-signé dans votre navigateur, ou utilisez `http://tc100/`). Pour supprimer définitivement cet
+   avertissement, importez votre propre certificat (autorité locale ou Let's Encrypt) dans *Réglages → Mise à jour et sauvegarde →
+   Certificat HTTPS* : chaîne de certificats PEM (certificat du serveur en premier, 5 au plus) et clé privée PEM
+   (RSA 2048-4096 ou EC P-256 / P-384, sans phrase secrète, 32 Ko au plus). La caméra vérifie la paire avant de rien
+   changer, garde la clé dans ses seuls réglages et redémarre le serveur HTTPS ; *Revenir au certificat propre à la
+   caméra* annule. Tant que vous n'importez rien, rien ne change. Le certificat doit porter le nom ou l'adresse tapé dans
+   le navigateur et n'est pas renouvelé par la caméra (un certificat expiré est remplacé par celui de la caméra). Si ça ne marche pas, prenez l'adresse de la
    caméra dans la liste des appareils de votre box ; elle est aussi écrite dans `tc100-3/ADRESSE.txt` sur la carte.
 2. Connectez-vous avec l'utilisateur `root`. Le **mot de passe par défaut est public ; il figure dans le premier fichier du
    zip** (`00-LISEZ-MOI-READ-ME.txt`) et dans les notes de version (en mode essai SD sur une caméra déjà en 3.x, la

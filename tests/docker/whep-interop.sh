@@ -43,6 +43,9 @@ for line in ${MBEDTLS_LINES:-3 4}; do
 	# [e2e-tests] the 401 lockout on a kept-alive TLS connection (a skip is a failure here: the address of the container is needed)
 	HTTPSD_BIN="$B/tc100-httpsd" python3 -m unittest -v tests.test_httpsd_keepalive_lockout 2>&1 | tee /tmp/lock.log
 	! grep -q skipped /tmp/lock.log
+	# P36-01: the certificate import (needs the openssl command; keys and certificates are made in a temporary folder)
+	command -v openssl >/dev/null || { echo "whep-interop: openssl is needed for tests/httpsd_cert.py"; exit 1; }
+	HTTPSD_BIN="$B/tc100-httpsd" python3 tests/httpsd_cert.py -v
 	# test_fetch builds tc100_fetch.c itself; with this prefix it must take the HTTPS path (a skip is a failure here)
 	TC100_MBEDTLS_PREFIX="$P" TC100_FETCH_REQUIRE_TLS=1 python3 -m unittest tests.test_fetch -v
 	cd "$W"

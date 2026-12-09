@@ -85,4 +85,26 @@ static inline int tc_tls_gen_p256(mbedtls_pk_context *pk)
 	return r;
 }
 
+/* the kind of a parsed key (imported HTTPS certificates, tc100-httpsd): 1 RSA, 2 EC on a NIST curve (secp r1), 0 anything
+ * else. 4.x has no mbedtls_pk_can_do() / MBEDTLS_PK_RSA; the PSA key type says it, curve family included. */
+static inline int tc_tls_pk_kind(const mbedtls_pk_context *pk)
+{
+#if MBEDTLS_VERSION_MAJOR >= 4
+	psa_key_type_t t = mbedtls_pk_get_key_type(pk);
+
+	if (PSA_KEY_TYPE_IS_RSA(t)) return 1;
+	if (PSA_KEY_TYPE_IS_ECC(t) && PSA_KEY_TYPE_ECC_GET_FAMILY(t) == PSA_ECC_FAMILY_SECP_R1) return 2;
+	return 0;
+#else
+	if (mbedtls_pk_can_do(pk, MBEDTLS_PK_RSA)) return 1;
+	if (mbedtls_pk_can_do(pk, MBEDTLS_PK_ECDSA)) {
+		/* the group too, as the 4.x branch does: P-256 and P-384 only (not Brainpool, not secp256k1) */
+		mbedtls_ecp_group_id g = mbedtls_pk_ec(*pk)->MBEDTLS_PRIVATE(grp).id;
+
+		return (g == MBEDTLS_ECP_DP_SECP256R1 || g == MBEDTLS_ECP_DP_SECP384R1) ? 2 : 0;
+	}
+	return 0;
+#endif
+}
+
 #endif

@@ -82,7 +82,16 @@ Not sure the camera is supported? Use `tc100-<version>-inventory.zip` instead (s
 
 1. Open **https://tc100/** (HTTPS is enabled by default since 3.2.2: accept the browser's self-signed certificate warning
    once, or use plain `http://tc100/`). If that does not work, use the camera's address from your router's device list;
-   it is also written in `tc100-3/ADRESSE.txt` on the card.
+   it is also written in `tc100-3/ADRESSE.txt` on the card. **To get rid of that warning** for good, import a certificate
+   of your own (from a local certificate authority or Let's Encrypt) in *Settings -> Update & backup -> HTTPS
+   certificate*: choose the PEM certificate chain (server certificate first, at most 5 certificates) and its PEM private
+   key (RSA 2048-4096 or EC P-256 / P-384, no passphrase, 32 KB at most). The camera checks the pair before it changes
+   anything (the key must match the certificate, which must not be expired and must allow a TLS server), keeps the key in
+   its settings only (readable by the system only, never shown again), and restarts the HTTPS server; the card shows the
+   subject, issuer, validity and SHA-256 fingerprint, and warns 30 days before the expiry. *Revert to the camera's own
+   certificate* undoes it. Until you import one, nothing changes. The certificate must name the address you type in the
+   browser (`tc100`, the camera's IP or its DNS name), and it is not renewed by the camera: import the new one before the
+   old one expires (an expired one is replaced by the camera's own).
 2. Sign in as user `root`. The **default password is public and is given in the first file of the zip**
    (`00-LISEZ-MOI-READ-ME.txt`) and in the release notes (in SD trial mode on a camera already running 3.x, the
    card uses this default password until changed, not the flash password).

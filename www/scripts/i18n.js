@@ -19,11 +19,11 @@
   // (src/webui/stamp-assets.sh keeps "v" equal to the md5 of i18n/<code>.js)
   var LANGS = [
     { code: "en", name: "English" },
-    { code: "fr", name: "Français", v: "b2eee13a" },
-    { code: "es", name: "Español", v: "bd1c54a0" },
-    { code: "de", name: "Deutsch", v: "9c4bf80c" },
-    { code: "pt", name: "Português", v: "f97edd68" },
-    { code: "zh", name: "中文", v: "9b8fb369" }
+    { code: "fr", name: "Français", v: "329a87fe" },
+    { code: "es", name: "Español", v: "7d8e462a" },
+    { code: "de", name: "Deutsch", v: "394a252a" },
+    { code: "pt", name: "Português", v: "dfd39268" },
+    { code: "zh", name: "中文", v: "be167e84" }
   ];
   function known(c) {
     for (var i = 0; i < LANGS.length; i++) if (LANGS[i].code === c) return LANGS[i];

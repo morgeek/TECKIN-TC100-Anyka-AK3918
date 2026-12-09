@@ -409,8 +409,54 @@ static void test_serial_encoding(void)
 	}
 }
 
+/* P36-01: the PEM bundle of a certificate import */
+#define CRT "-----BEGIN CERTIFICATE-----\nMIIBAAAA\n-----END CERTIFICATE-----\n"
+#define KEY "-----BEGIN PRIVATE KEY-----\nMIIBAAAA\n-----END PRIVATE KEY-----\n"
+
+static int bundle(const char *s, struct httpsd_bundle *b)
+{
+	return httpsd_pem_bundle(s, strlen(s), b);
+}
+
+static void test_pem_bundle(void)
+{
+	struct httpsd_bundle b;
+	char big[HTTPSD_BUNDLE_MAX + 64], six[HTTPSD_CHAIN_MAX * 64 + 200] = "";
+	int i;
+
+	assert(bundle(CRT KEY, &b) == HTTPSD_PEM_OK && b.ncerts == 1 && b.has_key);
+	assert(b.cert_off[0] == 0 && b.cert_len[0] == strlen(CRT) - 1 && b.key_off == strlen(CRT) && b.key_len == strlen(KEY) - 1);
+	assert(bundle(KEY CRT CRT, &b) == HTTPSD_PEM_OK && b.ncerts == 2);	/* the order is free; the leaf is the first certificate */
+	assert(bundle("text\r\n" CRT "Bag Attributes\n" CRT KEY "-----BEGIN EC PARAMETERS-----\nBggq\n-----END EC PARAMETERS-----\n", &b)
+	       == HTTPSD_PEM_OK && b.ncerts == 2);
+	assert(bundle("-----BEGIN EC PRIVATE KEY-----\nAAAA\n-----END EC PRIVATE KEY-----\n" CRT, &b) == HTTPSD_PEM_OK);
+	assert(bundle("-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----\n" CRT, &b) == HTTPSD_PEM_OK);
+	assert(httpsd_pem_bundle("", 0, &b) == HTTPSD_PEM_EMPTY);
+	assert(bundle("hello, not a PEM\n", &b) == HTTPSD_PEM_EMPTY);
+	assert(bundle(CRT, &b) == HTTPSD_PEM_NOKEY);
+	assert(bundle(KEY, &b) == HTTPSD_PEM_NOCERT);
+	assert(bundle(CRT KEY KEY, &b) == HTTPSD_PEM_TWOKEYS);
+	assert(bundle(CRT "-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED PRIVATE KEY-----\n", &b) == HTTPSD_PEM_ENCRYPTED);
+	assert(bundle(CRT "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\nAAAA\n-----END RSA PRIVATE KEY-----\n", &b)
+	       == HTTPSD_PEM_ENCRYPTED);
+	assert(bundle(CRT KEY "-----BEGIN X509 CRL-----\nAAAA\n-----END X509 CRL-----\n", &b) == HTTPSD_PEM_OTHER);
+	assert(bundle(CRT "-----BEGIN CERTIFICATE-----\nAAAA\n", &b) == HTTPSD_PEM_BAD);	/* no END line */
+	assert(bundle("-----BEGIN CERTIFICATE-----\nAAAA\n" CRT KEY, &b) == HTTPSD_PEM_BAD);	/* truncated, then another block */
+	assert(bundle("-----BEGIN CERTIFICATE\nAAAA\n", &b) == HTTPSD_PEM_BAD);
+	assert(bundle("-----BEGIN cert-----\nAAAA\n-----END cert-----\n", &b) == HTTPSD_PEM_BAD);
+	for (i = 0; i < HTTPSD_CHAIN_MAX; i++) strcat(six, CRT);
+	strcat(six, KEY);
+	assert(bundle(six, &b) == HTTPSD_PEM_OK && b.ncerts == HTTPSD_CHAIN_MAX);	/* 5: the limit */
+	strcat(six, CRT);
+	assert(bundle(six, &b) == HTTPSD_PEM_CHAIN);					/* 6: refused */
+	memset(big, 'A', sizeof big);
+	assert(httpsd_pem_bundle(big, HTTPSD_BUNDLE_MAX + 1, &b) == HTTPSD_PEM_TOOBIG);
+	assert(httpsd_pem_bundle(big, HTTPSD_BUNDLE_MAX, &b) == HTTPSD_PEM_EMPTY);
+}
+
 int main(void)
 {
+	test_pem_bundle();
 	test_serial_encoding();
 	test_req_parsing_and_smuggling();
 	test_resp_rewriting();

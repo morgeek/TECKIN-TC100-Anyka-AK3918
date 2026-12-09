@@ -24,6 +24,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Motion & Sound, in the six languages; validated by the configuration transaction; filtered events counted in
   `/tmp/md_filter_stats`. With the filter off the event stream is unchanged. The encoder-based detector (`RTSP_MD_ENC`)
   is not filtered. Test-queue entry `P36-03`.
+### Added (p36-01, 2026-12-09)
+- **HTTPS certificate import** (Settings -> Update & backup -> *HTTPS certificate*, test-queue `P36-01`, branch `DEV`): shows
+  the certificate in use (subject, issuer, validity, SHA-256 fingerprint, imported or the camera's own) and imports a PEM
+  certificate chain + private key (RSA 2048-4096, EC P-256 / P-384; at most 5 certificates, 32 KB) from a local CA or Let's
+  Encrypt, or reverts to the camera's own certificate. The pair is validated before anything is written
+  (`tc100-httpsd --install-cert`: key matches the leaf, not expired, server key usage), installed atomically
+  (`https-cert-custom.pem` 0644, `https-key-custom.pem` 0600, kept by the settings slots) and never overwritten by the
+  camera's own certificate generation; the key is never shown, logged or returned. `tc100-httpsd` offers ECDHE-RSA suites
+  for RSA certificates. Nothing changes until a certificate is imported; a warning shows 30 days before its expiry.
+  `httpscert.cgi` downloads the imported chain when there is one.
 
 ### Security (tar-harden, 2026-12-09)
 - Web update (`update.cgi`, upload and one-click download): the package is unpacked into a private (mode 700) work

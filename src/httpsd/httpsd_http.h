@@ -818,4 +818,93 @@ static inline int httpsd_build_san_der(const char *host, const char *ip_str, uin
 	return (int)(hdr_sz + ilen);
 }
 
+/* P36-01: the PEM bundle of a certificate import (the certificate chain, leaf first, then the private key, in one
+ * upload). No Mbed TLS here, so the host tests run it (httpsd_test.c); the library only sees the blocks that pass.
+ * Blocks: CERTIFICATE (1..HTTPSD_CHAIN_MAX), one PRIVATE KEY / RSA PRIVATE KEY / EC PRIVATE KEY; EC PARAMETERS and the
+ * text between blocks (openssl -text) are ignored; an encrypted key, a second key, a CRL or any other label is refused,
+ * so is a block without its END line. The upload is at most HTTPSD_BUNDLE_MAX bytes. */
+#define HTTPSD_BUNDLE_MAX 32768
+#define HTTPSD_CHAIN_MAX 5
+enum {
+	HTTPSD_PEM_OK = 0, HTTPSD_PEM_EMPTY, HTTPSD_PEM_TOOBIG, HTTPSD_PEM_BAD, HTTPSD_PEM_NOCERT, HTTPSD_PEM_NOKEY,
+	HTTPSD_PEM_TWOKEYS, HTTPSD_PEM_CHAIN, HTTPSD_PEM_ENCRYPTED, HTTPSD_PEM_OTHER
+};
+
+struct httpsd_bundle {
+	int ncerts;
+	size_t cert_off[HTTPSD_CHAIN_MAX], cert_len[HTTPSD_CHAIN_MAX];	/* each block, up to and with its END line */
+	int has_key;
+	size_t key_off, key_len;
+};
+
+static inline int httpsd_pem_bundle(const char *buf, size_t len, struct httpsd_bundle *b)
+{
+	size_t pos = 0;
+	int anything = 0;
+
+	memset(b, 0, sizeof *b);
+	if (len > HTTPSD_BUNDLE_MAX) return HTTPSD_PEM_TOOBIG;
+	while (pos < len) {
+		const char *p = buf + pos, *lab, *e;
+		size_t ll, left = len - pos, i, end_len;
+		char label[40], endmark[64];
+		int kind;
+
+		/* a block starts at a line start; anything else is text between blocks */
+		if (left < 11 || memcmp(p, "-----BEGIN ", 11) != 0) {
+			const char *nl = memchr(p, '\n', left);
+
+			pos += nl ? (size_t)(nl - p) + 1 : left;
+			continue;
+		}
+		anything = 1;
+		lab = p + 11;
+		e = memchr(lab, '-', left - 11);
+		if (!e || (size_t)(e - lab) >= sizeof label || (size_t)(buf + len - e) < 5 || memcmp(e, "-----", 5) != 0)
+			return HTTPSD_PEM_BAD;
+		ll = (size_t)(e - lab);
+		memcpy(label, lab, ll);
+		label[ll] = 0;
+		for (i = 0; i < ll; i++)
+			if (!((label[i] >= 'A' && label[i] <= 'Z') || (label[i] >= '0' && label[i] <= '9') || label[i] == ' '))
+				return HTTPSD_PEM_BAD;
+		end_len = (size_t)snprintf(endmark, sizeof endmark, "-----END %s-----", label);
+		{
+			size_t j, found = 0, from = (size_t)(e + 5 - buf);
+
+			for (j = from; j + end_len <= len; j++)
+				if (buf[j] == '-' && memcmp(buf + j, endmark, end_len) == 0) { found = j; break; }
+			if (!found) return HTTPSD_PEM_BAD;
+			end_len += found - pos;	/* the block, from its BEGIN line to the end of its END line */
+			/* a second BEGIN inside the block: truncated certificate followed by another one */
+			for (j = from; j < found; j++)
+				if (buf[j] == '-' && j + 11 <= found && memcmp(buf + j, "-----BEGIN ", 11) == 0) return HTTPSD_PEM_BAD;
+			/* the legacy encrypted form: "Proc-Type: 4,ENCRYPTED" in the block */
+			for (j = from; j + 9 <= found; j++)
+				if (memcmp(buf + j, "ENCRYPTED", 9) == 0) return HTTPSD_PEM_ENCRYPTED;
+		}
+		if (strcmp(label, "CERTIFICATE") == 0) kind = 1;
+		else if (strcmp(label, "PRIVATE KEY") == 0 || strcmp(label, "RSA PRIVATE KEY") == 0 ||
+			 strcmp(label, "EC PRIVATE KEY") == 0) kind = 2;
+		else if (strcmp(label, "EC PARAMETERS") == 0) kind = 0;
+		else if (strcmp(label, "ENCRYPTED PRIVATE KEY") == 0) return HTTPSD_PEM_ENCRYPTED;
+		else return HTTPSD_PEM_OTHER;
+		if (kind == 1) {
+			if (b->ncerts >= HTTPSD_CHAIN_MAX) return HTTPSD_PEM_CHAIN;
+			b->cert_off[b->ncerts] = pos;
+			b->cert_len[b->ncerts++] = end_len;
+		} else if (kind == 2) {
+			if (b->has_key) return HTTPSD_PEM_TWOKEYS;
+			b->has_key = 1;
+			b->key_off = pos;
+			b->key_len = end_len;
+		}
+		pos += end_len;
+	}
+	if (!anything) return HTTPSD_PEM_EMPTY;
+	if (b->ncerts == 0) return HTTPSD_PEM_NOCERT;
+	if (!b->has_key) return HTTPSD_PEM_NOKEY;
+	return HTTPSD_PEM_OK;
+}
+
 #endif

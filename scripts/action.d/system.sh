@@ -766,7 +766,7 @@
                    daynight.conf isp_tune.conf motion.conf sound_detection.conf tamper.conf \
                    presence.conf recording.conf hostname.conf timezone.conf dns.conf network.conf \
                    pttvolume.conf webcontrols.conf ntp_srv.conf onvif.conf service_trim.conf \
-                   frigate_live.conf awb.state user.pwd https-cert.pem https-key.pem \
+                   frigate_live.conf awb.state user.pwd https-cert.pem https-key.pem https-cert-custom.pem https-key-custom.pem \
                    whep-cert.pem whep-key.pem api-token.hash .wizard3_done .wizard_done .boot-guard; do
         rm -f "$_fr_cfg/$_fr_f" 2>/dev/null || true
       done

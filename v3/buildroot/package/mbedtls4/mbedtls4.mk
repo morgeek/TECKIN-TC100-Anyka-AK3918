@@ -29,7 +29,8 @@ MBEDTLS4_CONF_OPTS = \
 # tf-psa-crypto/include/psa/crypto_config.h, TLS options in include/mbedtls/mbedtls_config.h; scripts/config.py picks the
 # file). Off: Camellia, ARIA, finite-field Diffie-Hellman, EC J-PAKE, the Brainpool and secp256k1 curves, NIST key wrap,
 # PKCS#5, the TLS 1.2 PSK key exchanges, DTLS connection IDs. (DES, PKCS#12, the curves of 224 bits or less and the
-# DHE-RSA / DHE-PSK / RSA-PSK key exchanges no longer exist in 4.x.) RSA stays: tc100-fetch verifies public CAs.
+# DHE-RSA / DHE-PSK / RSA-PSK key exchanges no longer exist in 4.x.) RSA stays: tc100-fetch verifies public CAs, and
+# tc100-httpsd serves an imported RSA certificate (P36-01: ECDHE-RSA, RSA key pair import, P-384 keys).
 MBEDTLS4_UNSET = \
 	PSA_WANT_KEY_TYPE_CAMELLIA PSA_WANT_KEY_TYPE_ARIA \
 	PSA_WANT_ALG_FFDH PSA_WANT_KEY_TYPE_DH_PUBLIC_KEY PSA_WANT_KEY_TYPE_DH_KEY_PAIR_BASIC \
@@ -56,7 +57,9 @@ MBEDTLS4_REQUIRED = \
 	PSA_WANT_ALG_DETERMINISTIC_ECDSA PSA_WANT_KEY_TYPE_ECC_KEY_PAIR_GENERATE PSA_WANT_KEY_TYPE_ECC_KEY_PAIR_EXPORT \
 	PSA_WANT_KEY_TYPE_AES PSA_WANT_ALG_GCM PSA_WANT_KEY_TYPE_CHACHA20 PSA_WANT_ALG_CHACHA20_POLY1305 \
 	PSA_WANT_ALG_SHA_256 PSA_WANT_ALG_HMAC PSA_WANT_KEY_TYPE_HMAC \
-	PSA_WANT_KEY_TYPE_RSA_PUBLIC_KEY PSA_WANT_ALG_RSA_PKCS1V15_SIGN PSA_WANT_ALG_RSA_PSS
+	PSA_WANT_KEY_TYPE_RSA_PUBLIC_KEY PSA_WANT_ALG_RSA_PKCS1V15_SIGN PSA_WANT_ALG_RSA_PSS \
+	MBEDTLS_KEY_EXCHANGE_ECDHE_RSA_ENABLED PSA_WANT_KEY_TYPE_RSA_KEY_PAIR_BASIC PSA_WANT_KEY_TYPE_RSA_KEY_PAIR_IMPORT \
+	PSA_WANT_ECC_SECP_R1_384
 
 # config.py exits 0 on "unset" of a name that does not exist: every name of the two lists must first be found as a
 # "#define" or "//#define" line in one of the two configuration files, so a stale name stops the build instead of

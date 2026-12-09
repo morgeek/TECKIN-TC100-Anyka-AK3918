@@ -18,6 +18,12 @@
   - Optional: `HTTPS_MAX_CONNS=4`, `HTTPS_NICE=5`
 - Download the camera's public certificate for your browser or Home Assistant from **Diagnostics → HTTPS Cert (.pem)** (`cgi-bin/httpscert.cgi`, serves `/mnt/config/https-cert.pem` only).
 
+## Imported certificate (P36-01, 3.6.0 line, branch DEV)
+- Settings -> Update & backup -> *HTTPS certificate* imports a PEM chain + key (local CA, Let's Encrypt); entry `P36-01` of test-queue.md. The pair is checked by `tc100-httpsd --install-cert - DIR` (Mbed TLS: parse, key matches the leaf, not expired, digitalSignature + serverAuth, RSA 2048-4096 / EC P-256 / P-384, at most 5 certificates, 32 KB) and written as `https-cert-custom.pem` (0644) + `https-key-custom.pem` (0600), key first, certificate last (two renames). Their presence is the switch.
+- `cert_init()` uses them first (`custom_load()`): they must load, match and not be expired (clock set), otherwise the camera's own pair is used and the custom files are left as they are. The generated `https-cert.pem` / `https-key.pem` are written only by the regeneration path, never over an import. While an import is in use the camera's own pair is still made (or loaded) and kept in memory as the fallback: `custom_recheck()` swaps it in place every 5 minutes (`TC100_HTTPSD_RECHECK_S`) when the import is found expired once the clock is set. `/tmp/https-cert.state` (`state=custom|own`, `reason=`) tells the settings page what is served. The daemon reads the files at its start and then drops root, so a change restarts it (`controlscripts/https-server restart`, 2 s after the answer).
+- RSA certificates need the TLS 1.2 ECDHE-RSA suites (added behind `MBEDTLS_KEY_EXCHANGE_ECDHE_RSA_ENABLED`, after the ECDSA ones) and the RSA key-pair import of the PSA configuration (`mbedtls4.mk` REQUIRED list).
+- The key goes from the HTTP body (stdin of the CGI) to the helper and to its file: no temporary copy, no shell variable, not in the answer, logs or audit log (which keeps the SHA-256 of the certificate). Settings slots: both files are in the settings folder, so cfg-persist saves them like `https-cert.pem`; the slots hold 36000 bytes packed in all, hence the 16 KB limit on chain + key as installed.
+
 ## Camera Verification Plan
 1. Boot `3.2.1-rc1` (SD or flash) and verify `/mnt/config/https-cert.pem` (0644) and `https-key.pem` (0600) are created once, and `ps` shows `tc100-httpsd` running as `tc100net` (`1002`).
 2. Open `https://<camera-ip>/` and keep Live View + Status polling open for 5 minutes while recording `tc100_rtsp` H.265/H.264 stream.
