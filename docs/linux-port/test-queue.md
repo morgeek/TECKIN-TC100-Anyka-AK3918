@@ -152,6 +152,19 @@ Rules that apply to every entry:
     in a row the next start is safe mode. `sh /mnt/v3/linux66-sd/boot-guard clear` before each restart (what a person's
     restart from the web UI does) gives a normal start; the 7 missing restarts were redone that way, all with a picture.
     boot-guard worked as described (`status`: `count=4 max=3`, `safe mode: 3 short runs in a row`).
+- **rc6, new recette (DEV `4e2b9579`, 18 read-only 3.5.0 checks), read-only run 2026-12-09 11:06-11:19 UTC, IPCAM1
+  up 1 h 14 (no restart, the 24 h reading goes on):** 35 PASS, 3 FAIL, 56 SKIP; the 3 FAILs were the checks, not the
+  firmware, and are fixed in `recette.sh`:
+  - `W3-ZERO open-log`: the encoder open lines had left the rotated video log; now read from the log and its rotated
+    copies, SKIP when none is left (as `start-lines`).
+  - `PWA-AUTH closed-paths`: `/icons/` (a folder without index) answers 404 without a login, before any login is
+    asked; nothing is served or listed, every file path answers 401 (`/nope.html`, `/icons/nope.png`, `/index.html`),
+    `/icons/icon-192.png` 200 as meant. A folder now passes with 401 or 404.
+  - `I18N-6 dictionaries`: the image carries the web UI minified (`v3/build-stack.sh`): `i18n.js` lists the languages on
+    one line and the dictionaries differ from their source, whose md5 is the `v=` stamp (it still changes with the
+    source, which is what the cache needs). Both formats are read now; the md5 is compared only on a source tree.
+  - Re-run of those three on the camera with the fixed script: `W3-ZERO` SKIP (reason given), `PWA-AUTH` PASS (7 of 7
+    closed), `I18N-6` PASS (5 of 5), `config-unchanged` PASS.
 
 ### RC5-618 3.5.0-rc5: Linux 6.18.67 with dead-code elimination, HOSTNAME-SD (`[kernel-series]`, branch `DEV`) — `SD passed; flash: NR3D-UV found` (IPCAM1, 2026-12-09)
 

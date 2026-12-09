@@ -809,9 +809,14 @@ c_privacy() {
 }
 
 c_w3_log() {
-  _o=$(log_count 'free encoder: H.26')
-  _pf=$(log_count 'picture failed')
-  res $([ "${_pf:-0}" = 0 ] && [ "${_o:-0}" -ge 1 ] && echo PASS || echo FAIL) "encoder opens in the log: ${_o:-0}, picture failed: ${_pf:-0}"
+  # the open lines are written at a start and leave the current log by rotation (as c_start_lines): the current log and
+  # its rotated copies are read; none left (a long run since the last start) is a SKIP, not a FAIL (rc6, IPCAM1,
+  # 2026-12-09: "encoder opens in the log: 0" after 1 h 14 of uptime)
+  _o=$(log_all | grep -c 'free encoder: H.26')
+  _pf=$(log_all | grep -c 'picture failed')
+  if [ "${_pf:-0}" != 0 ]; then res FAIL "picture failed lines in the logs: $_pf (encoder opens: ${_o:-0})"; return; fi
+  if [ "${_o:-0}" -ge 1 ]; then res PASS "encoder opens in the logs: $_o, picture failed: 0"; return; fi
+  res SKIP "start lines rotated out: no encoder open line in the current log or its rotated copies (read it right after a start)"
 }
 
 c_isp_diff() {
@@ -1020,9 +1025,12 @@ c_pwa_closed() {
   _pc_bad=; _pc_n=0
   for _pc in /index.html /icons/ /cgi-bin/state.cgi /manifest.webmanifest?x=1 //manifest.webmanifest /MANIFEST.webmanifest /icons/icon-192.png?x=1; do
     _pc_c=$(web_code "$HW$_pc"); _pc_n=$((_pc_n + 1))
-    [ "$_pc_c" = 401 ] || _pc_bad="$_pc_bad $_pc -> $_pc_c;"
+    # a folder without an index (/icons/) is answered 404 by the web server before it asks for a login: nothing is
+    # served or listed, so 404 is as closed as 401 there (rc6, IPCAM1, 2026-12-09); every file path must be 401
+    case "$_pc" in */) [ "$_pc_c" = 401 ] || [ "$_pc_c" = 404 ] || _pc_bad="$_pc_bad $_pc -> $_pc_c;" ;;
+      *) [ "$_pc_c" = 401 ] || _pc_bad="$_pc_bad $_pc -> $_pc_c;" ;; esac
   done
-  res $([ -z "$_pc_bad" ] && echo PASS || echo FAIL) "$_pc_n paths without login must answer 401:${_pc_bad:- all 401}"
+  res $([ -z "$_pc_bad" ] && echo PASS || echo FAIL) "$_pc_n paths without login closed (401; a folder 401 or 404):${_pc_bad:- all closed}"
 }
 
 # PWA-AUTH: the manifest link makes the browser send the login it already has
@@ -1068,7 +1076,9 @@ c_token_bearer() {
 c_i18n() {
   _ij=$WWW/scripts/i18n.js
   if [ ! -f "$_ij" ]; then res SKIP "no $_ij"; return; fi
-  _is=$(sed -n 's/^ *{ code: "\([a-z][a-z]\)", name: "[^"]*", v: "\([0-9a-f]*\)".*/\1 \2/p' "$_ij")
+  # the source writes { code: "fr", name: "...", v: "..." } one per line; the image has it minified on one line
+  # ({code:"fr",name:"...",v:"..."}): both are read (rc6, IPCAM1, 2026-12-09)
+  _is=$(grep -o 'code: *"[a-z][a-z]", *name: *"[^"]*", *v: *"[0-9a-f]*"' "$_ij" | sed 's/^code: *"\([a-z][a-z]\)".*v: *"\([0-9a-f]*\)"$/\1 \2/')
   set -- $_is
   _in=$(($# / 2)); _ibad=; _iokn=0; _ihttp=0
   [ -n "$RECETTE_PASS" ] && have_curl && _ihttp=1
@@ -1076,13 +1086,17 @@ c_i18n() {
     _ic=$1; _iv=$2; shift 2
     _if=$WWW/i18n/$_ic.js
     if [ ! -s "$_if" ]; then _ibad="$_ibad $_ic missing or empty;"; continue; fi
-    _ihd=$(head -n 1 "$_if"); _itl=$(tail -n 1 "$_if")
-    case "$_ihd" in "window.tc100I18n"*" = {") ;; *) _ibad="$_ibad $_ic bad first line;"; continue ;; esac
-    [ "$_itl" = "};" ] || { _ibad="$_ibad $_ic does not end with '};';"; continue; }
-    [ "$(md5sum < "$_if" | cut -c1-8)" = "$_iv" ] || { _ibad="$_ibad $_ic stamp $_iv is not the md5 of the file;"; continue; }
+    _ihd=$(head -n 1 "$_if")
+    case "$_ihd" in "window.tc100I18n"*) ;; *) _ibad="$_ibad $_ic bad first line;"; continue ;; esac
+    [ "$(tail -c 3 "$_if" | tr -d '\n')" = "};" ] || { _ibad="$_ibad $_ic does not end with '};';"; continue; }
+    # the stamp is the md5 of the source dictionary (src/webui/stamp-assets.sh): it equals the file in a source tree;
+    # in the image the file is minified (v3/build-stack.sh) and the stamp still changes with the source, as the cache
+    # needs, so it is only compared when the file is the source (first line "window.tc100I18nXx = {")
+    _ifm=$(md5sum < "$_if" | cut -c1-8)
+    case "$_ihd" in *" = {") [ "$_ifm" = "$_iv" ] || { _ibad="$_ibad $_ic stamp $_iv is not the md5 of the file;"; continue; } ;; esac
     if [ "$_ihttp" = 1 ]; then
       _isum=$(acurl -m 15 "$HW/i18n/$_ic.js?v=$_iv" 2>/dev/null | md5sum | cut -c1-8)
-      [ "$_isum" = "$_iv" ] || { _ibad="$_ibad $_ic served body differs from the file;"; continue; }
+      [ "$_isum" = "$_ifm" ] || { _ibad="$_ibad $_ic served body differs from the file;"; continue; }
     fi
     _iokn=$((_iokn + 1))
   done
