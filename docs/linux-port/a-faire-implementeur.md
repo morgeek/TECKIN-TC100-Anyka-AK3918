@@ -265,14 +265,15 @@ changement.
     plus (93) : PWA-01/PWA-AUTH, APITOKEN-01 (jeton fourni par le testeur : `RECETTE_API_TOKEN`), I18N-6, SCRYPTED-01,
     MBEDTLS4-HTTPS/FETCH/RAM, SD-BUSYBOX, HTTPSD-AU19D (configuration et exemption de 127.0.0.1 seulement), MQTT5-01 ;
     les anciens contrôles `curl -K` passent par `tc100-fetch` (`TC100_FETCH_USER`). À lancer sur la caméra.
-  - **Plus tard (décision du propriétaire du 09/12) :** AU-41 et les tests de bout en bout (PWA via `httpfront`, `httpsd` avec keep-alive : interopérabilité).
+  - [x] **Tests de bout en bout (fait le 09/12, `[e2e-tests]`) :** `tests/test_httpfront_e2e.py` (le vrai `httpfront` sous qemu-arm devant un vrai `busybox httpd`, fichiers de `web-auth` : les trois chemins PWA ouverts en GET/HEAD, tout le reste et les variantes en 401, deux requêtes sur une connexion, configuration ouverte absente ; ignoré sans qemu-arm, lancé par `host-tests-extra` et `local-ci.sh cross`) et `tests/test_httpsd_keepalive_lockout.py` (vrai `tc100-httpsd` en TLS, 10 mauvais mots de passe depuis l'adresse non-loopback de la machine sur une connexion keep-alive : la 11e requête n'est ni répondue ni transmise au backend, y compris pipelinée ; ignoré sans `HTTPSD_BIN`, lancé par `whep-interop.sh`).
+  - **Plus tard (décision du propriétaire du 09/12) :** AU-41.
 
 **Décisions du propriétaire du 09/12 :**
 - **3.5.0 finale avec le noyau 6.18 :** on attend l'essai de 24 h et la .11 en 6.18 (rc6 de `DEV`), puis `DEV` passe dans `main` avant le tag `v3.5.0`.
 - **Pas de pré-release publique pour l'instant** (pas de tag rc) : DA-04, l'essai réel de `sign-release.sh`, attend le tag `v3.5.0` ou une décision ultérieure.
 - **F5 :** garder le bundle de certificats complet (item F5 fermé : décidé, rien à faire).
 - **WireGuard dans le noyau 6.18 :** à évaluer après l'essai de 24 h (module, outil `wg`, page de réglage simple, éteint par défaut, sur `DEV`, carte SD d'abord).
-- **AU-41 et les tests de bout en bout** (PWA via `httpfront`, verrouillage `httpsd` avec keep-alive) : plus tard.
+- **AU-41** : plus tard (les tests de bout en bout PWA / verrouillage `httpsd` sont faits, `[e2e-tests]`).
 
 ## Audit détaillé du 2026-12-03 (demande du propriétaire)
 
