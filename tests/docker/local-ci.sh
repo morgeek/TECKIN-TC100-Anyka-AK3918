@@ -49,7 +49,7 @@ run_cross() {
 		apt-get update -qq >/dev/null && apt-get install -y -qq gcc-arm-linux-gnueabi make gcc libc6-dev qemu-user python3 busybox-static curl ca-certificates >/dev/null 2>&1
 		cp -r /src /w && cd /w && rm -rf /w/.claude && set -e
 		# versioned binaries that nothing ships (audit D2): a failed make must not pass on them
-		rm -f src/libakuio/libakuio-musl.so src/tc100rtsp/tc100_rtsp src/mqttd/tc100-mqttd src/supervisord/tc100-supervisord src/onvifd/tc100-onvifd src/rwconf/rwconf src/pcm/tc100-pcm src/sigcheck/tc100-sigcheck src/logfwd/tc100-logfwd src/qrscan/tc100-qrscan src/netacl/libnetacl-musl.so
+		rm -f src/libakuio/libakuio-musl.so src/tc100rtsp/tc100_rtsp src/mqttd/tc100-mqttd src/supervisord/tc100-supervisord src/onvifd/tc100-onvifd src/rwconf/rwconf src/pcm/tc100-pcm src/sigcheck/tc100-sigcheck src/logfwd/tc100-logfwd src/wgctl/wgctl src/qrscan/tc100-qrscan src/netacl/libnetacl-musl.so
 		case "$HARDEN" in 0) FSSP=-fno-stack-protector ;; *) FSSP=-fstack-protector-strong ;; esac
 		arm-linux-gnueabi-gcc -Os -Wall $FSSP -marm -march=armv5te -nostdlib -static -fno-builtin -fno-pic -no-pie -Wl,--build-id=none -s src/httpfront/httpfront.c -o /tmp/httpfront
 		arm-linux-gnueabi-gcc -Os -Wall $FSSP -marm -march=armv5te -nostdlib -static -fno-builtin -fno-pic -no-pie -Wl,--build-id=none -s src/mdnsd/mdnsd.c -o /tmp/tc100-mdnsd
@@ -83,13 +83,14 @@ run_cross() {
 		make -C src/sigcheck CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/logfwd CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/qrscan CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
+		make -C src/wgctl CROSS=arm-linux-gnueabi- >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		make -C src/netacl CROSS=arm-linux-gnueabi- musl >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; grep -iE "warning" /tmp/make.log || true
 		sh tests/check-libc-data-imports.sh src/tc100rtsp	# rc27 R3: no libc variable through the stand-in libc
 		python3 -m unittest tests.test_musl_programs_qemu	# the musl programs under qemu with the real musl loader
 		python3 -m unittest tests.test_qrscan 2>&1 | tail -n 3; python3 -m unittest tests.test_qrscan.QrScanArm 2>&1 | grep -q "^OK$" || { python3 -m unittest -v tests.test_qrscan.QrScanArm; exit 1; }	# [qrwifi-3.5] the ARM build decodes a frame (qemu)
 		# [harden] the canary and full RELRO in the ARM builds (and a smashed stack caught under qemu); HARDEN=0: absent
 		python3 -m unittest tests.test_harden
-		for b in src/mqttd/tc100-mqttd src/supervisord/tc100-supervisord src/onvifd/tc100-onvifd src/rwconf/rwconf src/pcm/tc100-pcm src/sigcheck/tc100-sigcheck src/logfwd/tc100-logfwd src/qrscan/tc100-qrscan src/netacl/libnetacl-musl.so; do
+		for b in src/mqttd/tc100-mqttd src/supervisord/tc100-supervisord src/onvifd/tc100-onvifd src/rwconf/rwconf src/pcm/tc100-pcm src/sigcheck/tc100-sigcheck src/logfwd/tc100-logfwd src/wgctl/wgctl src/qrscan/tc100-qrscan src/netacl/libnetacl-musl.so; do
 			n=$(arm-linux-gnueabi-readelf --dyn-syms -W $b | grep -c " __stack_chk_fail$" || true)
 			if [ "$HARDEN" != 0 ] && [ "$n" = 0 ]; then echo "$b: no stack protector"; exit 1; fi
 			if [ "$HARDEN" = 0 ] && [ "$n" != 0 ]; then echo "$b: stack protector with HARDEN=0"; exit 1; fi
@@ -108,6 +109,7 @@ run_cross() {
 		echo "tc100-onvifd (stripped, bytes): $(wc -c < src/onvifd/tc100-onvifd)"
 		echo "tc100-logfwd (stripped, bytes): $(wc -c < src/logfwd/tc100-logfwd)"
 		echo "tc100-qrscan (stripped, bytes): $(wc -c < src/qrscan/tc100-qrscan)"
+		echo "wgctl (stripped, bytes): $(wc -c < src/wgctl/wgctl)"
 		echo "libnetacl-musl.so (stripped, bytes): $(wc -c < src/netacl/libnetacl-musl.so)"
 		make -C src/tc100rtsp test_rtsp >/dev/null 2>&1 && echo "host test build: ok"
 		# the httpfront native routes against their CGIs under busybox ash (audit 2026-11-24 T1: test_httpfront_poll ran

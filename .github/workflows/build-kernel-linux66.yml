@@ -23,6 +23,7 @@ on:
       - 'src/supervisord/**'
       - 'src/onvifd/**'
       - 'src/mdnsd/**'
+      - 'src/wgctl/**'
       - 'src/ispflip/**'
       - 'src/rwconf/**'
       - 'src/pcm/**'
@@ -330,6 +331,9 @@ jobs:
           # [qrwifi-3.5] tc100-qrscan: the QR decoder of the Wi-Fi provisioning by QR code (quirc vendored, src/qrscan)
           make -C src/qrscan CROSS=arm-linux-gnueabi- >/dev/null
           cp src/qrscan/tc100-qrscan bin/tc100-qrscan
+          # [wireguard] wgctl: the WireGuard helper (link, keys, peers over netlink; X25519 of src/sigcheck/monocypher.c)
+          make -C src/wgctl CROSS=arm-linux-gnueabi- >/dev/null
+          cp src/wgctl/wgctl bin/wgctl
           # libnetacl-musl: the accept/bind filter for the base system's musl busybox telnetd/ftpd
           make -C src/netacl CROSS=arm-linux-gnueabi- musl >/dev/null
           mkdir -p lib

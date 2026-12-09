@@ -39,6 +39,7 @@ FREE_PROGRAMS = {
     'logfwd':     ('tc100-logfwd', 'application', 'stack: bin/tc100-logfwd', 'log forwarder'),
     'qrscan':     ('tc100-qrscan', 'application', 'stack: bin/tc100-qrscan', 'QR-code Wi-Fi provisioning decoder (quirc ISC vendored, src/qrscan/quirc)'),
     'rwconf':     ('rwconf', 'application', 'stack: bin/rwconf', 'settings reader/writer'),
+    'wgctl':      ('wgctl', 'application', 'stack: bin/wgctl', 'WireGuard helper: link, keys and peers over netlink (X25519 of Monocypher)'),
     'pcm':        ('tc100-pcm', 'application', 'stack: ext/bin/aplay, arecord, amixer', 'aplay / arecord / amixer replacement (kernel ALSA ioctls, no libasound)'),
     'netacl':     ('libnetacl', 'library', 'stack: lib/libnetacl-musl.so', 'accept/bind filter preloaded into busybox telnetd/ftpd'),
     'ispflip':    ('isp_flip', 'application', 'stack: bin/isp_flip', 'image flip helper (freestanding)'),

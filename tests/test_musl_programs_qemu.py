@@ -31,7 +31,8 @@ WHY = 'needs arm-linux-gnueabi-gcc/readelf, make, qemu-arm and the musl sysroot 
 HARDENED = os.environ.get('HARDEN') != '0'     # [harden] src/musl.mk HARDEN: the default build has the canary and full RELRO
 
 PROGRAMS = {'mqttd': 'tc100-mqttd', 'onvifd': 'tc100-onvifd', 'supervisord': 'tc100-supervisord',
-            'logfwd': 'tc100-logfwd', 'rwconf': 'rwconf', 'pcm': 'tc100-pcm', 'sigcheck': 'tc100-sigcheck', 'qrscan': 'tc100-qrscan'}
+            'logfwd': 'tc100-logfwd', 'rwconf': 'rwconf', 'pcm': 'tc100-pcm', 'sigcheck': 'tc100-sigcheck', 'qrscan': 'tc100-qrscan',
+            'wgctl': 'wgctl'}
 
 SERVER = r'''
 #include <arpa/inet.h>
@@ -176,6 +177,26 @@ class MuslPrograms(unittest.TestCase):
         f.write_bytes(b'1' * 64 + b'  VERSION')
         r = subprocess.run(self.qemu(self.bins['tc100-sigcheck'], 'verify', str(f), str(sig), pub), capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 1, r.stdout)
+
+    def test_wgctl_arm_keys_and_message_as_the_host(self):
+        """[wireguard] the ARM wgctl (musl, under qemu): RFC 7748 public key, and the same WG_CMD_SET_DEVICE message as
+        the host build for one configuration (no kernel needed: --dump-set)"""
+        import base64
+        priv = base64.b64encode(bytes.fromhex('77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a')).decode()
+        pub = base64.b64encode(bytes.fromhex('8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a')).decode()
+        r = subprocess.run(self.qemu(self.bins['wgctl'], 'pubkey'), input=priv + '\n', capture_output=True, text=True, timeout=30)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, pub), r.stderr)
+        conf = self.tmp / 'wg.conf'
+        conf.write_text('WG_IFACE=wg0\nWG_LISTEN_PORT=51820\nWG_PRIVATE_KEY=%s\nWG_PEER1_PUBKEY=%s\n'
+                        'WG_PEER1_ALLOWED=10.99.0.1/32,192.168.50.0/24\nWG_PEER1_ENDPOINT=203.0.113.7:51820\n'
+                        'WG_PEER1_KEEPALIVE=25\n' % (priv, pub))
+        host = self.tmp / 'wgctl-host'
+        subprocess.run(['gcc', '-O1', '-std=gnu11', '-o', str(host), str(ROOT / 'src/wgctl/wgctl.c'),
+                        str(ROOT / 'src/sigcheck/monocypher.c')], check=True)
+        h = subprocess.run([str(host), '--dump-set', str(conf)], capture_output=True, text=True, timeout=30)
+        a = subprocess.run(self.qemu(self.bins['wgctl'], '--dump-set', str(conf)), capture_output=True, text=True, timeout=30)
+        self.assertEqual(h.returncode, 0, h.stderr)
+        self.assertEqual((a.returncode, a.stdout), (0, h.stdout), a.stderr)
 
     def test_rwconf_same_as_the_host_build(self):
         host = self.tmp / 'rwconf-host'

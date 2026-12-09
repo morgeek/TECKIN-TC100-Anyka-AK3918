@@ -117,6 +117,11 @@ dist/
 /src/qrscan/tc100-qrscan
 /src/qrscan/tc100-qrscan.dbg
 /src/qrscan/tc100-qrscan-host
+# [wireguard] wgctl build products (the release build copies it to bin/)
+/src/wgctl/wgctl
+/src/wgctl/wgctl.dbg
+/src/wgctl/wgctl-host
+/bin/wgctl
 /src/qrscan/test_wifi_qr
 /bin/tc100-qrscan
 /bin/isp_flip
