@@ -58,7 +58,7 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
-### CROND-DUP One crond for the camera's crontab, also stopped during a flash write (`[crond-dup]`, branch `main`) — `to test` (one camera; no flash write by the test itself)
+### CROND-DUP One crond for the camera's crontab, also stopped during a flash write (`[crond-dup]`, branch `main`) — `passed on DEV/rc8` (IPCAM1, 2026-12-09; main: with the next main build) (one camera; no flash write by the test itself)
 
 - **What:** found on IPCAM1 (rc7 SD trial, 2026-12-09): two `crond` processes, each schedule fired twice. `pidof` and
   `killall crond` miss a crond started as `busybox crond`. `action.cgi restart_crond_if_enabled` now kills every crond
@@ -68,15 +68,17 @@ Rules that apply to every entry:
   second one by hand (`/bin/busybox crond -c /mnt/config/cron/crontabs`), save again: one crond left. During a web
   update, `ps | grep [c]rond` is empty until the reboot.
 - **Pass:** always one crond; none during the flash write. Host: `tests/test_crond_dup.py`, `tests/test_install_lock.py`.
+- **Result (09/12 evening, IPCAMERA1):** rc8 SD and flash: one crond after 3 Schedules saves and after 16 restarts; rc7 had two.
 
-### RC8 3.5.0-rc8 = rc7 + CROND-DUP (branch `DEV`) — `to test` (IPCAM1 the evening of 09/12: SD card, recette, then flash, every new feature on)
+### RC8 3.5.0-rc8 = rc7 + CROND-DUP (branch `DEV`) — `passed` (IPCAM1 SD + flash, 2026-12-09; morning reading next) (IPCAM1 the evening of 09/12: SD card, recette, then flash, every new feature on)
 
 - **Why:** the rc7 SD trial found two crond processes (each schedule fired twice); fixed on `main` (`[crond-dup]`) and
   in `scripts/schedules.sh` on `DEV`; at boot too (schedules.sh apply then the boot's own crond start: the boot
   now starts none when one runs). Everything else as RC7.
 - **Test / pass:** as RC7, plus CROND-DUP: one crond after several saves of Schedules and of the scheduled reboot.
+- **Result (09/12 evening, IPCAMERA1):** SD: recette `--disruptive` 43/0/51, 5/5 restarts with a picture, one crond, `wg0` up (once after ~2 min: the clock wait), CROND-DUP checked (3 saves of Schedules: one crond, one fire per row). Flash by `update66.sh apply` (signed `b0b2065e`, settings kept, `wireguard.conf` 0600): recette 43/0/51, 10/10 restarts (picture, one crond, `wg0` up each time), MemAvailable 14.1 MB with every feature on. Features re-checked on flash: WireGuard probe 5/5 pings + TCP 80/554/443, Fleet lists both cameras, ONVIF WS-Addressing header. The rc6 24 h soak was stopped at 9 h 20 (clean, MemAvailable 13.7 MB) for this trial, at the owner's request.
 
-### RC7 3.5.0-rc7: every 09/12 change, WireGuard, P36-04/05/07 (branch `DEV`) — `to test` (IPCAM1 on 10/12 after the 24 h reading of rc6 (11:03): SD card, recette, then flash; IPCAM2 by direct flash once IPCAM1 passes)
+### RC7 3.5.0-rc7: every 09/12 change, WireGuard, P36-04/05/07 (branch `DEV`) — `SD passed, superseded by rc8` (IPCAM1, 2026-12-09) (IPCAM1 on 10/12 after the 24 h reading of rc6 (11:03): SD card, recette, then flash; IPCAM2 by direct flash once IPCAM1 passes)
 
 - **What:** VERSION 3.5.0-rc7; Linux 6.18.67 with `CONFIG_WIREGUARD=y` (local zImage 1,761,120 bytes, limit 1,892,352);
   new programs `bin/wgctl`, `bin/tc100-mdnsbrowse`; entries WIREGUARD-01, P36-01..07, MQTT5-01, RTSP-QBUF, TAR-HARDEN.
@@ -90,8 +92,9 @@ Rules that apply to every entry:
   `fa320ad6`), 119 `wg_` symbols in System.map; `stack.sqfs` holds `bin/wgctl`, `bin/tc100-mdnsbrowse`,
   `scripts/wireguard.sh`, `scripts/action.d/{wireguard,fleet}.sh`; update package signed with key `b0b2065e` and
   verified on the owner's Mac (`tc100-fix/rc7`); CI green.
+- **Result (09/12 evening, IPCAMERA1):** SD: recette 42/0/52, 5/5 restarts with a picture. Found: two crond after a Schedules save and after a reboot with Schedules on (each row fired twice) -> CROND-DUP (main + DEV), rc8. Not flashed.
 
-### P36-05 Fleet card: the TC100 cameras of the network and one action for all (`[p36-05]`, branch `DEV`, rc7) — `to test` (IPCAM1 on rc7 with IPCAM2 on 3.4.0 on the same Wi-Fi; no flash write)
+### P36-05 Fleet card: the TC100 cameras of the network and one action for all (`[p36-05]`, branch `DEV`, rc7) — `passed except the remote action with IPCAM2's password` (IPCAM1 rc7/rc8, 2026-12-09) (IPCAM1 on rc7 with IPCAM2 on 3.4.0 on the same Wi-Fi; no flash write)
 
 - **What:** `bin/tc100-mdnsbrowse` (one `_http._tcp.local` PTR query, legacy unicast, 1.5 s, the cameras with TXT
   `model=TC100`), `tc100-mdnsd` TXT `up=`, `scripts/action.d/fleet.sh` (`fleet_info` read, `fleet_save`, `fleet_apply`),
@@ -104,8 +107,9 @@ Rules that apply to every entry:
   done. (5) `ps` and `logread` during (3): no password. (6) Fleet off: the list empties, an action is refused.
 - **Pass:** (1), (2), (4), (5), (6); (3) as noted. Host: `tests/test_fleet.py` (fake responders, the real responder
   under qemu, the action commands with a fake `tc100-fetch`).
+- **Result (09/12 evening, IPCAMERA1):** Fleet on: IPCAMERA1 (rc7/rc8, uptime) and IPCAMERA2 (3.4.0, no `up=`) listed in 3 s. Update check on this camera: done; IPCAM2 without password: "password needed"; a wrong password: "password refused" in 3 s, no password in any log; an address not in the list: refused, never asked. Remote presence/update with the real password: owner.
 
-### P36-07 Alert pictures to an S3 / MinIO bucket, AWS Signature V4 in `tc100-fetch` (`[p36-07]`, branch `DEV`, rc7) — `to test` (IPCAM1; a MinIO on the NAS (Docker) or any S3 bucket; no flash write)
+### P36-07 Alert pictures to an S3 / MinIO bucket, AWS Signature V4 in `tc100-fetch` (`[p36-07]`, branch `DEV`, rc7) — `passed (signature checked offline)` (IPCAM1 rc7, 2026-12-09; a real MinIO: owner) (IPCAM1; a MinIO on the NAS (Docker) or any S3 bucket; no flash write)
 
 - **What:** `tc100-fetch --aws-sigv4 provider1:provider2:region:service` (curl's option): SigV4 `Authorization`,
   `x-amz-date`, `x-amz-content-sha256` (s3), the keys from `TC100_FETCH_USER` (never in argv). `notify.sh` adds it when
@@ -121,8 +125,9 @@ Rules that apply to every entry:
   aws:amz:us-east-1:s3 -T /tmp/x.jpg http://<nas>:9000/tc100-clips/x.jpg` returns 0. (6) Empty `NOTIFY_UPLOAD_SIGV4`:
   the WebDAV upload of rc6 still works if one was set.
 - **Pass:** (3), (4), (5), (6). Host: `tests/test_fetch_sigv4.py`, `tests/test_notify_burst.py`, fuzz `fetch_args`.
+- **Result (09/12 evening, IPCAMERA1):** `NOTIFY_UPLOAD_SIGV4="aws:amz:us-east-1:s3"`, a motion alert sent its picture to a listener on the camera (`nc -l`): `PUT /tc100-clips/IPCAMERA1_..._motion_0.jpg`, 126,806 bytes JPEG, signed headers `host;x-amz-content-sha256;x-amz-date`; an independent S3-style verifier on the Mac: body SHA-256 matches, signature VALID with the right secret, INVALID with another. Settings put back (no bucket here).
 
-### P36-04 ONVIF motion events with the WS-Addressing header, for NVRs (`[p36-04]`, branch `DEV`, rc7) — `to test` (IPCAM1 with ONVIF on; one NVR or ONVIF client; no flash write)
+### P36-04 ONVIF motion events with the WS-Addressing header, for NVRs (`[p36-04]`, branch `DEV`, rc7) — `header passed; NVR events: owner` (IPCAM1 with ONVIF on; one NVR or ONVIF client; no flash write)
 
 - **What:** the Events service of `tc100-onvifd` (PullPoint, two motion topics, present since 2026-11-05) adds
   `<s:Header><wsa:Action>` (the WSDL output action of each answer) and `wsa:RelatesTo` (the request MessageID), also on
@@ -135,8 +140,9 @@ Rules that apply to every entry:
   within ~2 s; idle 10 min: no false event. (3) ONVIF Device Manager "Events" view: messages arrive, no SOAP error.
 - **Pass:** (1) unchanged; (2) or (3) sees the motion events. Host: `tests/test_onvifd.py`
   (`test_events_answers_carry_ws_addressing`), fuzz `onvif` 90 s clean.
+- **Result (09/12 evening, IPCAMERA1):** GetServiceCapabilities on :8081/onvif/event_service answers with `wsa:Action` (EventPortType/GetServiceCapabilitiesResponse) and `wsa:RelatesTo` = the request MessageID; a protected call without login: fault with the SOAP fault action. The PullPoint flow needs the camera password: Home Assistant / NVR test by the owner.
 
-### WIREGUARD-01 WireGuard VPN: kernel 6.18 built in, `wgctl`, Settings -> Network -> VPN (`[wireguard]`, branch `DEV`, rc7) — `to test` (IPCAM1, SD card first; off by default; a phone with the WireGuard app; no flash write by the change itself)
+### WIREGUARD-01 WireGuard VPN: kernel 6.18 built in, `wgctl`, Settings -> Network -> VPN (`[wireguard]`, branch `DEV`, rc7) — `passed (LAN, user-space test peer)` (IPCAM1 rc7/rc8, 2026-12-09; owner phone and remote case to do) (IPCAM1, SD card first; off by default; a phone with the WireGuard app; no flash write by the change itself)
 
 - **What:** `CONFIG_WIREGUARD=y` in `patches/kernel-6.18/defconfig` (+25.5 KB; local zImage 1,761,120 bytes, limit
   1,892,352); `bin/wgctl` (link, keys, peers over generic netlink); `config/wireguard.conf` (0600, `WG_ENABLE=0`);
@@ -159,15 +165,17 @@ Rules that apply to every entry:
 - Host tests: `tests/test_wgctl.py`, `tests/test_wireguard_sh.py`, `tests/test_musl_programs_qemu.py` (ARM wgctl under
   qemu), `tests/test_harden.py`. Real kernel: `wgctl up/show/down`, a handshake and 8/8 pings between two network
   namespaces on a Linux VM (2026-12-09).
+- **Result (09/12 evening, IPCAMERA1):** (1) off: module loaded, no `wg0`. (2)-(3) switched on by `wireguard_save`, "Add a phone" .conf (Endpoint = LAN address); a user-space WireGuard peer on the owner's Mac (Noise IKpsk2 in Python, no root): handshake 31-32 ms, 5/5 pings, TCP SYN-ACK on 80, 554, 22, 443, 8081, RST on a closed port; `wgctl show` and `wireguard_info` never print the private key; `netacl_allow_list` adds 10.99.0.0/24. (4) flash: `wireguard.conf` 0600, kept by the Services Boot toggle path. (5) `wg0` back after every restart (16/16), up after the clock (59 s typical). (6)/(7) remote case and switch-off with a phone: owner. Test peer removed afterwards.
 
-### P36-03 Motion false-positive filter: global brightness changes, day/night switch, single-cell flickers (`[p36-03]`, branch `DEV`) — `to test` (one camera, SD card first; off by default; no flash write)
+### P36-03 Motion false-positive filter: global brightness changes, day/night switch, single-cell flickers (`[p36-03]`, branch `DEV`) — `partly passed: day/night hold` (IPCAM1 rc7, 2026-12-09; light, headlights, walk: owner) (one camera, SD card first; off by default; no flash write)
 
 - What: `tc100_rtsp` (motion grid, `md_frame`) passes each 250 ms sample through `mdf_sample` (`src/tc100rtsp/util.h`) before the hit counter: a sample where more than `MOTION_FILTER_GLOBAL_PCT` percent of the watched cells changed is dropped; samples within `MOTION_FILTER_IR_HOLD_S` s of a day/night (black and white, `/tmp/tc100_bw`) switch are dropped; a run of changed samples must last `MOTION_FILTER_MIN_MS` ms. Settings in `motion.conf` (single source; Settings -> Motion & Sound -> "Ignore false alarms"). The counter of filtered events: `/tmp/md_filter_stats` (`filtered=N`) and the log line `motion filter: on ...`. Host tests: `test_util.c` (synthetic cell sequences) and `tests/test_p36_03.py`.
 - Switch: `MOTION_FILTER=0` (default) in `/mnt/config/motion.conf`; `tc100_rtsp` rereads it within 2 s, no restart. Not covered: the encoder-size detector (`RTSP_MD_ENC`), which also sees a light change; `RTSP_MD_ENC=0` to test the grid alone.
 - Test: (1) filter off: walk in front of the camera: `motion_on` as before. (2) `MOTION_FILTER=1`: switch a room light on/off in view, pass headlights across the picture (or cover and uncover the lens): no `motion_on` in `/tmp/log/motion-events.log`, `filtered=` grows. (3) at dusk, let the camera switch to night mode and back (or `touch /tmp/tc100_bw`, remove it): no event for 5 s after the switch. (4) a person walking for 2 s or more: `motion_on` still comes (about 0.25 s later than with the filter off: the run must last MOTION_FILTER_MIN_MS). (5) a small flicker (a leaf, a fly on one cell): no event.
 - Pass: (2), (3) and (5) give no event while (4) does; with the filter off the behaviour of (1) is unchanged. Note any missed real motion: lower `MOTION_FILTER_GLOBAL_PCT` is the wrong way, raise it (up to 100) or lower `MOTION_FILTER_MIN_MS`.
+- **Result (09/12 evening, IPCAMERA1):** `MOTION_FILTER=1` with motion detection on for a minute: a day/night switch (`/tmp/tc100_bw`) counted `filtered=1`. Light / headlight / walk tests: owner. Detection put back off (owner's setting), the filter left on.
 
-### P36-01 HTTPS certificate imported from the web page: local CA or Let's Encrypt (`[p36-01]`, branch `DEV`) — `to test` (one camera, SD card first; owner at the browser; no flash write by the change itself)
+### P36-01 HTTPS certificate imported from the web page: local CA or Let's Encrypt (`[p36-01]`, branch `DEV`) — `passed` (IPCAM1 rc7, 2026-12-09) (one camera, SD card first; owner at the browser; no flash write by the change itself)
 
 - **What:** Settings -> Update & backup -> new card *HTTPS certificate* (`www/cgi-bin/httpscert_admin.cgi`): shows the
   certificate in use (subject, issuer, validity, SHA-256, imported or the camera's own), imports a PEM chain (leaf first,
@@ -200,6 +208,7 @@ Rules that apply to every entry:
      as before for EC (RSA 2048 signing costs more CPU: note the `tc100-httpsd` CPU while loading the live page).
 - **Pass:** steps 1-5 as written, no warning in the browser with the CA / Let's Encrypt certificate, refusals leave the
   service running, the reboot keeps the certificate. Result: _(tester)_
+- **Result (09/12 evening, IPCAMERA1):** HTTPS certificate imported (EC P-256 leaf + test CA, SAN name and address): served by :443, `openssl s_client -CAfile ca.pem` verify 0 by name and by address, warning EXPIRES_SOON (30-day test cert); an upload without a key refused, the installed certificate unchanged; revert: the camera's own certificate served again.
 
 ### RTSP-QBUF A failed VIDIOC_QBUF is counted, logged and ends a starved capture (`[rtsp-qbuf]`, branch `main`) — `to test` (one camera, normal stream; no flash write)
 
@@ -213,7 +222,7 @@ Rules that apply to every entry:
 - Test: (1) a normal web update (upload or one-click) of a signed package: still staged, signature "signed", install as usual. (2) Settings -> back up the configuration, then restore it: still accepted.
 - Pass: both work as before; a package with a link member answers `invalid` and `/tmp/update66` (or the card's `tc100-3/update`) is empty afterwards.
 
-### P36-02 Schedules: weekly time table of the presence profiles, on the camera (`[p36-02]`, branch `DEV`) — `to test` (one camera, SD card first; a day, one reboot; no flash write)
+### P36-02 Schedules: weekly time table of the presence profiles, on the camera (`[p36-02]`, branch `DEV`) — `passed` (IPCAM1 rc7/rc8, 2026-12-09) (one camera, SD card first; a day, one reboot; no flash write)
 
 - **What:** `config/schedules.conf` (off by default: `SCHEDULES_ENABLE=0`, empty table) + `scripts/schedules.sh` + the Schedules card (Settings -> System, under Presence modes). Rows `SCHEDULE_n="<days> <HH:MM> <profile>"`
   become a block of `config/cron/crontabs/root` (`# BEGIN/END TC100 SCHEDULES`, run by crond in the camera's zone); the entry in force (the last one started, across midnight and the week end) is applied after a save and at boot once ntpd has set the clock (waits 10 min at most; log `/tmp/schedules.log`, last result `/tmp/schedules.status`).
@@ -222,6 +231,7 @@ Rules that apply to every entry:
 - **Test:** (1) save the three profiles in Presence modes. (2) Schedules: enable, add 3 rows over one day, e.g. `all HH:MM+5 away`, `all HH:MM+10 night`, `all HH:MM+15 present` (times a few minutes ahead), save: `grep -A6 'BEGIN TC100 SCHEDULES' /mnt/config/cron/crontabs/root` shows 3 lines, `pidof crond` answers, the card shows the profile in force and the presence mode changed at once to that of the last row before now. (3) Wait for each time: the mode follows (`sh /mnt/scripts/presence-mode.sh current`, `/tmp/schedules.log`, Home Assistant presence select). (4) Reboot between two rows: after the clock is set the profile of the current period is applied (`/tmp/schedules.log` "now (entry ...)"). (5) Edit another crontab line (Periodic tasks / reboot schedule): the Schedules block is unchanged and the other way round. (6) Untick the switch and save: no TC100 SCHEDULES lines, no further switch. (7) Real day, 3 entries (e.g. `mon,tue,wed,thu,fri 08:30 away`, `... 18:00 present`, `all 23:00 night`): follow it over 24 h.
 - **Pass:** each row switches at its minute (local time, TZ of `timezone.conf`); after a reboot in the middle of a period the right profile is active within ~2 min of the clock being set; the other crontab lines are byte for byte as before; disabled = no lines and nothing applied; no profile change when none is due.
 - Host tests: `tests/test_schedules.py` (busybox ash, fake crontab, fake clock and presence script).
+- **Result (09/12 evening, IPCAMERA1):** Profile Present saved as the current state (no change for the owner); two rows a minute apart: crontab block written, each row fired at its minute (twice on rc7: CROND-DUP; once on rc8), the profile of the current period applied at save and at boot. Left on (one daily row "present" at 21:27).
 
 ### MQTT5-01 MQTT 5 in `tc100-mqttd`, auto by default (`[mqtt5]`, branch `DEV`) — `to test` (one camera, SD card first; the owner's broker; no flash write)
 
@@ -741,7 +751,7 @@ Rules that apply to every entry:
   under `/tmp` after the window; streaming loses no more than 1 frame in 100 during a window; nothing running and no
   file when idle; then the entry can be closed (`QR_WIFI=1` is already the default).
 
-### P36-06 Active security alerts: lockout of an address, password / policy / token change (`[p36-06]`, branch `DEV`) — `to test` (one camera and a second device on the LAN, SD card first; nothing touches the flash)
+### P36-06 Active security alerts: lockout of an address, password / policy / token change (`[p36-06]`, branch `DEV`) — `passed (MQTT event)` (IPCAM1 rc7, 2026-12-09; Telegram/Ntfy channel: owner) (one camera and a second device on the LAN, SD card first; nothing touches the flash)
 
 - **What:** `notify.conf` `NOTIFY_SECURITY=1` (Settings -> Alerts, *Alert when an address is locked out or the password or
   security settings change*; default 0, owner's decision of 2026-12-09) sends one `security` event through the channels
@@ -772,6 +782,7 @@ Rules that apply to every entry:
   one per change, none when off; no secret in any message, MQTT event or state file; the 6 per hour cap holds (loop of 8
   addresses from a script: 6 alerts); web UI and RTSP unaffected, `housekeeper` CPU unchanged when off.
 - **Results:**
+- **Result (09/12 evening, IPCAMERA1):** `NOTIFY_SECURITY=1` (job armed): 10 wrong logins from IPCAM2 locked it out (`httpfront: login failures, ... locked out for 5 min`); one alert, published on MQTT (no Telegram/Ntfy channel configured). Note: the 3.4.0 `tc100-fetch` of IPCAM2 ignores TC100_FETCH_USER (3.5 feature).
 
 ### CLIP-01 Short video clips in the motion alerts (`[clips-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (SD card first; nothing touches the flash)
 
