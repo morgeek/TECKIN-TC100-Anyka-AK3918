@@ -119,7 +119,7 @@ Rules that apply to every entry:
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
 
-### NR3D-UV 3D-NR UV reference never in the capture CMA area: kernel patch 0033, both series (`[nr3d-uv]`, branch `DEV`) — `to test` (IPCAM1, rc6)
+### NR3D-UV 3D-NR UV reference never in the capture CMA area: kernel patch 0033, both series (`[nr3d-uv]`, branch `DEV`) — `SD passed` (IPCAM1, rc6, 2026-12-09; flash next)
 
 - **What:** `alloc_ref()` (`ak39_vi.c`) tries the encoder pool up to 5 times, 100 ms apart, then refuses (-ENOMEM: 3D-NR
   off for that start, which `autorun-linux66.sh` and `tc100_rtsp` already handle) instead of falling back into the
@@ -130,6 +130,15 @@ Rules that apply to every entry:
   (`reboot`) each with the picture within 30 s (`STAT` lines, no `alloc failed`); if the warning `no room for the UV
   reference in the encoder pool` ever shows, the picture must still be there with 3D-NR off; recette as rc5.
 - **Pass:** a picture after every restart.
+- **rc6 SD 2026-12-09 (IPCAM1):** CI run 48254541842 (`ae618f3c`, Linux 6.18.67, kernel 1735556 bytes), update tar
+  signed `b0b2065e`. Card: rc6 package (its `wifi.txt` left out), 59 settings files, `isp.conf`; boot 08:09 UTC:
+  3.5.0-rc6, 6.18.67+, `IPCAMERA1`, every service up, `ak39_vi.nr3d_uv_fallback` present (N), 3D-NR
+  `(UV in venc pool)`.
+  - `recette.sh --disruptive` 08:10-08:36 UTC: **27 PASS, 0 FAIL, 49 SKIP**; `kill-loop` 50/50, `stream-cycles` 20/20,
+    `irq-sample` PASS, `config-unchanged`. One `cma_alloc ... -EBUSY` (845 pages) at a stream-cycle restart, retried
+    by REQBUFS and the cycle passed: the first live trigger of CMA-FRAG-FIX, which worked.
+  - **5 restarts in a row** (`reboot`, check at about 100 s): 5/5 with STAT lines, 0 `alloc failed`, 3D-NR UV in the
+    encoder pool every time.
 
 ### RC5-618 3.5.0-rc5: Linux 6.18.67 with dead-code elimination, HOSTNAME-SD (`[kernel-series]`, branch `DEV`) — `SD passed; flash: NR3D-UV found` (IPCAM1, 2026-12-09)
 
@@ -254,7 +263,7 @@ Rules that apply to every entry:
   *Scripts* page shows every status; (5) Wi-Fi by QR code (QR-WIFI entry): the phone's code is still read.
 - **Pass:** (1)-(5).
 
-### CMA-FRAG-FIX REQBUFS retried after memory compaction; JPEG counted in STAT (`[cma-irq]`, branch `DEV`) — `partly passed` (rc4 SD 2026-12-08: 20/20, irq-sample PASS; the retry itself not yet triggered)
+### CMA-FRAG-FIX REQBUFS retried after memory compaction; JPEG counted in STAT (`[cma-irq]`, branch `DEV`) — `passed` (rc4 SD 2026-12-08: 20/20, irq-sample PASS; rc6 SD 2026-12-09: one live -EBUSY retried, cycle passed)
 
 - **What:** `src/tc100rtsp/tc100_rtsp.c`: `reqbufs_retry()` replaces the single `VIDIOC_REQBUFS`: on `ENOMEM` it writes
   `1` to `/proc/sys/vm/compact_memory` (from the second retry also `sync` and `1` to `/proc/sys/vm/drop_caches`) and
