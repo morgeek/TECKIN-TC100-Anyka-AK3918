@@ -79,6 +79,19 @@ Rules that apply to every entry:
 - **Test (owner's rule):** SD: recette `--disruptive`, 5 restarts, every feature on and checked (RC8's list plus the
   rc9 additions the camera can show without the owner's devices); record and fix; flash; recette; 10 restarts; record.
 - **Pass:** recette without FAIL, every restart with a picture, one crond, `wg0` up, no new kernel warning.
+- **Result SD (10/12 midday, IPCAMERA1, build of `71be95c0`, then `90680786` for the backup fixes):** recette
+  `--disruptive` 41/0/53 (the two checks that read the logs were skipped: syslog forwarding on, no `logread`; the
+  recette now reads `/var/log/messages`); 5/5 restarts with a picture, one crond, `wg0` up at 104 s every time.
+  RC10-REVIEW (1) no Share button, (6) zone and OSD filters with the camera's busybox `tr`, (7) French help: pass;
+  (2)(3) config backup: **failed** first (busybox tar has no `-z`; then secrets in the archive) -> fixed in `90680786`,
+  re-checked on the card: archive received by a listener on IPCAM2, 58 files, no secret, no copy of one; daily job
+  added on save, back after a restart, gone when off; "Back up now" when off says so; `backup.conf` mode not checkable
+  on FAT (flash step). (4) ONVIF: see RC10-PREDEPLOY. (5) Fleet privacy: owner (needs the password).
+  RC10-PREDEPLOY (1) Away siren with every alert channel off (fake speaker, the card's own notify.conf): one play, none
+  within 60 s, none Present, none snoozed, none switched off, built-in siren picked; (4) zones/tripwire loaded and
+  unloaded live (`1 named zone(s), tripwire on` / `0 ..., off`), physical motion: owner; (5) a second onvifd without
+  password on a test port: Subscribe to 127.0.0.1, the LAN address, the RTSP port and the `wg0` address refused
+  (`ter:InvalidFilter`), another LAN host accepted. Kernel image unchanged between the two builds.
 
 ### RC10-REVIEW Corrections of the rc9 additions (`[rc10-review]`, branch `DEV`) — `to test` (with RC10 on IPCAM1)
 
