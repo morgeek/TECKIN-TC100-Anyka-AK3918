@@ -22,3 +22,14 @@ MOTION_FILTER=0
 MOTION_FILTER_GLOBAL_PCT=65
 MOTION_FILTER_MIN_MS=500
 MOTION_FILTER_IR_HOLD_S=5
+#
+# Named zones (rc9, off when empty): up to three rectangles "name:x0,y0,x1,y1" in percent of the picture (name: letters,
+# digits, _ and -). A motion event names the zones where at least two cells changed (/tmp/md_active_zones, MQTT).
+MOTION_ZONE_1=""
+MOTION_ZONE_2=""
+MOTION_ZONE_3=""
+# Directional tripwire (rc9, off by default): a line across the picture, vertical (axis x: left <-> right) or horizontal
+# (axis y: top <-> bottom) at MOTION_TRIPWIRE_POS percent (5-95); a crossing writes "in" or "out" (/tmp/md_tripwire).
+MOTION_TRIPWIRE=0
+MOTION_TRIPWIRE_AXIS=x
+MOTION_TRIPWIRE_POS=50

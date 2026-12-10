@@ -2321,7 +2321,8 @@ handle_command_payload()
       fi
       ;;
     osd_note|set_osd_note)
-      _on_txt="$(printf '%s' "${value:-}" | tr -cd 'A-Za-z0-9 ._:/+-°%' | cut -c1-48)"
+      # [rc10] "+-°" was a byte range ('+' to 0xC2): it let ` ; < > \ through; '-' last, the degree sign as its two bytes
+      _on_txt="$(printf '%s' "${value:-}" | tr -cd 'A-Za-z0-9 ._:/+%\302\260-' | cut -c1-48)"
       if [ -n "$_on_txt" ]; then
         printf '%s\n' "$_on_txt" > /tmp/osd_note 2>/dev/null
         publish_command_result "osd_note" "ok" "OSD note updated." 1 "$command_source" command

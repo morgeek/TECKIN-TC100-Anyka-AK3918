@@ -1472,6 +1472,7 @@ window.tc100I18nPt = {
     "Babyphone: seconds of silence before off": "Babá eletrônica: segundos de silêncio antes de desligar",
     "Bearer tk_...": "Bearer tk_...",
     "Default": "Padrão",
+    "A token is saved. ": "Há um token guardado. ",
     "Empty keeps the saved token; a single - removes it.": "Vazio mantém o token salvo; um único - o remove.",
     "Daily export address (optional)": "Endereço da exportação diária (opcional)",
     "Export login (user:password, optional)": "Acesso da exportação (usuário:senha, opcional)",

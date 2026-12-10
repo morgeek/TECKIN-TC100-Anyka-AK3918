@@ -85,13 +85,19 @@ Rules that apply to every entry:
 - **What:** "Share link" button and `share_snap` command removed (the link was never served); config backup: daily
   housekeeper job (boot + save), every `secret-modes.sh` secret left out by default, `backup.conf` 0600; ONVIF push:
   127.x consumers refused on the camera (`TC100_ONVIF_PUSH_LOOPBACK=1` in tests only); Fleet privacy on/off: the remote
-  answer read correctly.
+  answer read correctly. UI wiring audit (08:30): every element the scripts use exists, every command the pages call is
+  handled, every new setting is saved, read back, validated and exported; fixed: the named-zone filter of
+  `action.d/detection.sh` and the OSD-note filter of `mqtt-bridge.sh` (`tr` ranges ",-_" and "+-°" let ; < > \ ` in),
+  two help texts of Alerts shown in English in every language, zone/tripwire defaults documented in `motion.conf.dist`.
 - **Test:** (1) Live page: no "Share link" button. (2) Settings backup on with an address: `housekeeper.sh job list`
   shows `config-backup`; off: gone; after a reboot with it on: back. `ls -l /mnt/config/backup.conf` = `-rw-------`.
   (3) "Back up now" to a listener (`nc -l`): the archive holds no `user.pwd`, `rtspserver.conf`, `wireguard.conf`,
   `api-token.hash`, `backup.conf`. (4) ONVIF Subscribe with `http://127.0.0.1:80/...`: fault. (5) Fleet privacy on/off
   on this camera: done.
-- **Pass:** all five. Host: `tests/test_config_backup.py`, `tests/test_onvifd_push.py`, `tests/test_fleet.py`.
+  (6) Settings -> Detection: a zone name with `;<>\` is saved without those characters; MQTT `osd_note` "21.5°C" shown
+  as such, with `;` or a backquote stripped. (7) Settings -> Alerts in French: the login help is in French.
+- **Pass:** all seven. Host: `tests/test_config_backup.py`, `tests/test_onvifd_push.py`, `tests/test_fleet.py`,
+  `tests/test_rc10_filters.py`.
 
 ### RC8 3.5.0-rc8 = rc7 + CROND-DUP (branch `DEV`) — `passed` (IPCAM1 SD + flash, 2026-12-09; morning reading next) (IPCAM1 the evening of 09/12: SD card, recette, then flash, every new feature on)
 

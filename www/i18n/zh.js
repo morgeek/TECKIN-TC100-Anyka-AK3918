@@ -1472,6 +1472,7 @@ window.tc100I18nZh = {
     "Babyphone: seconds of silence before off": "婴儿监护：关闭前的静音秒数",
     "Bearer tk_...": "Bearer tk_...",
     "Default": "默认",
+    "A token is saved. ": "已保存令牌。",
     "Empty keeps the saved token; a single - removes it.": "留空则保留已保存的令牌；仅输入一个 - 则将其删除。",
     "Daily export address (optional)": "每日导出地址（可选）",
     "Export login (user:password, optional)": "导出登录信息（用户名:密码，可选）",

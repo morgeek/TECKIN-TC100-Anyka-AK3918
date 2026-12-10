@@ -1472,6 +1472,7 @@ window.tc100I18nFr = {
     "Babyphone: seconds of silence before off": "Babyphone : secondes de silence avant l'arrêt",
     "Bearer tk_...": "Bearer tk_...",
     "Default": "Normale",
+    "A token is saved. ": "Un jeton est enregistré. ",
     "Empty keeps the saved token; a single - removes it.": "Vide : garde le jeton enregistré ; un seul - le supprime.",
     "Daily export address (optional)": "Adresse d'export quotidien (facultatif)",
     "Export login (user:password, optional)": "Identifiants d'export (utilisateur:mot de passe, facultatif)",

@@ -1414,11 +1414,11 @@
                     put('webhook_enable', n.webhook_enable); put('webhook_url', n.webhook_url); put('webhook_method', n.webhook_method);
                     put('notify_upload_url', n.upload_url || ''); put('notify_upload_sigv4', n.upload_sigv4 || '');
                     var uh = document.getElementById('notify_upload_auth_help');
-                    if (uh) uh.textContent = (n.upload_auth_set ? 'A login is saved. ' : '') + 'Empty keeps the saved login; a single - removes it.';
+                    if (uh) uh.textContent = (n.upload_auth_set ? (window.tc100T || String)('A login is saved. ') : '') + (window.tc100T || String)('Empty keeps the saved login; a single - removes it.');
                     var tr = document.getElementById('telegram_notify_ready');
                     if (tr) tr.textContent = n.telegram_ready ? '' : '(no bot token yet: Integrations, Telegram)';
                     var ah = document.getElementById('ntfy_auth_help');
-                    if (ah) ah.textContent = (n.ntfy_auth_set ? 'A token is saved. ' : '') + 'Empty keeps the saved token; a single - removes it.';
+                    if (ah) ah.textContent = (n.ntfy_auth_set ? (window.tc100T || String)('A token is saved. ') : '') + (window.tc100T || String)('Empty keeps the saved token; a single - removes it.');
                     put('tamper_enable', t.enable); put('tamper_hold', t.hold); put('tamper_drop_pct', t.drop_pct); put('tamper_luma_min', t.luma_min);
                     var ts = document.getElementById('tamper_state');
                     if (ts) ts.textContent = t.enable ? (t.active ? '(lens covered now)' : '(watching)') : '';

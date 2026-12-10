@@ -1472,6 +1472,7 @@ window.tc100I18nEs = {
     "Babyphone: seconds of silence before off": "Vigilabebés: segundos de silencio antes de apagarse",
     "Bearer tk_...": "Bearer tk_...",
     "Default": "Por defecto",
+    "A token is saved. ": "Hay un token guardado. ",
     "Empty keeps the saved token; a single - removes it.": "Vacío conserva el token guardado; un solo - lo elimina.",
     "Daily export address (optional)": "Dirección de exportación diaria (opcional)",
     "Export login (user:password, optional)": "Acceso de exportación (usuario:contraseña, opcional)",

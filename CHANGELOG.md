@@ -26,6 +26,10 @@ on a camera) plus the corrections of its review:
   so the daemon never POSTs to the camera's own web or RTSP server.
 - **Fleet, privacy on/off on another camera:** the answer of that camera was matched on the wrong text and the action was
   reported failed even when it had worked; it now reads the real answer of the Services page.
+- **Character filters of two rc9 inputs:** the named motion zones (Settings -> Detection) and the OSD note sent by MQTT
+  kept `; < > \` and a backquote, because `tr` read ",-_" and "+-°" as ranges; a backslash in a zone name broke the
+  settings page's data. Only the intended characters pass now.
+- Two help texts of Settings -> Alerts (saved login, saved token) were shown in English in every language.
 
 ---
 
