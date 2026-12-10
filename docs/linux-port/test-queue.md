@@ -71,6 +71,15 @@ Rules that apply to every entry:
 - **Pass:** always one crond; none during the flash write. Host: `tests/test_crond_dup.py`, `tests/test_install_lock.py`.
 - **Result (09/12 evening, IPCAMERA1):** rc8 SD and flash: one crond after 3 Schedules saves and after 16 restarts; rc7 had two.
 
+### RC10 3.5.0-rc10 = rc9 + RC10-REVIEW (branch `DEV`) — `to test` (IPCAM1 on 10/12 after the morning reading of rc8: SD card, recette, every feature on, then flash; IPCAM2 by direct flash once IPCAM1 passes)
+
+- **What:** everything of rc8, the rc9 additions (WireGuard QR, S3 clips and time-lapse, Fleet RAM/drops and privacy,
+  ONVIF push, named motion zones and tripwire, Away siren, alert snooze and Telegram quick actions, OSD note by MQTT,
+  Live digital zoom, off-site config backup, Grafana dashboard) and RC10-REVIEW. None of rc9 ran on a camera before.
+- **Test (owner's rule):** SD: recette `--disruptive`, 5 restarts, every feature on and checked (RC8's list plus the
+  rc9 additions the camera can show without the owner's devices); record and fix; flash; recette; 10 restarts; record.
+- **Pass:** recette without FAIL, every restart with a picture, one crond, `wg0` up, no new kernel warning.
+
 ### RC10-REVIEW Corrections of the rc9 additions (`[rc10-review]`, branch `DEV`) — `to test` (with RC10 on IPCAM1)
 
 - **What:** "Share link" button and `share_snap` command removed (the link was never served); config backup: daily

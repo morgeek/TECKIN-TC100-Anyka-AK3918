@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [3.5.0-rc10] - 2026-12-10 (pre-release)
+
+Release candidate for testing; the stable release is still 3.4.0. rc9 (the additions of the night of 09-10/12, never
+on a camera) plus the corrections of its review:
+
 ### Fixed (rc10 review of the rc9 additions, 2026-12-10)
 - **"Share link" button removed from the Live page:** the signed temporary snapshot link was made, but nothing on the
   camera served it to a visitor without the password (the web front asked for the login), so the shared link never
