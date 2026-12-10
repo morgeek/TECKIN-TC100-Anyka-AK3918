@@ -208,6 +208,8 @@ window.tc100I18nZh = {
     "Presence mode: Away": "在家模式：离开",
     "Presence mode: Night": "在家模式：夜间",
     "Password of the other cameras": "其他摄像头的密码",
+    "Empty: this camera's password": "留空：使用本摄像头的密码",
+    "Password of the other cameras (empty: this camera's password)": "其他摄像头的密码（留空：使用本摄像头的密码）",
     "Apply to the selected cameras": "应用到选中的摄像头",
     "(this camera)": "（本摄像头）",
     "No TC100 camera answered (mDNS service records off, or another network).": "没有 TC100 摄像头响应（mDNS 服务记录已关闭，或在其他网络）。",

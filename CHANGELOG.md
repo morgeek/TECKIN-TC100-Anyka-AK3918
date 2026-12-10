@@ -9,6 +9,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [3.5.0-rc11] - 2026-12-10 (pre-release)
+
+Release candidate for testing; the stable release is still 3.4.0. rc10 (passed on IPCAM1, SD and flash) plus:
+
+### Changed
+- **Fleet: the password field may stay empty.** The owner's cameras share one password: an empty field now uses this
+  camera's own web password, read on the camera and used like a typed one (only for the cameras found by the last
+  search of the network, in the environment of the fetch tool, never shown or logged). A typed password still wins.
+
+---
+
 ## [3.5.0-rc10] - 2026-12-10 (pre-release)
 
 Release candidate for testing; the stable release is still 3.4.0. rc9 (the additions of the night of 09-10/12, never

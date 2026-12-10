@@ -7,7 +7,8 @@
 #   fleet_save    fleet_enable (0/1) -> boot.conf FLEET_ENABLE
 #   fleet_apply   fleet_do = present | away | night | update_check, fleet_ips = addresses (space separated) among
 #                 those of the last browse, fleet_password = the web password of the other cameras (used for this
-#                 request only, in the environment of tc100-fetch, never written or logged). Per camera: this one runs
+#                 request only, in the environment of tc100-fetch, never written or logged); empty = this camera's own
+#                 web password (/mnt/config/user.pwd: the owner's cameras share one password, 2026-12-10). Per camera: this one runs
 #                 the command here; another one is asked over HTTP like its own page does (its statusline for the
 #                 CSRF token, then action.cgi presence_apply or update.cgi check). Answer: one result per address.
 
@@ -51,6 +52,9 @@
     fleet_apply)
       _fl_pw="${F_fleet_password:-}"
       F_fleet_password=
+      # [rc11] empty field: this camera's own web password (same password on every camera of the owner); read here, as
+      # root, never sent to the page nor logged; only to the cameras of the last browse, as a typed one
+      [ -n "$_fl_pw" ] || { [ -r /mnt/config/user.pwd ] && IFS= read -r _fl_pw < /mnt/config/user.pwd; } 2>/dev/null
       case "${F_fleet_do:-}" in present|away|night|privacy_on|privacy_off|update_check) ;; *) _fl_bad=do ;; esac
       # no control byte in the password (it goes into one header of tc100-fetch)
       case "$_fl_pw" in *[[:cntrl:]]*) _fl_bad=password ;; esac

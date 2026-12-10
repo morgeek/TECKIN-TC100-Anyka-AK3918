@@ -208,6 +208,8 @@ window.tc100I18nEs = {
     "Presence mode: Away": "Modo presencia: Ausente",
     "Presence mode: Night": "Modo presencia: Noche",
     "Password of the other cameras": "Contraseña de las otras cámaras",
+    "Empty: this camera's password": "Vacío: la contraseña de esta cámara",
+    "Password of the other cameras (empty: this camera's password)": "Contraseña de las otras cámaras (vacío: la de esta cámara)",
     "Apply to the selected cameras": "Aplicar a las cámaras marcadas",
     "(this camera)": "(esta cámara)",
     "No TC100 camera answered (mDNS service records off, or another network).": "Ninguna cámara TC100 respondió (anuncios de servicios mDNS desactivados, u otra red).",

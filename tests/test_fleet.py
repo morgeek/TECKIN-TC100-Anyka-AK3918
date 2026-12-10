@@ -175,7 +175,8 @@ class Action(unittest.TestCase):
         body = (ROOT / 'scripts/action.d/fleet.sh').read_text() \
             .replace('/mnt/config/boot.conf', str(self.d / 'boot.conf')).replace('/tmp/fleet.json', str(self.cache)) \
             .replace('/mnt/bin/curl', str(self.d / 'curl')).replace('/mnt/scripts/presence-mode.sh', str(self.d / 'presence.sh')) \
-            .replace('/mnt/bin/tc100-mdnsbrowse', str(self.d / 'browse')).replace('/tmp/fleet-st.', str(self.d / 'st.'))
+            .replace('/mnt/bin/tc100-mdnsbrowse', str(self.d / 'browse')).replace('/tmp/fleet-st.', str(self.d / 'st.')) \
+            .replace('/mnt/config/user.pwd', str(self.d / 'user.pwd'))
         env = dict(os.environ, F_cmd=c, **{'F_' + k: v for k, v in f.items()})
         return subprocess.run(SH + ['-c', helpers + body], capture_output=True, text=True, timeout=60, env=env).stdout
 
@@ -215,7 +216,19 @@ class Action(unittest.TestCase):
         self.assertIn('[-X][POST]', self.log()[-1])
         self.assertIn('update.cgi?cmd=check', self.log()[-1])
         out = json.loads(self.cmd('fleet_apply', fleet_do='night', fleet_ips='192.168.77.11'))
-        self.assertEqual(out['results'][0]['why'], 'password needed')
+        self.assertEqual(out['results'][0]['why'], 'password needed')       # no user.pwd here
+
+    def test_empty_password_takes_this_cameras(self):
+        """[rc11] the owner's cameras share one password: an empty field uses this camera's user.pwd, in the environment
+        of tc100-fetch only; a typed one still wins"""
+        (self.d / 'user.pwd').write_text('good\n')
+        out = json.loads(self.cmd('fleet_apply', fleet_do='privacy_on', fleet_ips='192.168.77.11'))
+        self.assertEqual(out['results'], [{'ip': '192.168.77.11', 'ok': True, 'why': ''}])
+        remote = [l for l in self.log() if '192.168.77.11' in l]
+        self.assertTrue(remote and all(l.endswith('{env:root:good}') and '[good]' not in l for l in remote))
+        self.assertNotIn('good', json.dumps(out))
+        out = json.loads(self.cmd('fleet_apply', fleet_do='night', fleet_ips='192.168.77.11', fleet_password='bad'))
+        self.assertEqual(out['results'][0]['why'], 'password refused')
 
     def test_remote_privacy_on_and_off(self):
         """[rc10] the answers of scripts.cgi start/stop are recognised (the old match missed the capital R)"""

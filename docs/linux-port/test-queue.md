@@ -71,6 +71,15 @@ Rules that apply to every entry:
 - **Pass:** always one crond; none during the flash write. Host: `tests/test_crond_dup.py`, `tests/test_install_lock.py`.
 - **Result (09/12 evening, IPCAMERA1):** rc8 SD and flash: one crond after 3 Schedules saves and after 16 restarts; rc7 had two.
 
+### RC11 3.5.0-rc11 = rc10 + FLEET-OWN-PWD (branch `DEV`) — `to test` (IPCAM1: SD then flash; then IPCAM2 by direct flash)
+
+- **What:** Fleet `fleet_apply` with an empty password uses this camera's `/mnt/config/user.pwd` (owner, 10/12: one
+  password on every camera); a typed password still wins; never shown, written or logged.
+- **Switch / way back:** type a password in the field (used instead); Fleet off by default (`FLEET_ENABLE=0`).
+- **Test:** from IPCAM1, field empty: Check for update on IPCAM2 = ok; Privacy On then Off on IPCAM2 = ok both times
+  (picture back on IPCAM2); a wrong typed password = "password refused". As RC10 otherwise (recette, restarts).
+- **Pass:** all of it. Host: `tests/test_fleet.py`.
+
 ### RC10 3.5.0-rc10 = rc9 + RC10-REVIEW + RC10-PREDEPLOY (branch `DEV`) — `passed on IPCAM1` (SD + flash 10/12; IPCAM2 next) (IPCAM1 on 10/12 after the morning reading of rc8: SD card, recette, every feature on, then flash; IPCAM2 by direct flash once IPCAM1 passes)
 
 - **What:** everything of rc8, the rc9 additions (WireGuard QR, S3 clips and time-lapse, Fleet RAM/drops and privacy,
