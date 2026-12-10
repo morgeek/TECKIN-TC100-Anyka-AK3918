@@ -43,6 +43,14 @@ on a camera) plus the corrections of its review:
   zone carried the names of the earlier one. The file now follows the zones hit and is written only when they change.
 - **ONVIF push:** a Subscribe aimed at one of the camera's own addresses (LAN or WireGuard) is refused, as 127.x is.
 - Upload login of Settings -> Alerts: a line break is refused.
+- **Off-site configuration backup (found in the SD trial on IPCAM1):** it never worked on the camera: the camera's
+  busybox `tar` has no `-z`, so every backup stopped at "could not build archive" (the host tests used GNU tar); the
+  archive is now built with `tar | gzip`. Once it worked, the archive was found to carry secrets even with "include
+  secrets" off: a copy of `rtspserver.conf` (`.bak-*`, the RTSP password), the SSH host private key and the Wi-Fi
+  rescue passphrase; copies of secret files, host keys, `*.psk`, `*.key`, `*.pem` and `*.hash` are now left out.
+  "Back up now" said "Backup uploaded." when the backup was off or had no address; it now says so. Its messages are
+  translated.
+- The camera test script (`tests/camera/recette.sh`) reads `/var/log/messages` too (syslog forwarding on: no `logread`).
 
 ---
 

@@ -29,8 +29,9 @@ bk_load() {
 
 bk_run() {
   bk_load
-  [ "${BACKUP_ENABLE:-0}" = "1" ] || return 0
-  [ -n "$BACKUP_URL" ] || { bk_log "skipped: BACKUP_URL is empty"; return 0; }
+  # [rc10-predeploy] off or no address: status 3 (nothing sent). "Back up now" said "Backup uploaded." in that case.
+  [ "${BACKUP_ENABLE:-0}" = "1" ] || return 3
+  [ -n "$BACKUP_URL" ] || { bk_log "skipped: BACKUP_URL is empty"; return 3; }
   [ -d "$CFG_DIR" ] || { bk_log "skipped: $CFG_DIR missing"; return 1; }
 
   _argv_auth=0
@@ -58,12 +59,19 @@ bk_run() {
       # [rc10] every secret file of scripts/secret-modes.sh (the hand-kept list missed rtspserver.conf, the RTSP
       # password, and api-token.hash), plus the HTTPS files
       case " $BK_SECRETS " in *" $_b "*) continue ;; esac
-      case "$_b" in https-*) continue ;; esac
+      # [rc10-predeploy] found on IPCAM1: the copies of a secret file (rtspserver.conf.bak-nr3d02 holds the RTSP
+      # password), the SSH host private key (dropbear_ed25519_host_key) and the Wi-Fi rescue passphrase went out
+      _bb="${_b%%.bak*}"; _bb="${_bb%%.tmp*}"; _bb="${_bb%.old}"; _bb="${_bb%.orig}"; _bb="${_bb%\~}"
+      case " $BK_SECRETS " in *" $_bb "*) continue ;; esac
+      case "$_b" in https-*|dropbear_*|ssh_host_*|*_host_key|*_host_key.*|*.psk|*.psk.*|*.key|*.key.*|*.pem|*.pem.*|*.hash|wpa_supplicant*) continue ;; esac
     fi
     cp "$_f" "$_stage/$_b" 2>/dev/null || true
   done
 
-  if ! tar -czf "$_tar" -C "$_stage" . 2>/dev/null || [ ! -s "$_tar" ]; then
+  # [rc10-predeploy] the camera's busybox tar has no -z (found on IPCAM1: "could not build archive", every backup failed);
+  # tar | gzip as supportbundle.cgi does. An empty or broken archive is caught by the gzip -t check.
+  ( cd "$_stage" && tar cf - . ) 2>/dev/null | gzip -c > "$_tar" 2>/dev/null
+  if [ ! -s "$_tar" ] || ! gzip -t "$_tar" 2>/dev/null; then
     rm -rf "$_stage" "$_tar"
     echo "fail tar" > "$STATUS_FILE" 2>/dev/null
     bk_log "failed: could not build archive"

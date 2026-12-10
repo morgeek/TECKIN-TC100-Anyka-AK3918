@@ -106,7 +106,10 @@ Rules that apply to every entry:
   `/privacy30` ends only its own privacy (token in `/tmp/.tg_privacy_timer`); `tc100_rtsp` writes
   `/tmp/md_active_zones` when the zones hit change and removes it when none is hit (and when the zones are cleared);
   `onvifd` refuses a push consumer on one of the camera's own addresses (`getifaddrs`, 127/8 left to its own rule); the
-  upload login refuses control characters.
+  upload login refuses control characters. Found in the SD trial (10/12): config backup built with `tar | gzip` (the
+  camera's busybox tar has no `-z`: every backup failed), copies of secret files / host keys / `*.psk` / `*.key` /
+  `*.pem` / `*.hash` left out, "Back up now" reports "off or no address" (status 3), its messages translated; the
+  recette reads `/var/log/messages`.
 - **Switch / way back:** `NOTIFY_SIREN_AWAY=0` (default) = no siren; zones and tripwire empty/off by default.
 - **Test:** (1) every alert channel off, `NOTIFY_SIREN_AWAY=1`, Away: a hand in front of the lens = siren; again within
   60 s = none; Present = none; `/tmp/.notify_snooze_until` in the future = none. (2) Telegram `/siren` (owner) with a

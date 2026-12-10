@@ -1249,7 +1249,7 @@
       setFb(translate("Uploading backup…"), "info");
       post("backup_run", {})
         .then(function () { return refresh().then(function () { setFb(translate("Backup uploaded."), "success"); }); })
-        .catch(function (e) { setFb(e.message, "danger"); })
+        .catch(function (e) { setFb(translate(e.message), "danger"); })
         .finally(function () { busy = false; });
     });
 

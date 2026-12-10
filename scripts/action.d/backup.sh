@@ -61,11 +61,12 @@
     ;;
 
     backup_run)
-      if sh /mnt/scripts/config-backup.sh run >/dev/null 2>&1; then
-        json_body_ok "Backup uploaded."
-      else
-        json_body_err "BACKUP_FAILED" "Backup failed (check URL, login, and network)."
-      fi
+      sh /mnt/scripts/config-backup.sh run >/dev/null 2>&1
+      case $? in
+        0) json_body_ok "Backup uploaded." ;;
+        3) json_body_err "BACKUP_OFF" "The backup is off or has no address: turn it on, enter the address and save first." ;;
+        *) json_body_err "BACKUP_FAILED" "Backup failed (check URL, login, and network)." ;;
+      esac
     ;;
 
 

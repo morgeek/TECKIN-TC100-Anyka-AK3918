@@ -461,7 +461,9 @@ kill_cycles() {
   done
 }
 
-have_logs() { logread >/dev/null 2>&1 || ls /tmp/log/*.log /tmp/logs/*.log >/dev/null 2>&1; }
+# [rc10-predeploy] /var/log/messages too: with syslog forwarding on (boot.conf SYSLOG_ENABLE=1) syslogd writes that file and
+# the base busybox has no logread; the two checks below were skipped on such a camera
+have_logs() { logread >/dev/null 2>&1 || [ -s /var/log/messages ] || ls /tmp/log/*.log /tmp/logs/*.log >/dev/null 2>&1; }
 
 # ---------------------------------------------------------------------------------------------------------------
 # checks
@@ -691,14 +693,14 @@ c_ssh_maps() {
 }
 
 c_nounfiltered() {
-  if ! have_logs; then res SKIP "no log readable (logread, /tmp/log, /tmp/logs)"; return; fi
-  _n=$( (logread 2>/dev/null; cat /tmp/log/*.log 2>/dev/null) | grep -c 'WITHOUT the LAN filter')
+  if ! have_logs; then res SKIP "no log readable (logread, /var/log/messages, /tmp/log, /tmp/logs)"; return; fi
+  _n=$( (logread 2>/dev/null; cat /var/log/messages /tmp/log/*.log 2>/dev/null) | grep -c 'WITHOUT the LAN filter')
   res $([ "${_n:-0}" = 0 ] && echo PASS || echo FAIL) "'WITHOUT the LAN filter' lines: ${_n:-0}"
 }
 
 c_console_larger() {
-  if ! have_logs; then res SKIP "no log readable (logread, /tmp/log, /tmp/logs)"; return; fi
-  _n=$( (logread 2>/dev/null; cat /tmp/logs/*.log /tmp/log/*.log 2>/dev/null) | grep -c 'is larger than')
+  if ! have_logs; then res SKIP "no log readable (logread, /var/log/messages, /tmp/log, /tmp/logs)"; return; fi
+  _n=$( (logread 2>/dev/null; cat /var/log/messages /tmp/logs/*.log /tmp/log/*.log 2>/dev/null) | grep -c 'is larger than')
   res $([ "${_n:-0}" = 0 ] && echo PASS || echo FAIL) "'is larger than' lines in the logs: ${_n:-0}"
 }
 

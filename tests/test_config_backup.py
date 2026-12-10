@@ -1,6 +1,7 @@
 """Scheduled off-site config backup (scripts/config-backup.sh) over WebDAV or S3/MinIO SigV4."""
 
 import os
+import shutil
 import pathlib
 import stat
 import subprocess
@@ -24,8 +25,12 @@ class ConfigBackupTests(unittest.TestCase):
             env = os.environ.copy()
             env.update({"BACKUP_CONF": str(conf), "BACKUP_CFG_DIR": str(d), "BACKUP_FETCH": str(fake), "BACKUP_TMP_DIR": str(d)})
             res = subprocess.run(["sh", str(ROOT / "scripts/config-backup.sh"), "run"], env=env, capture_output=True)
-            self.assertEqual(res.returncode, 0)
+            self.assertEqual(res.returncode, 3)      # [rc10-predeploy] off: nothing sent, status 3 ("Back up now" says so)
             self.assertFalse(log.exists())
+
+    def test_back_up_now_reports_off(self):
+        s = (ROOT / "scripts/action.d/backup.sh").read_text(encoding="utf-8")
+        self.assertIn('3) json_body_err "BACKUP_OFF"', s)
 
     def test_s3_upload_excludes_secrets_by_default(self):
         with tempfile.TemporaryDirectory() as td:
@@ -144,6 +149,51 @@ printf '200'
                 capture_output=True,
             )
             self.assertEqual(res.returncode, 0, res.stderr.decode())
+
+
+
+
+class BusyboxTar(unittest.TestCase):
+    def test_no_tar_z(self):
+        """[rc10-predeploy] the camera's busybox tar has no -z: the archive is built with tar | gzip"""
+        s = (ROOT / "scripts/config-backup.sh").read_text(encoding="utf-8")
+        code = "\n".join(l for l in s.splitlines() if not l.lstrip().startswith("#"))
+        self.assertNotRegex(code, r"tar +-[a-zA-Z]*z")
+        self.assertIn("tar cf - . ) 2>/dev/null | gzip -c", code)
+
+    def test_runs_with_a_tar_without_z(self):
+        """a fake tar that refuses -z, as busybox 1.37 on the camera: the backup is still built and uploaded"""
+        with tempfile.TemporaryDirectory() as td:
+            d = pathlib.Path(td)
+            cfg = d / "cfg"
+            cfg.mkdir()
+            (cfg / "boot.conf").write_text("HOSTNAME=cam1\n", encoding="utf-8")
+            (cfg / "user.pwd").write_text("secret\n", encoding="utf-8")
+            # [rc10-predeploy] what went out from IPCAM1's card: copies of a secret file, the SSH host key, the rescue PSK
+            for n in ("rtspserver.conf.bak-nr3d02", "dropbear_ed25519_host_key", "wifi_rescue.psk", "user.pwd.tmp.123",
+                      "mqtt.conf.old", "ssh_host_rsa_key", "update.key"):
+                (cfg / n).write_text("secret\n", encoding="utf-8")
+            (cfg / "rtspserver.conf.dist").write_text("RTSP_PASS=\n", encoding="utf-8")   # a template: kept
+            conf = d / "backup.conf"
+            conf.write_text('BACKUP_ENABLE=1\nBACKUP_URL="http://nas/b"\n', encoding="utf-8")
+            bindir = d / "bin"
+            bindir.mkdir()
+            real_tar = shutil.which("tar")
+            (bindir / "tar").write_text(f'#!/bin/sh\nfor a in "$@"; do case "$a" in -*z*) echo "tar: unrecognized option: z" >&2; exit 1 ;; esac; done\nexec {real_tar} "$@"\n', encoding="utf-8")
+            (bindir / "tar").chmod(0o755)
+            got = d / "got.tgz"
+            fake = d / "fetch"
+            fake.write_text(f'#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -T ] && cp "$2" "{got}"; shift; done\nprintf 201\n', encoding="utf-8")
+            fake.chmod(0o755)
+            env = os.environ.copy()
+            env.update({"PATH": f"{bindir}:{env['PATH']}", "BACKUP_CONF": str(conf), "BACKUP_CFG_DIR": str(cfg),
+                        "BACKUP_FETCH": str(fake), "BACKUP_TMP_DIR": str(d), "BACKUP_STATUS_FILE": str(d / "st"),
+                        "BACKUP_SECRET_MODES": str(ROOT / "scripts/secret-modes.sh")})
+            res = subprocess.run(["sh", str(ROOT / "scripts/config-backup.sh"), "run"], env=env, capture_output=True)
+            self.assertEqual(res.returncode, 0, (d / "st").read_text(encoding="utf-8") if (d / "st").exists() else "")
+            with tarfile.open(got, "r:gz") as tf:
+                names = {pathlib.Path(m.name).name for m in tf.getmembers() if m.isfile()}
+            self.assertEqual(names, {"boot.conf", "rtspserver.conf.dist"})
 
 
 if __name__ == "__main__":
