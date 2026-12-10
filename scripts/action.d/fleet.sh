@@ -101,11 +101,14 @@
                 privacy_on)
                   _fl_r="$(TC100_FETCH_USER="root:$_fl_pw" "$_fl_fetch" -s -m 15 -X POST ${_fl_tok:+-H "X-CSRF-Token: $_fl_tok"} \
                     "http://$_fl_ip/cgi-bin/scripts.cgi?cmd=start&script=privacy" 2>/dev/null | head -c 8192)"
-                  case "$_fl_r" in *'"ok":true'*|*'"status":"ok"'*|*started*|*running*) _fl_r='{"ok":true}' ;; esac ;;
+                  # [rc10] scripts.cgi answers "Running script 'privacy'..." (HTML) after the start; a refused request
+                  # (password, CSRF) answers JSON with "ok":false. The old "*running*" match never saw the capital R.
+                  case "$_fl_r" in *"Running script 'privacy'"*) case "$_fl_r" in *rror*|*fail*) ;; *) _fl_r='{"ok":true}' ;; esac ;; esac ;;
                 privacy_off)
                   _fl_r="$(TC100_FETCH_USER="root:$_fl_pw" "$_fl_fetch" -s -m 15 -X POST ${_fl_tok:+-H "X-CSRF-Token: $_fl_tok"} \
                     "http://$_fl_ip/cgi-bin/scripts.cgi?cmd=stop&script=privacy" 2>/dev/null | head -c 8192)"
-                  case "$_fl_r" in *'"ok":true'*|*'"status":"ok"'*|*stopped*) _fl_r='{"ok":true}' ;; esac ;;
+                  # [rc10] scripts.cgi prints "OK" in its <pre> block when the stop succeeded
+                  case "$_fl_r" in *"Stopping script 'privacy'"*OK*) _fl_r='{"ok":true}' ;; esac ;;
                 *)
                   _fl_r="$(TC100_FETCH_USER="root:$_fl_pw" "$_fl_fetch" -s -m 15 ${_fl_tok:+-H "X-CSRF-Token: $_fl_tok"} \
                     -d "mode=$F_fleet_do" "http://$_fl_ip/cgi-bin/action.cgi?cmd=presence_apply&format=json" 2>/dev/null | head -c 8192)" ;;

@@ -584,6 +584,8 @@ sh /mnt/scripts/housekeeper.sh job add log-cap bg 600 600 - sh /mnt/scripts/log-
 # P36-06: NOTIFY_SECURITY=1 (notify.conf, off by default): the lockouts of the web fronts are read from their logs every minute
 [ -f /mnt/scripts/security-alert.sh ] && on "$(svc_kv /mnt/config/notify.conf NOTIFY_SECURITY 0)" &&
   sh /mnt/scripts/housekeeper.sh job add security-alert bg 60 90 - sh /mnt/scripts/security-alert.sh watch </dev/null >/dev/null 2>&1
+# [rc10] off-site configuration backup (backup.conf BACKUP_ENABLE=1 and an address): once a day, the first 15 min after boot
+[ -f /mnt/scripts/config-backup.sh ] && [ "$SAFE" != 1 ] && sh /mnt/scripts/config-backup.sh job </dev/null >/dev/null 2>&1
 
 bt step_12b3
 # 12b3. Wi-Fi quality over time (boot.conf WIFI_QUALITY=1, off by default): one sample a minute in RAM

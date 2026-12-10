@@ -7,6 +7,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed (rc10 review of the rc9 additions, 2026-12-10)
+- **"Share link" button removed from the Live page:** the signed temporary snapshot link was made, but nothing on the
+  camera served it to a visitor without the password (the web front asked for the login), so the shared link never
+  worked. `scripts/share-snap.sh` stays for a later version; the button, its command and its texts are gone.
+- **Off-site configuration backup:** it is now really scheduled (a daily housekeeper job, registered at boot and when the
+  settings are saved; before, only "Back up now" ran it); without `BACKUP_INCLUDE_SECRETS=1` it now leaves out every
+  secret file of `secret-modes.sh` (the first list missed `rtspserver.conf`, the RTSP password, and `api-token.hash`);
+  `backup.conf` (it holds the backup login) is kept 0600 like the other secret files.
+- **ONVIF push:** a Subscribe whose consumer is on the camera itself (127.x) is refused (allowed only in the host tests),
+  so the daemon never POSTs to the camera's own web or RTSP server.
+- **Fleet, privacy on/off on another camera:** the answer of that camera was matched on the wrong text and the action was
+  reported failed even when it had worked; it now reads the real answer of the Services page.
+
 ---
 
 ## [3.5.0-rc9] - 2026-12-10 (pre-release — feature freeze for v3.5.0)

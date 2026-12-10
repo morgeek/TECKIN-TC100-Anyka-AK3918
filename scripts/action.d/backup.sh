@@ -1,6 +1,6 @@
 # shellcheck shell=sh
-# action.cgi commands for scheduled off-site config backup (scripts/config-backup.sh) and
-# signed temporary snapshot links (scripts/share-snap.sh).
+# action.cgi commands for scheduled off-site config backup (scripts/config-backup.sh). The signed snapshot link
+# (scripts/share-snap.sh) has no command any more: nothing serves the link to a visitor yet (rc10 review).
 # Sourced by www/cgi-bin/action.cgi after its checks and helpers; F_* are the request fields.
 
   case "$F_cmd" in
@@ -55,6 +55,7 @@
         rewrite_config "$_bk_c" BACKUP_SIGV4 "\"$_bk_sig\""
         rewrite_config "$_bk_c" BACKUP_INCLUDE_SECRETS "$_bk_sec"
         chmod 600 "$_bk_c" 2>/dev/null || true
+        sh /mnt/scripts/config-backup.sh job >/dev/null 2>&1
         json_body_ok "Backup settings saved."
       fi
     ;;
@@ -67,13 +68,5 @@
       fi
     ;;
 
-    share_snap)
-      _ss_url="$(sh /mnt/scripts/share-snap.sh make 10 2>/dev/null)"
-      if [ -n "$_ss_url" ]; then
-        printf '{"ok":true,"url":"%s","ttl_min":10}\n' "$(json_escape "$_ss_url")"
-      else
-        json_body_err "UNAVAILABLE" "Could not generate a temporary snapshot link."
-      fi
-    ;;
 
   esac

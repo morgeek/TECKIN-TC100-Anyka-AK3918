@@ -37,6 +37,9 @@ class ConfigBackupTests(unittest.TestCase):
             (cfg / "user.pwd").write_text("secret\n", encoding="utf-8")
             (cfg / "wireguard.conf").write_text("WG_PRIVATE_KEY=xxx\n", encoding="utf-8")
             (cfg / "backup.conf").write_text('BACKUP_AUTH="AK:SK"\n', encoding="utf-8")
+            # [rc10] secret files the first list missed: the RTSP password and the API token hash
+            (cfg / "rtspserver.conf").write_text("password=rtsp\n", encoding="utf-8")
+            (cfg / "api-token.hash").write_text("abc\n", encoding="utf-8")
 
             captured_tar = d / "uploaded.tar.gz"
             log = d / "fetch.log"
@@ -74,6 +77,7 @@ printf '200'
                     "BACKUP_STATUS_FILE": str(status),
                     "BACKUP_HOSTNAME": "IPCAM1",
                     "BACKUP_DATE": "20261210",
+                    "BACKUP_SECRET_MODES": str(ROOT / "scripts/secret-modes.sh"),
                 }
             )
             res = subprocess.run(["sh", str(ROOT / "scripts/config-backup.sh"), "run"], env=env, capture_output=True)
@@ -93,6 +97,28 @@ printf '200'
             self.assertNotIn("user.pwd", names)
             self.assertNotIn("wireguard.conf", names)
             self.assertNotIn("backup.conf", names)
+            self.assertNotIn("rtspserver.conf", names)
+            self.assertNotIn("api-token.hash", names)
+
+    def test_daily_job_follows_the_switch(self):
+        """[rc10] a housekeeper job once a day when on and an address is set, removed otherwise; registered at boot"""
+        with tempfile.TemporaryDirectory() as td:
+            d = pathlib.Path(td)
+            hk = d / "hk.sh"
+            hk.write_text('echo "$*" >> "%s"\n' % (d / "hk.log"), encoding="utf-8")
+            conf = d / "backup.conf"
+            env = dict(os.environ, BACKUP_CONF=str(conf), BACKUP_HK=str(hk))
+            for content, want in (('BACKUP_ENABLE=1\nBACKUP_URL="https://nas/b"\n', "job add config-backup bg 86400 900 - sh /mnt/scripts/config-backup.sh run"),
+                                  ('BACKUP_ENABLE=1\nBACKUP_URL=""\n', "job del config-backup"),
+                                  ('BACKUP_ENABLE=0\nBACKUP_URL="https://nas/b"\n', "job del config-backup")):
+                conf.write_text(content, encoding="utf-8")
+                (d / "hk.log").unlink(missing_ok=True)
+                r = subprocess.run(["sh", str(ROOT / "scripts/config-backup.sh"), "job"], env=env, capture_output=True)
+                self.assertEqual(r.returncode, 0)
+                self.assertEqual((d / "hk.log").read_text(encoding="utf-8").strip(), want, content)
+        self.assertIn("sh /mnt/scripts/config-backup.sh job", (ROOT / "v3/autorun-linux66.sh").read_text(encoding="utf-8"))
+        self.assertIn("config-backup.sh job", (ROOT / "scripts/action.d/backup.sh").read_text(encoding="utf-8"))
+        self.assertIn(" backup.conf\"", (ROOT / "scripts/secret-modes.sh").read_text(encoding="utf-8"))
 
     def test_config_transaction_validates_backup_conf(self):
         with tempfile.TemporaryDirectory() as td:

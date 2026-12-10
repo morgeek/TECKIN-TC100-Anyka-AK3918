@@ -1287,7 +1287,7 @@ if [ -n "$F_cmd" ]; then
       _action_group=wireguard ;;
     fleet_info|fleet_save|fleet_apply)
       _action_group=fleet ;;
-    backup_info|backup_save|backup_run|share_snap)
+    backup_info|backup_save|backup_run)
       _action_group=backup ;;
     *) _action_group= ;;
   esac

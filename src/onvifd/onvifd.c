@@ -1557,7 +1557,9 @@ static int is_private_ipv4(struct in_addr ip)
 	if (b[0] == 172 && (b[1] & 0xf0) == 16) return 1;	/* 172.16.0.0/12 */
 	if (b[0] == 192 && b[1] == 168) return 1;		/* 192.168.0.0/16 */
 	if (b[0] == 169 && b[1] == 254) return 1;		/* 169.254.0.0/16 */
-	if (b[0] == 127) return 1;				/* 127.0.0.0/8 (local/tests) */
+	/* [rc10] 127.0.0.0/8 only for the host tests (TC100_ONVIF_PUSH_LOOPBACK=1): on the camera a Subscribe must not make
+	 * onvifd POST to its own local services (the web server, the RTSP server) */
+	if (b[0] == 127) { const char *t = getenv("TC100_ONVIF_PUSH_LOOPBACK"); return t && t[0] == '1' && !t[1]; }
 	return 0;
 }
 

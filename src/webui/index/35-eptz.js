@@ -128,24 +128,6 @@
     refreshPresets();
     apply();
 
-    var shareBtn = byId("live_share_snap");
-    if (shareBtn) {
-      shareBtn.addEventListener("click", function () {
-        var translate = window.tc100T || function (s) { return s; };
-        var st = byId("cam_status");
-        shareBtn.disabled = true;
-        csrfFetch("cgi-bin/action.cgi?cmd=share_snap&format=json", { method: "POST" })
-          .then(function (r) { return r.json(); })
-          .then(function (d) {
-            if (!d || !d.ok || !d.url) throw new Error("share_snap");
-            var full = window.location.origin + d.url;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(full).catch(function () {});
-            }
-            if (st) st.textContent = translate("Temporary link copied (10 min).") + " " + full;
-          })
-          .catch(function () { if (st) st.textContent = translate("Could not create link."); })
-          .finally(function () { shareBtn.disabled = false; });
-      });
-    }
+    // [rc10] no "Share link" button yet: nothing on the camera lets a visitor without the password open the signed link
+    // (scripts/share-snap.sh signs and verifies, but httpfront and currentpic.cgi never call it); back after 3.5.0
   }

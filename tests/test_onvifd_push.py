@@ -101,6 +101,7 @@ class OnvifPushTests(unittest.TestCase):
                 "ONVIFD_VERSION_FILE": str(ver_file),
                 "ONVIFD_MAC_FILE": str(mac_file),
                 "ONVIFD_IP": "127.0.0.1",
+                "TC100_ONVIF_PUSH_LOOPBACK": "1",          # [rc10] loopback consumers only in tests
                 "ONVIFD_DISCOVERY_PORT": str(disc_port),
             }
         )
@@ -174,3 +175,39 @@ class OnvifPushTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OnvifPushLoopbackRefused(OnvifPushTests):
+    """[rc10] on the camera (no TC100_ONVIF_PUSH_LOOPBACK) a Subscribe to 127.x is refused: onvifd must not POST to the
+    camera's own local services"""
+
+    def test_subscribe_notify_renew_unsubscribe_and_ssrf_guard(self):
+        pass                                                      # the full flow runs once, in OnvifPushTests
+
+    def test_loopback_consumer_refused_without_the_test_switch(self):
+        onvif_port, disc_port = _free_port(), _free_port()
+        conf_dir = self.td / "conf2"
+        conf_dir.mkdir(exist_ok=True)
+        (self.td / "rc2").write_text("0\n", encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if k != "TC100_ONVIF_PUSH_LOOPBACK"}
+        env.update({"ONVIFD_CONF_DIR": str(conf_dir), "ONVIFD_MOTION_FILE": str(self.td / "rc2"), "ONVIFD_IP": "127.0.0.1",
+                    "ONVIFD_DISCOVERY_PORT": str(disc_port)})
+        proc = subprocess.Popen([str(self.bin), "-p", str(onvif_port)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            base = f"http://127.0.0.1:{onvif_port}/onvif/event_service"
+            for _ in range(40):
+                try:
+                    if _soap_post(base, "<tev:GetServiceCapabilities xmlns:tev='http://www.onvif.org/ver10/events/wsdl'/>")[0] == 200:
+                        break
+                except Exception:
+                    time.sleep(0.05)
+            for url in ("http://127.0.0.1:80/cgi-bin/action.cgi", "http://127.0.0.1:554/", "http://192.168.77.24:9000/hook"):
+                st, body = _soap_post(base, f"<wsnt:Subscribe><wsnt:ConsumerReference><wsa:Address>{url}</wsa:Address>"
+                                            "</wsnt:ConsumerReference></wsnt:Subscribe>")
+                if url.startswith("http://127."):
+                    self.assertGreaterEqual(st, 400, (url, body))
+                else:
+                    self.assertEqual(st, 200, (url, body))            # a LAN consumer is still accepted
+        finally:
+            proc.kill()
+            proc.wait()

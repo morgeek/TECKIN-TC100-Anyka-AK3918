@@ -71,6 +71,19 @@ Rules that apply to every entry:
 - **Pass:** always one crond; none during the flash write. Host: `tests/test_crond_dup.py`, `tests/test_install_lock.py`.
 - **Result (09/12 evening, IPCAMERA1):** rc8 SD and flash: one crond after 3 Schedules saves and after 16 restarts; rc7 had two.
 
+### RC10-REVIEW Corrections of the rc9 additions (`[rc10-review]`, branch `DEV`) — `to test` (with RC10 on IPCAM1)
+
+- **What:** "Share link" button and `share_snap` command removed (the link was never served); config backup: daily
+  housekeeper job (boot + save), every `secret-modes.sh` secret left out by default, `backup.conf` 0600; ONVIF push:
+  127.x consumers refused on the camera (`TC100_ONVIF_PUSH_LOOPBACK=1` in tests only); Fleet privacy on/off: the remote
+  answer read correctly.
+- **Test:** (1) Live page: no "Share link" button. (2) Settings backup on with an address: `housekeeper.sh job list`
+  shows `config-backup`; off: gone; after a reboot with it on: back. `ls -l /mnt/config/backup.conf` = `-rw-------`.
+  (3) "Back up now" to a listener (`nc -l`): the archive holds no `user.pwd`, `rtspserver.conf`, `wireguard.conf`,
+  `api-token.hash`, `backup.conf`. (4) ONVIF Subscribe with `http://127.0.0.1:80/...`: fault. (5) Fleet privacy on/off
+  on this camera: done.
+- **Pass:** all five. Host: `tests/test_config_backup.py`, `tests/test_onvifd_push.py`, `tests/test_fleet.py`.
+
 ### RC8 3.5.0-rc8 = rc7 + CROND-DUP (branch `DEV`) — `passed` (IPCAM1 SD + flash, 2026-12-09; morning reading next) (IPCAM1 the evening of 09/12: SD card, recette, then flash, every new feature on)
 
 - **Why:** the rc7 SD trial found two crond processes (each schedule fired twice); fixed on `main` (`[crond-dup]`) and

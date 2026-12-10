@@ -9,6 +9,9 @@ CFG_DIR="${BACKUP_CFG_DIR:-/mnt/config}"
 STATUS_FILE="${BACKUP_STATUS_FILE:-/tmp/config-backup.status}"
 FETCH_BIN="${BACKUP_FETCH:-/mnt/bin/curl}"
 TMP_DIR="${BACKUP_TMP_DIR:-/tmp}"
+# the secret files (0600 on the camera): never in a backup unless BACKUP_INCLUDE_SECRETS=1
+BK_SECRETS="$(sed -n 's/^SECRET_FILES="\(.*\)"$/\1/p' "${BACKUP_SECRET_MODES:-/mnt/scripts/secret-modes.sh}" 2>/dev/null)"
+[ -n "$BK_SECRETS" ] || BK_SECRETS="user.pwd rtspserver.conf mqtt.conf wpa_supplicant.conf telegram.conf notify.conf timelapse.conf wireguard.conf https-key.pem https-key-custom.pem api-token.hash backup.conf"
 
 bk_log() { logger -t config-backup "$1" 2>/dev/null; }
 
@@ -52,10 +55,10 @@ bk_run() {
     # Never include backup.conf itself or update keys
     case "$_b" in backup.conf|backup.conf.*|*.key|*.pem) continue ;; esac
     if [ "${BACKUP_INCLUDE_SECRETS:-0}" != "1" ]; then
-      case "$_b" in
-        user.pwd|wpa_supplicant.conf|wireguard.conf|mqtt.conf|telegram.conf|notify.conf|timelapse.conf|api_token|https-*)
-          continue ;;
-      esac
+      # [rc10] every secret file of scripts/secret-modes.sh (the hand-kept list missed rtspserver.conf, the RTSP
+      # password, and api-token.hash), plus the HTTPS files
+      case " $BK_SECRETS " in *" $_b "*) continue ;; esac
+      case "$_b" in https-*) continue ;; esac
     fi
     cp "$_f" "$_stage/$_b" 2>/dev/null || true
   done
@@ -88,8 +91,21 @@ bk_run() {
   esac
 }
 
+# [rc10] the daily run: a housekeeper job (boot: v3/autorun-linux66.sh; Settings save: action.d/backup.sh). The
+# "scheduled" backup had no scheduler before rc10 and only ran from the "Back up now" button.
+bk_job() {
+  bk_load
+  if [ "${BACKUP_ENABLE:-0}" = "1" ] && [ -n "$BACKUP_URL" ]; then
+    sh "${BACKUP_HK:-/mnt/scripts/housekeeper.sh}" job add config-backup bg 86400 900 - sh /mnt/scripts/config-backup.sh run </dev/null >/dev/null 2>&1
+  else
+    sh "${BACKUP_HK:-/mnt/scripts/housekeeper.sh}" job del config-backup </dev/null >/dev/null 2>&1
+  fi
+  return 0
+}
+
 case "${1:-}" in
   run) bk_run ;;
+  job) bk_job ;;
   status) [ -r "$STATUS_FILE" ] && cat "$STATUS_FILE" || echo "never" ;;
-  *) echo "usage: $0 run|status" >&2; exit 2 ;;
+  *) echo "usage: $0 run|status|job" >&2; exit 2 ;;
 esac

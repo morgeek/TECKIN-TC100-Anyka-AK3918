@@ -157,6 +157,8 @@ class Action(unittest.TestCase):
             'o=; w=; while [ $# -gt 0 ]; do case "$1" in -o) o=$2; shift ;; -w) w=$2; shift ;; esac; shift; done\n'
             'case "$TC100_FETCH_USER" in root:good) code=200 ;; *) code=401 ;; esac\n'
             'case "$l" in *statusline*) [ -n "$o" ] && echo \'{"csrf_token":"ab12","uptime_seconds":5}\' > "$o"; [ -n "$w" ] && printf %%s $code ;;\n'
+            '  *scripts.cgi?cmd=start*) [ $code = 200 ] && printf "Running script \'privacy\'...\\n<pre></pre>\\n" ;;\n'
+            '  *scripts.cgi?cmd=stop*) [ $code = 200 ] && printf "Stopping script \'privacy\'...\\n<pre>\\nOK\\n</pre>\\n" ;;\n'
             '  *) [ $code = 200 ] && echo \'{"ok":true}\' ;; esac\n' % self.calls)
         (self.d / 'curl').chmod(0o755)
         (self.d / 'presence.sh').write_text('#!/bin/sh\necho "local $*" >> %s\necho \'{"ok":true}\'\n' % self.calls)
@@ -214,6 +216,15 @@ class Action(unittest.TestCase):
         self.assertIn('update.cgi?cmd=check', self.log()[-1])
         out = json.loads(self.cmd('fleet_apply', fleet_do='night', fleet_ips='192.168.77.11'))
         self.assertEqual(out['results'][0]['why'], 'password needed')
+
+    def test_remote_privacy_on_and_off(self):
+        """[rc10] the answers of scripts.cgi start/stop are recognised (the old match missed the capital R)"""
+        for do, path in (('privacy_on', 'cmd=start&script=privacy'), ('privacy_off', 'cmd=stop&script=privacy')):
+            out = json.loads(self.cmd('fleet_apply', fleet_do=do, fleet_ips='192.168.77.11', fleet_password='good'))
+            self.assertEqual(out['results'], [{'ip': '192.168.77.11', 'ok': True, 'why': ''}], do)
+            self.assertIn(path, self.log()[-1])
+            out = json.loads(self.cmd('fleet_apply', fleet_do=do, fleet_ips='192.168.77.11', fleet_password='bad'))
+            self.assertFalse(out['results'][0]['ok'], do)
 
     def test_refused_requests(self):
         for f in ({'fleet_do': 'reboot', 'fleet_ips': '192.168.77.24'}, {'fleet_do': 'away', 'fleet_ips': 'evil.example'},
