@@ -343,7 +343,11 @@ class WiringE2E(unittest.TestCase):
             if k in ('value', 'password', 'ssid', 'psk') or f in ('wpa_supplicant.conf', 'user.pwd'):
                 continue          # single-value files / secrets are read by their own files
             # conf_get / load_conf_file expose keys as C_KEY, BC_KEY ...: accept that prefix
-            rx = re.compile(r'(?<![A-Za-z0-9])(?:[A-Z]{1,3}_)?' + re.escape(k) + r'(?![A-Za-z0-9_])')
+            # Indexed SCHEDULE_1..16 keys are matched dynamically as SCHEDULE_* in scripts/schedules.sh
+            if f == 'schedules.conf' and re.match(r'^SCHEDULE_(?:[1-9]|1[0-6])$', k):
+                rx = re.compile(r'SCHEDULE_')
+            else:
+                rx = re.compile(r'(?<![A-Za-z0-9])(?:[A-Z]{1,3}_)?' + re.escape(k) + r'(?![A-Za-z0-9_])')
             found = False
             for p, t in pool.items():
                 for ln in t.split('\n'):
