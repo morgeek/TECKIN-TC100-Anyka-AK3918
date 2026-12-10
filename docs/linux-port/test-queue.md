@@ -71,7 +71,7 @@ Rules that apply to every entry:
 - **Pass:** always one crond; none during the flash write. Host: `tests/test_crond_dup.py`, `tests/test_install_lock.py`.
 - **Result (09/12 evening, IPCAMERA1):** rc8 SD and flash: one crond after 3 Schedules saves and after 16 restarts; rc7 had two.
 
-### RC10 3.5.0-rc10 = rc9 + RC10-REVIEW (branch `DEV`) — `to test` (IPCAM1 on 10/12 after the morning reading of rc8: SD card, recette, every feature on, then flash; IPCAM2 by direct flash once IPCAM1 passes)
+### RC10 3.5.0-rc10 = rc9 + RC10-REVIEW + RC10-PREDEPLOY (branch `DEV`) — `passed on IPCAM1` (SD + flash 10/12; IPCAM2 next) (IPCAM1 on 10/12 after the morning reading of rc8: SD card, recette, every feature on, then flash; IPCAM2 by direct flash once IPCAM1 passes)
 
 - **What:** everything of rc8, the rc9 additions (WireGuard QR, S3 clips and time-lapse, Fleet RAM/drops and privacy,
   ONVIF push, named motion zones and tripwire, Away siren, alert snooze and Telegram quick actions, OSD note by MQTT,
@@ -92,8 +92,14 @@ Rules that apply to every entry:
   unloaded live (`1 named zone(s), tripwire on` / `0 ..., off`), physical motion: owner; (5) a second onvifd without
   password on a test port: Subscribe to 127.0.0.1, the LAN address, the RTSP port and the `wg0` address refused
   (`ter:InvalidFilter`), another LAN host accepted. Kernel image unchanged between the two builds.
+- **Result flash (10/12 afternoon, IPCAMERA1, `update66.sh apply` of the signed `b0b2065e` build of `90680786`,
+  settings kept):** recette `--disruptive` 43/0/51 (the two log checks pass now); 10/10 restarts (picture, one crond,
+  `wg0` up at 106-116 s); MemAvailable 14.0 MB; `backup.conf` and `wireguard.conf` 0600. Re-checked on the flash
+  settings: Away siren with every channel off (one play); ONVIF own addresses refused, a LAN host accepted; config
+  backup received by a listener on IPCAM2: 57 files, none secret (the flash holds `rtspserver.conf.bak-*`, the dropbear
+  host key and `wifi_rescue.psk`: left out), daily job on save, gone when off. Left off afterwards.
 
-### RC10-REVIEW Corrections of the rc9 additions (`[rc10-review]`, branch `DEV`) — `to test` (with RC10 on IPCAM1)
+### RC10-REVIEW Corrections of the rc9 additions (`[rc10-review]`, branch `DEV`) — `passed on IPCAM1 except the owner's items` (10/12)
 
 - **What:** "Share link" button and `share_snap` command removed (the link was never served); config backup: daily
   housekeeper job (boot + save), every `secret-modes.sh` secret left out by default, `backup.conf` 0600; ONVIF push:
@@ -112,7 +118,7 @@ Rules that apply to every entry:
 - **Pass:** all seven. Host: `tests/test_config_backup.py`, `tests/test_onvifd_push.py`, `tests/test_fleet.py`,
   `tests/test_rc10_filters.py`.
 
-### RC10-PREDEPLOY Second review of the rc10 additions before any camera ran them (`[rc10-predeploy]`, branch `DEV`) — `to test` (with RC10 on IPCAM1)
+### RC10-PREDEPLOY Second review of the rc10 additions before any camera ran them (`[rc10-predeploy]`, branch `DEV`) — `passed on IPCAM1 except the owner's items` (10/12)
 
 - **What:** Away siren moved ahead of the alert gates of `notify.sh` (no channel needed; motion + Away; one per
   `NOTIFY_SIREN_COOLDOWN` s, default 60; held by a snooze; custom siren first); Telegram `/siren` takes `sound_path siren`;

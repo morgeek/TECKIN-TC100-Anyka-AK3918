@@ -1,4 +1,38 @@
-# Liste de l'implémenteur — état courant au 2026-12-09 23 h (`main` : `3.5.0-rc4` + correctif `[crond-dup]`, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc8`, Linux 6.18.67 avec WireGuard, flashée sur IPCAM1 avec toutes les nouveautés actives)
+# Liste de l'implémenteur — état courant au 2026-12-10 13 h (`main` : `3.5.0-rc4` + correctif `[crond-dup]`, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc10`, Linux 6.18.67 avec WireGuard, flashée sur IPCAM1 avec toutes les nouveautés actives)
+
+## Relais du 10/12 à 13 h (à lire en premier par l'agent suivant)
+
+**FAIT le 10/12 :**
+- Nuit du 09 au 10/12 : un autre agent a poussé la rc9 (« gel des fonctions ») : QR WireGuard, S3 pour clips et
+  time-lapse, Flotte RAM/pertes et mode privé à distance, push ONVIF (WS-BaseNotification), zones de mouvement nommées
+  et ligne de franchissement, sirène en mode Absent, actions rapides Telegram et pause des alertes, note OSD par MQTT,
+  zoom numérique, sauvegarde de configuration hors site, tableau Grafana.
+- **Trois relectures avant tout essai caméra** (entrées RC10-REVIEW et RC10-PREDEPLOY de `test-queue.md`) : lien de
+  partage jamais servi (bouton retiré), sauvegarde sans planificateur et oubliant des secrets, push ONVIF vers 127.x puis
+  vers les adresses de la caméra, réponse « privacy » de la Flotte mal lue, filtres `tr` des zones et de la note OSD,
+  textes non traduits, **sirène Absent placée après les filtres d'alerte (muette sans canal)**, sirène personnalisée
+  ignorée, minuteur `/privacy30`, noms de zones collants.
+- **Relevé rc8 (11 h 03) : propre** (12 h, aucun redémarrage, mémoire stable). Un épisode : la caméra ne répondait plus
+  au Mac pendant 3 min alors qu'IPCAM2 la joignait (ARP / économie d'énergie Wi-Fi suspectés ; vu une fois, à surveiller).
+- **rc10 sur SD** puis **en flash** sur IPCAM1 : recette 41/0/53 (SD) puis 43/0/51 (flash), 5/5 puis 10/10 redémarrages,
+  un seul crond, `wg0` à chaque démarrage, 14,0 Mo libres. **L'essai SD a trouvé deux vrais défauts de la sauvegarde
+  hors site** : elle ne marchait pas du tout (`tar -z` absent de la busybox) et, une fois réparée, emportait des secrets
+  (copie `rtspserver.conf.bak-*`, clé privée SSH, `wifi_rescue.psk`) : corrigés (`90680786`) et revérifiés sur SD et
+  sur flash (archive reçue par un écouteur sur IPCAM2, aucun secret). Sirène Absent sans canal, refus ONVIF des adresses
+  de la caméra, zones chargées à chaud : vérifiés sur la caméra.
+- **État laissé sur IPCAM1 :** rc10 en flash ; comme la rc8 (WireGuard sans pair, Flotte, alertes de sécurité, filtre
+  de mouvement, horaires avec la ligne de 21 h 27) ; sauvegarde hors site éteinte ; sirène Absent éteinte ; zones vides.
+  La carte SD garde `tc100test/c66.img.rc10-trial` (renommée : la caméra démarre sur le flash).
+- Paquets : `~/Downloads/tc100-fix/rc10-final` (`-update-signed.tar`, `sd/`). `rc10/` est périmé.
+
+**À faire (dans l'ordre) :**
+1. Proposer au propriétaire **IPCAM2 en flash direct** avec la rc10 signée (réglages gardés), puis recette et
+   redémarrages sur IPCAM2.
+2. Tests du propriétaire : téléphone WireGuard (QR), MinIO réel (alertes, clips, time-lapse, sauvegarde), push ONVIF
+   vers Home Assistant ou un NVR, Flotte avec mot de passe (dont mode privé à distance), mouvement réel dans une zone et
+   franchissement de ligne, sirène Absent pour de vrai, commandes Telegram (`/siren`, `/privacy30`, `/snooze10`).
+3. Release `v3.5.0` une fois les deux caméras validées.
+4. Owner : `push-tags.sh`, Support GitHub, recloner ; supprimer `rc10/`, `rc10-final/bkfix`, `wgtest` s'il le souhaite.
 
 ## Relais du 09/12 au soir (à lire en premier par l'agent suivant)
 
