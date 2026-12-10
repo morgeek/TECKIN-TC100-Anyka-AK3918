@@ -75,6 +75,7 @@ Rules that apply to every entry:
 
 - **What:** Fleet `fleet_apply` with an empty password uses this camera's `/mnt/config/user.pwd` (owner, 10/12: one
   password on every camera); a typed password still wins; never shown, written or logged.
+  "Check for update" to a 3.4.0 camera (no `update.cgi check`, answers `unknown_command`): "not in its firmware".
 - **Switch / way back:** type a password in the field (used instead); Fleet off by default (`FLEET_ENABLE=0`).
 - **Test:** from IPCAM1, field empty: Check for update on IPCAM2 = ok; Privacy On then Off on IPCAM2 = ok both times
   (picture back on IPCAM2); a wrong typed password = "password refused". As RC10 otherwise (recette, restarts).

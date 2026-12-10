@@ -224,6 +224,7 @@ window.tc100I18nZh = {
     "not in the list": "不在列表中",
     "password needed": "需要密码",
     "password refused": "密码被拒绝",
+    "not in its firmware": "其固件不支持",
     "no answer": "无响应",
     "refused": "被拒绝",
     "check failed": "检查失败",

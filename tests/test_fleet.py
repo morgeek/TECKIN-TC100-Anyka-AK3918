@@ -230,6 +230,14 @@ class Action(unittest.TestCase):
         out = json.loads(self.cmd('fleet_apply', fleet_do='night', fleet_ips='192.168.77.11', fleet_password='bad'))
         self.assertEqual(out['results'][0]['why'], 'password refused')
 
+    def test_old_firmware_without_the_command(self):
+        """[rc11] IPCAM2 on 3.4.0: update.cgi has no check and answers unknown_command"""
+        c = (self.d / 'curl').read_text().replace("*update.cgi*) ;;", "")
+        c = c.replace("  *) [ $code = 200 ] && echo \'{\"ok\":true}\' ;; esac", "  *update.cgi*) echo \'{\"ok\":false,\"error\":\"unknown_command\"}\' ;;\n  *) [ $code = 200 ] && echo \'{\"ok\":true}\' ;; esac")
+        (self.d / 'curl').write_text(c)
+        out = json.loads(self.cmd('fleet_apply', fleet_do='update_check', fleet_ips='192.168.77.11', fleet_password='good'))
+        self.assertEqual(out['results'][0]['why'], 'not in its firmware')
+
     def test_remote_privacy_on_and_off(self):
         """[rc10] the answers of scripts.cgi start/stop are recognised (the old match missed the capital R)"""
         for do, path in (('privacy_on', 'cmd=start&script=privacy'), ('privacy_off', 'cmd=stop&script=privacy')):

@@ -224,6 +224,7 @@ window.tc100I18nPt = {
     "not in the list": "não está na lista",
     "password needed": "palavra-passe necessária",
     "password refused": "palavra-passe recusada",
+    "not in its firmware": "não está no seu firmware",
     "no answer": "sem resposta",
     "refused": "recusado",
     "check failed": "verificação falhou",

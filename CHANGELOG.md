@@ -17,6 +17,8 @@ Release candidate for testing; the stable release is still 3.4.0. rc10 (passed o
 - **Fleet: the password field may stay empty.** The owner's cameras share one password: an empty field now uses this
   camera's own web password, read on the camera and used like a typed one (only for the cameras found by the last
   search of the network, in the environment of the fetch tool, never shown or logged). A typed password still wins.
+- Fleet: "Check for update" on a camera still on 3.4.0 (which has no such command) says "not in its firmware"
+  instead of "refused".
 
 ---
 

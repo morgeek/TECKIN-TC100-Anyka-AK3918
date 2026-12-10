@@ -117,7 +117,8 @@
                   _fl_r="$(TC100_FETCH_USER="root:$_fl_pw" "$_fl_fetch" -s -m 15 ${_fl_tok:+-H "X-CSRF-Token: $_fl_tok"} \
                     -d "mode=$F_fleet_do" "http://$_fl_ip/cgi-bin/action.cgi?cmd=presence_apply&format=json" 2>/dev/null | head -c 8192)" ;;
               esac
-              case "$_fl_r" in *'"ok":true'*|*'"ok": true'*) _fl_ok=true ;; '') _fl_why="no answer" ;; *) _fl_why="refused" ;; esac
+              # [rc11] a 3.4.0 camera has no update.cgi check (answers unknown_command): say so rather than "refused"
+              case "$_fl_r" in *'"ok":true'*|*'"ok": true'*) _fl_ok=true ;; '') _fl_why="no answer" ;; *unknown_command*) _fl_why="not in its firmware" ;; *) _fl_why="refused" ;; esac
             fi
           fi
           printf '%s{"ip":"%s","ok":%s,"why":"%s"}' "$_fl_sep" "$_fl_ip" "$_fl_ok" "$_fl_why"

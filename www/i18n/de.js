@@ -224,6 +224,7 @@ window.tc100I18nDe = {
     "not in the list": "nicht in der Liste",
     "password needed": "Passwort nötig",
     "password refused": "Passwort abgelehnt",
+    "not in its firmware": "nicht in seiner Firmware",
     "no answer": "keine Antwort",
     "refused": "abgelehnt",
     "check failed": "Prüfung fehlgeschlagen",
