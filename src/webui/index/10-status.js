@@ -303,6 +303,8 @@
     }
     var prof = byId("osd_profile");
     if (prof && typeof st.perfprofile === "string") prof.textContent = "Profile " + st.perfprofile;
+    var note = byId("osd_note");
+    if (note) note.textContent = typeof st.osd_note === "string" ? st.osd_note : "";
     var light = byId("osd_light");
     if (light && st.lum) light.textContent = "Light " + st.lum;
     var fl = byId("live_frigate");

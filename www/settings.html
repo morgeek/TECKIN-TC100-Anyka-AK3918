@@ -334,6 +334,17 @@
                             <div class="column is-one-third"><label class="label is-small" for="motion_filter_min_ms">Shortest movement (ms, 0-5000)</label><input class="input is-small" name="motion_filter_min_ms" id="motion_filter_min_ms" type="number" min="0" max="5000" step="50"></div>
                             <div class="column is-one-third"><label class="label is-small" for="motion_filter_ir_hold_s">Pause after a day/night switch (s, 0-60)</label><input class="input is-small" name="motion_filter_ir_hold_s" id="motion_filter_ir_hold_s" type="number" min="0" max="60" step="1"></div>
                         </div>
+                        <div class="is-divider" data-content="Named alert zones &amp; tripwire"></div>
+                        <div class="columns">
+                            <div class="column is-one-third"><label class="label is-small" for="motion_zone_1">Zone 1 (Name:x0,y0,x1,y1 %)</label><input class="input is-small" name="motion_zone_1" id="motion_zone_1" type="text" maxlength="48" placeholder="Door:0,0,40,100"></div>
+                            <div class="column is-one-third"><label class="label is-small" for="motion_zone_2">Zone 2</label><input class="input is-small" name="motion_zone_2" id="motion_zone_2" type="text" maxlength="48" placeholder="Garden:60,0,100,100"></div>
+                            <div class="column is-one-third"><label class="label is-small" for="motion_zone_3">Zone 3</label><input class="input is-small" name="motion_zone_3" id="motion_zone_3" type="text" maxlength="48"></div>
+                        </div>
+                        <div class="columns">
+                            <div class="column is-one-third"><div class="field mt-4"><input class="switch is-small" id="motion_tripwire" name="motion_tripwire" type="checkbox"><label for="motion_tripwire">Directional tripwire</label></div></div>
+                            <div class="column is-one-third"><label class="label is-small" for="motion_tripwire_axis">Tripwire line</label><div class="select is-small is-fullwidth"><select name="motion_tripwire_axis" id="motion_tripwire_axis"><option value="x">Vertical (left / right)</option><option value="y">Horizontal (top / bottom)</option></select></div></div>
+                            <div class="column is-one-third"><label class="label is-small" for="motion_tripwire_pos">Line position (%, 5-95)</label><input class="input is-small" name="motion_tripwire_pos" id="motion_tripwire_pos" type="number" min="5" max="95" step="1"></div>
+                        </div>
                         <div class="is-divider" data-content="Motion zones"></div>
                         <p class="help mb-2">Drag on the picture to mark up to 4 areas the camera's motion detection ignores (a tree, a road, a TV). This is the camera's own detection (MQTT event, picture on motion); Frigate has its own zones and masks.</p>
                         <div class="mask-editor" id="mdz_editor"><img id="mdz_preview" alt="Current camera picture" draggable="false"><div class="mask-layer" id="mdz_layer"></div></div>
@@ -490,6 +501,7 @@
                         <p class="help mb-3">The video (4 s, secondary stream 640×360) follows the picture to Telegram, and to the webhook when it takes pictures. Not to Ntfy.</p>
                         <div class="field"><input class="switch is-small" id="notify_security" name="notify_security" type="checkbox"><label for="notify_security">Alert when an address is locked out or the password or security settings change</label></div>
                         <p class="help mb-3">One message with the address or the name of what changed, never a password. Off by default.</p>
+                        <div class="field"><input class="switch is-small" id="notify_siren_away" name="notify_siren_away" type="checkbox"><label for="notify_siren_away">Sound the siren on motion while in Away mode</label></div>
                         <div class="is-divider" data-content="Telegram"></div>
                         <div class="field"><input class="switch is-small" id="telegram_notify_enable" name="telegram_notify_enable" type="checkbox"><label for="telegram_notify_enable">Send alerts to Telegram</label> <small id="telegram_notify_ready"></small></div>
                         <p class="help">Uses the bot token and chat id of Integrations, Telegram. <a href="javascript: void(0)" data-goto-tab="tab-integrations" data-goto-focus="telegram_token">Open the Telegram token and chat</a></p>
@@ -993,6 +1005,25 @@
                     </div>
                 </div>
             </div>
+            <div class='card status_card mb-4' id="auto_backup_card">
+                <header class='card-header'><p class='card-header-title'>Scheduled off-site config backup</p></header>
+                <div class='card-content'>
+                    <p class="is-size-7 mb-2">Upload a configuration archive to WebDAV or an S3 / MinIO bucket. Secret files are excluded by default.</p>
+                    <div class="field"><input class="switch is-small" id="bk_enable" type="checkbox"><label for="bk_enable">Enable scheduled config backup</label></div>
+                    <div class="columns is-multiline">
+                        <div class="column is-half"><label class="label is-small" for="bk_url">Backup address</label><input class="input is-small" id="bk_url" type="url" maxlength="200" autocomplete="off" placeholder="http://nas:9000/tc100-backups"></div>
+                        <div class="column is-half"><label class="label is-small" for="bk_auth">Backup login (optional)</label><input class="input is-small" id="bk_auth" type="password" maxlength="250" autocomplete="off" placeholder="user:password or ACCESS:SECRET"><p class="help" id="bk_auth_help">Empty keeps the saved login; a single - removes it.</p></div>
+                        <div class="column is-half"><label class="label is-small" for="bk_sigv4">S3 / MinIO SigV4 (optional)</label><input class="input is-small" id="bk_sigv4" type="text" maxlength="64" autocomplete="off" placeholder="aws:amz:us-east-1:s3"></div>
+                        <div class="column is-half"><div class="field mt-4"><input class="switch is-small" id="bk_secrets" type="checkbox"><label for="bk_secrets">Include secrets in archive</label></div></div>
+                    </div>
+                    <p class="is-size-7 mb-2" id="bk_status"></p>
+                    <div class="buttons is-right">
+                        <button class="button is-light is-small" type="button" id="bk_run">Backup now</button>
+                        <button class="button is-primary is-small" type="button" id="bk_save">Save backup</button>
+                    </div>
+                    <p class="help mt-2" id="bk_feedback" role="status" aria-live="polite"></p>
+                </div>
+            </div>
             <div class='card status_card mb-4' id="secPolicyCard">
                 <header class='card-header'><p class='card-header-title' id="sec32_card_title">Security &amp; update policy</p></header>
                 <div class='card-content'>
@@ -1377,7 +1408,7 @@
                     put('notify_event_motion', ev.indexOf(' motion ') >= 0); put('notify_event_sound', ev.indexOf(' sound ') >= 0);
                     put('notify_event_tamper', ev.indexOf(' tamper ') >= 0);
                     put('notify_cooldown', n.cooldown); put('notify_attach_snapshot', n.attach);
-                    put('notify_clip', n.clip); put('notify_clip_min_s', n.clip_min_s); put('notify_security', n.security);
+                    put('notify_clip', n.clip); put('notify_clip_min_s', n.clip_min_s); put('notify_security', n.security); put('notify_siren_away', n.siren_away);
                     put('telegram_notify_enable', n.telegram_enable);
                     put('ntfy_enable', n.ntfy_enable); put('ntfy_url', n.ntfy_url); put('ntfy_topic', n.ntfy_topic); put('ntfy_priority', n.ntfy_priority);
                     put('webhook_enable', n.webhook_enable); put('webhook_url', n.webhook_url); put('webhook_method', n.webhook_method);

@@ -72,6 +72,25 @@ message="${2:-TC100 Camera Alert}"
 snapshot_path="$3"
 detail="$4"
 
+# Enrich motion alert message with active named zones and recent directional tripwire crossing (if enabled)
+if [ "$event_type" = motion ]; then
+  if [ -r /tmp/md_active_zones ]; then
+    _az=""
+    read -r _az < /tmp/md_active_zones 2>/dev/null
+    _az="$(printf '%s' "$_az" | tr -cd 'A-Za-z0-9,_-')"
+    [ -n "$_az" ] && message="$message [$_az]"
+  fi
+  if [ -r /tmp/md_tripwire ]; then
+    _tw_d=""; _tw_t=0
+    read -r _tw_d _tw_t _ < /tmp/md_tripwire 2>/dev/null
+    _tw_now=$(date +%s 2>/dev/null || echo 0)
+    case "$_tw_t" in ''|*[!0-9]*) _tw_t=0 ;; esac
+    case "$_tw_d" in
+      in|out) [ "$_tw_now" -gt 0 ] && [ $((_tw_now - _tw_t)) -le 10 ] && message="$message [tripwire:$_tw_d]" ;;
+    esac
+  fi
+fi
+
 # Check event filter. [qrwifi-3.5] wifi_qr (a QR code replaced a working Wi-Fi network, scripts/qr-wifi.sh) is a security
 # event: it is always sent when a channel is on, and never with a picture (the picture would show the code, the password).
 # [p36-06] security (lockout of an address, password / policy / token change, scripts/security-alert.sh) goes out only with

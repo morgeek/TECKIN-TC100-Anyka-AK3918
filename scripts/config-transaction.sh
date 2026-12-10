@@ -593,7 +593,13 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" MOTION_FILTER bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" MOTION_FILTER_GLOBAL_PCT u:30:100 "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" MOTION_FILTER_MIN_MS u:0:5000 "$_tc_rel" || return 1
-      tc_check_flat "$_tc_file" MOTION_FILTER_IR_HOLD_S u:0:60 "$_tc_rel" || return 1 ;;
+      tc_check_flat "$_tc_file" MOTION_FILTER_IR_HOLD_S u:0:60 "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" MOTION_ZONE_1 safe_text_optional "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" MOTION_ZONE_2 safe_text_optional "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" MOTION_ZONE_3 safe_text_optional "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" MOTION_TRIPWIRE bool "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" MOTION_TRIPWIRE_AXIS safe_text_optional "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" MOTION_TRIPWIRE_POS u:5:95 "$_tc_rel" || return 1 ;;
     recording.conf)
       tc_check_flat "$_tc_file" rec_motion_activated bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" rec_postrecord_sec record_post "$_tc_rel" || return 1

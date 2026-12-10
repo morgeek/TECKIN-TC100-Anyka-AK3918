@@ -50,7 +50,7 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       N=/mnt/config/notify.conf; T=/mnt/config/tamper.conf; S=/mnt/config/sound_detection.conf
       _ev_wh_en=0; _ev_wh_url=""; _ev_wh_m=POST
       _ev_nt_en=0; _ev_nt_url="https://ntfy.sh"; _ev_nt_top=""; _ev_nt_pri=default; _ev_nt_auth=""
-      _ev_tg_en=0; _ev_att=1; _ev_cool=15; _ev_evs="motion sound tamper"; _ev_clip=0; _ev_clip_min=60; _ev_sec=0
+      _ev_tg_en=0; _ev_att=1; _ev_cool=15; _ev_evs="motion sound tamper"; _ev_clip=0; _ev_clip_min=60; _ev_sec=0; _ev_siren=0
       _ev_up_url=""; _ev_up_auth=""; _ev_up_sig=""
       _ev_seen=" "
       if [ -r "$N" ]; then
@@ -80,6 +80,7 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
             NOTIFY_UPLOAD_URL) _ev_clean_val "${_ev_l#*=}" ""; _ev_up_url="$_ev_v" ;;
             NOTIFY_UPLOAD_AUTH) _ev_clean_val "${_ev_l#*=}" ""; _ev_up_auth="$_ev_v" ;;
             NOTIFY_UPLOAD_SIGV4) _ev_clean_val "${_ev_l#*=}" ""; _ev_up_sig="$_ev_v" ;;
+            NOTIFY_SIREN_AWAY) _ev_clean_val "${_ev_l#*=}" 0; _ev_siren="$_ev_v" ;;
           esac
         done < "$N"
       fi
@@ -147,6 +148,7 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       _ev_j_to _ev_evs_j "$_ev_evs"
       _ev_bool_to _ev_clip "$_ev_clip"
       _ev_bool_to _ev_sec "$_ev_sec"
+      _ev_bool_to _ev_siren "$_ev_siren"
       _ev_int_to _ev_clip_min "$_ev_clip_min" 60 3600 60
       _ev_j_to _ev_up_url_j "$_ev_up_url"
       _ev_j_to _ev_up_sig_j "$_ev_up_sig"
@@ -160,8 +162,8 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       _ev_bool_to _ev_s_al "$_ev_s_al"
       _ev_int_to _ev_s_ah "$_ev_s_ah" 5 120 15
       _ev_int_to _ev_s_ml "$_ev_s_ml" 1 10 1
-      printf '{"ok":true,"notify":{"webhook_enable":%s,"webhook_url":"%s","webhook_method":"%s","ntfy_enable":%s,"ntfy_url":"%s","ntfy_topic":"%s","ntfy_priority":"%s","ntfy_auth_set":%s,"telegram_enable":%s,"telegram_ready":%s,"attach":%s,"cooldown":%s,"events":"%s","upload_url":"%s","upload_auth_set":%s,"upload_sigv4":"%s","clip":%s,"clip_min_s":%s,"security":%s},' \
-        "$_ev_wh_en" "$_ev_wh_url_j" "$_ev_wh_m_j" "$_ev_nt_en" "$_ev_nt_url_j" "$_ev_nt_top_j" "$_ev_nt_pri_j" "$_ev_auth" "$_ev_tg_en" "$_ev_tg" "$_ev_att" "$_ev_cool" "$_ev_evs_j" "$_ev_up_url_j" "$_ev_up_auth_set" "$_ev_up_sig_j" "$_ev_clip" "$_ev_clip_min" "$_ev_sec"
+      printf '{"ok":true,"notify":{"webhook_enable":%s,"webhook_url":"%s","webhook_method":"%s","ntfy_enable":%s,"ntfy_url":"%s","ntfy_topic":"%s","ntfy_priority":"%s","ntfy_auth_set":%s,"telegram_enable":%s,"telegram_ready":%s,"attach":%s,"cooldown":%s,"events":"%s","upload_url":"%s","upload_auth_set":%s,"upload_sigv4":"%s","siren_away":%s,"clip":%s,"clip_min_s":%s,"security":%s},' \
+        "$_ev_wh_en" "$_ev_wh_url_j" "$_ev_wh_m_j" "$_ev_nt_en" "$_ev_nt_url_j" "$_ev_nt_top_j" "$_ev_nt_pri_j" "$_ev_auth" "$_ev_tg_en" "$_ev_tg" "$_ev_att" "$_ev_cool" "$_ev_evs_j" "$_ev_up_url_j" "$_ev_up_auth_set" "$_ev_up_sig_j" "$_ev_siren" "$_ev_clip" "$_ev_clip_min" "$_ev_sec"
       printf '"tamper":{"enable":%s,"hold":%s,"drop_pct":%s,"luma_min":%s,"active":%s},' \
         "$_ev_t_en" "$_ev_t_hold" "$_ev_t_drop" "$_ev_t_lum" "$_ev_ta"
       printf '"sound":{"enable":%s,"vox_mode":%s,"vox_hold":%s,"alarm_detect":%s,"alarm_hold":%s,"min_loud":%s}}\n' \
@@ -186,6 +188,7 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       _clip="$(normalize_bool "${F_notify_clip:-0}")"
       _clip_min="$(sanitize_int_range "${F_notify_clip_min_s:-60}" 60 3600 60)"
       _sec="$(normalize_bool "${F_notify_security:-0}")"
+      _siren="$(normalize_bool "${F_notify_siren_away:-0}")"
       _up_url="${F_notify_upload_url:-}"; _up_url="${_up_url%/}"
       _up_auth="${F_notify_upload_auth:-}"
       _up_sig="${F_notify_upload_sigv4:-}"
@@ -235,6 +238,7 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       if [ "$_up_auth" = "-" ]; then rewrite_config "$N" NOTIFY_UPLOAD_AUTH '""'
       elif [ -n "$_up_auth" ]; then rewrite_config "$N" NOTIFY_UPLOAD_AUTH "\"$_up_auth\""; fi
       rewrite_config "$N" NOTIFY_UPLOAD_SIGV4 "\"$_up_sig\""
+      rewrite_config "$N" NOTIFY_SIREN_AWAY "$_siren"
       _sec_was=0; grep -q '^NOTIFY_SECURITY=1' "$N" 2>/dev/null && _sec_was=1
       rewrite_config "$N" NOTIFY_SECURITY "$_sec"
       # P36-06: the lock watcher is a housekeeper job only while the switch is on (as the tamper detection); the cursors

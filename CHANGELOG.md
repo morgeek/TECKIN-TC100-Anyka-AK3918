@@ -7,7 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Added (3.5.0 polish, 2026-12-09)
+---
+
+## [3.5.0-rc9] - 2026-12-10 (pre-release — feature freeze for v3.5.0)
+
+Feature-frozen release candidate for `v3.5.0`, combining `rc8` (Linux 6.18.67 with WireGuard, Mbed TLS 4.1.2, P36-01..07, `[crond-dup]`) with the final polish pack:
+
+### Added (3.5.0-rc9, 2026-12-09/10)
 - **WireGuard QR code (`[wireguard-qr]`):** Settings -> Network -> VPN now renders a scannable SVG QR code
   (self-contained ISO/IEC 18004 encoder in `src/webui/index/94-qrcode.js`, no external dependencies, verified
   round-trip with `quirc`) right above the one-time phone `.conf` when clicking *Add a phone*.

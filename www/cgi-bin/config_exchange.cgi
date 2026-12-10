@@ -281,6 +281,12 @@ _ce_row_table() {
     row("motion.conf";"flat";"root";"MOTION_FILTER_GLOBAL_PCT";"u:30:100";"general";.services.motion_filter_global_pct),
     row("motion.conf";"flat";"root";"MOTION_FILTER_MIN_MS";"u:0:5000";"general";.services.motion_filter_min_ms),
     row("motion.conf";"flat";"root";"MOTION_FILTER_IR_HOLD_S";"u:0:60";"general";.services.motion_filter_ir_hold_s),
+    row("motion.conf";"flatd";"root";"MOTION_ZONE_1";"safe_text_optional";"general";.services.motion_zone_1),
+    row("motion.conf";"flatd";"root";"MOTION_ZONE_2";"safe_text_optional";"general";.services.motion_zone_2),
+    row("motion.conf";"flatd";"root";"MOTION_ZONE_3";"safe_text_optional";"general";.services.motion_zone_3),
+    row("motion.conf";"flat";"root";"MOTION_TRIPWIRE";"bool";"general";.services.motion_tripwire),
+    row("motion.conf";"flat";"root";"MOTION_TRIPWIRE_AXIS";"safe_text_optional";"general";.services.motion_tripwire_axis),
+    row("motion.conf";"flat";"root";"MOTION_TRIPWIRE_POS";"u:5:95";"general";.services.motion_tripwire_pos),
 
     row("tamper.conf";"flat";"root";"ENABLE";"bool";"general";.tamper.enabled),
     row("tamper.conf";"flat";"root";"TAMPER_HOLD_SEC";"u:1:600";"general";.tamper.hold_sec),
@@ -308,6 +314,7 @@ _ce_row_table() {
     row("notify.conf";"flat";"root";"NOTIFY_CLIP";"bool";"general";.notify.clip),
     row("notify.conf";"flat";"root";"NOTIFY_CLIP_MIN_S";"u:60:3600";"general";.notify.clip_min_s),
     row("notify.conf";"flat";"root";"NOTIFY_SECURITY";"bool";"general";.notify.security),
+    row("notify.conf";"flat";"root";"NOTIFY_SIREN_AWAY";"bool";"general";.notify.siren_away),
 
     row("timelapse.conf";"flat";"root";"TIMELAPSE_INTERVAL";"u:2:3600";"general";.timelapse.interval),
     row("timelapse.conf";"flat";"root";"TIMELAPSE_START_HOUR";"u:0:23";"general";.timelapse.start_hour),
@@ -336,6 +343,12 @@ _ce_row_table() {
     row("schedules.conf";"flatd";"root";"SCHEDULE_14";"safe_text_optional";"general";.schedules.rule_14),
     row("schedules.conf";"flatd";"root";"SCHEDULE_15";"safe_text_optional";"general";.schedules.rule_15),
     row("schedules.conf";"flatd";"root";"SCHEDULE_16";"safe_text_optional";"general";.schedules.rule_16),
+
+    row("backup.conf";"flat";"root";"BACKUP_ENABLE";"bool";"general";.backup.enabled),
+    row("backup.conf";"flatd";"root";"BACKUP_URL";"url_optional";"credential";.backup.url),
+    row("backup.conf";"flatd";"root";"BACKUP_AUTH";"ntfy_auth";"credential";.backup.auth),
+    row("backup.conf";"flatd";"root";"BACKUP_SIGV4";"sigv4_optional";"general";.backup.sigv4),
+    row("backup.conf";"flat";"root";"BACKUP_INCLUDE_SECRETS";"bool";"general";.backup.include_secrets),
 
     row("telegram.conf";"flat";"root";"TELEGRAM_ENABLE";"bool";"general";.telegram.enabled),
     row("boot.conf";"flat";"root";"SYSLOG_ENABLE";"bool";"general";.syslog.enabled),

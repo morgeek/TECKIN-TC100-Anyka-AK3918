@@ -63,6 +63,16 @@
         rewrite_config /mnt/config/motion.conf MOTION_FILTER_GLOBAL_PCT "$(sanitize_int_range "${F_motion_filter_global_pct:-65}" 30 100 65)"
         rewrite_config /mnt/config/motion.conf MOTION_FILTER_MIN_MS "$(sanitize_int_range "${F_motion_filter_min_ms:-500}" 0 5000 500)"
         rewrite_config /mnt/config/motion.conf MOTION_FILTER_IR_HOLD_S "$(sanitize_int_range "${F_motion_filter_ir_hold_s:-5}" 0 60 5)"
+        _nz1="$(printf '%s' "${F_motion_zone_1:-}" | tr -cd 'A-Za-z0-9:,-_' | cut -c1-48)"
+        _nz2="$(printf '%s' "${F_motion_zone_2:-}" | tr -cd 'A-Za-z0-9:,-_' | cut -c1-48)"
+        _nz3="$(printf '%s' "${F_motion_zone_3:-}" | tr -cd 'A-Za-z0-9:,-_' | cut -c1-48)"
+        rewrite_config /mnt/config/motion.conf MOTION_ZONE_1 "\"$_nz1\""
+        rewrite_config /mnt/config/motion.conf MOTION_ZONE_2 "\"$_nz2\""
+        rewrite_config /mnt/config/motion.conf MOTION_ZONE_3 "\"$_nz3\""
+        rewrite_config /mnt/config/motion.conf MOTION_TRIPWIRE "$(normalize_bool "${F_motion_tripwire:-0}")"
+        _tw_ax="${F_motion_tripwire_axis:-x}"; case "$_tw_ax" in y|Y) _tw_ax=y ;; *) _tw_ax=x ;; esac
+        rewrite_config /mnt/config/motion.conf MOTION_TRIPWIRE_AXIS "$_tw_ax"
+        rewrite_config /mnt/config/motion.conf MOTION_TRIPWIRE_POS "$(sanitize_int_range "${F_motion_tripwire_pos:-50}" 5 95 50)"
       fi
       sound_enable="$(normalize_bool "${F_sound_det_enable:-0}")"
       sound_threshold="$(sound_threshold_db "${F_sound_det_threshold}" -24)"

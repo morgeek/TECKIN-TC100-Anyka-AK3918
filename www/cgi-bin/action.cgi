@@ -30,7 +30,7 @@ esac
 # changes something and needs a POST with the CSRF token: a GET ?cmd=reboot from an image tag on another site, with
 # the browser's saved login, used to pass (review 2026-11-11, C3). No REQUEST_METHOD = not a web request (scripts,
 # tests): unchanged.
-ACTION_GET_READS="events_info fleet_info get_ptt_status get_ptt_vol ha_discovery_info hw_state local_rec_status md_zones_info mem_budget motion_heatmap nvr_latency presence_info rtsp_server_info schedules_info sd_card_info security_status showlog timelapse_info wifi_country_info wifi_get_ssid wifi_rescue_info wifi_scan wireguard_info"
+ACTION_GET_READS="backup_info events_info fleet_info get_ptt_status get_ptt_vol ha_discovery_info hw_state local_rec_status md_zones_info mem_budget motion_heatmap nvr_latency presence_info rtsp_server_info schedules_info sd_card_info security_status showlog timelapse_info wifi_country_info wifi_get_ssid wifi_rescue_info wifi_scan wireguard_info"
 case "${REQUEST_METHOD:-}" in
   GET|HEAD)
     case " $ACTION_GET_READS " in
@@ -1170,7 +1170,7 @@ if [ -n "$F_cmd" ]; then
   esac
   # Enforce CSRF for all state-changing commands. Read-only queries are whitelisted.
   case "$F_cmd" in
-    showlog|get_ptt_vol|get_ptt_status|wifi_scan|wifi_get_ssid|wifi_rescue_info|wifi_country_info|local_rec_status|sd_card_info|md_zones_info|motion_heatmap|rtsp_server_info|events_info|hw_state|mem_budget|security_status|ha_discovery_info|presence_info|timelapse_info|schedules_info|wireguard_info|fleet_info) ;;
+    showlog|get_ptt_vol|get_ptt_status|wifi_scan|wifi_get_ssid|wifi_rescue_info|wifi_country_info|local_rec_status|sd_card_info|md_zones_info|motion_heatmap|rtsp_server_info|events_info|hw_state|mem_budget|security_status|ha_discovery_info|presence_info|timelapse_info|schedules_info|wireguard_info|fleet_info|backup_info) ;;
     *) csrf_check ;;
   esac
   # Polled read-only queries with no per-request arguments share a short-lived RAM
@@ -1287,6 +1287,8 @@ if [ -n "$F_cmd" ]; then
       _action_group=wireguard ;;
     fleet_info|fleet_save|fleet_apply)
       _action_group=fleet ;;
+    backup_info|backup_save|backup_run|share_snap)
+      _action_group=backup ;;
     *) _action_group= ;;
   esac
   if [ -n "$_action_group" ] && [ -f "/mnt/scripts/action.d/$_action_group.sh" ]; then
