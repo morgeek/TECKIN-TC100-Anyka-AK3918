@@ -34,6 +34,7 @@
 #include <errno.h>
 #include <grp.h>
 #include <fcntl.h>
+#include <ifaddrs.h>
 #include <net/if.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -1563,6 +1564,22 @@ static int is_private_ipv4(struct in_addr ip)
 	return 0;
 }
 
+/* [rc10-predeploy] one of the camera's own addresses (LAN, WireGuard 10.99.x, ...): refused like 127.x, a Subscribe must not make
+ * onvifd POST to the camera's own services through its LAN or tunnel address. Unknown (getifaddrs failed) = refused. */
+static int is_own_ipv4(struct in_addr ip)
+{
+	struct ifaddrs *ifa, *i;
+	int own = 0;
+
+	if (((const unsigned char *)&ip.s_addr)[0] == 127) return 0;	/* 127/8: is_private_ipv4 decides */
+	if (getifaddrs(&ifa) < 0) return 1;
+	for (i = ifa; i && !own; i = i->ifa_next)
+		if (i->ifa_addr && i->ifa_addr->sa_family == AF_INET &&
+		    ((struct sockaddr_in *)(void *)i->ifa_addr)->sin_addr.s_addr == ip.s_addr) own = 1;
+	freeifaddrs(ifa);
+	return own;
+}
+
 static int parse_push_url(const char *url, struct sub *s)
 {
 	const char *p, *h_end, *path;
@@ -1582,7 +1599,7 @@ static int parse_push_url(const char *url, struct sub *s)
 	if (!hl || hl >= sizeof ip_s) return 0;
 	memcpy(ip_s, p, hl);
 	ip_s[hl] = 0;
-	if (!inet_aton(ip_s, &s->dst_ip) || !is_private_ipv4(s->dst_ip)) return 0;
+	if (!inet_aton(ip_s, &s->dst_ip) || !is_private_ipv4(s->dst_ip) || is_own_ipv4(s->dst_ip)) return 0;
 	if (*h_end == ':') {
 		const char *q = h_end + 1;
 		long pv = 0;

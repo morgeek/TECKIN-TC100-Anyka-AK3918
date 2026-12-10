@@ -203,6 +203,8 @@ _ev_fail() { json_body_err "INVALID_VALUE" "$1"; }
       _ev_url_ok "$_nt_url" || { _ev_fail "The Ntfy server must start with http:// or https:// and hold no spaces or quotes."; return 0 2>/dev/null || exit 0; }
       _ev_url_ok "$_up_url" || { _ev_fail "The upload address must start with http:// or https:// and hold no spaces or quotes."; return 0 2>/dev/null || exit 0; }
       case "$_up_auth" in *[\\$\`\;\&\|\<\>\"\']*) _ev_fail "The upload login holds characters that are not allowed."; return 0 2>/dev/null || exit 0 ;; esac
+      # [rc10-predeploy] no control character (a line break would split the notify.conf line that notify.sh reads)
+      case "$_up_auth" in *[[:cntrl:]]*) _ev_fail "The upload login holds characters that are not allowed."; return 0 2>/dev/null || exit 0 ;; esac
       [ "${#_up_auth}" -le 250 ] || { _ev_fail "The upload login is too long (250 characters at most)."; return 0 2>/dev/null || exit 0; }
       case "$_up_sig" in
         '') ;;

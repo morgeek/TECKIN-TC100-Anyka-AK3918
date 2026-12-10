@@ -3565,6 +3565,7 @@ static struct mdf md_f;	/* P36-03: motion.conf MOTION_FILTER*, off by default */
 static struct md_named_zone md_named[MDNZ_MAX];
 static int md_named_n;
 static struct md_tripwire md_trip;
+static char md_zones_last[96];	/* [rc10-predeploy] what /tmp/md_active_zones holds ("" = no file) */
 static double md_t, md_tlast, md_since;
 static int idle_fps, idle_after = 10;	/* boot.conf IDLE_FPS (0 = off), IDLE_AFTER: lower rate while nothing moves */
 /* boot.conf IDLE_WHEN (item 31): still = while nothing moves (needs motion detection, the default); unwatched = while no
@@ -3666,10 +3667,18 @@ static void md_frame(const unsigned char *sy, double tn)
 		if (md_hits >= 2) {
 			md_tlast = tn;
 			if (md_named_n > 0) {
+				/* [rc10-predeploy] written when the zones hit change, removed when none is hit: a later alert outside the zones
+				 * no longer carries the names of an earlier one (notify.sh reads the file), and no write per frame */
 				char zn[96];
-				if (mdnz_eval(md_named, md_named_n, chg_grid, MD_GW, MD_GH, zn, sizeof zn) > 0) {
-					size_t zl = strlen(zn);
-					if (zl + 1 < sizeof zn) { zn[zl] = '\n'; zn[zl + 1] = 0; wfile("/tmp/md_active_zones", zn, zl + 1); }
+				size_t zl = 0;
+
+				if (mdnz_eval(md_named, md_named_n, chg_grid, MD_GW, MD_GH, zn, sizeof zn) > 0) zl = strlen(zn);
+				if (zl && zl + 1 < sizeof zn) {
+					zn[zl] = '\n'; zn[zl + 1] = 0;
+					if (strcmp(zn, md_zones_last)) { wfile("/tmp/md_active_zones", zn, zl + 1); snprintf(md_zones_last, sizeof md_zones_last, "%s", zn); }
+				} else if (md_zones_last[0]) {
+					unlink("/tmp/md_active_zones");
+					md_zones_last[0] = 0;
 				}
 			}
 			if (!md_motion) { md_motion = 1; wfile("/tmp/rec_control", "1\n", 2); }
@@ -4508,6 +4517,7 @@ static void cfg_reload(double tn)
 		mdf_cfg(&md_f, cfg_flag(CONF "motion.conf", "MOTION_FILTER"), cfg_num(CONF "motion.conf", "MOTION_FILTER_GLOBAL_PCT", 65),
 			cfg_num(CONF "motion.conf", "MOTION_FILTER_MIN_MS", 500), cfg_num(CONF "motion.conf", "MOTION_FILTER_IR_HOLD_S", 5));
 		md_named_n = 0;
+		if (md_zones_last[0]) { unlink("/tmp/md_active_zones"); md_zones_last[0] = 0; }
 		for (int zi = 1; zi <= MDNZ_MAX; zi++) {
 			char zk[20];
 			snprintf(zk, sizeof zk, "MOTION_ZONE_%d", zi);

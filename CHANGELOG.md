@@ -31,6 +31,19 @@ on a camera) plus the corrections of its review:
   settings page's data. Only the intended characters pass now.
 - Two help texts of Settings -> Alerts (saved login, saved token) were shown in English in every language.
 
+### Fixed (rc10 pre-deployment review, 2026-12-10, before any camera ran it)
+- **Away siren:** it sat after the alert gates of `notify.sh`, so it never sounded when no alert channel was on, when
+  "motion" was not among the alert events or when the Away profile turned notifications off (the common siren-only
+  setup), and nothing said why. It now runs first, on its own: motion while Away, one every 60 s, held by a snooze.
+- **Custom siren:** the Away siren and Telegram `/siren` looked for a custom sound in a folder that does not exist; they
+  now take the siren of Settings -> Sounds first, as the Siren button and Home Assistant do.
+- **Telegram `/privacy30`:** its 30-minute timer ended the privacy even when a later `/privacy` (with no end) or
+  `/privacy_off` then `/privacy30` had been sent; it now ends only the privacy it started.
+- **Named motion zones in alerts:** the names of the zones hit were kept after the motion; a later alert outside every
+  zone carried the names of the earlier one. The file now follows the zones hit and is written only when they change.
+- **ONVIF push:** a Subscribe aimed at one of the camera's own addresses (LAN or WireGuard) is refused, as 127.x is.
+- Upload login of Settings -> Alerts: a line break is refused.
+
 ---
 
 ## [3.5.0-rc9] - 2026-12-10 (pre-release — feature freeze for v3.5.0)

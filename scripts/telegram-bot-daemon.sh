@@ -39,11 +39,19 @@ detectionOff() {
   motion_detection off && "$TELEGRAM" m "Motion detection stopped"
 }
 
+# [rc10-predeploy] /privacy30 leaves a token in PRIV_TIMER; its timer ends the privacy only while the token is still its own: a later
+# /privacy, /privacy_off or /privacy30 takes the token away (an earlier timer no longer ends a privacy asked after it)
+PRIV_TIMER=/tmp/.tg_privacy_timer
 privacyOn() {
+  rm -f "$PRIV_TIMER" 2>/dev/null
   /mnt/controlscripts/privacy start >/dev/null 2>&1 && {
     sh /mnt/scripts/presence-mode.sh manual >/dev/null 2>&1 || true
     if [ "${1:-0}" -gt 0 ] 2>/dev/null; then
-      ( sleep $(($1 * 60)); /mnt/controlscripts/privacy stop >/dev/null 2>&1; sh /mnt/scripts/presence-mode.sh manual >/dev/null 2>&1 || true ) </dev/null >/dev/null 2>&1 &
+      _pt="$$-$(date +%s 2>/dev/null)-$1"
+      echo "$_pt" > "$PRIV_TIMER" 2>/dev/null
+      ( sleep $(($1 * 60)); _c=; read -r _c < "$PRIV_TIMER" 2>/dev/null
+        [ "$_c" = "$_pt" ] || exit 0
+        rm -f "$PRIV_TIMER"; /mnt/controlscripts/privacy stop >/dev/null 2>&1; sh /mnt/scripts/presence-mode.sh manual >/dev/null 2>&1 || true ) </dev/null >/dev/null 2>&1 &
       "$TELEGRAM" m "Privacy mode enabled for $1 min"
     else
       "$TELEGRAM" m "Privacy mode enabled"
@@ -52,6 +60,7 @@ privacyOn() {
 }
 
 privacyOff() {
+  rm -f "$PRIV_TIMER" 2>/dev/null
   /mnt/controlscripts/privacy stop >/dev/null 2>&1 && {
     sh /mnt/scripts/presence-mode.sh manual >/dev/null 2>&1 || true
     "$TELEGRAM" m "Privacy mode disabled"
@@ -67,10 +76,9 @@ snoozeAlerts() {
 }
 
 soundSiren() {
-  _sf="/mnt/config/sounds/siren.alaw"
-  [ -s "$_sf" ] || _sf="/mnt/sounds/siren.alaw"
-  [ -s "$_sf" ] || _sf="/mnt/sounds/siren.pcm"
-  if [ -s "$_sf" ] && [ -x /mnt/scripts/speaker-play.sh ]; then
+  # [rc10-predeploy] the custom siren of Settings -> Sounds first, as the Siren button and MQTT (sound_path)
+  _sf="$( . /mnt/scripts/common_functions.sh >/dev/null 2>&1; sound_path siren )"
+  if [ -n "$_sf" ] && [ -s "$_sf" ] && [ -x /mnt/scripts/speaker-play.sh ]; then
     /mnt/scripts/speaker-play.sh "$_sf" 90 >/dev/null 2>&1 &
     "$TELEGRAM" m "Siren triggered"
   else

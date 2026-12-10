@@ -75,7 +75,7 @@ Rules that apply to every entry:
 
 - **What:** everything of rc8, the rc9 additions (WireGuard QR, S3 clips and time-lapse, Fleet RAM/drops and privacy,
   ONVIF push, named motion zones and tripwire, Away siren, alert snooze and Telegram quick actions, OSD note by MQTT,
-  Live digital zoom, off-site config backup, Grafana dashboard) and RC10-REVIEW. None of rc9 ran on a camera before.
+  Live digital zoom, off-site config backup, Grafana dashboard) RC10-REVIEW and RC10-PREDEPLOY. None of rc9 ran on a camera before.
 - **Test (owner's rule):** SD: recette `--disruptive`, 5 restarts, every feature on and checked (RC8's list plus the
   rc9 additions the camera can show without the owner's devices); record and fix; flash; recette; 10 restarts; record.
 - **Pass:** recette without FAIL, every restart with a picture, one crond, `wg0` up, no new kernel warning.
@@ -98,6 +98,23 @@ Rules that apply to every entry:
   as such, with `;` or a backquote stripped. (7) Settings -> Alerts in French: the login help is in French.
 - **Pass:** all seven. Host: `tests/test_config_backup.py`, `tests/test_onvifd_push.py`, `tests/test_fleet.py`,
   `tests/test_rc10_filters.py`.
+
+### RC10-PREDEPLOY Second review of the rc10 additions before any camera ran them (`[rc10-predeploy]`, branch `DEV`) — `to test` (with RC10 on IPCAM1)
+
+- **What:** Away siren moved ahead of the alert gates of `notify.sh` (no channel needed; motion + Away; one per
+  `NOTIFY_SIREN_COOLDOWN` s, default 60; held by a snooze; custom siren first); Telegram `/siren` takes `sound_path siren`;
+  `/privacy30` ends only its own privacy (token in `/tmp/.tg_privacy_timer`); `tc100_rtsp` writes
+  `/tmp/md_active_zones` when the zones hit change and removes it when none is hit (and when the zones are cleared);
+  `onvifd` refuses a push consumer on one of the camera's own addresses (`getifaddrs`, 127/8 left to its own rule); the
+  upload login refuses control characters.
+- **Switch / way back:** `NOTIFY_SIREN_AWAY=0` (default) = no siren; zones and tripwire empty/off by default.
+- **Test:** (1) every alert channel off, `NOTIFY_SIREN_AWAY=1`, Away: a hand in front of the lens = siren; again within
+  60 s = none; Present = none; `/tmp/.notify_snooze_until` in the future = none. (2) Telegram `/siren` (owner) with a
+  custom siren = the custom one. (3) `/privacy30` then `/privacy`: still on after 30 min (owner, or the timer shortened by
+  hand). (4) A zone set: motion in it = `/tmp/md_active_zones` with its name; motion only outside it = file gone.
+  (5) ONVIF Subscribe to `http://<camera LAN address>/` and to its `wg0` address: fault.
+- **Pass:** all five (2 and 3 need the owner's Telegram). Host: `tests/test_rc10_predeploy.py`,
+  `tests/test_onvifd_push.py`.
 
 ### RC8 3.5.0-rc8 = rc7 + CROND-DUP (branch `DEV`) — `passed` (IPCAM1 SD + flash, 2026-12-09; morning reading next) (IPCAM1 the evening of 09/12: SD card, recette, then flash, every new feature on)
 

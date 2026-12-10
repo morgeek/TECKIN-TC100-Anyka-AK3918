@@ -173,8 +173,6 @@ class OnvifPushTests(unittest.TestCase):
             srv.server_close()
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class OnvifPushLoopbackRefused(OnvifPushTests):
@@ -211,3 +209,50 @@ class OnvifPushLoopbackRefused(OnvifPushTests):
         finally:
             proc.kill()
             proc.wait()
+
+    def test_own_lan_address_refused(self):
+        """[rc10-predeploy] the camera's own LAN / WireGuard address is refused like 127.x (getifaddrs in onvifd)"""
+        own = _own_private_ipv4()
+        if not own:
+            self.skipTest("no private IPv4 address on this host")
+        onvif_port, disc_port = _free_port(), _free_port()
+        conf_dir = self.td / "conf3"
+        conf_dir.mkdir(exist_ok=True)
+        (self.td / "rc3").write_text("0\n", encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if k != "TC100_ONVIF_PUSH_LOOPBACK"}
+        env.update({"ONVIFD_CONF_DIR": str(conf_dir), "ONVIFD_MOTION_FILE": str(self.td / "rc3"), "ONVIFD_IP": "127.0.0.1",
+                    "ONVIFD_DISCOVERY_PORT": str(disc_port)})
+        proc = subprocess.Popen([str(self.bin), "-p", str(onvif_port)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            base = f"http://127.0.0.1:{onvif_port}/onvif/event_service"
+            for _ in range(40):
+                try:
+                    if _soap_post(base, "<tev:GetServiceCapabilities xmlns:tev='http://www.onvif.org/ver10/events/wsdl'/>")[0] == 200:
+                        break
+                except Exception:
+                    time.sleep(0.05)
+            st, body = _soap_post(base, f"<wsnt:Subscribe><wsnt:ConsumerReference><wsa:Address>http://{own}:80/cgi-bin/action.cgi"
+                                        "</wsa:Address></wsnt:ConsumerReference></wsnt:Subscribe>")
+            self.assertGreaterEqual(st, 400, (own, body))
+        finally:
+            proc.kill()
+            proc.wait()
+
+
+def _own_private_ipv4():
+    try:
+        out = subprocess.run(["ip", "-o", "-4", "addr", "show"], capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return None
+    for line in out.splitlines():
+        parts = line.split()
+        if "inet" not in parts:
+            continue
+        a = parts[parts.index("inet") + 1].split("/")[0]
+        o = [int(x) for x in a.split(".")]
+        if o[0] == 10 or (o[0] == 172 and 16 <= o[1] <= 31) or (o[0] == 192 and o[1] == 168) or (o[0] == 169 and o[1] == 254):
+            return a
+    return None
+
+if __name__ == "__main__":
+    unittest.main()

@@ -50,6 +50,44 @@ NOTIFY_SIREN_AWAY=0
 # shellcheck disable=SC1090
 . "$NOTIFY_CONF" 2>/dev/null || exit 0
 
+# [rc10-predeploy] Away siren (NOTIFY_SIREN_AWAY=1, off by default): it only needs the speaker, so it runs before the channel, event
+# filter and presence-notification gates below (in rc9 and the first rc10 build it sat after them: no channel on, motion not in NOTIFY_EVENTS
+# or an Away profile without notifications = no siren, silently). Motion + PRESENCE_MODE=away; at most one every
+# NOTIFY_SIREN_COOLDOWN s (default 60); held by a snooze (Telegram /snooze10). Sound: a custom siren of Settings -> Sounds
+# first, as sound_path (scripts/common_functions.sh), then the built-in one.
+if [ "$1" = motion ] && [ "${NOTIFY_SIREN_AWAY:-0}" = 1 ]; then
+  _sr_pc="${NOTIFY_PRESENCE_CONF:-/mnt/config/presence.conf}"
+  _sr_mode=""
+  [ -r "$_sr_pc" ] && _sr_mode="$(sed -n 's/^PRESENCE_MODE=//p' "$_sr_pc" 2>/dev/null | head -n 1 | tr -d '"'\'' ')"
+  if [ "$_sr_mode" = away ]; then
+    _sr_up=0; _sr_upf="${NOTIFY_UPTIME:-/proc/uptime}"
+    [ -r "$_sr_upf" ] && read -r _sr_up _ < "$_sr_upf"
+    _sr_now="${_sr_up%.*}"; case "$_sr_now" in ''|*[!0-9]*) _sr_now=0 ;; esac
+    _sr_dir="${NOTIFY_STATE_DIR:-/tmp}"
+    _sr_ok=1
+    _sr_v=0; [ -r "$_sr_dir/.notify_snooze_until" ] && read -r _sr_v < "$_sr_dir/.notify_snooze_until" 2>/dev/null
+    case "$_sr_v" in ''|*[!0-9]*) _sr_v=0 ;; esac
+    [ "$_sr_v" -gt "$_sr_now" ] && _sr_ok=0
+    _sr_cd="${NOTIFY_SIREN_COOLDOWN:-60}"; case "$_sr_cd" in ''|*[!0-9]*) _sr_cd=60 ;; esac
+    _sr_v=; [ -r "$_sr_dir/.notify_siren.last" ] && read -r _sr_v < "$_sr_dir/.notify_siren.last" 2>/dev/null
+    case "$_sr_v" in ''|*[!0-9]*) ;; *) [ $((_sr_now - _sr_v)) -lt "$_sr_cd" ] && [ "$_sr_now" -ge "$_sr_v" ] && _sr_ok=0 ;; esac
+    if [ "$_sr_ok" = 1 ]; then
+      _sr_f=
+      for _sr_c in "${NOTIFY_SOUNDS_SD:-/mnt/sd/tc100-3/sounds}/siren.pcm" /mnt/sounds/siren.alaw /mnt/sounds/siren.pcm; do
+        [ -s "$_sr_c" ] && { _sr_f=$_sr_c; break; }
+      done
+      _sr_play="${NOTIFY_SPEAKER:-/mnt/scripts/speaker-play.sh}"
+      if [ -n "$_sr_f" ] && [ -x "$_sr_play" ]; then
+        echo "$_sr_now" > "$_sr_dir/.notify_siren.last" 2>/dev/null
+        "$_sr_play" "$_sr_f" 90 </dev/null >/dev/null 2>&1 &
+        logger -t notify "away siren: motion while Away" 2>/dev/null
+      else
+        logger -t notify "away siren: no siren sound or no speaker player" 2>/dev/null
+      fi
+    fi
+  fi
+fi
+
 # Presence profiles can suppress outbound notifications without rewriting
 # their channel settings or event filters. MQTT telemetry and event topics stay
 # available to Home Assistant.
@@ -287,18 +325,6 @@ if [ "$has_snap" -eq 1 ]; then
 else
   _ntfy "" "$message" &
   _telegram "" "$message" &
-fi
-
-# 1b. Optional deterrent siren on motion while in Away presence profile (NOTIFY_SIREN_AWAY=1, off by default)
-if [ "${NOTIFY_SIREN_AWAY:-0}" = "1" ] && [ "$event_type" = motion ]; then
-  _pm_cur=""
-  [ -r /mnt/config/presence.conf ] && _pm_cur="$(sed -n 's/^PRESENCE_MODE=//p' /mnt/config/presence.conf 2>/dev/null | head -n 1 | tr -d '\"'\'' ')"
-  if [ "$_pm_cur" = away ] && [ -x /mnt/scripts/speaker-play.sh ]; then
-    _siren_f="/mnt/config/sounds/siren.alaw"
-    [ -s "$_siren_f" ] || _siren_f="/mnt/sounds/siren.alaw"
-    [ -s "$_siren_f" ] || _siren_f="/mnt/sounds/siren.pcm"
-    [ -s "$_siren_f" ] && /mnt/scripts/speaker-play.sh "$_siren_f" 90 >/dev/null 2>&1 &
-  fi
 fi
 
 # 3. Webhook Dispatch (Generic HTTP POST JSON)
