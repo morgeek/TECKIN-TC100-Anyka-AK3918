@@ -12,8 +12,10 @@ fi
 
 if [ -r "${CONFIG_TX_LIB:-/mnt/scripts/config-transaction.sh}" ]; then
   . "${CONFIG_TX_LIB:-/mnt/scripts/config-transaction.sh}"
+  [ -n "${TC100_SCHEDULES_SH:-}" ] || [ -r /mnt/scripts/schedules.sh ] || [ ! -r "${CONFIG_TX_LIB%/*}/schedules.sh" ] || TC100_SCHEDULES_SH="${CONFIG_TX_LIB%/*}/schedules.sh"
 elif [ -r ../../scripts/config-transaction.sh ]; then
   . ../../scripts/config-transaction.sh
+  [ -n "${TC100_SCHEDULES_SH:-}" ] || [ -r /mnt/scripts/schedules.sh ] || [ ! -r ../../scripts/schedules.sh ] || TC100_SCHEDULES_SH="../../scripts/schedules.sh"
 else
   json_error "Configuration validator is unavailable" "service_unavailable" 503
   exit 0

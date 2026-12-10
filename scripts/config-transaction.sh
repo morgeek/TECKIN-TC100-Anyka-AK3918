@@ -516,7 +516,7 @@ _tc_validate_candidate_body()
   [ "$_tc_size" -le 262144 ] || _tc_fail "$_tc_rel:too_large" || return 1
   case "$_tc_rel" in
     rtspserver.conf) tc_validate_rtsp "$_tc_file" "$_tc_rel" || return 1 ;;
-    boot.conf|mqtt.conf|service_trim.conf|recording.conf|sound_detection.conf|daynight.conf|notify.conf|tamper.conf|isp_tune.conf|motion.conf|telegram.conf|telnetd.conf|ftp.conf|onvif.conf|network.conf|dns.conf|sendmail.conf|timelapse.conf|onvif_events.conf|presence.conf|schedules.conf|wireguard.conf)
+    boot.conf|mqtt.conf|service_trim.conf|recording.conf|sound_detection.conf|daynight.conf|notify.conf|tamper.conf|isp_tune.conf|motion.conf|telegram.conf|telnetd.conf|ftp.conf|onvif.conf|network.conf|dns.conf|sendmail.conf|timelapse.conf|onvif_events.conf|presence.conf|schedules.conf|wireguard.conf|backup.conf)
       /bin/sh -n "$_tc_file" >/dev/null 2>&1 || _tc_fail "$_tc_rel:shell_syntax" || return 1 ;;
   esac
   case "$_tc_rel" in
@@ -671,8 +671,12 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" NOTIFY_SIREN_AWAY bool "$_tc_rel" || return 1 ;;
     schedules.conf)
       # strict table (days, HH:MM, known profile, 16 entries at most): the checker of the feature itself
-      [ -r "${TC100_SCHEDULES_SH:-/mnt/scripts/schedules.sh}" ] || _tc_fail "$_tc_rel:validator_missing" || return 1
-      _tc_sch="$(sh "${TC100_SCHEDULES_SH:-/mnt/scripts/schedules.sh}" check "$_tc_file" 2>/dev/null)" ||
+      _tc_sch_bin="${TC100_SCHEDULES_SH:-/mnt/scripts/schedules.sh}"
+      if [ -z "${TC100_SCHEDULES_SH:-}" ] && [ ! -r "$_tc_sch_bin" ] && [ -r "${TC_SCRIPTS_DIR:-scripts}/schedules.sh" ]; then
+        _tc_sch_bin="${TC_SCRIPTS_DIR:-scripts}/schedules.sh"
+      fi
+      [ -r "$_tc_sch_bin" ] || _tc_fail "$_tc_rel:validator_missing" || return 1
+      _tc_sch="$(sh "$_tc_sch_bin" check "$_tc_file" 2>/dev/null)" ||
         _tc_fail "$_tc_rel:${_tc_sch:-invalid}" || return 1 ;;
     wireguard.conf)
       # [wireguard] addresses, MTU, names, endpoints, then the keys and peers through wgctl --check: the checker of the

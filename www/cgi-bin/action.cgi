@@ -1170,7 +1170,7 @@ if [ -n "$F_cmd" ]; then
   esac
   # Enforce CSRF for all state-changing commands. Read-only queries are whitelisted.
   case "$F_cmd" in
-    showlog|get_ptt_vol|get_ptt_status|wifi_scan|wifi_get_ssid|wifi_rescue_info|wifi_country_info|local_rec_status|sd_card_info|md_zones_info|motion_heatmap|rtsp_server_info|events_info|hw_state|mem_budget|security_status|ha_discovery_info|presence_info|timelapse_info|schedules_info|wireguard_info|fleet_info|backup_info) ;;
+    backup_info|showlog|get_ptt_vol|get_ptt_status|wifi_scan|wifi_get_ssid|wifi_rescue_info|wifi_country_info|local_rec_status|sd_card_info|md_zones_info|motion_heatmap|rtsp_server_info|events_info|hw_state|mem_budget|security_status|ha_discovery_info|presence_info|timelapse_info|schedules_info|wireguard_info|fleet_info) ;;
     *) csrf_check ;;
   esac
   # Polled read-only queries with no per-request arguments share a short-lived RAM

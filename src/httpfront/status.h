@@ -740,6 +740,11 @@ static int st_json(const char *root)
 	if (st_bail) return 0;
 
 	/* the line */
+	/* optional dynamic OSD note (MQTT osd_note -> /tmp/osd_note) */
+	char osdn[64];
+	osdn[0] = 0;
+	st_first("/tmp/osd_note", osdn, sizeof osdn, 0);
+
 	o_r("{\"sysusage\":\"CPU: "); o_n(m_cpu); o_r("% RAM: "); o_n(m_used); o_c('/'); o_n(m_total);
 	o_r(" kB\",\"cpu\":"); o_n(m_cpu);
 	o_r(",\"ram_used_kb\":"); o_n(m_used);
@@ -772,7 +777,8 @@ static int st_json(const char *root)
 	o_r("\",\"cfg_save_msg\":\""); o_e(cfgm);
 	o_r("\",\"hostname\":\""); o_e(hn);
 	o_r("\",\"sound_db\":"); o_r(sdb);
-	o_r("}\n");
+	o_r(",\"osd_note\":\""); o_e(osdn);
+	o_r("\"}\n");
 	return !st_bail;
 }
 
