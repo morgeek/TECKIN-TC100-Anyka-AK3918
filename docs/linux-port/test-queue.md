@@ -71,7 +71,7 @@ Rules that apply to every entry:
 - **Pass:** always one crond; none during the flash write. Host: `tests/test_crond_dup.py`, `tests/test_install_lock.py`.
 - **Result (09/12 evening, IPCAMERA1):** rc8 SD and flash: one crond after 3 Schedules saves and after 16 restarts; rc7 had two.
 
-### RC11 3.5.0-rc11 = rc10 + FLEET-OWN-PWD (branch `DEV`) — `to test` (IPCAM1: SD then flash; then IPCAM2 by direct flash)
+### RC11 3.5.0-rc11 = rc10 + FLEET-OWN-PWD (branch `DEV`) — `passed on IPCAM1` (SD + flash 10/12; restarts stopped at 5 on the owner's request; IPCAM2 when the owner says so)
 
 - **What:** Fleet `fleet_apply` with an empty password uses this camera's `/mnt/config/user.pwd` (owner, 10/12: one
   password on every camera); a typed password still wins; never shown, written or logged.
@@ -80,6 +80,28 @@ Rules that apply to every entry:
 - **Test:** from IPCAM1, field empty: Check for update on IPCAM2 = ok; Privacy On then Off on IPCAM2 = ok both times
   (picture back on IPCAM2); a wrong typed password = "password refused". As RC10 otherwise (recette, restarts).
 - **Pass:** all of it. Host: `tests/test_fleet.py`.
+- **Result (10/12 afternoon, IPCAMERA1):** SD: recette 43/0/51, 5/5 restarts. Fleet from IPCAM1 to IPCAM2 (3.4.0), field
+  empty: Privacy On then Off = ok both (the camera's own password authenticated; a wrong typed one = "password
+  refused"); Check for update = "not in its firmware" (3.4.0 has no `update.cgi check`); one browse right after a boot
+  missed IPCAM2 (1.5 s DNS-SD), the next 4 found both. Flash (`update66.sh apply`, signed `b0b2065e`, settings kept):
+  recette 43/0/51; restarts 5/5 (picture, one crond, `wg0` up at 106-107 s), **stopped at 5 of 10: the restarts stress
+  the owner's dog (owner, 15:28) — no more restart series on IPCAM1 without asking**; MemAvailable 13.5 MB.
+- **End-to-end checks without the owner (rc11 flash, a small HTTP sink on IPCAM2 that records each request and
+  answers 200; throw-away keys `TESTAK:TESTSECRET`; signatures checked offline with an S3-style verifier on the Mac):**
+  alert picture to S3: SigV4 valid, body hash matches, JPEG; motion clip to S3 (secondary stream turned on for the test,
+  then back off): SigV4 valid, MP4 H.264 640x360 4.03 s (ffprobe); time-lapse export to S3: two pictures, SigV4 valid,
+  no MKCOL, day marked exported; config backup to S3: SigV4 valid, 57 files, no secret. ONVIF push (second onvifd on a
+  test port, motion file toggled): Notify Initialized false, Changed true, Changed false, nothing after Unsubscribe.
+  WireGuard with the camera's real phone `.conf` (331 bytes, fits the QR) played by the user-space peer on the Mac:
+  handshake 30 ms, 5/5 pings, TCP 80/554/22/443/8081 open; test peer removed. Named zones + tripwire with a real scene
+  change (night mode toggled, motion detection and filter set for the test): `/tmp/md_active_zones` = `Gauche,Droite`,
+  tripwire crossing written; file removed when the zones were cleared. Every setting put back (motion detection off,
+  auto night on, filter on, zones empty, secondary stream off, backup off).
+- **Found and fixed for the next rc:** the clip failure reason was logged as 0; the clip help text was out of date
+  (needs the secondary stream in H.264; goes to S3 too). Telegram `/privacy30` timer: host test that runs the real
+  functions (timer ends its own privacy only).
+- **Still the owner's:** phone WireGuard and the QR scan, a real MinIO, Home Assistant / NVR ONVIF, the real siren,
+  Telegram commands, physical motion; IPCAM2 flash.
 
 ### RC10 3.5.0-rc10 = rc9 + RC10-REVIEW + RC10-PREDEPLOY (branch `DEV`) — `passed on IPCAM1` (SD + flash 10/12; IPCAM2 next) (IPCAM1 on 10/12 after the morning reading of rc8: SD card, recette, every feature on, then flash; IPCAM2 by direct flash once IPCAM1 passes)
 

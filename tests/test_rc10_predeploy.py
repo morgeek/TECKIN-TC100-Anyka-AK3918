@@ -113,10 +113,66 @@ class StaticChecks(unittest.TestCase):
         self.assertIn('unlink("/tmp/md_active_zones");', s)
         self.assertIn("strcmp(zn, md_zones_last)", s)
 
+    def test_clip_failure_reason_logged(self):
+        """[rc11 test] the log said "clip not sent: fail 0": the reason (no-h264-sub, ...) was replaced by 0"""
+        s = NOTIFY.read_text(encoding="utf-8")
+        self.assertIn('_cwhy="$_cb"', s)
+        self.assertIn('clip not sent: ${_cst:-no answer from tc100_rtsp} ${_cwhy}', s)
+        h = (ROOT / "www" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn("which must be on and in H.264", h)
+
     def test_onvifd_refuses_own_addresses(self):
         s = (ROOT / "src" / "onvifd" / "onvifd.c").read_text(encoding="utf-8")
         self.assertIn("is_own_ipv4(s->dst_ip)", s)
         self.assertIn("getifaddrs(&ifa)", s)
+
+
+class TelegramPrivacyTimer(unittest.TestCase):
+    """[rc11] /privacy30 then /privacy: the timer of the first must not end the privacy asked after it (functions run
+    for real, the 30 min shortened to seconds, fake controlscripts and Telegram sender)"""
+
+    def run_sh(self, td, body):
+        src = (ROOT / "scripts" / "telegram-bot-daemon.sh").read_text(encoding="utf-8")
+        start = src.index("# [rc10-predeploy] /privacy30 leaves a token")
+        end = src.index("snoozeAlerts()")
+        funcs = (src[start:end].replace("/mnt/controlscripts/privacy", f"{td}/privacy")
+                 .replace("/mnt/scripts/presence-mode.sh", f"{td}/presence.sh")
+                 .replace("PRIV_TIMER=/tmp/.tg_privacy_timer", f"PRIV_TIMER={td}/timer")
+                 .replace("sleep $(($1 * 60))", "sleep $1"))
+        script = f'TELEGRAM={td}/tg\n{funcs}\n{body}\n'
+        subprocess.run(["sh", "-c", script], timeout=30, check=True)
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.td = pathlib.Path(self._td.name)
+        (self.td / "privacy").write_text(f'#!/bin/sh\necho "$1" >> {self.td}/log\n', encoding="utf-8")
+        (self.td / "presence.sh").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (self.td / "tg").write_text(f'#!/bin/sh\necho "msg $2" >> {self.td}/msgs\n', encoding="utf-8")
+        for n in ("privacy", "presence.sh", "tg"):
+            (self.td / n).chmod(0o755)
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def log(self):
+        return (self.td / "log").read_text(encoding="utf-8").split()
+
+    def test_timer_ends_its_own_privacy(self):
+        self.run_sh(self.td, "privacyOn 1")
+        time.sleep(2.0)
+        self.assertEqual(self.log(), ["start", "stop"])
+
+    def test_later_privacy_cancels_the_timer(self):
+        self.run_sh(self.td, "privacyOn 1; privacyOn 0")
+        time.sleep(2.0)
+        self.assertEqual(self.log(), ["start", "start"])          # no stop: the later /privacy has no end
+
+    def test_privacy_off_then_new_timer(self):
+        self.run_sh(self.td, "privacyOn 1; privacyOff; privacyOn 3")
+        time.sleep(1.8)
+        self.assertEqual(self.log(), ["start", "stop", "start"])  # the first timer does not end the second privacy
+        time.sleep(2.0)
+        self.assertEqual(self.log(), ["start", "stop", "start", "stop"])
 
 
 if __name__ == "__main__":

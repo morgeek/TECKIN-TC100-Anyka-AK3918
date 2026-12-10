@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed (found in the rc11 tests on IPCAM1, 2026-12-10; for the next rc)
+- Motion clip: when the clip could not be made, the log said "clip not sent: fail 0"; it now gives the reason
+  (`no-h264-sub` when the secondary stream is off or H.265, the case of IPCAM1's settings).
+- Settings -> Alerts: the help of the motion clip says it needs the secondary stream on and in H.264, and that the clip
+  also goes to the upload address (S3 / MinIO, since rc9); translated.
+
 ---
 
 ## [3.5.0-rc11] - 2026-12-10 (pre-release)

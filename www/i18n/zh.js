@@ -1518,7 +1518,7 @@ window.tc100I18nZh = {
     "One message with the address or the name of what changed, never a password. Off by default.": "一条含地址或变更项名称的消息，绝不包含密码。默认关闭。",
     "Sends a message (Telegram, Ntfy, webhook, MQTT event) after repeated wrong logins from one address, and when the web password, the update signature policy or the API token changes.": "某个地址多次登录失败后，以及网页密码、更新签名策略或 API 令牌变更时，发送消息（Telegram、Ntfy、Webhook、MQTT 事件）。",
     "Seconds between two videos": "两段视频之间的秒数",
-    "The video (4 s, secondary stream 640×360) follows the picture to Telegram, and to the webhook when it takes pictures. Not to Ntfy.": "视频（4 秒，副码流 640×360）在图片之后发送到 Telegram，以及接收图片的 webhook。不发送到 Ntfy。",
+    "The video (4 s, cut from the secondary stream 640×360, which must be on and in H.264) follows the picture to Telegram, to the webhook when it takes pictures and to the upload address. Not to Ntfy.": "视频（4 秒，截取自 640×360 副码流，副码流须开启且为 H.264）随图片发送到 Telegram、接收图片的 webhook 以及上传地址。不发送到 Ntfy。",
     "About 5 s after a motion alert, sends a 4 s video cut from the secondary stream, without re-encoding.": "移动告警约 5 秒后，发送一段从副码流截取的 4 秒视频，不重新编码。",
     "No second video before this many seconds (60 at least): a video weighs 5 to 10 pictures.": "在此秒数内不发送第二段视频（至少 60）：一段视频相当于 5 到 10 张图片。",
     "Sound (and the alarm sound)": "声音（和报警声）",

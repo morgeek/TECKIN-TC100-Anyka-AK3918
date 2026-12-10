@@ -369,6 +369,8 @@ _clip_job() {
       break
     fi
   done
+  _cwhy="$_cb"	# [rc11] "fail <reason>": the reason was replaced by 0 below and the log said "fail 0"
+  case "$_cwhy" in *[!a-z0-9-]*) _cwhy="" ;; esac
   case "$_cb" in ''|*[!0-9]*) _cb=0 ;; esac
   case "$_cms" in ''|*[!0-9]*) _cms=0 ;; esac
   if [ "$_cst" = ok ] && [ -s "$_cmine" ] && [ "$_cb" -le 2097152 ]; then
@@ -385,7 +387,7 @@ _clip_job() {
       _upload_clip "$_cmine"
     fi
   else
-    logger -t notify "clip not sent: ${_cst:-no answer from tc100_rtsp} ${_cb}" 2>/dev/null
+    logger -t notify "clip not sent: ${_cst:-no answer from tc100_rtsp} ${_cwhy}" 2>/dev/null
   fi
   rm -f "$_cmine"
   if _clip_owner; then

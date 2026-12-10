@@ -498,7 +498,7 @@
                             <div class="column is-half"><div class="field mt-4"><input class="switch is-small" id="notify_clip" name="notify_clip" type="checkbox"><label for="notify_clip">Send a short video after a motion alert</label></div></div>
                             <div class="column is-half"><label class="label is-small" for="notify_clip_min_s">Seconds between two videos</label><input class="input is-small" name="notify_clip_min_s" id="notify_clip_min_s" type="number" min="60" max="3600" step="1"></div>
                         </div>
-                        <p class="help mb-3">The video (4 s, secondary stream 640×360) follows the picture to Telegram, and to the webhook when it takes pictures. Not to Ntfy.</p>
+                        <p class="help mb-3">The video (4 s, cut from the secondary stream 640×360, which must be on and in H.264) follows the picture to Telegram, to the webhook when it takes pictures and to the upload address. Not to Ntfy.</p>
                         <div class="field"><input class="switch is-small" id="notify_security" name="notify_security" type="checkbox"><label for="notify_security">Alert when an address is locked out or the password or security settings change</label></div>
                         <p class="help mb-3">One message with the address or the name of what changed, never a password. Off by default.</p>
                         <div class="field"><input class="switch is-small" id="notify_siren_away" name="notify_siren_away" type="checkbox"><label for="notify_siren_away">Sound the siren on motion while in Away mode</label></div>

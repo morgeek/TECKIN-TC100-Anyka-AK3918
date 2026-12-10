@@ -1,4 +1,18 @@
-# Liste de l'implémenteur — état courant au 2026-12-10 13 h (`main` : `3.5.0-rc4` + correctif `[crond-dup]`, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc10`, Linux 6.18.67 avec WireGuard, flashée sur IPCAM1 avec toutes les nouveautés actives)
+# Liste de l'implémenteur — état courant au 2026-12-10 16 h (`main` : `3.5.0-rc4` + correctif `[crond-dup]`, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc11`, Linux 6.18.67 avec WireGuard, flashée sur IPCAM1 avec toutes les nouveautés actives)
+
+## Relais du 10/12 à 16 h (à lire en premier)
+
+- **rc11** (= rc10 + Flotte : champ mot de passe vide = celui de la caméra, décision du propriétaire : même mot de
+  passe partout) : validée sur IPCAM1, SD (43/0/51, 5/5) et flash (43/0/51, 5/5).
+- **Le propriétaire demande de ne plus enchaîner les redémarrages d'IPCAM1 : ils stressent son chien.** Plus de série
+  de redémarrages sans lui demander.
+- Tests de bout en bout faits sans le propriétaire (détail dans l'entrée RC11 de `test-queue.md`) : S3 (image, clip,
+  time-lapse, sauvegarde) avec signature vérifiée, push ONVIF, WireGuard avec la vraie `.conf` du téléphone, zones et
+  ligne de franchissement sur un vrai changement d'image, Flotte vers IPCAM2. Tous les réglages remis.
+- Corrigé pour la prochaine rc (pas encore dans une rc) : raison de l'échec du clip dans le journal, aide du clip.
+- **Relevé de la rc11 programmé le 11/12 au matin**, sans redémarrage.
+- À faire : IPCAM2 en flash direct quand le propriétaire le dit ; ses tests à lui (téléphone, MinIO, HA/NVR, sirène
+  réelle, Telegram, mouvement réel).
 
 ## Relais du 10/12 à 13 h (à lire en premier par l'agent suivant)
 
