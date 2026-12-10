@@ -116,13 +116,22 @@ Rules that apply to every entry:
 - **Pass:** all five (2 and 3 need the owner's Telegram). Host: `tests/test_rc10_predeploy.py`,
   `tests/test_onvifd_push.py`.
 
-### RC8 3.5.0-rc8 = rc7 + CROND-DUP (branch `DEV`) — `passed` (IPCAM1 SD + flash, 2026-12-09; morning reading next) (IPCAM1 the evening of 09/12: SD card, recette, then flash, every new feature on)
+### RC8 3.5.0-rc8 = rc7 + CROND-DUP (branch `DEV`) — `passed` (IPCAM1 SD + flash, 2026-12-09; morning reading 10/12 clean) (IPCAM1 the evening of 09/12: SD card, recette, then flash, every new feature on)
 
 - **Why:** the rc7 SD trial found two crond processes (each schedule fired twice); fixed on `main` (`[crond-dup]`) and
   in `scripts/schedules.sh` on `DEV`; at boot too (schedules.sh apply then the boot's own crond start: the boot
   now starts none when one runs). Everything else as RC7.
 - **Test / pass:** as RC7, plus CROND-DUP: one crond after several saves of Schedules and of the scheduled reboot.
 - **Result (09/12 evening, IPCAMERA1):** SD: recette `--disruptive` 43/0/51, 5/5 restarts with a picture, one crond, `wg0` up (once after ~2 min: the clock wait), CROND-DUP checked (3 saves of Schedules: one crond, one fire per row). Flash by `update66.sh apply` (signed `b0b2065e`, settings kept, `wireguard.conf` 0600): recette 43/0/51, 10/10 restarts (picture, one crond, `wg0` up each time), MemAvailable 14.1 MB with every feature on. Features re-checked on flash: WireGuard probe 5/5 pings + TCP 80/554/443, Fleet lists both cameras, ONVIF WS-Addressing header. The rc6 24 h soak was stopped at 9 h 20 (clean, MemAvailable 13.7 MB) for this trial, at the owner's request.
+- **Morning reading (10/12 11:03, IPCAMERA1, flash, every feature on):** up 12.1 h, no restart, boot-guard count 0 normal
+  mode. STAT: starts 1, dropped 0, pic_fail 0, enc_reopen 0, cap_stall 0, exit3 0, qbuf_err 0 (2 clients). No `alloc
+  failed`, no oops, no new kernel warning. MemAvailable 13.9 MB the first 3 h then flat at 12.4 MB for 9 h (page cache;
+  threads 52-54, `/tmp` 0.8 MB, buddyinfo unchanged). One crond. `wg0` up. Schedules: the 21:27 "present" row applied
+  once. MQTT last publish 12 s before the reading. Wi-Fi -57 dBm. Day/night: 3 switches in the night (23:22 day for one
+  hour: room light), day at 08:58.
+  Observation to watch: at 11:03 the camera answered neither ping nor HTTP **from the test Mac** for 3+ min, while the
+  other camera reached it with no loss; it answered again as soon as the camera itself sent a packet to the Mac (an ARP
+  request of the Mac left unanswered: Wi-Fi power save / broadcast loss suspected). Seen once; watch it on rc10.
 
 ### P36-05 Fleet card: the TC100 cameras of the network and one action for all (`[p36-05]`, branch `DEV`, rc7) — `passed except the remote action with IPCAM2's password` (IPCAM1 rc7/rc8, 2026-12-09) (IPCAM1 on rc7 with IPCAM2 on 3.4.0 on the same Wi-Fi; no flash write)
 
