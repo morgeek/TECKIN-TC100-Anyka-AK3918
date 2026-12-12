@@ -44,7 +44,7 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
-### HTTPSD-TLS13 Enable TLS 1.3 by default in `tc100-httpsd` (`[rc13]`, branch `DEV`) — `to test` (IPCAM1, with rc13)
+### HTTPSD-TLS13 Enable TLS 1.3 by default in `tc100-httpsd` (`[rc13]`, branch `DEV`) — `passed on IPCAM1 SD` (12/12; flash once VERSION says rc13)
 
 - **What:** `src/httpsd/tc100_httpsd.c` raises `max_tls_version` from `TLS1_2` to `TLS1_3` (when compiled with
   `MBEDTLS_SSL_PROTO_TLS1_3`, now listed in `MBEDTLS4_REQUIRED` in `v3/buildroot/package/mbedtls4/mbedtls4.mk`) and
@@ -57,6 +57,23 @@ Rules that apply to every entry:
   negotiates `TLSv1.2`), `openssl s_client -connect IPCAM1:443 -tls1_1` (refused), and web UI loads over HTTPS.
 - **Pass:** TLS 1.3 negotiated, TLS 1.2 fallback works, TLS 1.0/1.1 refused, session resumption works, zero errors in
   `/tmp/logs/httpsd.log`. Host: `tests/test_httpsd.py`, `tests/httpsd_interop.py`, `tests/httpsd_cert.py`.
+- **Result SD (12/12, IPCAMERA1, build of `3f2f1dc7` = the rc13 code; the package still says `3.5.0-rc11` because
+  VERSION was not raised, so it was not signed nor flashed):** from the Mac (OpenSSL 3.0.2): `-tls1_3` -> TLSv1.3
+  `TLS_CHACHA20_POLY1305_SHA256`; `-ciphersuites TLS_AES_128_GCM_SHA256` -> accepted; `TLS_AES_256_GCM_SHA384` ->
+  handshake failure (not offered); `-tls1_2` -> TLSv1.2 `ECDHE-ECDSA-CHACHA20-POLY1305`; `-tls1_1` and `-tls1` with
+  `-cipher DEFAULT:@SECLEVEL=0` (a client that allows them) -> server alert "protocol version" (refused; without
+  SECLEVEL=0 the OpenSSL 3 client refuses on its own side — the TLS 1.0/1.1 line of the rc11 check of 12/12 morning had
+  that bias); TLS 1.3 resumption: 3 session tickets, the next connection `Reused, TLSv1.3`; TLS 1.2 resumption `Reused`;
+  web over HTTPS 302 in 0.25 s (1.3) / 0.22 s (1.2). Way back: a second tc100-httpsd on port 8443 with `HTTPSD_TLS13=0`
+  -> TLS 1.3 handshake failure, TLS 1.2 accepted. **Review: the way back exists only as an environment variable — no
+  boot.conf key nor start script passes `HTTPSD_TLS13`; the owner's rule wants a switch: proposal `HTTPS_TLS13=0` in
+  boot.conf read by controlscripts/https-server.** tc100-httpsd RSS 1.5 MB (rc11: 1.36 MB). Recette `--disruptive`
+  43/0/51; 5/5 silent restarts (`BOOT_SOUND=0`): picture, one crond, `wg0` up at 101-104 s, TLS 1.3 after each;
+  MemAvailable 15.7 MB after the last. Kernel image unchanged from rc11 (`c66.img` md5 same).
+- **Review rc12 -> rc13 (`01c9aec0..768e8d09`):** quirc `fitness_all` bound fix correct (no pointer into the table before
+  the version check); Settings reorganisation: every element id of rc11 still there, one added (`tab-security`);
+  build-stack drops `cpu-profile.sh`; disk.cgi shows the running kernel version. **VERSION still `3.5.0-rc11`: an rc13
+  package needs VERSION = `3.5.0-rc13` (and its CHANGELOG section) before signing.**
 
 ### V35-ULTIMATE 3.5.0 ultimate pack: WireGuard QR, S3 clips/timelapse + UI, Fleet RAM/drops/privacy, ONVIF Push, ePTZ, config backup, Away siren, Telegram commands, named zones & tripwire (branch `DEV`) — `to test` (IPCAM1 SD -> flash, then IPCAM2 flash)
 

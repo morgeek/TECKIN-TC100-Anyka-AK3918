@@ -1,5 +1,16 @@
 # Liste de l'implémenteur — état courant au 2026-12-12 9 h 30 (`main` : `3.5.0-rc4` + correctif `[crond-dup]`, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc11`, Linux 6.18.67 avec WireGuard, flashée sur IPCAM1 avec toutes les nouveautés actives)
 
+## Relais du 12/12 à 13 h 30 (à lire en premier)
+
+- **Code rc13 (`3f2f1dc7` + test `768e8d09`) essayé sur IPCAM1 depuis la carte SD** : recette 43/0/51, 5/5 redémarrages
+  silencieux, TLS 1.3 négocié (ChaCha20 / AES-128-GCM), TLS 1.2 toujours accepté, TLS 1.0/1.1 refusés par la caméra,
+  reprise de session OK en 1.3 et 1.2, retour à TLS 1.2 vérifié avec `HTTPSD_TLS13=0`.
+- **Bloquant pour signer et flasher : VERSION vaut toujours `3.5.0-rc11`** (le paquet s'appelle `tc100-3.5.0-rc11-*`).
+  Monter VERSION à `3.5.0-rc13` (+ section CHANGELOG), laisser construire, puis signer et flasher IPCAM1.
+- **Constat de relecture : TLS 1.3 n'a pas d'interrupteur** (seulement la variable d'environnement `HTTPSD_TLS13`) ;
+  proposition : `HTTPS_TLS13=0` dans boot.conf, lu par `controlscripts/https-server`.
+- IPCAM1 tourne en ce moment sur la carte SD (code rc13) ; son de démarrage coupé ; sa flash reste en rc11.
+
 ## Relais du 12/12 à 9 h 30 (à lire en premier)
 
 - **Consigne du propriétaire : aucun son de démarrage pendant les tests.** `BOOT_SOUND=0` est posé sur IPCAM1 (flash
