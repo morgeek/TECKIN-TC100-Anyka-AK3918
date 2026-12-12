@@ -208,6 +208,31 @@ class HttpsdShellBehaviorTests(unittest.TestCase):
         self.assertTrue(r_ok.stdout.endswith(pem))
         self.assertNotIn('https-key.pem', read('www/cgi-bin/httpscert.cgi'))
 
+    def test_controlscript_passes_the_tls13_switch(self):
+        """[rc13] HTTPS_TLS13 in boot.conf reaches tc100-httpsd as HTTPSD_TLS13 (0 = TLS 1.2 only; absent/1 = TLS 1.3)"""
+        cs = str(ROOT / 'controlscripts/https-server')
+        conf = self.tmp / 'boot.conf'
+        pidf = self.tmp / 'https-server.pid'
+        envf = self.tmp / 'env.txt'
+        fake = self.tmp / 'tc100-httpsd'
+        fake.write_text(f'#!/bin/sh\necho "t13=$HTTPSD_TLS13" > "{envf}"\nsleep 30\n')
+        os.chmod(fake, 0o755)
+        env = dict(os.environ, HTTPSD_BIN=str(fake), HTTPSD_CONF=str(conf), HTTPSD_CERTDIR=str(self.tmp),
+                   HTTPSD_PIDFILE=str(pidf), HTTPSD_LOG=str(self.tmp / 'https-server.log'))
+        for text, want in (('HTTPS=1\nHTTPS_TLS13=0\n', 't13=0'), ('HTTPS=1\n', 't13=1'), ('HTTPS=1\nHTTPS_TLS13=x\n', 't13=1')):
+            conf.write_text(text)
+            envf.unlink(missing_ok=True)
+            try:
+                r = subprocess.run(SH + [cs, 'start'], capture_output=True, text=True, env=env)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                deadline = time.time() + 2.0
+                while time.time() < deadline and (not envf.exists() or envf.stat().st_size == 0):
+                    time.sleep(0.05)
+                self.assertEqual(envf.read_text(encoding='utf-8').strip(), want, text)
+            finally:
+                subprocess.run(SH + [cs, 'stop'], capture_output=True, env=env)
+        self.assertRegex(read('config/boot.conf.dist'), r'(?m)^HTTPS_TLS13=1$')
+
     def test_controlscript_disabled_and_start_stop(self):
         cs = str(ROOT / 'controlscripts/https-server')
         conf = self.tmp / 'boot.conf'

@@ -7,7 +7,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Fixed (found in the rc11 tests on IPCAM1, 2026-12-10; for the next rc)
+---
+
+## [3.5.0-rc13] - 2026-12-12 (pre-release)
+
+Release candidate for testing; the stable release is still 3.4.0. rc11 plus the "rc12" and "rc13" work of 2026-12-12
+(rc12 was never numbered: its changes come with this one).
+
+### Added
+- **TLS 1.3 on HTTPS** (`tc100-httpsd`, ChaCha20-Poly1305 then AES-128-GCM; TLS 1.2 still accepted, TLS 1.0/1.1
+  refused). Switch: `HTTPS_TLS13=0` in boot.conf = TLS 1.2 only (passed by `controlscripts/https-server` as
+  `HTTPSD_TLS13`).
+
+### Changed
+- Settings: a dedicated Security tab; Time-lapse under Recording; Fleet under Tools; visual fixes.
+- `cpu-profile.sh` (a development tool) is no longer in `stack.sqfs`; the storage page shows the running kernel version.
+
+### Fixed
+- QR scanner (quirc): no index into the version table before the version is checked (found by the fuzzer, UBSan).
+
+### Fixed (found in the rc11 tests on IPCAM1, 2026-12-10 and 12)
 - **Configuration import and archive restore refused every time zone with a summer time** (`CET-1CEST,M3.5.0,M10.5.0/3`:
   the check had no `,` nor `<` `>`), so a camera set to French time could not import its own export nor restore its
   archive (since 2026-09). The import now uses the POSIX time-zone check of the wizard and of Settings (one check,

@@ -1,5 +1,5 @@
 #!/bin/sh
-# https-server — Control script for tc100-httpsd (low-CPU TLS 1.2+ reverse proxy on :443 -> 127.0.0.1:80).
+# https-server — Control script for tc100-httpsd (low-CPU TLS 1.2/1.3 reverse proxy on :443 -> 127.0.0.1:80).
 
 SERVICE_NAME="HTTPS Reverse Proxy"
 # a plain PIDFILE= line: the Services page (www/cgi-bin/scripts.cgi, FAST_PIDFILE_SERVICES) reads it without running
@@ -130,6 +130,9 @@ start()
   _hchk="$(bc HTTPSD_HOST_CHECK)"
   [ "$_hchk" = "0" ] || _hchk=1
   _hallow="$(bc HTTPSD_ALLOWED_HOSTS)"
+  # [rc13] HTTPS_TLS13=0: TLS 1.2 only (tc100-httpsd reads HTTPSD_TLS13); anything else = TLS 1.3 offered (default)
+  _t13="$(bc HTTPS_TLS13)"
+  [ "$_t13" = "0" ] || _t13=1
 
   set -- -p "$_port" -b "$_bport" -c "$CERTDIR" -H "$_host" -m "$_max" -n "$_nice"
   [ -n "$_ip" ] && set -- "$@" -I "$_ip"
@@ -137,7 +140,7 @@ start()
   [ -n "$_drop" ] && set -- "$@" $_drop
 
   TC100_NET_ALLOW="$_allow" TC100_WEB_LOCKOUT="$_lockout" \
-    HTTPSD_HOST_CHECK="$_hchk" HTTPSD_ALLOWED_HOSTS="$_hallow" \
+    HTTPSD_HOST_CHECK="$_hchk" HTTPSD_ALLOWED_HOSTS="$_hallow" HTTPSD_TLS13="$_t13" \
     "$BIN" "$@" </dev/null >>"$LOG" 2>&1 &
   _dpid=$!
 

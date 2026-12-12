@@ -431,6 +431,9 @@ SD_FLASH_WIFI=1
 # 1 (default, owner 2026-11-28, validated 5-min soak: 0.2% CPU / ~1 MB PSS) = on; 0 = off (Services page: HTTPS). An absent key is on too.
 HTTPS=1
 HTTPS_PORT=443
+# [rc13] TLS 1.3 on tc100-httpsd: 1 (default) = TLS 1.3 offered, TLS 1.2 still accepted; 0 = TLS 1.2 only (the way back,
+# e.g. for an old client or a reverse proxy that misbehaves with 1.3). TLS 1.0/1.1 are refused either way.
+HTTPS_TLS13=1
 # DNS rebinding guard for tc100-httpsd (AU-17): 1 (default) allows IPv4, localhost, hostname, <hostname>.local,
 # and any comma-separated reverse-proxy hostnames in HTTPSD_ALLOWED_HOSTS; 0 disables Host header filtering.
 HTTPSD_HOST_CHECK=1

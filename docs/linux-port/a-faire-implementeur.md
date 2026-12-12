@@ -5,10 +5,8 @@
 - **Code rc13 (`3f2f1dc7` + test `768e8d09`) essayé sur IPCAM1 depuis la carte SD** : recette 43/0/51, 5/5 redémarrages
   silencieux, TLS 1.3 négocié (ChaCha20 / AES-128-GCM), TLS 1.2 toujours accepté, TLS 1.0/1.1 refusés par la caméra,
   reprise de session OK en 1.3 et 1.2, retour à TLS 1.2 vérifié avec `HTTPSD_TLS13=0`.
-- **Bloquant pour signer et flasher : VERSION vaut toujours `3.5.0-rc11`** (le paquet s'appelle `tc100-3.5.0-rc11-*`).
-  Monter VERSION à `3.5.0-rc13` (+ section CHANGELOG), laisser construire, puis signer et flasher IPCAM1.
-- **Constat de relecture : TLS 1.3 n'a pas d'interrupteur** (seulement la variable d'environnement `HTTPSD_TLS13`) ;
-  proposition : `HTTPS_TLS13=0` dans boot.conf, lu par `controlscripts/https-server`.
+- **Fait à 13 h 30 :** VERSION `3.5.0-rc13` + section CHANGELOG ; interrupteur `HTTPS_TLS13` (boot.conf, 0 = TLS 1.2
+  seul) lu par `controlscripts/https-server`. Ensuite : construction, essai SD de l'interrupteur, signature, flash IPCAM1.
 - IPCAM1 tourne en ce moment sur la carte SD (code rc13) ; son de démarrage coupé ; sa flash reste en rc11.
 
 ## Relais du 12/12 à 9 h 30 (à lire en premier)

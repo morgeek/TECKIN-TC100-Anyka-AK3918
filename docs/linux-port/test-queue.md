@@ -51,7 +51,8 @@ Rules that apply to every entry:
   adds `MBEDTLS_TLS1_3_CHACHA20_POLY1305_SHA256` and `MBEDTLS_TLS1_3_AES_128_GCM_SHA256` at the top of `CIPHERS[]`
   (ChaCha20 first for ARM926EJ-S). TLS 1.2 fallback stays enabled; TLS 1.0/1.1 remain refused. Zero extra flash size
   (TLS 1.3 was already compiled into `libmbedtls.so`).
-- **Switch / way back:** set `HTTPSD_TLS13=0` in the environment of `tc100-httpsd` to cap back to TLS 1.2.
+- **Switch / way back:** `HTTPS_TLS13=0` in boot.conf (rc13, read by `controlscripts/https-server`, passed as
+  `HTTPSD_TLS13`) = TLS 1.2 only; default 1. Test: set it to 0, `controlscripts/https-server restart`, `-tls1_3` refused.
 - **Test:** from the Mac, `openssl s_client -connect IPCAM1:443 -tls1_3` (negotiates `TLSv1.3` with
   `TLS_CHACHA20_POLY1305_SHA256` or `TLS_AES_128_GCM_SHA256`), `openssl s_client -connect IPCAM1:443 -tls1_2` (still
   negotiates `TLSv1.2`), `openssl s_client -connect IPCAM1:443 -tls1_1` (refused), and web UI loads over HTTPS.
