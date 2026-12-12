@@ -71,7 +71,7 @@ Rules that apply to every entry:
 - **Pass:** always one crond; none during the flash write. Host: `tests/test_crond_dup.py`, `tests/test_install_lock.py`.
 - **Result (09/12 evening, IPCAMERA1):** rc8 SD and flash: one crond after 3 Schedules saves and after 16 restarts; rc7 had two.
 
-### RC11 3.5.0-rc11 = rc10 + FLEET-OWN-PWD (branch `DEV`) — `passed on IPCAM1` (SD + flash 10/12; restarts stopped at 5 on the owner's request; IPCAM2 when the owner says so)
+### RC11 3.5.0-rc11 = rc10 + FLEET-OWN-PWD (branch `DEV`) — `passed on IPCAM1` (SD + flash 10/12, 41.7 h reading and the last 5 restarts 12/12; IPCAM2 when the owner says so)
 
 - **What:** Fleet `fleet_apply` with an empty password uses this camera's `/mnt/config/user.pwd` (owner, 10/12: one
   password on every camera); a typed password still wins; never shown, written or logged.
@@ -100,6 +100,18 @@ Rules that apply to every entry:
 - **Found and fixed for the next rc:** the clip failure reason was logged as 0; the clip help text was out of date
   (needs the secondary stream in H.264; goes to S3 too). Telegram `/privacy30` timer: host test that runs the real
   functions (timer ends its own privacy only).
+- **Reading 12/12 09:05 (IPCAMERA1, flash, 41.7 h with no restart):** the Mac reached both cameras (3/3 pings, no
+  repeat of the 10/12 episode); boot-guard count 0; STAT starts 1, dropped/pic_fail/enc_reopen/cap_stall/dq_err/exit3/
+  qbuf_err 0 (2 clients); no oops, no alloc failure; one crond, `wg0` up; schedules: the 21:27 row fired; MQTT published
+  17 s before; Wi-Fi -47 dBm; day/night 3 switches overnight. MemAvailable 13.5 MB the first 3 h, 12.3 MB from 9 h to
+  36 h, then **11.2 MB from 39 h**: two order-7 blocks (2 x 512 KB) left the free lists at 37 h and 39 h
+  (`memory-hourly.csv` buddyinfo `.../2/0/18` -> `/0/16`) while every counted kind (file, anon, shmem, slab, page
+  tables, vmalloc, CMA free) stayed flat: a kernel allocation of a driver, not a process; nothing in the logs at those
+  times; flat for the last 2 h. **To watch** on the next long run (the other camera on 3.4.0: 15.5-16.0 MB flat over
+  103 h).
+- **Restarts 6-10 of 10 on flash (12/12), with `BOOT_SOUND=0`:** 5/5 (picture, one crond, `wg0` up at 106-107 s);
+  10/10 in all. **Owner, 12/12: no startup sound during tests** — `BOOT_SOUND=0` set on IPCAM1 (flash and card
+  config) for the test period; the startup sound is the only sound of a boot (`WIFI_AIM=0`).
 - **Still the owner's:** phone WireGuard and the QR scan, a real MinIO, Home Assistant / NVR ONVIF, the real siren,
   Telegram commands, physical motion; IPCAM2 flash.
 

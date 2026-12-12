@@ -1,4 +1,14 @@
-# Liste de l'implémenteur — état courant au 2026-12-10 16 h (`main` : `3.5.0-rc4` + correctif `[crond-dup]`, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc11`, Linux 6.18.67 avec WireGuard, flashée sur IPCAM1 avec toutes les nouveautés actives)
+# Liste de l'implémenteur — état courant au 2026-12-12 9 h 30 (`main` : `3.5.0-rc4` + correctif `[crond-dup]`, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc11`, Linux 6.18.67 avec WireGuard, flashée sur IPCAM1 avec toutes les nouveautés actives)
+
+## Relais du 12/12 à 9 h 30 (à lire en premier)
+
+- **Consigne du propriétaire : aucun son de démarrage pendant les tests.** `BOOT_SOUND=0` est posé sur IPCAM1 (flash
+  et config de la carte). Les redémarrages restent possibles, mais silencieux ; le son de démarrage est le seul son
+  joué au boot (`WIFI_AIM=0`). Le remettre à 1 seulement si le propriétaire le demande.
+- Relevé de la rc11 après 41,7 h : propre. Une perte de 1 Mo par deux blocs de 512 Ko pris par le noyau (à 37 h et
+  39 h), stable depuis : **à surveiller** (détail dans l'entrée RC11 de `test-queue.md`).
+- Redémarrages 6 à 10 faits sans son : 10/10 au total pour la rc11 en flash.
+- IPCAM2 : flash direct en attente de l'accord du propriétaire.
 
 ## Relais du 10/12 à 16 h (à lire en premier)
 
