@@ -1,5 +1,17 @@
 # Liste de l'implémenteur — état courant au 2026-12-12 9 h 30 (`main` : `3.5.0-rc4` + correctif `[crond-dup]`, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc11`, Linux 6.18.67 avec WireGuard, flashée sur IPCAM1 avec toutes les nouveautés actives)
 
+## Relais du 12/12 à 14 h 15 (à lire en premier)
+
+- **Accord du propriétaire (13 h 57) : « Oui pour tout, flash IPCAM2 sans sd ».**
+- **IPCAM2 flashée en 3.5.0-rc13 signée, sans carte** : avant, son de démarrage coupé (`BOOT_SOUND=0`, sauvé) et
+  copie complète des 9 partitions de sa flash sur le Mac du propriétaire (le seul chemin de retour sans carte). Paquet
+  en RAM (`/tmp/rc13`), `check` ok signé `b0b2065e`, `UPDATE66_NOBACKUP=1 update66.sh apply`. Réglages conservés.
+  Recette 44/0/50, 5/5 redémarrages silencieux, TLS 1.3, flux H.265 1080p 25 i/s + son. Les deux caméras sont en rc13.
+- **Wi-Fi : la réinitialisation de la puce passe à 5 min** (`NETGUARD-REPROBE5`, `scripts/net-guard.sh`, réglage
+  `NET_GUARD_REPROBE_MIN`, 8 = comportement d'avant). Tests hôte OK ; essai caméra à faire avec la prochaine rc.
+- **Prochaine rc (rc14)** : `NETGUARD-REPROBE5` seul pour l'instant. Pas de numéro tant que le propriétaire ne le demande pas.
+- Relevé mémoire programmé le 13/12 à 9 h 03 sur IPCAM1 (rc13 en flash), sans redémarrage ni son.
+
 ## Relais du 12/12 à 13 h 30 (à lire en premier)
 
 - **Code rc13 (`3f2f1dc7` + test `768e8d09`) essayé sur IPCAM1 depuis la carte SD** : recette 43/0/51, 5/5 redémarrages
@@ -12,7 +24,6 @@
   silencieux. **À surveiller :** (1) coupure Wi-Fi de 10 min après le redémarrage du flash, réparée par la
   réinitialisation de la puce (proposition : la faire à 5 min au lieu de 8, décision du propriétaire) ; (2) l'arrêt
   bloqué de tc100_rtsp. Installer depuis `/mnt/sd` (pas `/tmp/sdc`). IPCAM2 : flash direct en attente de l'accord.
-- IPCAM1 tourne en ce moment sur la carte SD (code rc13) ; son de démarrage coupé ; sa flash reste en rc11.
 
 ## Relais du 12/12 à 9 h 30 (à lire en premier)
 

@@ -44,7 +44,25 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
-### HTTPSD-TLS13 Enable TLS 1.3 by default in `tc100-httpsd` (`[rc13]`, branch `DEV`) — `passed on IPCAM1` (SD + flash 12/12, signed rc13)
+### NETGUARD-REPROBE5 Wi-Fi chip probed at 5 min instead of 8 when the gateway does not answer (`[netguard-reprobe5]`, branch `DEV`, next rc) — `to test`
+
+- **Why:** after the rc13 flash restart IPCAM1 stayed associated with no gateway for 10 min; the reassociation at 2 min
+  did nothing, only the chip probe at 8 min brought it back. Owner, 12/12 13:57: yes to the probe at 5 min.
+- **What:** `scripts/net-guard.sh` `_ng_soft`: 2 min -> reassociation (unchanged); `NET_GUARD_REPROBE_MIN` (default 5,
+  bounds 3-14, unreadable = 5) -> `wifi-recover.sh reprobe`, which applies the Wi-Fi settings itself once wlan0 is back,
+  so the separate "settings applied again" step at 5 min is skipped. Above 5, the settings step runs alone at 5 min
+  first, then the probe at that minute. The reboot at `NET_GUARD_MIN` stays the last resort.
+- **Switch / way back:** `NET_GUARD_REPROBE_MIN=8` in boot.conf = the steps before (apply at 5, probe at 8);
+  `NET_GUARD_SOFT=0` = only the reboot. `config/boot.conf.dist` ships `NET_GUARD_REPROBE_MIN=5`.
+- **Host:** `tests/test_regressions.py::NetGuard` (default probe at 5 min and no apply step; old steps with 8; bounds
+  1 -> 3 min, x -> 5, 99 -> 14; probe once per outage; reboot still at the limit).
+- **Camera test (one camera, SD card first, silent, no restart needed):** cut the gateway answer without dropping the
+  association (e.g. `ip route del default` is a failure for net-guard too, or block the gateway's MAC on the router);
+  `/var/log/messages`: "Wi-Fi reassociation" at about 2 min, "Wi-Fi chip probed again" at about 5 min, then
+  wifi-recover "wlan0 back: Wi-Fi settings applied again", no "settings applied again" line from net-guard. Then
+  `NET_GUARD_REPROBE_MIN=8`: the old order. Pass: network back after the probe, no reboot before `NET_GUARD_MIN`.
+
+### HTTPSD-TLS13 Enable TLS 1.3 by default in `tc100-httpsd` (`[rc13]`, branch `DEV`) — `passed on IPCAM1 and IPCAM2` (IPCAM1 SD + flash, IPCAM2 direct flash, 12/12, signed rc13)
 
 - **What:** `src/httpsd/tc100_httpsd.c` raises `max_tls_version` from `TLS1_2` to `TLS1_3` (when compiled with
   `MBEDTLS_SSL_PROTO_TLS1_3`, now listed in `MBEDTLS4_REQUIRED` in `v3/buildroot/package/mbedtls4/mbedtls4.mk`) and
@@ -85,6 +103,18 @@ Rules that apply to every entry:
   after TERM (`stuck-after-TERM`, killed -9 by the recette); cycles 2-50 clean; its log was rotated before it could be
   read. To watch (rc11 and the rc13 code on SD: 50/50). 10/10 silent restarts (picture, one crond, `wg0` up at
   108-109 s, no net-guard event), TLS 1.3 after them; MemAvailable 13.2 MB.
+- **Result 3.5.0-rc13 on IPCAMERA2 (direct flash, no SD card, owner's go 12/12 13:57), 12/12 afternoon:** from 3.4.0
+  (kernel 6.6.163, up 6 days). Before: `BOOT_SOUND=0` set and saved to the settings slot (`cfg-persist save`), and the
+  nine MTD partitions read whole to the owner's Mac (there is no card for `flashw -b`, so this is the way back). The
+  signed tar extracted to `/tmp/rc13` (RAM; 9.7 MB available after), `update66.sh check` -> ok, signature
+  `signed b0b2065e`; `UPDATE66_NOBACKUP=1 update66.sh apply /tmp/rc13` (no card = the confirmation the web page asks
+  for); back on the network on `3.5.0-rc13`, kernel 6.18.67, less than 2 min after the start of the write. Settings
+  kept (autostart list, `UPDATE_REQUIRE_SIG=1`, `BOOT_SOUND=0`, settings slot saved again). TLS 1.3
+  `TLS_CHACHA20_POLY1305_SHA256`, TLS 1.2 `ECDHE-ECDSA-CHACHA20-POLY1305`; RTSP (camera's own credentials, not shown)
+  H.265 1920x1080 25 fps + G.711, 350 pictures in 15 s. No crond: normal, schedules are off on IPCAM2. Recette
+  `--disruptive` on flash: **44/0/50** (kill loop 50/50, stream cycles 20/20, encoder interrupts follow, config
+  unchanged, httpsd PSS 853 kB). 5/5 silent restarts (picture at 107-110 s, no kernel error, no net-guard event);
+  MemAvailable 15.1 MB. No Wi-Fi outage after the flash restart here.
 - **Review rc12 -> rc13 (`01c9aec0..768e8d09`):** quirc `fitness_all` bound fix correct (no pointer into the table before
   the version check); Settings reorganisation: every element id of rc11 still there, one added (`tab-security`);
   build-stack drops `cpu-profile.sh`; disk.cgi shows the running kernel version. **VERSION still `3.5.0-rc11`: an rc13
