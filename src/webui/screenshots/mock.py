@@ -16,7 +16,7 @@ def dash():
     return {"up":183420+int(t),"load":"%.2f"%(0.6+0.2*math.sin(t/11)),"cpu":[1000000+busy,0,200000,5000000+idle,1000,0,500],
             "mem":[33280,4200+int(300*math.sin(t/13)),900,6100],"iface":"wlan0","net":[50000000+rx,900000000+tx],
             "wifi":[72+int(4*math.sin(t/6)),-58],"rtsp_clients":2,"sd_health":"unused"}
-DASHINFO={"hostname":"camera","ip":"192.0.2.10","mac":"00:00:5e:00:53:01","kernel":"6.6.0","firmware":VERSION,"storage":"flash",
+DASHINFO={"hostname":"camera","ip":"192.0.2.10","mac":"00:00:5e:00:53:01","kernel":"6.18.67","firmware":VERSION,"storage":"flash",
           "soc":"Anyka AK3918EV300","sensor":"SOI JXF23","wifi_chip":"Realtek RTL8188FU","ssid":"","rtsp_port":554,
           "main":{"codec":"h265","width":1920,"height":1080,"fps":16,"kbps":1200},"sub":{"codec":"h264","width":640,"height":360,"fps":8,"kbps":250},
           "jffs":[6144,1320],"sd":[0,0]}
@@ -37,6 +37,7 @@ def route(path, q, method):
     if name=='wizard.cgi': return J({"first_boot":False})
     if name=='camcontrols.cgi' and cmd=='panel': return J({"ok":True,"mode":"auto","ir-led":0,"ir-cut":1,"black-white":0,"front-led":1,"red-led":0})
     if name=='action.cgi' and cmd=='get_ptt_vol': return T('80')
+    if name=='action.cgi' and cmd=='rtsp_server_info': return J({"ok":True,"port":554,"clients":2,"skipped":0,"mode":"lite"})
     unknown.add(method+' '+path+'?'+urllib.parse.urlencode(q,doseq=True))
     return J({"ok":True})
 class H(http.server.SimpleHTTPRequestHandler):

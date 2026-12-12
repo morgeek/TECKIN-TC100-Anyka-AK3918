@@ -1961,9 +1961,9 @@ class SettingsLayout(unittest.TestCase):
     def test_tabs_by_use_and_unique_ids(self):
         html = (ROOT / 'www/settings.html').read_text(encoding="utf-8")
         tabs = re.findall(r'data-tab="([^"]+)"', html)
-        # sidebar order: Camera (Image, Overlay, Day/night, Video), Automation (Detect, Record, Notify), Tools (Integrations, System, Network, Memory, Backup)
+        # sidebar order: Camera (Image, Overlay, Day/night, Video), Automation (Detect, Record, Notify, Integrations), System (System, Network, Security, Memory, Backup)
         self.assertEqual(tabs, ['tab-image', 'tab-overlay', 'tab-daynight', 'tab-video', 'tab-detect', 'tab-record',
-                                'tab-notify', 'tab-integrations', 'tab-system', 'tab-network', 'tab-memory', 'tab-backup'])
+                                'tab-notify', 'tab-integrations', 'tab-system', 'tab-network', 'tab-security', 'tab-memory', 'tab-backup'])
         self.assertIn('id="settings_search"', html)
         self.assertIn('window.tc100SettingsTab = ', html)
         def tab(t):
@@ -1982,12 +1982,15 @@ class SettingsLayout(unittest.TestCase):
         self.assertIn('id="btnRecEject"', tab('tab-record')); self.assertIn('id="sd_card_box"', tab('tab-record'))
         self.assertIn('id="ha_discovery_badge"', tab('tab-integrations'))
         self.assertIn('id="wifiRescueInfo"', tab('tab-network'))
-        self.assertLess(html.index('id="formPassword"'), html.index('id="formLeds"'))
         self.assertLess(html.index('id="formLeds"'), html.index('id="formRebootSchedule"'))
-        self.assertLess(html.index('id="formRebootSchedule"'), html.index('id="formTuning"'))
-        self.assertLess(html.index('id="formTuning"'), html.index('id="btnWizardReset"'))
+        self.assertLess(html.index('id="formRebootSchedule"'), html.index('id="btnWizardReset"'))
+        self.assertIn('id="formPassword"', tab('tab-security'))
+        self.assertIn('id="secPolicyCard"', tab('tab-security'))
+        self.assertIn('id="httpsCertCard"', tab('tab-security'))
+        self.assertIn('id="formTuning"', tab('tab-security'))
         self.assertIn('data-service="motion-detection"', tab('tab-detect'))
         self.assertIn('id="formLocalRec"', tab('tab-record'))
+        self.assertIn('id="formTimelapse"', tab('tab-record'))
         self.assertIn('id="fwuFile"', tab('tab-backup')); self.assertNotIn('id="fwuFile"', tab('tab-system'))
         for t in tabs:
             self.assertEqual(html.count('id="%s"' % t), 1, t)

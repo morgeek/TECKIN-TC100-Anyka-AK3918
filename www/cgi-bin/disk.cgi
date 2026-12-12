@@ -161,7 +161,8 @@ if [ -d /sys/class/mtd/mtd0 ]; then
                 ;;
             kernel)
                 _color="#3b82f6"
-                _role="Linux 6.6 uImage + DTB"
+                _kver="$(uname -r 2>/dev/null | cut -d. -f1-2)"
+                _role="Linux ${_kver:-6.18} uImage + DTB"
                 _khex="$(dd if=/dev/${_m}ro bs=1 skip=12 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')"
                 case "$_khex" in [0-9a-fA-F][0-9a-fA-F]*)
                     _ksz=$(( 0x$_khex + 64 ))

@@ -9,7 +9,7 @@
             </div>
             <div id="security_warning" style="display:none">
                 <article class="message is-danger">
-                    <div class="message-body">Security warning: Default credentials active. <a href="javascript: void(0)" data-goto-tab="tab-system" data-goto-focus="all_password">Change the password</a></div>
+                    <div class="message-body">Security warning: Default credentials active. <a href="javascript: void(0)" data-goto-tab="tab-security" data-goto-focus="all_password">Change the password</a></div>
                 </article>
             </div>
     </div>
@@ -30,6 +30,7 @@
         <p class="settings-nav-group">System</p>
         <a href="#tab-system" role="tab" aria-selected="false" data-tab="tab-system"><span>System</span><b class="settings-hits"></b></a>
         <a href="#tab-network" role="tab" aria-selected="false" data-tab="tab-network"><span>Network</span><b class="settings-hits"></b></a>
+        <a href="#tab-security" role="tab" aria-selected="false" data-tab="tab-security"><span>Security</span><b class="settings-hits"></b></a>
         <a href="#tab-memory" role="tab" aria-selected="false" data-tab="tab-memory"><span>Memory</span><b class="settings-hits"></b></a>
         <a href="#tab-backup" role="tab" aria-selected="false" data-tab="tab-backup"><span>Update &amp; backup</span><b class="settings-hits"></b></a>
     </aside>
@@ -237,7 +238,7 @@
                         <div class="columns is-multiline"><div class="column is-half"><label class="label is-small" for="brbitrate0">Bitrate (kbit/s)</label><input class="input is-small" name="brbitrate0" id="brbitrate0" type="number" min="32" max="8000" step="1" required></div><div class="column is-half"><label class="label is-small" for="fps0">Frame rate (both streams)</label><div class="select is-small is-fullwidth"><select name="fps0" id="fps0"><option value="10">10</option><option value="12">12</option><option value="15">15</option><option value="20">20</option><option value="25">25</option></select></div></div></div>
                         <p class="help">Frames per second, the same for the main and the secondary stream (they share the camera's capture). 15 is the tested default; 25 is the sensor's full rate and needs more processor time and bit rate. The stream restarts when you save.</p>
                         <div class="columns is-multiline"><div class="column is-half"><label class="label is-small" for="video_size0">Resolution</label><div class="select is-small is-fullwidth"><select name="video_size0" id="video_size0"><option value="1920x1080">1920 x 1080 (1080p)</option><option value="1280x720">1280 x 720 (720p, lighter)</option></select></div></div></div>
-                        <p class="help" id="video_size0_help">720p: the same picture, smaller. Less than half the pixels: less bit rate for the same quality, less work for the encoder and the network. Needs the kernel of 3.0.1-rc27 or later.</p>
+                        <p class="help" id="video_size0_help">720p: the same picture, smaller. Less than half the pixels: less bit rate for the same quality, less work for the encoder and the network.</p>
                         <details class="settings-advanced">
                             <summary>Advanced encoding</summary>
                             <p class="help mb-3">Keep these values unless your recorder requires a change. A shorter keyframe interval creates more keyframes.</p>
@@ -396,33 +397,6 @@
                     </div>
                 </div>
             </form>
-            <form id="formTimelapse" action="cgi-bin/action.cgi?cmd=set_timelapse_config" method="post" class="mt-4">
-                <div class='card status_card'>
-                    <header class='card-header'><p class='card-header-title'>Timelapse</p></header>
-                    <div class='card-content'>
-                        <p class="help mb-3">Saves a picture of the live view to the SD card at a fixed interval, inside a time window, one folder per day. Watch it sped up from the Recordings page. Needs an SD card; nothing is written to the camera's own memory.</p>
-                        <div class="field svc-toggle-field"><input class="switch is-small svc-toggle" id="svc_timelapse" type="checkbox" data-service="timelapse" disabled><label for="svc_timelapse">Timelapse</label> <small class="svc-toggle-state"></small> <small id="tl_state"></small></div>
-                        <div class="columns is-multiline">
-                            <div class="column"><label class="label is-small" for="tl_interval">Seconds between pictures</label><input class="input is-small" name="tl_interval" id="tl_interval" type="number" min="2" max="3600" step="1"></div>
-                            <div class="column"><label class="label is-small" for="tl_start">From hour (0-23)</label><input class="input is-small" name="tl_start" id="tl_start" type="number" min="0" max="23" step="1"></div>
-                            <div class="column"><label class="label is-small" for="tl_end">To hour (0-24)</label><input class="input is-small" name="tl_end" id="tl_end" type="number" min="0" max="24" step="1"></div>
-                        </div>
-                        <div class="field"><label class="checkbox mr-2"><input type="checkbox" name="tl_day_1" id="tl_day_1" value="1"> Mon</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_2" id="tl_day_2" value="1"> Tue</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_3" id="tl_day_3" value="1"> Wed</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_4" id="tl_day_4" value="1"> Thu</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_5" id="tl_day_5" value="1"> Fri</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_6" id="tl_day_6" value="1"> Sat</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_7" id="tl_day_7" value="1"> Sun</label></div>
-                        <div class="columns is-multiline">
-                            <div class="column"><label class="label is-small" for="tl_keep">Days kept</label><input class="input is-small" name="tl_keep" id="tl_keep" type="number" min="1" max="365" step="1"></div>
-                            <div class="column"><label class="label is-small" for="tl_max_mb">Size limit (MB)</label><input class="input is-small" name="tl_max_mb" id="tl_max_mb" type="number" min="16" max="65535" step="1"></div>
-                        </div>
-                        <div class="columns is-multiline">
-                            <div class="column is-half"><label class="label is-small" for="tl_export_url">Daily export address (optional)</label><input class="input is-small" name="tl_export_url" id="tl_export_url" type="url" maxlength="200" autocomplete="off" placeholder="https://cloud.example.org/remote.php/dav/files/USER/timelapse"></div>
-                            <div class="column is-half"><label class="label is-small" for="tl_export_auth">Export login (user:password, optional)</label><input class="input is-small" name="tl_export_auth" id="tl_export_auth" type="password" maxlength="200" autocomplete="off" placeholder="user:password"><p class="help" id="tl_export_auth_help">Empty keeps the saved login; a single - removes it.</p></div>
-                            <div class="column is-half"><label class="label is-small" for="tl_export_sigv4">S3 / MinIO SigV4 (optional)</label><input class="input is-small" name="tl_export_sigv4" id="tl_export_sigv4" type="text" maxlength="64" autocomplete="off" placeholder="aws:amz:us-east-1:s3"><p class="help">Empty uses WebDAV (MKCOL + PUT); set for an S3 / MinIO bucket (login = ACCESS_KEY:SECRET_KEY).</p></div>
-                        </div>
-                        <p class="help">With an export address, each finished day is sent there after midnight (WebDAV or HTTP PUT, one file per picture, in a folder named after the camera and the day), slowly and at low priority, and the pictures stay on the card.</p>
-                        <p class="help">A start hour after the end hour runs over midnight; the same hour twice means the whole day. The oldest days are deleted first when a limit is reached. A new interval applies when the timelapse is next started: the save restarts it if it runs.</p>
-                        <div class="buttons is-right mt-2"><button class="button is-primary is-small" type="submit">Save timelapse</button></div>
-                    </div>
-                </div>
-            </form>
         </div>
 
         <!-- Recording -->
@@ -475,6 +449,33 @@
                         </div>
                         <p class="help">Applied within a few seconds, without restarting the video stream. From the flash memory the card must not carry the firmware (no <code>wifitest</code> folder).</p>
                         <div class="buttons is-right mt-3"><button class="button is-primary is-small" type="submit">Save recording</button></div>
+                    </div>
+                </div>
+            </form>
+            <form id="formTimelapse" action="cgi-bin/action.cgi?cmd=set_timelapse_config" method="post" class="mt-4">
+                <div class='card status_card'>
+                    <header class='card-header'><p class='card-header-title'>Timelapse</p></header>
+                    <div class='card-content'>
+                        <p class="help mb-3">Saves a picture of the live view to the SD card at a fixed interval, inside a time window, one folder per day. Watch it sped up from the Recordings page. Needs an SD card; nothing is written to the camera's own memory.</p>
+                        <div class="field svc-toggle-field"><input class="switch is-small svc-toggle" id="svc_timelapse" type="checkbox" data-service="timelapse" disabled><label for="svc_timelapse">Timelapse</label> <small class="svc-toggle-state"></small> <small id="tl_state"></small></div>
+                        <div class="columns is-multiline">
+                            <div class="column"><label class="label is-small" for="tl_interval">Seconds between pictures</label><input class="input is-small" name="tl_interval" id="tl_interval" type="number" min="2" max="3600" step="1"></div>
+                            <div class="column"><label class="label is-small" for="tl_start">From hour (0-23)</label><input class="input is-small" name="tl_start" id="tl_start" type="number" min="0" max="23" step="1"></div>
+                            <div class="column"><label class="label is-small" for="tl_end">To hour (0-24)</label><input class="input is-small" name="tl_end" id="tl_end" type="number" min="0" max="24" step="1"></div>
+                        </div>
+                        <div class="field"><label class="checkbox mr-2"><input type="checkbox" name="tl_day_1" id="tl_day_1" value="1"> Mon</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_2" id="tl_day_2" value="1"> Tue</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_3" id="tl_day_3" value="1"> Wed</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_4" id="tl_day_4" value="1"> Thu</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_5" id="tl_day_5" value="1"> Fri</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_6" id="tl_day_6" value="1"> Sat</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_7" id="tl_day_7" value="1"> Sun</label></div>
+                        <div class="columns is-multiline">
+                            <div class="column"><label class="label is-small" for="tl_keep">Days kept</label><input class="input is-small" name="tl_keep" id="tl_keep" type="number" min="1" max="365" step="1"></div>
+                            <div class="column"><label class="label is-small" for="tl_max_mb">Size limit (MB)</label><input class="input is-small" name="tl_max_mb" id="tl_max_mb" type="number" min="16" max="65535" step="1"></div>
+                        </div>
+                        <div class="columns is-multiline">
+                            <div class="column is-half"><label class="label is-small" for="tl_export_url">Daily export address (optional)</label><input class="input is-small" name="tl_export_url" id="tl_export_url" type="url" maxlength="200" autocomplete="off" placeholder="https://cloud.example.org/remote.php/dav/files/USER/timelapse"></div>
+                            <div class="column is-half"><label class="label is-small" for="tl_export_auth">Export login (user:password, optional)</label><input class="input is-small" name="tl_export_auth" id="tl_export_auth" type="password" maxlength="200" autocomplete="off" placeholder="user:password"><p class="help" id="tl_export_auth_help">Empty keeps the saved login; a single - removes it.</p></div>
+                            <div class="column is-half"><label class="label is-small" for="tl_export_sigv4">S3 / MinIO SigV4 (optional)</label><input class="input is-small" name="tl_export_sigv4" id="tl_export_sigv4" type="text" maxlength="64" autocomplete="off" placeholder="aws:amz:us-east-1:s3"><p class="help">Empty uses WebDAV (MKCOL + PUT); set for an S3 / MinIO bucket (login = ACCESS_KEY:SECRET_KEY).</p></div>
+                        </div>
+                        <p class="help">With an export address, each finished day is sent there after midnight (WebDAV or HTTP PUT, one file per picture, in a folder named after the camera and the day), slowly and at low priority, and the pictures stay on the card.</p>
+                        <p class="help">A start hour after the end hour runs over midnight; the same hour twice means the whole day. The oldest days are deleted first when a limit is reached. A new interval applies when the timelapse is next started: the save restarts it if it runs.</p>
+                        <div class="buttons is-right mt-2"><button class="button is-primary is-small" type="submit">Save timelapse</button></div>
                     </div>
                 </div>
             </form>
@@ -874,20 +875,6 @@
                 </div>
             </div>
 
-            <div class='card status_card'>
-                <header class='card-header'><p class='card-header-title'>Password</p></header>
-                <div class='card-content'>
-                    <p class="is-size-7 mb-3">One password for the user <code>root</code>: web interface, RTSP streams, FTP and telnet. After the change, update the stream addresses in Frigate or your NVR, and the browser asks you to sign in again.</p>
-                    <form id="formPassword" action="cgi-bin/action.cgi?cmd=set_all_password" method="post" autocomplete="off">
-                        <div class="columns mb-0">
-                            <div class="column"><label class="label is-small" for="all_password">New password</label><input class="input is-small" id="all_password" name="password" type="password" minlength="6" maxlength="64" autocomplete="new-password" required></div>
-                            <div class="column"><label class="label is-small" for="all_password2">Repeat it</label><input class="input is-small" id="all_password2" type="password" autocomplete="new-password" required></div>
-                        </div>
-                        <div class="buttons is-right mt-3"><button class="button is-warning is-small" type="submit">Change the password</button></div>
-                    </form>
-                </div>
-            </div>
-
             <div class='card status_card mt-4'>
                 <header class='card-header'><p class='card-header-title'>LEDs at start-up</p></header>
                 <div class='card-content'>
@@ -921,25 +908,6 @@
                 </div>
             </div>
 
-             <div class='card status_card mt-4'>
-                <header class='card-header'><p class='card-header-title'>Performance and security</p></header>
-                <div class='card-content'>
-                    <form id="formTuning" action="cgi-bin/action.cgi?cmd=set_advanced_tuning" method="post">
-                        <div class="columns is-multiline mb-0">
-                            <div class="column is-half"><div class="field"><input class="switch is-small" id="security_hardening" name="security_hardening" type="checkbox"><label for="security_hardening">Security Hardening</label></div></div>
-                        </div>
-                        <div class="is-divider" data-content="Memory Guard (OOM Prevention)"></div>
-                        <div class="field"><input class="switch is-small" id="mem_guard_enable" name="mem_guard_enable" type="checkbox"><label for="mem_guard_enable">Enable Memory Guard Daemon</label></div>
-                        <div class="columns is-mobile mb-0">
-                            <div class="column"><label class="label is-small" for="mem_guard_warn_kb">Warn (K)</label><input class="input is-small" name="mem_guard_warn" id="mem_guard_warn_kb" type="number" min="1024" max="32768" step="1"></div>
-                            <div class="column"><label class="label is-small" for="mem_guard_crit_kb">Crit (K)</label><input class="input is-small" name="mem_guard_crit" id="mem_guard_crit_kb" type="number" min="512" max="16384" step="1"></div>
-                            <div class="column"><label class="label is-small" for="mem_guard_interval">Check (s)</label><input class="input is-small" name="mem_guard_interval" id="mem_guard_interval" type="number" min="5" max="600" step="1"></div>
-                        </div>
-                        <div class="buttons is-right mt-3"><button class="button is-primary is-small" type="submit">Save Hardening</button></div>
-                    </form>
-                </div>
-            </div>
-
             <div class='card status_card mt-4'>
                 <header class='card-header'><p class='card-header-title'>Setup wizard</p></header>
                 <div class='card-content'>
@@ -958,70 +926,19 @@
 
         </div>
 
-        <!-- Memory (owner 2026-11-06: a tool, not a setting; Tools -> Memory, no entry in this sidebar) -->
-        <div class="tab-content is-hidden" id="tab-memory" data-title="Memory">
-            <!-- item 45: memory measured per program (action.cgi mem_budget) and a forecast for the options below -->
-            <div class="card status_card" id="mem_card">
-                <header class="card-header"><p class="card-header-title">Memory</p></header>
-                <div class="card-content">
-                    <progress id="mem_bar" class="progress is-success" value="0" max="100" style="height:0.7rem;margin-bottom:0.3rem"></progress>
-                    <p class="is-size-7" id="mem_text">Measuring...</p>
-                    <p class="label is-small mt-3">Forecast: tick what should run</p>
-                    <div id="mem_options" class="is-size-7"></div>
-                    <p class="label is-small mt-3">Largest programs now (PSS)</p>
-                    <div id="mem_procs" class="is-size-7"></div>
-                    <p class="help">Measured on this camera; the values of stopped services are estimates. Below 10 MB free the camera becomes fragile; below 6 MB the memory guard (Hardening, off by default) stops services. The forecast changes nothing: switch the services in their own settings.</p>
-                    <button class="button is-small is-light mt-2" type="button" id="mem_refresh">Measure again</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Backup -->
-        <div class="tab-content is-hidden" id="tab-backup">
+        <!-- Security -->
+        <div class="tab-content is-hidden" id="tab-security">
             <div class='card status_card mb-4'>
-                <header class='card-header'><p class='card-header-title'>Firmware update</p></header>
+                <header class='card-header'><p class='card-header-title'>Password</p></header>
                 <div class='card-content'>
-                    <p class="is-size-7 mb-2">This firmware, running from the flash memory: upload <code>tc100-&lt;version&gt;-update.tar</code> from the release page; the system, kernel and boot image are written to the flash, read back, and the camera restarts. Settings, Wi-Fi and the camera's own libraries are kept.</p>
-                    <p class="is-size-7 mb-3" id="fwuStatus">Installed version: <span id="fwuCurrent">…</span></p>
-                    <p class="is-size-7 mb-3" id="fwuSig" style="display:none"></p>
-                    <p class="is-size-7 mb-2">Or let the camera download the latest signed release from GitHub: it is checked the same way, and installed only when you confirm.</p>
-                    <p class="is-size-7 mb-2" id="fwuLatest" style="display:none"></p>
-                    <p class="is-size-7 mb-3" id="fwuBackup" style="display:none"></p>
-                    <div class="file is-small is-fullwidth mb-2">
-                        <label class="file-label" style="width:100%">
-                            <input class="file-input" type="file" id="fwuFile" accept=".tar,.bin">
-                            <span class="file-cta" style="flex-shrink:0"><span class="file-label">Choose…</span></span>
-                            <span class="file-name" id="fwuFileName" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">No file selected</span>
-                        </label>
-                    </div>
-                    <progress class="progress is-small is-info mb-2" id="fwuProgress" value="0" max="100" style="display:none"></progress>
-                    <div class="buttons">
-                        <button class="button is-info is-small" type="button" id="btnFwuUpload" disabled>Upload &amp; check</button>
-                        <button class="button is-small is-light" type="button" id="btnFwuCheck">Check for update</button>
-                        <button class="button is-info is-small" type="button" id="btnFwuFetch" style="display:none" disabled>Download and verify</button>
-                        <button class="button is-warning is-small" type="button" id="btnFwuInstall" style="display:none">Install &amp; reboot</button>
-                        <a class="button is-small is-light" href="cgi-bin/supportbundle.cgi" download>Support Bundle</a>
-                        <a class="button is-small is-light" href="cgi-bin/httpscert.cgi" download>HTTPS Cert (.pem)</a>
-                    </div>
-                </div>
-            </div>
-            <div class='card status_card mb-4' id="auto_backup_card">
-                <header class='card-header'><p class='card-header-title'>Scheduled off-site config backup</p></header>
-                <div class='card-content'>
-                    <p class="is-size-7 mb-2">Upload a configuration archive to WebDAV or an S3 / MinIO bucket. Secret files are excluded by default.</p>
-                    <div class="field"><input class="switch is-small" id="bk_enable" type="checkbox"><label for="bk_enable">Enable scheduled config backup</label></div>
-                    <div class="columns is-multiline">
-                        <div class="column is-half"><label class="label is-small" for="bk_url">Backup address</label><input class="input is-small" id="bk_url" type="url" maxlength="200" autocomplete="off" placeholder="http://nas:9000/tc100-backups"></div>
-                        <div class="column is-half"><label class="label is-small" for="bk_auth">Backup login (optional)</label><input class="input is-small" id="bk_auth" type="password" maxlength="250" autocomplete="off" placeholder="user:password or ACCESS:SECRET"><p class="help" id="bk_auth_help">Empty keeps the saved login; a single - removes it.</p></div>
-                        <div class="column is-half"><label class="label is-small" for="bk_sigv4">S3 / MinIO SigV4 (optional)</label><input class="input is-small" id="bk_sigv4" type="text" maxlength="64" autocomplete="off" placeholder="aws:amz:us-east-1:s3"></div>
-                        <div class="column is-half"><div class="field mt-4"><input class="switch is-small" id="bk_secrets" type="checkbox"><label for="bk_secrets">Include secrets in archive</label></div></div>
-                    </div>
-                    <p class="is-size-7 mb-2" id="bk_status"></p>
-                    <div class="buttons is-right">
-                        <button class="button is-light is-small" type="button" id="bk_run">Backup now</button>
-                        <button class="button is-primary is-small" type="button" id="bk_save">Save backup</button>
-                    </div>
-                    <p class="help mt-2" id="bk_feedback" role="status" aria-live="polite"></p>
+                    <p class="is-size-7 mb-3">One password for the user <code>root</code>: web interface, RTSP streams, FTP and telnet. After the change, update the stream addresses in Frigate or your NVR, and the browser asks you to sign in again.</p>
+                    <form id="formPassword" action="cgi-bin/action.cgi?cmd=set_all_password" method="post" autocomplete="off">
+                        <div class="columns mb-0">
+                            <div class="column"><label class="label is-small" for="all_password">New password</label><input class="input is-small" id="all_password" name="password" type="password" minlength="6" maxlength="64" autocomplete="new-password" required></div>
+                            <div class="column"><label class="label is-small" for="all_password2">Repeat it</label><input class="input is-small" id="all_password2" type="password" autocomplete="new-password" required></div>
+                        </div>
+                        <div class="buttons is-right mt-3"><button class="button is-warning is-small" type="submit">Change the password</button></div>
+                    </form>
                 </div>
             </div>
             <div class='card status_card mb-4' id="secPolicyCard">
@@ -1101,6 +1018,92 @@
                     <p id="httpsCertMsg" class="help" role="status" aria-live="polite"></p>
                 </div>
             </div>
+            <div class='card status_card'>
+                <header class='card-header'><p class='card-header-title'>Performance and security</p></header>
+                <div class='card-content'>
+                    <form id="formTuning" action="cgi-bin/action.cgi?cmd=set_advanced_tuning" method="post">
+                        <div class="columns is-multiline mb-0">
+                            <div class="column is-half"><div class="field"><input class="switch is-small" id="security_hardening" name="security_hardening" type="checkbox"><label for="security_hardening">Security Hardening</label></div></div>
+                        </div>
+                        <div class="is-divider" data-content="Memory Guard (OOM Prevention)"></div>
+                        <div class="field"><input class="switch is-small" id="mem_guard_enable" name="mem_guard_enable" type="checkbox"><label for="mem_guard_enable">Enable Memory Guard Daemon</label></div>
+                        <div class="columns is-mobile mb-0">
+                            <div class="column"><label class="label is-small" for="mem_guard_warn_kb">Warn (K)</label><input class="input is-small" name="mem_guard_warn" id="mem_guard_warn_kb" type="number" min="1024" max="32768" step="1"></div>
+                            <div class="column"><label class="label is-small" for="mem_guard_crit_kb">Crit (K)</label><input class="input is-small" name="mem_guard_crit" id="mem_guard_crit_kb" type="number" min="512" max="16384" step="1"></div>
+                            <div class="column"><label class="label is-small" for="mem_guard_interval">Check (s)</label><input class="input is-small" name="mem_guard_interval" id="mem_guard_interval" type="number" min="5" max="600" step="1"></div>
+                        </div>
+                        <div class="buttons is-right mt-3"><button class="button is-primary is-small" type="submit">Save Hardening</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Memory (owner 2026-11-06: a tool, not a setting; Tools -> Memory, no entry in this sidebar) -->
+        <div class="tab-content is-hidden" id="tab-memory" data-title="Memory">
+            <!-- item 45: memory measured per program (action.cgi mem_budget) and a forecast for the options below -->
+            <div class="card status_card" id="mem_card">
+                <header class="card-header"><p class="card-header-title">Memory</p></header>
+                <div class="card-content">
+                    <progress id="mem_bar" class="progress is-success" value="0" max="100" style="height:0.7rem;margin-bottom:0.3rem"></progress>
+                    <p class="is-size-7" id="mem_text">Measuring...</p>
+                    <p class="label is-small mt-3">Forecast: tick what should run</p>
+                    <div id="mem_options" class="is-size-7"></div>
+                    <p class="label is-small mt-3">Largest programs now (PSS)</p>
+                    <div id="mem_procs" class="is-size-7"></div>
+                    <p class="help">Measured on this camera; the values of stopped services are estimates. Below 10 MB free the camera becomes fragile; below 6 MB the memory guard (Hardening, off by default) stops services. The forecast changes nothing: switch the services in their own settings.</p>
+                    <button class="button is-small is-light mt-2" type="button" id="mem_refresh">Measure again</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Backup -->
+        <div class="tab-content is-hidden" id="tab-backup">
+            <div class='card status_card mb-4'>
+                <header class='card-header'><p class='card-header-title'>Firmware update</p></header>
+                <div class='card-content'>
+                    <p class="is-size-7 mb-2">This firmware, running from the flash memory: upload <code>tc100-&lt;version&gt;-update.tar</code> from the release page; the system, kernel and boot image are written to the flash, read back, and the camera restarts. Settings, Wi-Fi and the camera's own libraries are kept.</p>
+                    <p class="is-size-7 mb-3" id="fwuStatus">Installed version: <span id="fwuCurrent">…</span></p>
+                    <p class="is-size-7 mb-3" id="fwuSig" style="display:none"></p>
+                    <p class="is-size-7 mb-2">Or let the camera download the latest signed release from GitHub: it is checked the same way, and installed only when you confirm.</p>
+                    <p class="is-size-7 mb-2" id="fwuLatest" style="display:none"></p>
+                    <p class="is-size-7 mb-3" id="fwuBackup" style="display:none"></p>
+                    <div class="file is-small is-fullwidth mb-2">
+                        <label class="file-label" style="width:100%">
+                            <input class="file-input" type="file" id="fwuFile" accept=".tar,.bin">
+                            <span class="file-cta" style="flex-shrink:0"><span class="file-label">Choose…</span></span>
+                            <span class="file-name" id="fwuFileName" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">No file selected</span>
+                        </label>
+                    </div>
+                    <progress class="progress is-small is-info mb-2" id="fwuProgress" value="0" max="100" style="display:none"></progress>
+                    <div class="buttons">
+                        <button class="button is-info is-small" type="button" id="btnFwuUpload" disabled>Upload &amp; check</button>
+                        <button class="button is-small is-light" type="button" id="btnFwuCheck">Check for update</button>
+                        <button class="button is-info is-small" type="button" id="btnFwuFetch" style="display:none" disabled>Download and verify</button>
+                        <button class="button is-warning is-small" type="button" id="btnFwuInstall" style="display:none">Install &amp; reboot</button>
+                        <a class="button is-small is-light" href="cgi-bin/supportbundle.cgi" download>Support Bundle</a>
+                        <a class="button is-small is-light" href="cgi-bin/httpscert.cgi" download>HTTPS Cert (.pem)</a>
+                    </div>
+                </div>
+            </div>
+            <div class='card status_card mb-4' id="auto_backup_card">
+                <header class='card-header'><p class='card-header-title'>Scheduled off-site config backup</p></header>
+                <div class='card-content'>
+                    <p class="is-size-7 mb-2">Upload a configuration archive to WebDAV or an S3 / MinIO bucket. Secret files are excluded by default.</p>
+                    <div class="field"><input class="switch is-small" id="bk_enable" type="checkbox"><label for="bk_enable">Enable scheduled config backup</label></div>
+                    <div class="columns is-multiline">
+                        <div class="column is-half"><label class="label is-small" for="bk_url">Backup address</label><input class="input is-small" id="bk_url" type="url" maxlength="200" autocomplete="off" placeholder="http://nas:9000/tc100-backups"></div>
+                        <div class="column is-half"><label class="label is-small" for="bk_auth">Backup login (optional)</label><input class="input is-small" id="bk_auth" type="password" maxlength="250" autocomplete="off" placeholder="user:password or ACCESS:SECRET"><p class="help" id="bk_auth_help">Empty keeps the saved login; a single - removes it.</p></div>
+                        <div class="column is-half"><label class="label is-small" for="bk_sigv4">S3 / MinIO SigV4 (optional)</label><input class="input is-small" id="bk_sigv4" type="text" maxlength="64" autocomplete="off" placeholder="aws:amz:us-east-1:s3"></div>
+                        <div class="column is-half"><div class="field mt-4"><input class="switch is-small" id="bk_secrets" type="checkbox"><label for="bk_secrets">Include secrets in archive</label></div></div>
+                    </div>
+                    <p class="is-size-7 mb-2" id="bk_status"></p>
+                    <div class="buttons is-right">
+                        <button class="button is-light is-small" type="button" id="bk_run">Backup now</button>
+                        <button class="button is-primary is-small" type="button" id="bk_save">Save backup</button>
+                    </div>
+                    <p class="help mt-2" id="bk_feedback" role="status" aria-live="polite"></p>
+                </div>
+            </div>
             <div class='card status_card mb-4' id="factoryResetCard">
                 <header class='card-header'><p class='card-header-title' id="fr_card_title">Factory reset &amp; data erase</p></header>
                 <div class='card-content'>
@@ -1126,7 +1129,7 @@
             <div class='card status_card mb-4' id="flashInstallCard" style="display:none">
                 <header class='card-header'><p class='card-header-title'>Install to flash (run without the SD card)</p></header>
                 <div class='card-content'>
-                    <p class="is-size-7 mb-2" id="fiIntro">Writes the 3.0 firmware of this card into the camera's own memory: the free system, and a copy of the camera's own libraries (taken from this camera, never published). Each partition is saved to tc100-3/backup on the card first and read back after writing. At the end the camera restarts from its flash; the card is then only used for recordings. Way back: rename tc100test/c66.img.installed to c66.img on the card.</p>
+                    <p class="is-size-7 mb-2" id="fiIntro">Writes the firmware of this card into the camera's own memory: the free system, and a copy of the camera's own libraries (taken from this camera, never published). Each partition is saved to tc100-3/backup on the card first and read back after writing. At the end the camera restarts from its flash; the card is then only used for recordings. Way back: rename tc100test/c66.img.installed to c66.img on the card.</p>
                     <p class="is-size-7 mb-2"><strong id="fiState">…</strong></p>
                     <pre class="is-size-7 mb-2" id="fiLog" style="display:none;white-space:pre-wrap;max-height:10em;overflow:auto"></pre>
                     <div class="buttons">
@@ -1272,15 +1275,15 @@
             });
             if (targetId === 'tab-integrations') { initHAStatus(); }
             if (targetId === 'tab-network') { loadWifiSsid(); loadSlot('network_settings_slot'); }
+            if (targetId === 'tab-security') { if (window.tcSecLoad) window.tcSecLoad(); }
             if (targetId === 'tab-backup') { loadSlot('backup_slot'); if (window.tcSecLoad) window.tcSecLoad(); }
             if (targetId === 'tab-memory' && window.tcMemLoad) { window.tcMemLoad(); }
             if (targetId === 'tab-daynight' && EliteUI.initDayNight) { EliteUI.initDayNight(); }
             if ((targetId === 'tab-detect' || targetId === 'tab-record') && EliteUI.initServiceToggles) {
                 EliteUI.initServiceToggles(document.getElementById(targetId));
             }
-            if (targetId === 'tab-record') { loadLocalRec(); }
+            if (targetId === 'tab-record') { loadLocalRec(); loadTimelapseInfo(); }
             if (targetId === 'tab-detect' || targetId === 'tab-notify') { loadEventsInfo(); }
-            if (targetId === 'tab-detect') { loadTimelapseInfo(); }
             imagePreview(targetId === 'tab-image' || targetId === 'tab-daynight');
         }
 

@@ -179,9 +179,9 @@ class Useless(unittest.TestCase):
 
     def test_u9_default_password_alert_links_to_the_password_form(self):
         warn = SETTINGS[SETTINGS.index('id="security_warning"'):SETTINGS.index('settings-layout')]
-        self.assertIn('data-goto-tab="tab-system" data-goto-focus="all_password"', warn)
-        self.assertIn('id="all_password"', tab(SETTINGS, 'tab-system'))
-        self.assertIn('id="formPassword"', tab(SETTINGS, 'tab-system'))
+        self.assertIn('data-goto-tab="tab-security" data-goto-focus="all_password"', warn)
+        self.assertIn('id="all_password"', tab(SETTINGS, 'tab-security'))
+        self.assertIn('id="formPassword"', tab(SETTINGS, 'tab-security'))
 
 
 class UnusedBootConfKeys(unittest.TestCase):
