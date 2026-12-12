@@ -7,6 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- **Network guard: the Wi-Fi chip is probed again at 5 min** without the gateway (was 8 min), right after the
+  reassociation at 2 min failed; the probe applies the Wi-Fi settings itself. `NET_GUARD_REPROBE_MIN` in boot.conf
+  (3-14, default 5; 8 = the previous steps). Seen on IPCAM1 after the rc13 flash: 10 min associated without a gateway.
+
 ---
 
 ## [3.5.0-rc13] - 2026-12-12 (pre-release)

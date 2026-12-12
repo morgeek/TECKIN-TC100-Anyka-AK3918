@@ -24,9 +24,12 @@
 #     watcher runs, not before two full rescue cycles (2 x (10 + 15) = 50 min).
 #   * soft repairs first (item 17, boot.conf NET_GUARD_SOFT=1), while wlan0 exists and the rescue access point is
 #     down, each once per outage: 2 min without the gateway -> Wi-Fi reassociation (wpa_cli reassociate); 5 min ->
-#     the Wi-Fi settings applied again (wifi-apply: wpa_supplicant, DHCP); 8 min -> the USB Wi-Fi chip probed
-#     again (wifi-recover.sh reprobe). The reboot stays the last resort.
-# boot.conf: NET_GUARD=1 (0 = off), NET_GUARD_MIN=15, NET_GUARD_SOFT=0.
+#     the USB Wi-Fi chip probed again (wifi-recover.sh reprobe, which then applies the Wi-Fi settings: wpa_supplicant,
+#     DHCP). The reboot stays the last resort. NET_GUARD_REPROBE_MIN moves the probe (3-14 min, default 5): above 5 the
+#     settings are applied alone at 5 min first, then the chip probed at that minute (8 = the steps before 3.5.0-rc14).
+#     Why 5 (owner, 2026-12-12): after the rc13 flash of IPCAM1 the camera stayed associated with no gateway for 10 min;
+#     the reassociation did nothing and only the probe at 8 min brought it back.
+# boot.conf: NET_GUARD=1 (0 = off), NET_GUARD_MIN=15, NET_GUARD_SOFT=0, NET_GUARD_REPROBE_MIN=5.
 #
 #   net-guard.sh once     one check
 #   net-guard.sh status   down_s=<seconds without network> limit_s=<...> reboots=<n>
@@ -120,16 +123,23 @@ _ng_limit()
 # soft repairs (item 17): the next step due after $1 seconds without the gateway, once per outage
 _ng_soft()
 {
+    # the minute of the chip probe (3.5.0-rc14): 5 by default, 3-14 (a later one would meet the 15-min reboot)
+    _ng_kv NET_GUARD_REPROBE_MIN; _rp=$_kv
+    case "$_rp" in ''|*[!0-9]*) _rp=5 ;; esac
+    [ "$_rp" -lt 3 ] && _rp=3; [ "$_rp" -gt 14 ] && _rp=14
+    _rp=$((_rp * 60))
     if [ "$1" -ge 120 ] && [ ! -f "$STATE/soft1" ]; then
         : > "$STATE/soft1"
         logger -t tc100-event -p user.warn "net-guard: no gateway for $1 s: Wi-Fi reassociation" 2>/dev/null
         ${NG_WPA_CLI:-wpa_cli} -i wlan0 reassociate >/dev/null 2>&1
-    elif [ "$1" -ge 300 ] && [ ! -f "$STATE/soft2" ]; then
+    elif [ "$_rp" -gt 300 ] && [ "$1" -ge 300 ] && [ ! -f "$STATE/soft2" ]; then
+        # a probe later than 5 min: the settings alone first (the steps before rc14)
         : > "$STATE/soft2"
         logger -t tc100-event -p user.warn "net-guard: no gateway for $1 s: Wi-Fi settings applied again" 2>/dev/null
         sh "${NG_WIFI_APPLY:-/mnt/v3/linux66-sd/wifi-apply}" </dev/null >/dev/null 2>&1 &
-    elif [ "$1" -ge 480 ] && [ ! -f "$STATE/soft3" ]; then
-        : > "$STATE/soft3"
+    elif [ "$1" -ge "$_rp" ] && [ ! -f "$STATE/soft3" ]; then
+        # the probe applies the settings itself once wlan0 is back (wifi-recover.sh reprobe)
+        : > "$STATE/soft2"; : > "$STATE/soft3"
         logger -t tc100-event -p user.warn "net-guard: no gateway for $1 s: Wi-Fi chip probed again" 2>/dev/null
         sh "${NG_WIFI_RECOVER:-/mnt/scripts/wifi-recover.sh}" reprobe </dev/null >/dev/null 2>&1 &
     fi

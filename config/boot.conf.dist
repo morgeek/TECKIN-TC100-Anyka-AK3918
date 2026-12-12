@@ -7,9 +7,12 @@
 NET_GUARD=1
 NET_GUARD_MIN=15
 # NET_GUARD_SOFT=1: before that reboot, soft repairs while wlan0 exists: 2 min without the
-# gateway -> Wi-Fi reassociation, 5 min -> Wi-Fi settings applied again, 8 min -> the USB
-# Wi-Fi chip probed again (each once per outage). 0 = only the reboot.
+# gateway -> Wi-Fi reassociation, NET_GUARD_REPROBE_MIN (5) -> the USB Wi-Fi chip probed
+# again, then its settings applied (each once per outage). 0 = only the reboot.
+# NET_GUARD_REPROBE_MIN: 3-14; above 5 the settings are applied alone at 5 min first
+# (8 = the steps before 3.5.0-rc14).
 NET_GUARD_SOFT=1
+NET_GUARD_REPROBE_MIN=5
 ENABLE_NTP=1
 # NTP blocked (UDP port 123 filtered): the clock is taken from the "Date:" header of
 # an HTTP answer after 2 minutes (scripts/time-fallback.sh). TIME_HTTP_URLS: space-separated

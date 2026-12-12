@@ -1427,10 +1427,11 @@ class NetGuard(unittest.TestCase):
         self.once(60 + 600); self.assertFalse((self.d / 'persist').exists())
 
     def test_soft_repairs_before_the_reboot(self):
-        """Item 17: NET_GUARD_SOFT=1, wlan0 present: reassociation at 2 min, wifi-apply at 5, USB probe at 8, once each"""
+        """Item 17 with NET_GUARD_REPROBE_MIN=8 (the steps before rc14): reassociation at 2 min, wifi-apply at 5, USB
+        probe at 8, once each"""
         d = self.d
         (d / 'sys/class/net/wlan0').mkdir(parents=True)
-        (d / 'boot.conf').write_text('NET_GUARD=1\nNET_GUARD_MIN=15\nNET_GUARD_SOFT=1\n')
+        (d / 'boot.conf').write_text('NET_GUARD=1\nNET_GUARD_MIN=15\nNET_GUARD_SOFT=1\nNET_GUARD_REPROBE_MIN=8\n')
         (d / 'wpa_cli').write_text('#!/bin/sh\necho "wpa_cli $*" >> %s/soft\n' % d); (d / 'wpa_cli').chmod(0o755)
         (d / 'apply').write_text('echo apply >> %s/soft\n' % d)
         (d / 'recover').write_text('echo "recover $1" >> %s/soft\n' % d)
@@ -1455,6 +1456,47 @@ class NetGuard(unittest.TestCase):
         (d / 'boot.conf').write_text('NET_GUARD=1\nNET_GUARD_MIN=15\n'); (d / 'soft').unlink()
         self.once(3000 + 400)
         self.assertEqual(soft(), [])
+
+    def _soft_setup(self, conf):
+        d = self.d
+        (d / 'sys/class/net/wlan0').mkdir(parents=True, exist_ok=True)
+        (d / 'boot.conf').write_text('NET_GUARD=1\nNET_GUARD_MIN=15\nNET_GUARD_SOFT=1\n' + conf)
+        (d / 'wpa_cli').write_text('#!/bin/sh\necho "wpa_cli $*" >> %s/soft\n' % d); (d / 'wpa_cli').chmod(0o755)
+        (d / 'apply').write_text('echo apply >> %s/soft\n' % d)
+        (d / 'recover').write_text('echo "recover $1" >> %s/soft\n' % d)
+        self.env.update(NG_SYS=str(d / 'sys'), NG_WPA_CLI=str(d / 'wpa_cli'), NG_WIFI_APPLY=str(d / 'apply'),
+                        NG_WIFI_RECOVER=str(d / 'recover'))
+        return lambda: (d / 'soft').read_text(encoding="utf-8").splitlines() if (d / 'soft').exists() else []
+
+    def test_soft_repairs_probe_at_5_min_by_default(self):
+        """3.5.0-rc14 (owner, 2026-12-12): no NET_GUARD_REPROBE_MIN = the chip probed at 5 min (it applies the settings
+        itself), no separate wifi-apply step; the reboot stays the last resort"""
+        soft = self._soft_setup('')
+        self.once(100); self.once(100 + 120); self.once(100 + 240)
+        self.assertEqual(soft(), ['wpa_cli -i wlan0 reassociate'])
+        self.once(100 + 300); self.once(100 + 360); self.once(100 + 480); self.once(100 + 600)
+        self.assertEqual(soft(), ['wpa_cli -i wlan0 reassociate', 'recover reprobe'])
+        self.assertEqual(self.actions(), [])
+        self.once(100 + 900)
+        self.assertIn('reboot', self.actions())
+
+    def test_soft_repairs_probe_minute_bounds(self):
+        """NET_GUARD_REPROBE_MIN out of range or not a number: 3-14, 5 when unreadable"""
+        for conf, first in (('NET_GUARD_REPROBE_MIN=1\n', 180), ('NET_GUARD_REPROBE_MIN=x\n', 300),
+                            ('NET_GUARD_REPROBE_MIN=99\n', 840)):
+            with self.subTest(conf=conf):
+                shutil.rmtree(self.d / 'st', ignore_errors=True)
+                for f in ('soft', 'actions'):
+                    (self.d / f).unlink(missing_ok=True)
+                soft = self._soft_setup(conf)
+                self.once(100); self.once(100 + 120); self.once(100 + first - 60)
+                self.assertNotIn('recover reprobe', soft())
+                self.once(100 + first)
+                self.assertEqual(soft()[-1], 'recover reprobe')
+                self.assertEqual(soft().count('recover reprobe'), 1)
+
+    def test_reprobe_minute_in_boot_conf_dist(self):
+        self.assertIn('NET_GUARD_REPROBE_MIN=5', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))
 
     def test_limit_capped_at_two_hours(self):
         (self.d / 'persist').write_text('9\n')
