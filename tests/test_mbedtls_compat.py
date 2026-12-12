@@ -95,7 +95,11 @@ class Source(unittest.TestCase):
         # the cipher suites and groups of httpsd are unconditional: the #error, not an #if, protects them
         src = read('src/httpsd/tc100_httpsd.c')
         self.assertIn('#error "tc100-httpsd: Mbed TLS without ChaCha20-Poly1305 or X25519"', src)
-        self.assertRegex(src, r'static const int CIPHERS\[\] = \{\n\tMBEDTLS_TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,')
+        self.assertRegex(
+            src,
+            r'static const int CIPHERS\[\] = \{\n#ifdef MBEDTLS_SSL_PROTO_TLS1_3\n\tMBEDTLS_TLS1_3_CHACHA20_POLY1305_SHA256,',
+        )
+        self.assertRegex(src, r'#endif\n\tMBEDTLS_TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,')
 
     def test_both_lines_are_pinned_and_tested(self):
         pins = read('.github/ci-pins.sh')
