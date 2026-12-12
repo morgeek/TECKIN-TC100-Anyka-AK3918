@@ -15,27 +15,20 @@ the camera.
 **Guides:** [Installation guide](docs/install.md) · [Guide d'installation (français)](docs/install.fr.md) ·
 [Known issues](docs/known-issues.md) · [Changelog](CHANGELOG.md) · [Contributing & UART](CONTRIBUTING.md)
 
-**Current release:** [3.4.0](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.4.0) (2026-12-06), validated on both test cameras. Since 3.2.2:
-a larger user-space partition with a much smaller flash image (~1.46 MiB, about 60 % free; 3.3.0), a 16x faster
-sensor bus and quicker video restarts (kernel patches 0027-0032), privacy mode at full frame rate, a lower night
-bit rate by default, signed updates required by default, stricter HTTPS (leaf certificate, protection against DNS
-rebinding) and many web UI improvements. A camera on 3.0.x, 3.2.x or 3.3.0 updates from its web page and keeps all
-its settings. What changed:
-[release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
-
-**Next release: 3.5.0 (pre-release, testing).** Since 2026-12-08 the `main` branch carries the 3.5.0 release candidates
-(3.5.0-rc4: passed from the SD card and then from the flash on a test camera, settings kept). Release candidates
-(`3.5.0-rcN`) will be published as signed pre-releases for people who want to help test; none is published yet, they are
-tried on the project's own cameras first. They are **not for production yet**: install 3.4.0 from the
-[releases page](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.4.0), not from the branch; an
-installed camera keeps being offered 3.4.0 by its *Check for update* until a 3.5.0 release exists. What 3.5.0 brings:
+**Current release:** [3.5.0](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.5.0) (2026-12-12), validated on both test cameras. A camera
+on 3.4.0, 3.3.0, 3.2.x or 3.0.x updates from its web page (*Check for update*, or the signed `tc100-3.5.0-update.tar`)
+and keeps all its settings. What changed: [release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
+What 3.5.0 brings:
 
 - **Short video clips** (4 s) in the motion alerts to Telegram and the webhook (off by default).
 - **Wi-Fi by QR code:** show your phone's *Share Wi-Fi* code to the camera, no typing.
 - **One-click update from the web page:** *Check for update*, then *Download and verify* (signed package, you confirm the install).
 - **Timelapse** to the microSD card, with a daily export to a WebDAV / Nextcloud server (optional).
 - **MQTT 5** with automatic fallback to MQTT 3.1.1 (`MQTT_PROTOCOL` = `auto`, `5` or `3.1.1`).
-- **Newer base:** Linux 6.18 LTS from 3.5.0-rc5 (6.6.164 up to rc4), Mbed TLS 4.1 LTS (supported until 2029); `curl` is gone from the image.
+- **WireGuard VPN** built in, with a QR code for the phone; **Fleet** card for all the TC100 cameras of the network.
+- **Smarter detection:** named motion zones, a tripwire line, a filter for light changes; presence **schedules** run by the camera itself.
+- **ONVIF event push** for NVRs, Telegram quick commands, alert pictures and clips to S3 / MinIO, off-site configuration backup.
+- **Newer base:** Linux 6.18.67 LTS, Mbed TLS 4.1 LTS (supported until 2029) with **TLS 1.3** on HTTPS; `curl` is gone from the image.
 - **Six web UI languages** and an installable app that also works with a password set.
 - **Fixes:** a full login-lockout table no longer locks everybody out, the SD-card mode runs MQTT, Telegram and FTP
   again, and the web update keeps the flash backups on the install card when it is in place.
@@ -131,7 +124,7 @@ each step, in the **[installation guide](docs/install.md)** ([en français](docs
 6. **Install into the camera** (without `ESSAI.txt` the card does it by itself; in trial mode use Settings → Update &
    backup → *Install to flash*). From then on the camera runs without the card and updates from the web page.
 
-**Already on 3.0.x, 3.2.x or 3.3.0?** Settings → Update & backup → Firmware update with `tc100-3.4.0-update.tar`: about 2
+**Already on 3.0.x, 3.2.x, 3.3.0 or 3.4.0?** Settings → Update & backup → Firmware update with `tc100-3.5.0-update.tar`: about 2
 minutes, all settings kept. Use only the file named `tc100-<version>-update.tar` (the signed package); a file ending in
 `-update-unsigned.tar` is the same build before signing and a camera refuses it. On a trial card (`ESSAI.txt`) the web login is `root` / `pass`.
 
@@ -149,7 +142,7 @@ minutes, all settings kept. Use only the file named `tc100-<version>-update.tar`
   [installation guide](docs/install.md#7-the-way-back-to-the-original-firmware).
 - **Safe mode:** after 3 short runs in a row (crash, watchdog), the camera starts only the Wi-Fi, the web page, ssh and
   the reset button so you can update or fix it without a serial console.
-- Tested on **two cameras of the same hardware variant** (3.4.0 validated on both cameras). Not covered yet: other hardware variants, and a power cut
+- Tested on **two cameras of the same hardware variant** (3.5.0 validated on both cameras). Not covered yet: other hardware variants, and a power cut
   during the one small write to the boot settings at the very start (do not unplug the camera during the first two
   minutes). Details and limits: [full text](docs/linux-port/internals.md#is-it-safe-full-text).
 

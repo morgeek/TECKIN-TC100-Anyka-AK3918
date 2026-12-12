@@ -7,6 +7,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [3.5.0] - 2026-12-12
+
+First stable 3.5 release: the release candidates 3.5.0-rc3 to rc13 below (their sections list every change since 3.4.0)
+plus the network guard change below. Summary for users: `v3/install/RELEASE-NOTES.md`. Validated on IPCAM1 (rc13 from
+the SD card then the flash: recette 40/3/51, the 3 FAILs one stuck TERM right after a Wi-Fi outage, then 10/10 silent
+restarts) and IPCAM2 (rc13 by direct flash without a card: recette 44/0/50, 5/5 silent restarts); the network guard
+change tried on IPCAM1 (default route removed: reassociation at 121 s, chip probed at 303 s, network back at 362 s, no
+restart).
+
 ### Changed
 - **Network guard: the Wi-Fi chip is probed again at 5 min** without the gateway (was 8 min), right after the
   reassociation at 2 min failed; the probe applies the Wi-Fi settings itself. `NET_GUARD_REPROBE_MIN` in boot.conf

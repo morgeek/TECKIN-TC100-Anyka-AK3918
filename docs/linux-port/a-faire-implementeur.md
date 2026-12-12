@@ -1,5 +1,15 @@
 # Liste de l'implémenteur — état courant au 2026-12-12 9 h 30 (`main` : `3.5.0-rc4` + correctif `[crond-dup]`, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc11`, Linux 6.18.67 avec WireGuard, flashée sur IPCAM1 avec toutes les nouveautés actives)
 
+## Relais du 12/12 à 15 h 30 (à lire en premier)
+
+- **Demande du propriétaire (15 h 06) : « publie la 3.5.0 public, fais une release note ».**
+- `NETGUARD-REPROBE5` essayé sur IPCAM1 (route par défaut retirée) : puce réinitialisée à 303 s, réseau revenu à
+  362 s, sans redémarrage. Il entre dans la 3.5.0.
+- **3.5.0 = rc13 + `NETGUARD-REPROBE5`** : VERSION `3.5.0`, section CHANGELOG `[3.5.0]`, notes de version
+  (`v3/install/RELEASE-NOTES.md`, bandeau « pré-version » retiré, liens vers `main`), README (version actuelle 3.5.0).
+  `main` avancé sur `DEV` (avance rapide, `DEV` gardée), tag `v3.5.0` : la CI publie la release avec le paquet non
+  signé, puis signature par `scripts/sign-release.sh v3.5.0` sur le Mac du propriétaire.
+
 ## Relais du 12/12 à 14 h 15 (à lire en premier)
 
 - **Accord du propriétaire (13 h 57) : « Oui pour tout, flash IPCAM2 sans sd ».**

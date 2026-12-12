@@ -44,7 +44,7 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
-### NETGUARD-REPROBE5 Wi-Fi chip probed at 5 min instead of 8 when the gateway does not answer (`[netguard-reprobe5]`, branch `DEV`, next rc) — `to test`
+### NETGUARD-REPROBE5 Wi-Fi chip probed at 5 min instead of 8 when the gateway does not answer (`[netguard-reprobe5]`, branch `DEV`, 3.5.0) — `passed on IPCAM1` (12/12, script mounted over the rc13 one)
 
 - **Why:** after the rc13 flash restart IPCAM1 stayed associated with no gateway for 10 min; the reassociation at 2 min
   did nothing, only the chip probe at 8 min brought it back. Owner, 12/12 13:57: yes to the probe at 5 min.
@@ -61,6 +61,13 @@ Rules that apply to every entry:
   `/var/log/messages`: "Wi-Fi reassociation" at about 2 min, "Wi-Fi chip probed again" at about 5 min, then
   wifi-recover "wlan0 back: Wi-Fi settings applied again", no "settings applied again" line from net-guard. Then
   `NET_GUARD_REPROBE_MIN=8`: the old order. Pass: network back after the probe, no reboot before `NET_GUARD_MIN`.
+- **Result 12/12 afternoon, IPCAMERA1 on rc13 (flash), silent, no restart:** the script of `c2466ef4` bind-mounted over
+  `/mnt/scripts/net-guard.sh`, boot.conf as shipped (no `NET_GUARD_REPROBE_MIN`), then `ip route del default`. Log:
+  "gateway unreachable, reboot in 15 min" at the next check; "no gateway for 121 s: Wi-Fi reassociation" (no effect,
+  still no route); "no gateway for 303 s: Wi-Fi chip probed again"; wifi-recover "probing the Wi-Fi chip again" then
+  "wlan0 back: Wi-Fi settings applied again" (default route back through DHCP); "network back after 362 s". No
+  separate "settings applied again" line from net-guard, no restart. After: video running (2 clients, 0 dropped),
+  `wg0` up, the mount removed. The `=8` way back is covered by the host test.
 
 ### HTTPSD-TLS13 Enable TLS 1.3 by default in `tc100-httpsd` (`[rc13]`, branch `DEV`) — `passed on IPCAM1 and IPCAM2` (IPCAM1 SD + flash, IPCAM2 direct flash, 12/12, signed rc13)
 

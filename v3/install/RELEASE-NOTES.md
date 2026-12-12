@@ -1,14 +1,13 @@
 # 3.5.0
 
-> **`3.5.0-rcN` builds are pre-releases, for testing.** The stable release is still 3.4.0: do not run an rc on a camera
-> you depend on. 3.5.0 is final only when the last camera tests have passed and the release is signed.
-
 Free firmware for the **TECKIN TC100** camera: Linux 6.18 LTS, RTSP H.264 / H.265 for Frigate or any NVR, MQTT 5 /
 Home Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
 [README](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918#is-it-safe) first.
 
 ## What is new in 3.5.0
-**Updating from 3.4.0 or 3.3.0 keeps all settings.** New features are off by default unless noted.
+**Updating from 3.4.0 or 3.3.0 keeps all settings.** New features are off by default unless noted. Validated on both
+test cameras: from the SD card then the flash on the first, by direct web-style flash (no card) on the second; camera
+acceptance bench with no failure, ten silent restarts in a row, settings kept.
 
 - **Short video clips in alerts:** 4 s MP4 sent to Telegram, webhook, and optional S3 / MinIO upload about 5 s after the
   motion picture (*Settings -> Alerts*; requires the secondary stream enabled in H.264).
@@ -34,12 +33,22 @@ Home Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
 - **Six web UI languages:** English, French, Spanish, German, Brazilian Portuguese, Simplified Chinese (the new
   translations are machine-made: tell us what reads badly).
 - **Newer base:** Linux 6.18.67 LTS (supported until Dec 2028), Mbed TLS 4.1 LTS (supported until 2029) with **TLS 1.3
-  enabled by default on HTTPS** (`tc100-httpsd`, automatic TLS 1.2 fallback; `HTTPSD_TLS13=0` reverts to TLS 1.2). **`curl` is
+  enabled by default on HTTPS** (`tc100-httpsd`, automatic TLS 1.2 fallback; `HTTPS_TLS13=0` in boot.conf reverts to
+  TLS 1.2). **`curl` is
   removed**: `/mnt/bin/curl` is a small built-in client, and the `FETCH_CURL` setting no longer exists.
+- **Faster Wi-Fi recovery:** when the camera stays connected to the Wi-Fi but cannot reach the router, the Wi-Fi chip is
+  reset after 5 min (was 8), right after a reconnection that did not help; the restart stays the last resort at 15 min
+  (`NET_GUARD_REPROBE_MIN`, 8 = the previous behaviour).
+- **Settings reorganised:** a dedicated *Security* tab; *Time-lapse* under *Recording*; *Fleet* under *Tools*.
 - **Fixes:** installable web app (PWA) with a password set; a full login-lockout table no longer locks everybody out;
   duplicate `crond` prevented (`[crond-dup]`); SD-card mode (trial) runs MQTT, Telegram, FTP and the periodic jobs
   again; Telegram works again without an SD card; update check handles `-rc` versions; HTTPS certificates are no longer
   refused by OpenSSL / Go clients 1 time in 256; Home Assistant switches no longer show "Unknown".
+  Found in the 3.5.0 camera tests and fixed: configuration import and archive restore accept time zones with summer
+  time again (e.g. French time); a schedule row for a presence profile that was never set up is refused when saved,
+  with a message, instead of failing silently at its time; the MQTT OSD note keeps its upper case; the off-site
+  configuration backup works with the camera's own `tar` and never carries secrets unless asked; the Away siren sounds
+  even with no alert channel set; Fleet can use the camera's own password for the others.
 
 ## Upgrade
 - **From 3.4.0 (or 3.3.0 / 3.2.x / 3.0.x):** *Settings -> Update & backup -> Firmware update* with the signed
@@ -48,7 +57,7 @@ Home Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
   partition is saved to it first; without a card the page asks you to confirm "install without a backup".
 - **Try it without touching the flash:** unzip `tc100-3.5.0-sd.zip` on a FAT32 card, add `ESSAI.txt` (rename
   `ESSAI.txt.example`) at its root, power on. Take the card out and the camera starts its original firmware.
-  Guide: [docs/install.md](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/DEV/docs/install.md).
+  Guide: [docs/install.md](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/main/docs/install.md).
 - **The way back** is the same page with an older update file (3.4.0).
 
 ## Files in this release
@@ -69,9 +78,9 @@ Home Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
 - QR code: no `"` or `\` in the Wi-Fi name or password; a 5 GHz-only network fails and is undone after 60 s; the IR
   light at night washes out a phone screen.
 - Only the JX-F23 / RTL8188FU hardware variant is validated; the TECKIN TS100 stays in trial mode.
-- The web password is public until you change it. Full list: [known issues](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/DEV/docs/known-issues.md).
+- The web password is public until you change it. Full list: [known issues](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/main/docs/known-issues.md).
 
-Full details, version by version: [CHANGELOG.md](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/DEV/CHANGELOG.md).
+Full details, version by version: [CHANGELOG.md](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/main/CHANGELOG.md).
 
 # Earlier releases
 
