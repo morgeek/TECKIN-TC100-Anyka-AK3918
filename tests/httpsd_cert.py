@@ -302,9 +302,9 @@ class HttpsdCertImportTests(unittest.TestCase):
                 port = self.start()
                 der, ver, cipher = self.served_der(port, ca[0] if signer else crt)
                 self.assertEqual(der, ssl.PEM_cert_to_DER_cert(Path(crt).read_text()))
-                if kind == 'rsa':
+                self.assertIn(ver, ('TLSv1.2', 'TLSv1.3'))
+                if kind == 'rsa' and ver == 'TLSv1.2':
                     self.assertIn('RSA', cipher)
-                self.assertEqual(ver, 'TLSv1.2')
                 log = self.stop()
                 self.assertIn('using the imported certificate', log)
                 # the camera's own pair is made ready as the fallback (its own files), the imported pair is not touched

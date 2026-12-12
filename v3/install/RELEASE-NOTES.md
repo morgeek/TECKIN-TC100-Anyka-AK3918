@@ -33,7 +33,8 @@ Home Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
   Scrypted snippets, read-only API token, and a ready-to-import Grafana dashboard.
 - **Six web UI languages:** English, French, Spanish, German, Brazilian Portuguese, Simplified Chinese (the new
   translations are machine-made: tell us what reads badly).
-- **Newer base:** Linux 6.18.67 LTS (supported until Dec 2028), Mbed TLS 4.1 LTS (supported until 2029). **`curl` is
+- **Newer base:** Linux 6.18.67 LTS (supported until Dec 2028), Mbed TLS 4.1 LTS (supported until 2029) with **TLS 1.3
+  enabled by default on HTTPS** (`tc100-httpsd`, automatic TLS 1.2 fallback; `HTTPSD_TLS13=0` reverts to TLS 1.2). **`curl` is
   removed**: `/mnt/bin/curl` is a small built-in client, and the `FETCH_CURL` setting no longer exists.
 - **Fixes:** installable web app (PWA) with a password set; a full login-lockout table no longer locks everybody out;
   duplicate `crond` prevented (`[crond-dup]`); SD-card mode (trial) runs MQTT, Telegram, FTP and the periodic jobs

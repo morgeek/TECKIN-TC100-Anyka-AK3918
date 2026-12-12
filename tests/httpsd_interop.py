@@ -327,6 +327,27 @@ class HttpsdInteropTests(unittest.TestCase):
 
     # [httpsd-1204] AU-24: smaller obuf/txbuf, buffers not zeroed at accept; a large body both ways, twice on one
     # keep-alive connection (the second request reuses the buffers of the first)
+    def test_tls13_negotiated_and_tls12_fallback(self):
+        # Modern clients negotiate TLS 1.3 (ChaCha20-Poly1305 or AES-128-GCM); TLS 1.2-only clients still work.
+        ctx13 = self._ctx()
+        ctx13.minimum_version = ssl.TLSVersion.TLSv1_3
+        with self._tls(ctx13) as s:
+            cipher = s.cipher()
+            self.assertEqual(cipher[1], 'TLSv1.3')
+            self.assertIn(cipher[0], ('TLS_CHACHA20_POLY1305_SHA256', 'TLS_AES_128_GCM_SHA256'))
+            st, _, body = self._get(s, close=True)
+            self.assertEqual(st, 200)
+            self.assertEqual(body, b'<h1>TC100</h1>')
+
+        ctx12 = self._ctx()
+        ctx12.minimum_version = ssl.TLSVersion.TLSv1_2
+        ctx12.maximum_version = ssl.TLSVersion.TLSv1_2
+        with self._tls(ctx12) as s:
+            self.assertEqual(s.version(), 'TLSv1.2')
+            st, _, body = self._get(s, close=True)
+            self.assertEqual(st, 200)
+            self.assertEqual(body, b'<h1>TC100</h1>')
+
     def test_large_post_echo_keepalive(self):
         body = bytes(range(256)) * 1200  # 307200 bytes
         with self._tls(self._ctx()) as s:

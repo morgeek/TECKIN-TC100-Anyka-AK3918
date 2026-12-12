@@ -11,14 +11,16 @@ Finished entries (passed and made the default, superseded or abandoned) are move
 (on 2026-11-06, 2026-11-14, 2026-11-30, 2026-12-07 and 2026-12-09); this file keeps what is still open. Results written under an entry are dated
 snapshots: the summary just below is the current state.
 
-**Current state (2026-12-09):** `v3.4.0` is the published release (Linux 6.6.163 LTS); `main` is `3.5.0-rc4` + `[crond-dup]`
-(Linux 6.6.164 LTS); `DEV` is `3.5.0-rc8` (Linux 6.18.67 LTS with WireGuard built in, Mbed TLS 4.1.2 LTS, P36-01..07 all
-off by default). **IPCAM1** runs `3.5.0-rc8` from flash (recette 43/0/51, 10/10 restarts, morning reading scheduled for
-2026-12-10 11:03); **IPCAM2** runs `3.4.0` from flash and will be flashed directly with `rc8` once IPCAM1's reading
-passes. Finished entries from earlier cycles were archived to `test-queue-archive.md`.
+**Current state (2026-12-12):** `v3.4.0` is the published release (Linux 6.6.163 LTS); `main` is `3.5.0-rc4` + `[crond-dup]`
+(Linux 6.6.164 LTS); `DEV` is `3.5.0-rc13` (Linux 6.18.67 LTS with WireGuard built in, Mbed TLS 4.1.2 LTS with TLS 1.3
+on HTTPS, P36-01..07 all off by default, `#tab-security` UI polish, `quirc` UBSan fix). **IPCAM1** runs `3.5.0-rc11`
+from flash (41.7 h clean, 10/10 restarts); **IPCAM2** runs `3.4.0` from flash and will be flashed directly with the
+validated signed rc once the owner gives the go-ahead. Finished entries from earlier cycles were archived to
+`test-queue-archive.md`.
 
 **Priority before `v3.5.0`:**
-1. **IPCAM1 morning reading (`RC8`)** -> then **IPCAM2 direct flash** (`rc8` signed package).
+1. **IPCAM1 `rc13` trial -> flash** (`HTTPSD-TLS13`, silent RAM check on long run) -> then **IPCAM2 direct flash**
+   (signed package).
 2. **Owner hands-on checks:** WireGuard from a phone outside the LAN (`WIREGUARD-01`), real MinIO/S3 (`P36-07`), ONVIF
    events in HA/NVR (`P36-04`), Fleet remote action with IPCAM2 password (`P36-05`), real-world motion filter (`P36-03`),
    security alerts to Telegram/Ntfy (`P36-06`), browser checks (`PWA-01`, `I18N-6`, `MBEDTLS4-WHEP`), `QR-01`, `CLIP-01`,
@@ -41,6 +43,20 @@ Rules that apply to every entry:
   and C library pages shared by every shell once per process (the C MQTT bridge looked 5 MB lighter in RSS, 0.9 MB in PSS).
 
 ## Open entries (triage of 2026-11-30)
+
+### HTTPSD-TLS13 Enable TLS 1.3 by default in `tc100-httpsd` (`[rc13]`, branch `DEV`) — `to test` (IPCAM1, with rc13)
+
+- **What:** `src/httpsd/tc100_httpsd.c` raises `max_tls_version` from `TLS1_2` to `TLS1_3` (when compiled with
+  `MBEDTLS_SSL_PROTO_TLS1_3`, now listed in `MBEDTLS4_REQUIRED` in `v3/buildroot/package/mbedtls4/mbedtls4.mk`) and
+  adds `MBEDTLS_TLS1_3_CHACHA20_POLY1305_SHA256` and `MBEDTLS_TLS1_3_AES_128_GCM_SHA256` at the top of `CIPHERS[]`
+  (ChaCha20 first for ARM926EJ-S). TLS 1.2 fallback stays enabled; TLS 1.0/1.1 remain refused. Zero extra flash size
+  (TLS 1.3 was already compiled into `libmbedtls.so`).
+- **Switch / way back:** set `HTTPSD_TLS13=0` in the environment of `tc100-httpsd` to cap back to TLS 1.2.
+- **Test:** from the Mac, `openssl s_client -connect IPCAM1:443 -tls1_3` (negotiates `TLSv1.3` with
+  `TLS_CHACHA20_POLY1305_SHA256` or `TLS_AES_128_GCM_SHA256`), `openssl s_client -connect IPCAM1:443 -tls1_2` (still
+  negotiates `TLSv1.2`), `openssl s_client -connect IPCAM1:443 -tls1_1` (refused), and web UI loads over HTTPS.
+- **Pass:** TLS 1.3 negotiated, TLS 1.2 fallback works, TLS 1.0/1.1 refused, session resumption works, zero errors in
+  `/tmp/logs/httpsd.log`. Host: `tests/test_httpsd.py`, `tests/httpsd_interop.py`, `tests/httpsd_cert.py`.
 
 ### V35-ULTIMATE 3.5.0 ultimate pack: WireGuard QR, S3 clips/timelapse + UI, Fleet RAM/drops/privacy, ONVIF Push, ePTZ, config backup, Away siren, Telegram commands, named zones & tripwire (branch `DEV`) — `to test` (IPCAM1 SD -> flash, then IPCAM2 flash)
 

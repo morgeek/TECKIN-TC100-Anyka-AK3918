@@ -46,7 +46,12 @@ class HttpsdCTests(unittest.TestCase):
         for fn in ('malloc(', 'calloc(', 'realloc('):
             self.assertNotIn(fn, src, f'unexpected dynamic allocation {fn} in tc100_httpsd.c')
             self.assertNotIn(fn, hdr, f'unexpected dynamic allocation {fn} in httpsd_http.h')
-        # ChaCha20-Poly1305 ordered before AES-GCM for ARM926EJ-S without AES-NI
+        # ChaCha20-Poly1305 ordered before AES-GCM for ARM926EJ-S without AES-NI (TLS 1.3 and TLS 1.2)
+        chacha13_pos = src.index('MBEDTLS_TLS1_3_CHACHA20_POLY1305_SHA256')
+        aes13_pos = src.index('MBEDTLS_TLS1_3_AES_128_GCM_SHA256')
+        self.assertLess(chacha13_pos, aes13_pos)
+        self.assertIn('MBEDTLS_SSL_VERSION_TLS1_3', src)
+        self.assertIn('HTTPSD_TLS13', src)
         chacha_pos = src.index('MBEDTLS_TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256')
         aes_pos = src.index('MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256')
         self.assertLess(chacha_pos, aes_pos)
