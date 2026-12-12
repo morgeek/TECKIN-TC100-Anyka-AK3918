@@ -2249,6 +2249,7 @@ handle_command_payload()
   fi
 
   cmd="$(printf '%s' "$cmd" | tr '[:upper:]' '[:lower:]' | tr '-' '_' | sed 's/[[:space:]]\+/_/g')"
+  value_text="$value"	# [rc12] as sent: the free text of osd_note keeps its case ("Cuisine 21.5°C", not "cuisine 21.5°c")
   value="$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')"
   refresh_state=0
   command_rc=0
@@ -2322,12 +2323,12 @@ handle_command_payload()
       ;;
     osd_note|set_osd_note)
       # [rc10] "+-°" was a byte range ('+' to 0xC2): it let ` ; < > \ through; '-' last, the degree sign as its two bytes
-      _on_txt="$(printf '%s' "${value:-}" | tr -cd 'A-Za-z0-9 ._:/+%\302\260-' | cut -c1-48)"
+      _on_txt="$(printf '%s' "${value_text:-}" | tr -cd 'A-Za-z0-9 ._:/+%\302\260-' | cut -c1-48)"
       if [ -n "$_on_txt" ]; then
-        printf '%s\n' "$_on_txt" > /tmp/osd_note 2>/dev/null
+        printf '%s\n' "$_on_txt" > "${MQTT_OSD_NOTE_FILE:-/tmp/osd_note}" 2>/dev/null
         publish_command_result "osd_note" "ok" "OSD note updated." 1 "$command_source" command
       else
-        rm -f /tmp/osd_note 2>/dev/null
+        rm -f "${MQTT_OSD_NOTE_FILE:-/tmp/osd_note}" 2>/dev/null
         publish_command_result "osd_note" "cleared" "OSD note cleared." 1 "$command_source" command
       fi
       ;;

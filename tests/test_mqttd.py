@@ -1045,6 +1045,25 @@ class Worker(unittest.TestCase):
         self.assertEqual((health['privacy_on'], health['rec_local_on'], health['flip_on'], health['mirror_on']), (0, 0, 0, 1))
 
 
+    def test_osd_note_keeps_its_case(self):
+        """[rc12] found on IPCAM1 through the broker: every command value was lowercased, the OSD note too
+        ("Cuisine 21.5°C" shown as "cuisine 21.5°c"); the filter still drops ` ; < > and an empty value clears"""
+        note = self.d / 'osd_note'
+        env = {'MQTT_HOST_RESOLVED': 'x', 'MQTT_OSD_NOTE_FILE': str(note)}
+        (self.tmp / 'mqtt_cmd_last').unlink(missing_ok=True)
+        r, data = self.run_script('command', '{"cmd":"osd_note","value":"Cuisine 21.5°C;`reboot`<b>"}', 'mqtt', env=env, sink=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(note.read_text(encoding='utf-8'), 'Cuisine 21.5°Crebootb\n')
+        recs = dict((k, v) for k, v, _ in sink_records(data))
+        self.assertTrue(json.loads(recs['cam/one/command/result'])['ok'])
+        (self.tmp / 'mqtt_cmd_last').unlink(missing_ok=True)
+        r, _ = self.run_script('command', '{"cmd":"osd_note","value":""}', 'mqtt', env=env, sink=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(note.exists())
+        (self.tmp / 'mqtt_cmd_last').unlink(missing_ok=True)
+        r, _ = self.run_script('command', '{"cmd":"flip","value":"ON"}', 'mqtt', env=env, sink=True)
+        self.assertEqual(r.returncode, 0, r.stderr)              # the other commands still take "ON" as "on"
+
 HAVE_BUSYBOX = shutil.which('busybox') is not None
 
 BASE_CONF = {'MQTT_ENABLE': '1', 'MQTT_HOST': 'broker.test', 'MQTT_PORT': '1883', 'MQTT_CLIENT_ID': 'Cam-One',

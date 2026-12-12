@@ -112,6 +112,18 @@ Rules that apply to every entry:
 - **Restarts 6-10 of 10 on flash (12/12), with `BOOT_SOUND=0`:** 5/5 (picture, one crond, `wg0` up at 106-107 s);
   10/10 in all. **Owner, 12/12: no startup sound during tests** — `BOOT_SOUND=0` set on IPCAM1 (flash and card
   config) for the test period; the startup sound is the only sound of a boot (`WIFI_AIM=0`).
+- **Silent checks 12/12 (no restart, no sound):** (1) configuration export -> import of the camera's own export
+  (`config_exchange.cgi`, 3.7 KB, no secret; a named zone set before the export and cleared before the import):
+  **refused** "Invalid value for timezone.conf:value" — the import's time-zone check had no `,` (every summer-time zone);
+  rolled back cleanly (nothing written). With the fix (`CONFIG_TX_LIB` pointed at the fixed library on the camera):
+  `applied 204, changed_files 4, transactional`, the zone came back, every other value unchanged (the 4 files only
+  gained keys at their default value and quotes around an empty value; checked line by line against a tar of
+  `/mnt/config`). (2) OSD note through the real broker (a one-shot connection of `mqtt-bridge.sh publish command`, the
+  daemon subscribes with MQTT 5 No Local): `{"cmd":"osd_note","value":"Cuisine 21.5°C;`reboot`<b>"}` -> note
+  `cuisine 21.5°crebootb`: filter right, **case lost** (every command value lowercased) -> fixed (`value_text`); an empty
+  value cleared it. (3) Security alert (NOTIFY_SECURITY=1): 10 wrong logins from IPCAM2 -> 401 x10 then refused,
+  `httpfront: login failures, <IPCAM2> locked out for 5 min`, security-alert state for that address, an MQTT publish
+  right after; the Mac kept its access.
 - **Still the owner's:** phone WireGuard and the QR scan, a real MinIO, Home Assistant / NVR ONVIF, the real siren,
   Telegram commands, physical motion; IPCAM2 flash.
 

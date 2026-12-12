@@ -89,8 +89,18 @@ tc_normalize_and_validate()
       [ "${#_tc_value}" -le 96 ] || return 1
       case "$_tc_value" in ''|*[!A-Za-z0-9_.-]*) return 1 ;; esac ;;
     timezone)
-      [ "${#_tc_value}" -le 64 ] || return 1
-      case "$_tc_value" in ''|*[!A-Za-z0-9_+:/.-]*) return 1 ;; esac ;;
+      # [rc12] a POSIX TZ string, the check of www/cgi-bin/wizard.cgi tz_valid and action.d/system.sh settz
+      # (tests/test_tz_lowlight.py keeps the three equal). The old character list had no ',' nor '<' '>': every zone with
+      # a summer time (CET-1CEST,M3.5.0,M10.5.0/3) was refused, so a camera could not import its own export nor
+      # restore its archive (found on IPCAM1, 2026-12-12).
+      printf '%s\n' "$_tc_value" | awk 'BEGIN {
+        n = "([A-Za-z][A-Za-z][A-Za-z]+|<[A-Za-z0-9+-]+>)"
+        o = "[+-]?[0-9]+(:[0-9][0-9](:[0-9][0-9])?)?"
+        r = "[MJ]?[0-9.]+(/[+-]?[0-9]+(:[0-9][0-9](:[0-9][0-9])?)?)?"
+        re = "^" n o "(" n "(" o ")?(," r "," r ")?)?$"
+    }
+    NR == 1 && length($0) <= 60 && $0 ~ re { ok = 1 }
+    END { exit ok ? 0 : 1 }' || return 1 ;;
     safe_text)
       [ "${#_tc_value}" -le 128 ] || return 1
       case "$_tc_value" in *[\\\$\`\;\&\|\<\>\"\']*) return 1 ;; esac ;;

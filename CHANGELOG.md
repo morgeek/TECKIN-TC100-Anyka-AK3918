@@ -8,6 +8,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed (found in the rc11 tests on IPCAM1, 2026-12-10; for the next rc)
+- **Configuration import and archive restore refused every time zone with a summer time** (`CET-1CEST,M3.5.0,M10.5.0/3`:
+  the check had no `,` nor `<` `>`), so a camera set to French time could not import its own export nor restore its
+  archive (since 2026-09). The import now uses the POSIX time-zone check of the wizard and of Settings (one check,
+  kept equal by a test). Found on IPCAM1, 2026-12-12; the round trip export -> import then gave back every value.
+- **MQTT OSD note lost its case** ("Cuisine 21.5°C" shown as "cuisine 21.5°c"): every command value was lowercased; the
+  note keeps the text as sent (still filtered). Found through the real broker on IPCAM1, 2026-12-12.
 - Motion clip: when the clip could not be made, the log said "clip not sent: fail 0"; it now gives the reason
   (`no-h264-sub` when the secondary stream is off or H.265, the case of IPCAM1's settings).
 - Settings -> Alerts: the help of the motion clip says it needs the secondary stream on and in H.264, and that the clip

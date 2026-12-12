@@ -9,6 +9,9 @@
   39 h), stable depuis : **à surveiller** (détail dans l'entrée RC11 de `test-queue.md`).
 - Redémarrages 6 à 10 faits sans son : 10/10 au total pour la rc11 en flash.
 - IPCAM2 : flash direct en attente de l'accord du propriétaire.
+- Tests silencieux du 12/12 (détail dans RC11) : **import de configuration cassé pour tout fuseau avec heure d'été**
+  (corrigé : même vérification que l'assistant) et **note OSD MQTT mise en minuscules** (corrigé) ; alertes de
+  sécurité OK. Ces deux correctifs iront dans la prochaine rc.
 
 ## Relais du 10/12 à 16 h (à lire en premier)
 

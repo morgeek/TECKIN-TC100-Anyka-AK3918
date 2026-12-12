@@ -52,6 +52,20 @@ class TzCheck(unittest.TestCase):
         norm = lambda s: re.sub(r'\s+', ' ', s).strip()
         self.assertEqual(norm(a), norm(b))
 
+    def test_config_import_uses_the_same_check(self):
+        """[rc12] config-transaction.sh (import, archive restore) refused every summer-time zone: the same awk now"""
+        a = validator_awk('www/cgi-bin/wizard.cgi')
+        b = validator_awk('scripts/config-transaction.sh')
+        norm = lambda s: re.sub(r'\s+', ' ', s).strip()
+        self.assertEqual(norm(a), norm(b))
+        lib = ROOT / 'scripts' / 'config-transaction.sh'
+        for v in GOOD:
+            r = subprocess.run(SH + ['-c', '. "$1"; tc_normalize_and_validate timezone "$2"', '_', str(lib), v], capture_output=True)
+            self.assertEqual(r.returncode, 0, v)
+        for v in BAD:
+            r = subprocess.run(SH + ['-c', '. "$1"; tc_normalize_and_validate timezone "$2"', '_', str(lib), v], capture_output=True)
+            self.assertNotEqual(r.returncode, 0, v)
+
     def test_vectors(self):
         prog = validator_awk('www/cgi-bin/wizard.cgi')
         for v in GOOD:
