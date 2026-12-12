@@ -1,6 +1,6 @@
 # TECKIN TC100/TS100 (outdoor version) — free firmware
 
-Free, local-only firmware (Linux 6.6 LTS) for the **TECKIN TC100 / TECKIN Click / TS100 (in progress)** indoor camera. It replaces the cloud
+Free, local-only firmware (Linux 6.18 LTS) for the **TECKIN TC100 / TECKIN Click / TS100 (in progress)** indoor camera. It replaces the cloud
 app with a camera that lives on your own network: a video stream for Frigate or any recorder, a live view in the browser,
 Home Assistant, ONVIF and recording to a microSD card. No cloud, no account; by default the only connection the camera
 opens to the internet is the clock (NTP, the server is a setting).
@@ -61,12 +61,12 @@ take the card out and the camera starts its original firmware again. Then tell u
   not receiving the video (a backup for network cuts), or all the time, or on motion.
 - **Timelapse** (off until you switch it on in Services): pictures to the microSD card at an interval, with an accelerated player in the browser.
 - **Day and night** with IR LEDs, privacy masks, motion zones, live image tuning.
-- **Kept up to date and hardened**: Linux 6.6 LTS (6.6.163 in 3.4.0), current BusyBox, Dropbear (ssh) and Mbed TLS; signed updates
+- **Kept up to date and hardened**: Linux 6.18 LTS (6.18.67 in 3.5.0), current BusyBox, Dropbear (ssh) and Mbed TLS 4.1 LTS; signed updates
   (required by default since 3.4.0), checked before anything is written; ONVIF, WebRTC, mDNS and log forwarding run without root; each
   release lists its components and their known CVEs.
-- **HTTPS on by default** (since 3.2.2; `https://CAMERA-IP/`, port 443; `tc100-httpsd`, TLS 1.2+, ChaCha20-Poly1305, ~0.2 % CPU /
-  ~1 MB RAM) with a self-signed leaf certificate downloadable from *Diagnostics*, and a `Host` check against DNS
-  rebinding (since 3.4.0; extra names in *Settings → Security & update policy*). Plain HTTP on port 80 stays available, and
+- **HTTPS on by default** (since 3.2.2; `https://CAMERA-IP/`, port 443; `tc100-httpsd`, TLS 1.3 / 1.2, ChaCha20-Poly1305, ~0.2 % CPU /
+  ~1 MB RAM) with a self-signed leaf certificate downloadable from *Diagnostics* (or custom certificate import), and a `Host` check against DNS
+  rebinding (since 3.4.0; extra names in *Settings → Security*). Plain HTTP on port 80 stays available, and
   HTTPS can be switched on or off in *Services* (or `HTTPS=1` / `HTTPS=0`).
 - **Easy to run**: setup wizard, six languages (English, French, Spanish, German, Brazilian Portuguese, Simplified Chinese; automatic from the browser), light and dark theme, phone layout, **updates from the web page**
   (no SD card needed), backups, diagnostics, Wi-Fi rescue access point, safe mode after repeated crashes.
@@ -82,19 +82,19 @@ More screenshots: [gallery](docs/linux-port/internals.md#screenshots).
 
 ### Vendor firmware or this firmware
 
-| | Vendor firmware (TECKIN V1.1.41) | This firmware (3.4.0; **(3.5.0)** = added by 3.5.0) |
+| | Vendor firmware (TECKIN V1.1.41) | This firmware (3.5.0) |
 |---|---|---|
-| **Operating system** | Linux 3.4.35 (2012, no longer maintained since 2016), uClibc 0.9.33.2 | Linux 6.6 LTS, musl, current BusyBox; **(3.5.0)** Linux 6.18 LTS, Mbed TLS 4.1 |
+| **Operating system** | Linux 3.4.35 (2012, no longer maintained since 2016), uClibc 0.9.33.2 | Linux 6.18 LTS, musl, current BusyBox, Mbed TLS 4.1 LTS, built-in WireGuard VPN |
 | **Video encoding** | closed vendor libraries | free code on the hardware encoder: H.265, H.264 and JPEG, no vendor library |
-| **Watching the camera** | the TECKIN phone app, through the vendor's cloud | RTSP (main stream + sub-stream), live view in any browser (WebRTC), ONVIF Profile T |
+| **Watching the camera** | the TECKIN phone app, through the vendor's cloud | RTSP (main stream + sub-stream), live view in any browser (WebRTC), ONVIF Profile T (PullPoint + Push) |
 | **Account and internet** | vendor account and cloud needed | no account, no cloud; by default only the clock (NTP) goes out |
-| **Home Assistant** | no | MQTT with automatic discovery (about 50 entities), commands, chime and siren; **(3.5.0)** MQTT 5 with fallback to 3.1.1 |
+| **Home Assistant** | no | MQTT 5 (with 3.1.1 fallback), automatic discovery (~50 entities), commands, chime, siren, schedules |
 | **Frigate or another recorder** | no local stream | RTSP streams, and a Frigate configuration made by the camera |
-| **Recording on the microSD card** | through the app | MP4 with sound: when the recorder is away, all the time or on motion; **(3.5.0)** timelapse, daily export to WebDAV / Nextcloud |
-| **Notifications** | app push, through the cloud | Telegram, ntfy, webhooks, Home Assistant; **(3.5.0)** with a 4 s video clip (off by default) |
-| **Web interface** | none | full web interface: setup wizard, settings, diagnostics, 4-camera view, phone layout, English and French; **(3.5.0)** six languages (en, fr, es, de, pt-BR, zh-CN; [translating](docs/translating.md)), installable app, Wi-Fi setup by QR code |
-| **Firmware updates** | through the app, when the vendor publishes one | from the web page; signed packages checked before anything is written; settings kept; **(3.5.0)** one-click *Check for update*, then *Download and verify* |
-| **Security** | closed, not auditable | open source; HTTPS by default, services without root, SSH with keys, components and known CVEs listed for each release |
+| **Recording on the microSD card** | through the app | MP4 with sound (failover, continuous or on motion), timelapse, daily export to WebDAV / Nextcloud or S3 / MinIO |
+| **Notifications** | app push, through the cloud | Telegram (with quick commands), ntfy, webhooks, Home Assistant, S3 / MinIO, optional 4 s MP4 video clips |
+| **Web interface** | none | full web interface: setup wizard, settings, diagnostics, Fleet & 4-camera view, phone layout, six languages (en, fr, es, de, pt-BR, zh-CN; [translating](docs/translating.md)), installable app (PWA), Wi-Fi setup by QR code |
+| **Firmware updates** | through the app, when the vendor publishes one | one-click *Check for update* + *Download and verify* from the web page; signed packages checked before writing; settings kept |
+| **Security** | closed, not auditable | open source; HTTPS (TLS 1.3 / 1.2) by default, custom certs, services without root, SSH with keys, read-only API token, CVEs listed per release |
 | **Installation and way back** | factory | from a microSD card, without opening the camera; flash backup kept on the card for the way back |
 
 Translations are welcome: see the [translation guide](docs/translating.md).
@@ -171,7 +171,7 @@ Local AI vision (blueprint that sends snapshots to a local model and notifies fr
 - **HTTPS on by default since 3.2.2** (self-signed certificate: the browser warns once,
   downloadable from *Diagnostics*); plain HTTP on port 80 remains available. Either way, use the camera on your own
   network and never forward its ports from the internet. A [reverse proxy](docs/linux-port/internals.md#https-with-a-reverse-proxy) in front still works.
-- No VPN on the camera, and only the 1080p or 720p main stream and the 640x360 sub-stream (no other sizes).
+- Only the 1080p or 720p main stream and the 640x360 sub-stream are supported (no other sizes).
 - Only one hardware variant is officially validated so far (JX-F23 sensor, RTL8188FU Wi-Fi, 8 MiB flash):
   [hardware variants](docs/hardware-variants.md).
 - Speaker playback is confirmed; browser push-to-talk and ONVIF/RTSP two-way audio backchannel are still in camera qualification.
