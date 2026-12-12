@@ -44,7 +44,7 @@ Rules that apply to every entry:
 
 ## Open entries (triage of 2026-11-30)
 
-### HTTPSD-TLS13 Enable TLS 1.3 by default in `tc100-httpsd` (`[rc13]`, branch `DEV`) — `passed on IPCAM1 SD` (12/12; flash once VERSION says rc13)
+### HTTPSD-TLS13 Enable TLS 1.3 by default in `tc100-httpsd` (`[rc13]`, branch `DEV`) — `passed on IPCAM1` (SD + flash 12/12, signed rc13)
 
 - **What:** `src/httpsd/tc100_httpsd.c` raises `max_tls_version` from `TLS1_2` to `TLS1_3` (when compiled with
   `MBEDTLS_SSL_PROTO_TLS1_3`, now listed in `MBEDTLS4_REQUIRED` in `v3/buildroot/package/mbedtls4/mbedtls4.mk`) and
@@ -71,6 +71,20 @@ Rules that apply to every entry:
   boot.conf read by controlscripts/https-server.** tc100-httpsd RSS 1.5 MB (rc11: 1.36 MB). Recette `--disruptive`
   43/0/51; 5/5 silent restarts (`BOOT_SOUND=0`): picture, one crond, `wg0` up at 101-104 s, TLS 1.3 after each;
   MemAvailable 15.7 MB after the last. Kernel image unchanged from rc11 (`c66.img` md5 same).
+- **Result 3.5.0-rc13 (`f1ff82f0`, signed `b0b2065e`) on IPCAMERA1, 12/12 afternoon:** SD: the `HTTPS_TLS13` switch
+  checked both ways (key absent -> TLS 1.3; `0` + `https-server restart` -> `HTTPSD_TLS13=0` in the server's
+  environment, TLS 1.3 handshake failure, TLS 1.2 accepted; back to `1` -> TLS 1.3). Flash: `update66.sh apply` from the
+  card mounted on `/mnt/sd` (a first try with the card on `/tmp/sdc` wrote nothing and left an empty log: use `/mnt/sd`),
+  `DONE: 3.5.0-rc13 written`, settings kept (`BOOT_SOUND=0`, schedules, 0600 files). **After that restart the camera
+  was off the network for about 10 min** (associated, gateway unreachable, IPCAM2's ARP for it incomplete): net-guard
+  reassociated at 3 min 54 (no effect), wifi-recover probed the Wi-Fi chip again at 9 min 56, network back at 9 min 59,
+  `wg0` up at 11 min 24. Not seen in about 30 other restarts of 10-12/12 nor in the 10 below. Proposal (not done,
+  owner's call): when the reassociation did not bring the gateway back, probe the chip at the 5-min step instead of 8.
+  Recette `--disruptive` on flash: 40/3/51 — the 3 FAILs are one event: cycle 1 of 50 of the kill loop, the instance
+  started at boot (the one that lived through the Wi-Fi outage, with its RTSP clients cut) did not exit within 15 s
+  after TERM (`stuck-after-TERM`, killed -9 by the recette); cycles 2-50 clean; its log was rotated before it could be
+  read. To watch (rc11 and the rc13 code on SD: 50/50). 10/10 silent restarts (picture, one crond, `wg0` up at
+  108-109 s, no net-guard event), TLS 1.3 after them; MemAvailable 13.2 MB.
 - **Review rc12 -> rc13 (`01c9aec0..768e8d09`):** quirc `fitness_all` bound fix correct (no pointer into the table before
   the version check); Settings reorganisation: every element id of rc11 still there, one added (`tab-security`);
   build-stack drops `cpu-profile.sh`; disk.cgi shows the running kernel version. **VERSION still `3.5.0-rc11`: an rc13

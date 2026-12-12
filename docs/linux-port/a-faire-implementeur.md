@@ -7,6 +7,11 @@
   reprise de session OK en 1.3 et 1.2, retour à TLS 1.2 vérifié avec `HTTPSD_TLS13=0`.
 - **Fait à 13 h 30 :** VERSION `3.5.0-rc13` + section CHANGELOG ; interrupteur `HTTPS_TLS13` (boot.conf, 0 = TLS 1.2
   seul) lu par `controlscripts/https-server`. Ensuite : construction, essai SD de l'interrupteur, signature, flash IPCAM1.
+- **Fait à 15 h : 3.5.0-rc13 signée et flashée sur IPCAM1** : interrupteur vérifié, recette 40/3/51 (les 3 échecs = un
+  seul arrêt de la vidéo bloqué au premier cycle, juste après une coupure Wi-Fi de 10 min), 10/10 redémarrages
+  silencieux. **À surveiller :** (1) coupure Wi-Fi de 10 min après le redémarrage du flash, réparée par la
+  réinitialisation de la puce (proposition : la faire à 5 min au lieu de 8, décision du propriétaire) ; (2) l'arrêt
+  bloqué de tc100_rtsp. Installer depuis `/mnt/sd` (pas `/tmp/sdc`). IPCAM2 : flash direct en attente de l'accord.
 - IPCAM1 tourne en ce moment sur la carte SD (code rc13) ; son de démarrage coupé ; sa flash reste en rc11.
 
 ## Relais du 12/12 à 9 h 30 (à lire en premier)
