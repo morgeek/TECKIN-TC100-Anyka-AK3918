@@ -30,7 +30,8 @@ def settings(pg, tab):
     pg.evaluate("document.querySelector('a.onpage[data-tab=%s]').click()"%tab); pg.wait_for_timeout(3200)
     pg.evaluate("window.scrollTo(0,0)")
 with sync_playwright() as p:
-    b=p.chromium.launch()
+    _exe = os.environ.get('PLAYWRIGHT_CHROME')
+    b=p.chromium.launch(executable_path=_exe) if _exe else p.chromium.launch()
     pg=page(b,'dark'); pg.wait_for_timeout(40000); pg.screenshot(path=OUT+'/dashboard-dark.png')
     pg.evaluate("document.getElementById('home_nav').click()"); pg.wait_for_timeout(1500); pg.screenshot(path=OUT+'/live-view-dark.png')
     pg=page(b); pg.wait_for_timeout(12000); pg.screenshot(path=OUT+'/dashboard.png')
