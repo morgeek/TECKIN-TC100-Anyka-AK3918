@@ -194,6 +194,7 @@ window.tc100I18nPt = {
     "The saved schedules file is invalid and is ignored.": "O ficheiro de horários guardado é inválido e é ignorado.",
     "Each row needs at least one day and a time.": "Cada linha precisa de pelo menos um dia e uma hora.",
     "The camera refused these schedules.": "A câmara recusou estes horários.",
+    "A schedule uses a presence profile that is not set up yet: set it up first in the Presence card.": "Uma linha do agendamento usa um perfil de presença ainda não configurado: configure-o primeiro no cartão Presença.",
     "Schedules saved.": "Horários guardados.",
     "Saving the schedules failed.": "Falha ao guardar os horários.",
     "Fleet": "Frota",

@@ -313,6 +313,16 @@ class Action(Base):
         env.update({'F_' + k: v for k, v in fields.items()})
         return run(SH + ['-c', helpers + body], env).stdout
 
+    def test_profile_not_set_up_refused(self):
+        """[rc12] a row for a profile never set up is refused at save time (it was saved, then refused at its time)"""
+        (self.d / 'presence.conf').write_text('PRESENCE_PRESENT_CONFIGURED=1\nPRESENCE_AWAY_CONFIGURED=0\n'
+                                              'PRESENCE_NIGHT_CONFIGURED="1"\n', encoding='utf-8')
+        self.assertIn('ERR A schedule uses a presence profile that is not set up yet', self.cmd('schedules_save', sch_enable='1', sch_1='1 08:00 away'))
+        self.assertFalse((self.d / 'schedules.conf').exists() and 'away' in (self.d / 'schedules.conf').read_text())
+        self.assertIn('OK', self.cmd('schedules_save', sch_enable='1', sch_1='1 08:00 present', sch_2='67 22:00 night'))
+        (self.d / 'presence.conf').write_text('PRESENCE_AWAY_CONFIGURED=1\n', encoding='utf-8')
+        self.assertIn('OK', self.cmd('schedules_save', sch_enable='1', sch_1='1 08:00 away'))
+
     def test_save_and_info(self):
         out = self.cmd('schedules_save', sch_enable='1', sch_1='12345 08:30 away', sch_2='', sch_3='67 10:00 night',
                        sch_4='mon,wed 18:15 present')

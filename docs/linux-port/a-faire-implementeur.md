@@ -12,6 +12,9 @@
 - Tests silencieux du 12/12 (détail dans RC11) : **import de configuration cassé pour tout fuseau avec heure d'été**
   (corrigé : même vérification que l'assistant) et **note OSD MQTT mise en minuscules** (corrigé) ; alertes de
   sécurité OK. Ces deux correctifs iront dans la prochaine rc.
+- Suite du 12/12 : signatures de mise à jour (5 refus corrects), restauration d'archive (même défaut de fuseau,
+  corrigé), enregistrements SD sains, HTTPS et ports OK, jeton d'API OK, planning : **ligne vers un profil non
+  configuré désormais refusée à l'enregistrement** (corrigé).
 
 ## Relais du 10/12 à 16 h (à lire en premier)
 

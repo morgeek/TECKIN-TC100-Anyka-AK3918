@@ -9,6 +9,18 @@
   # a function: its positional parameters are its own (action.cgi's stay)
   _sc_split() { _sc_d="$1"; _sc_tm="${2:-}"; _sc_pr="${3:-}"; _sc_x="${4:-}"; }
 
+  # [rc12] every profile named by a row of FILE is set up (PRESENCE_<P>_CONFIGURED=1 in presence.conf); no presence.conf =
+  # nothing to compare with (left to the presence script)
+  _sc_profiles_set_up() {
+    _sc_pc=/mnt/config/presence.conf
+    [ -r "$_sc_pc" ] || return 0
+    for _sc_pp in $(sed -n 's/^SCHEDULE_[0-9]*="[^ ]* [^ ]* \([a-z]*\)"$/\1/p' "$1" | sort -u); do
+      _sc_up=$(printf '%s' "$_sc_pp" | tr 'a-z' 'A-Z')
+      grep -q "^PRESENCE_${_sc_up}_CONFIGURED=\"\{0,1\}1\"\{0,1\}\$" "$_sc_pc" || return 1
+    done
+    return 0
+  }
+
   case "$F_cmd" in
 
     schedules_info)
@@ -50,6 +62,11 @@
       elif ! _sc_why="$(sh /mnt/scripts/schedules.sh check "$_sc_t" 2>/dev/null)"; then
         rm -f "$_sc_t"
         json_body_err "INVALID_VALUE" "Schedules refused (${_sc_why:-invalid}): days, a HH:MM time, a known profile, 16 rows at most."
+      elif ! _sc_profiles_set_up "$_sc_t"; then
+        # [rc12] a row for a profile never set up (PRESENCE_<P>_CONFIGURED=0) was saved, then refused at its time with
+        # nothing shown (found on IPCAM1, 2026-12-12: "away fire refused", profile_not_configured)
+        rm -f "$_sc_t"
+        json_body_err "PROFILE_NOT_SET_UP" "A schedule uses a presence profile that is not set up yet: set it up first in the Presence card."
       elif mv -f "$_sc_t" "$_sc_c"; then
         sync
         sh /mnt/scripts/schedules.sh apply >/dev/null 2>&1 || true

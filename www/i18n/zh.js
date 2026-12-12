@@ -194,6 +194,7 @@ window.tc100I18nZh = {
     "The saved schedules file is invalid and is ignored.": "已保存的定时计划文件无效，已忽略。",
     "Each row needs at least one day and a time.": "每一行至少需要一个日期和一个时间。",
     "The camera refused these schedules.": "摄像头拒绝了这些定时计划。",
+    "A schedule uses a presence profile that is not set up yet: set it up first in the Presence card.": "某条计划使用了尚未设置的在场模式：请先在“在场”卡片中设置。",
     "Schedules saved.": "定时计划已保存。",
     "Saving the schedules failed.": "保存定时计划失败。",
     "Fleet": "设备群",

@@ -12,6 +12,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the check had no `,` nor `<` `>`), so a camera set to French time could not import its own export nor restore its
   archive (since 2026-09). The import now uses the POSIX time-zone check of the wizard and of Settings (one check,
   kept equal by a test). Found on IPCAM1, 2026-12-12; the round trip export -> import then gave back every value.
+- **Schedules: a row for a presence profile never set up** (Away or Night left as shipped) was saved, then refused at
+  its time with nothing shown ("away fire refused", profile_not_configured). Saving such a row is now refused with a
+  clear message (translated). Found on IPCAM1, 2026-12-12.
 - **MQTT OSD note lost its case** ("Cuisine 21.5°C" shown as "cuisine 21.5°c"): every command value was lowercased; the
   note keeps the text as sent (still filtered). Found through the real broker on IPCAM1, 2026-12-12.
 - Motion clip: when the clip could not be made, the log said "clip not sent: fail 0"; it now gives the reason

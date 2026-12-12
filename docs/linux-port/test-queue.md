@@ -124,6 +124,24 @@ Rules that apply to every entry:
   value cleared it. (3) Security alert (NOTIFY_SECURITY=1): 10 wrong logins from IPCAM2 -> 401 x10 then refused,
   `httpfront: login failures, <IPCAM2> locked out for 5 min`, security-alert state for that address, an MQTT publish
   right after; the Mac kept its access.
+- **More silent checks 12/12:** (4) update signature: `update66.sh check` on copies of the signed rc11 package on the
+  card: original `ok`; one byte changed in `stack.sqfs` -> "damaged or changed (sha256)"; the same with SHA256SUMS
+  and MD5SUMS recomputed -> "signature not valid"; signature removed -> "not signed ... UPDATE_REQUIRE_SIG=1"; VERSION
+  changed -> sha256; signed with a throw-away key (made and destroyed on the Mac) -> "signed by key a257304b, which is
+  not installed". (5) Archive restore (`cfg-persist archive`, 21 KB, 53 entries): **refused by rc11** "Restore refused
+  (timezone.conf:value)" — same cause as the import, fixed by the same change; with it: 52 files, the test zone back,
+  update keys and signature policy not restored (as designed), every other file identical. (6) Recordings on the card
+  (rc11, 10/12): 3 MP4, H.265 1080p + AAC, 37-49 s, dts strictly increasing, no gap over 0.18 s, audio complete; 10 fps
+  because the light was low (`low light: 10 fps`; 25 fps in daylight). (7) HTTPS from the Mac: self-signed cert
+  CN/SAN right, valid to 2029; TLS 1.2 only (ECDHE-ECDSA-CHACHA20-POLY1305), TLS 1.0/1.1 and weak ciphers refused, no
+  TLS 1.3 (tc100-httpsd); TCP ports open on the LAN 1-65535: 22, 80, 443, 554, 8081 only. (8) Read-only API token:
+  created (shown once, kept on the Mac only for the test), metrics 200 text/plain, currentpic 200 JPEG, action.cgi and
+  settings 403, wrong token 401; revoked -> hash file gone, 401; security alerts `api_token_create` and
+  `api_token_revoke` recorded. (Checking that the token is in no log: `grep -r` stalled on the FIFOs of /tmp/log, a
+  file-by-file pass too slow over ssh: not done.) (9) Schedules: an Away row 2 min ahead fired once at the minute
+  (`10:02:02 fire`), refused `profile_not_configured` (Away never set up on this camera) -> **saving such a row is now
+  refused** (PROFILE_NOT_SET_UP, translated), checked on the camera with its own presence.conf in a scratch folder;
+  the owner's schedule put back (one row, 21:27 present), one crond.
 - **Still the owner's:** phone WireGuard and the QR scan, a real MinIO, Home Assistant / NVR ONVIF, the real siren,
   Telegram commands, physical motion; IPCAM2 flash.
 

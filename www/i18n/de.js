@@ -194,6 +194,7 @@ window.tc100I18nDe = {
     "The saved schedules file is invalid and is ignored.": "Die gespeicherte Zeitplan-Datei ist ungültig und wird ignoriert.",
     "Each row needs at least one day and a time.": "Jede Zeile braucht mindestens einen Tag und eine Uhrzeit.",
     "The camera refused these schedules.": "Die Kamera hat diese Zeitpläne abgelehnt.",
+    "A schedule uses a presence profile that is not set up yet: set it up first in the Presence card.": "Eine Zeitplan-Zeile nutzt ein noch nicht eingerichtetes Anwesenheitsprofil: zuerst in der Karte Anwesenheit einrichten.",
     "Schedules saved.": "Zeitpläne gespeichert.",
     "Saving the schedules failed.": "Das Speichern der Zeitpläne ist fehlgeschlagen.",
     "Fleet": "Flotte",
