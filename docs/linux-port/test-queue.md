@@ -142,6 +142,18 @@ Rules that apply to every entry:
   (`10:02:02 fire`), refused `profile_not_configured` (Away never set up on this camera) -> **saving such a row is now
   refused** (PROFILE_NOT_SET_UP, translated), checked on the camera with its own presence.conf in a scratch folder;
   the owner's schedule put back (one row, 21:27 present), one crond.
+- **With the owner's go (12/12): the camera's own passwords used without being shown.** (10) ONVIF on the real onvifd
+  (127.0.0.1:8081, a script on the camera that reads `user.pwd` into the request only; WS-Security PasswordText):
+  no auth and a wrong password -> fault 400; right password -> GetDeviceInformation (TC100, 3.5.0-rc11), GetProfiles
+  (one profile: sub-stream off), GetStreamUri `rtsp://<host>:554/video0_unicast`, GetSnapshotUri
+  `http://<host>/cgi-bin/currentpic.cgi`, CreatePullPointSubscription -> PullMessages: Initialized State false on
+  CellMotionDetector/Motion and VideoSource/MotionAlarm; Unsubscribe -> the next PullMessages faults; push Subscribe to
+  a sink on IPCAM2 -> Notify Initialized received, Unsubscribe 200. (11) RTSP from the Mac (password in a private
+  temporary file, deleted): wrong password 401; main stream H.265 1920x1080 25 fps + G.711 8 kHz, 239 frames in 10 s,
+  decodes without error. Four more clients at once on top of the two usual ones: the server keeps 4 slots, two of the
+  new ones were refused while connecting ("table full (4 slots)"), the two usual clients kept their stream; 0 dropped,
+  0 queue drops; capture at about 20 fps with 4 clients (20-25 fps with 2), back to 25 after; MemAvailable 15.0 ->
+  14.9 MB. Web UI check in the owner's Chrome not done: the camera asks for its login in a browser dialog.
 - **Still the owner's:** phone WireGuard and the QR scan, a real MinIO, Home Assistant / NVR ONVIF, the real siren,
   Telegram commands, physical motion; IPCAM2 flash.
 
