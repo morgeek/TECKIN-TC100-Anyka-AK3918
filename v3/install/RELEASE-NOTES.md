@@ -3,35 +3,42 @@
 > **`3.5.0-rcN` builds are pre-releases, for testing.** The stable release is still 3.4.0: do not run an rc on a camera
 > you depend on. 3.5.0 is final only when the last camera tests have passed and the release is signed.
 
-Free firmware for the **TECKIN TC100** camera: Linux 6.6, RTSP H.264 / H.265 for Frigate or any NVR, MQTT / Home
-Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
+Free firmware for the **TECKIN TC100** camera: Linux 6.18 LTS, RTSP H.264 / H.265 for Frigate or any NVR, MQTT 5 /
+Home Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
 [README](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918#is-it-safe) first.
 
 ## What is new in 3.5.0
 **Updating from 3.4.0 or 3.3.0 keeps all settings.** New features are off by default unless noted.
 
-- **Short video clips in alerts:** 4 s MP4 sent to Telegram and to the webhook about 5 s after the motion picture
-  (*Settings -> Alerts*).
+- **Short video clips in alerts:** 4 s MP4 sent to Telegram, webhook, and optional S3 / MinIO upload about 5 s after the
+  motion picture (*Settings -> Alerts*; requires the secondary stream enabled in H.264).
 - **Wi-Fi by QR code:** hold the reset button 3-7 s, then show your phone's *Share Wi-Fi* code to the lens. A network
   that does not work is rolled back after 60 s. WPA/WPA2 with a password, 2.4 GHz only. `QR_WIFI=0` turns it off.
 - **One-click signed update:** *Settings -> Update & backup -> Check for update*, then *Download and verify*. You still
   confirm the install. Only the signed package of this project is accepted.
   The web update now also keeps the flash backups on the install card when it is in place.
-- **Timelapse** to the microSD card with an accelerated player in the browser, and an optional daily export to a
-  WebDAV / Nextcloud server.
-- **MQTT 5:** the camera tries MQTT 5 first and falls back to 3.1.1 by itself when the broker is older
-  (`MQTT_PROTOCOL` = `auto` (default), `5` or `3.1.1`). A refused login keeps its reason on the settings page
-  (134 bad user name or password, 135 not authorized). Test `MQTT5-01`.
-- **Home Assistant and NVR:** a *Recording Failover* entity, a blueprint for local AI vision, ready-to-paste go2rtc and
-  Scrypted snippets, a read-only API token for Prometheus and scripts.
+- **Timelapse & off-site backups (WebDAV / S3 / MinIO):** timelapse to the microSD card with an accelerated player in
+  the browser, daily export to WebDAV / Nextcloud or S3 / MinIO (AWS SigV4), plus scheduled off-site configuration
+  backups (excluding secrets).
+- **WireGuard VPN:** native Linux 6.18 WireGuard (`wg0`) with simple setup and phone QR code generation
+  (*Settings -> Network*).
+- **Fleet dashboard:** LAN mDNS multi-camera overview showing status, RAM and drops, with remote privacy toggle and
+  batch update check.
+- **Smarter detection & autonomy:** named motion zones and tripwire line crossing, global-light / single-cell
+  false-positive filter, autonomous presence schedules (`crond`), optional Away-mode siren, custom HTTPS certificate
+  import, and LAN brute-force security alerts.
+- **MQTT 5, ONVIF push & integrations:** MQTT 5 with automatic 3.1.1 fallback (`MQTT_PROTOCOL=auto`), custom OSD note
+  over MQTT, ONVIF event push (`WS-BaseNotification`) and PullPoint, Telegram quick actions (`/siren`, `/privacy30`,
+  `/snooze10`), digital zoom (ePTZ), *Recording Failover* entity, local AI vision blueprint, ready-to-paste go2rtc /
+  Scrypted snippets, read-only API token, and a ready-to-import Grafana dashboard.
 - **Six web UI languages:** English, French, Spanish, German, Brazilian Portuguese, Simplified Chinese (the new
   translations are machine-made: tell us what reads badly).
-- **Newer base:** Linux 6.6.164, Mbed TLS 4.1 LTS (supported until 2029). **`curl` is removed**: `/mnt/bin/curl` is a small
-  built-in client, and the `FETCH_CURL` setting no longer exists.
+- **Newer base:** Linux 6.18.67 LTS (supported until Dec 2028), Mbed TLS 4.1 LTS (supported until 2029). **`curl` is
+  removed**: `/mnt/bin/curl` is a small built-in client, and the `FETCH_CURL` setting no longer exists.
 - **Fixes:** installable web app (PWA) with a password set; a full login-lockout table no longer locks everybody out;
-  SD-card mode (trial) runs MQTT, Telegram, FTP and the periodic jobs again; Telegram works again without an SD
-  card; update check handles `-rc` versions; HTTPS certificates are no longer refused by OpenSSL / Go clients 1 time
-  in 256; Home Assistant switches no longer show "Unknown".
+  duplicate `crond` prevented (`[crond-dup]`); SD-card mode (trial) runs MQTT, Telegram, FTP and the periodic jobs
+  again; Telegram works again without an SD card; update check handles `-rc` versions; HTTPS certificates are no longer
+  refused by OpenSSL / Go clients 1 time in 256; Home Assistant switches no longer show "Unknown".
 
 ## Upgrade
 - **From 3.4.0 (or 3.3.0 / 3.2.x / 3.0.x):** *Settings -> Update & backup -> Firmware update* with the signed

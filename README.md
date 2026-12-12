@@ -91,7 +91,7 @@ More screenshots: [gallery](docs/linux-port/internals.md#screenshots).
 
 | | Vendor firmware (TECKIN V1.1.41) | This firmware (3.4.0; **(3.5.0)** = added by 3.5.0) |
 |---|---|---|
-| **Operating system** | Linux 3.4.35 (2012, no longer maintained since 2016), uClibc 0.9.33.2 | Linux 6.6 LTS, musl, current BusyBox; **(3.5.0)** Linux 6.6.164, Mbed TLS 4.1 |
+| **Operating system** | Linux 3.4.35 (2012, no longer maintained since 2016), uClibc 0.9.33.2 | Linux 6.6 LTS, musl, current BusyBox; **(3.5.0)** Linux 6.18 LTS, Mbed TLS 4.1 |
 | **Video encoding** | closed vendor libraries | free code on the hardware encoder: H.265, H.264 and JPEG, no vendor library |
 | **Watching the camera** | the TECKIN phone app, through the vendor's cloud | RTSP (main stream + sub-stream), live view in any browser (WebRTC), ONVIF Profile T |
 | **Account and internet** | vendor account and cloud needed | no account, no cloud; by default only the clock (NTP) goes out |

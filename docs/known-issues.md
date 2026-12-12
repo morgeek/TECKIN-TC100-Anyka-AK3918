@@ -10,9 +10,26 @@ In SD mode (trial from the card) `/mnt/bin/busybox` was the uClibc busybox of th
 is not affected** (there the file is a link to `/bin/busybox`). The scripts now call `/bin/busybox`, and a saved crontab is
 rewritten at boot. Test-queue `SD-BUSYBOX`.
 
+## 3.5 (Linux 6.18.67 LTS — `DEV`, pre-release)
+
+State as of 2026-12-12 (`3.5.0-rc11` on `DEV`, `3.4.0` remains the published release): IPCAM1 running `3.5.0-rc11` from
+flash for 41.7+ hours (`recette` 43 PASS / 0 FAIL, 10/10 restarts clean, 4 concurrent RTSP clients, ONVIF, WireGuard
+`wg0`, S3/MinIO SigV4, Fleet, MQTT 5, Mbed TLS 4.1 LTS); details in [linux-port/test-queue.md](linux-port/test-queue.md):
+- **Kernel & base:** Linux `6.18.67` LTS (supported until Dec 2028) built with `CONFIG_LD_DEAD_CODE_DATA_ELIMINATION`
+  (~137 KB under the `0x1ce000` partition limit) and native WireGuard, Buildroot `2025.02` LTS, Mbed TLS `4.1.2` LTS
+  (PSA Crypto API, supported until 2029). `curl` and `FETCH_CURL` are removed; `/mnt/bin/curl` is `tc100-fetch`.
+- **Memory:** ~14 MB `MemAvailable` on `3.5.0-rc11` with WireGuard, Fleet, and Mbed TLS 4.1 active (vs ~16–17 MB on
+  3.4.0). A one-time ~1 MB kernel allocation observed during the 41.7 h run is being watched.
+- **Motion alert clips (`NOTIFY_CLIP=1`):** clips are cut directly from the secondary stream without re-encoding; the
+  secondary stream must be enabled and set to **H.264** (if disabled or H.265, the log records `no-h264-sub`).
+- **Presence schedules:** a schedule row referencing a presence profile (`present` / `away` / `night`) that has never
+  been saved is refused until that profile is configured.
+- **Wi-Fi QR code (`QR_WIFI`):** supports WPA/WPA2 with a password on 2.4 GHz only (open and WPA3-only networks are
+  refused in v1).
+
 ## 3.4 (Linux 6.6.163 LTS)
 
-State as of 2026-12-06 (release `3.4.0`; both reference cameras IPCAM1 `.24` and IPCAM2 `.11`
+State as of 2026-12-06 (release `3.4.0`; both reference cameras IPCAM1 and IPCAM2
 flashed and soaked 14+ hours with 0 frame drops, 0 dmesg errors, ~16–17 MB RAM free, `stack.sqfs` ≈ 1.46 MiB on F6):
 details and results are in [linux-port/test-queue.md](linux-port/test-queue.md):
 - **Qualification status:** core areas are validated on both devices (Linux `6.6.163` LTS until Dec 2027, Buildroot `2025.02.20` + slimmed Mbed TLS `3.6.7` LTS until Mar 2027 — see [LTS maintenance & 2027 `v3.5.0` roadmap](linux-port/lts-maintenance.md), native HTTPS `tc100-httpsd` on by default with leaf cert and DNS rebinding `Host` guard, `PRIVDROP=1`, Ed25519 signature enforcement `UPDATE_REQUIRE_SIG=1` default, I2C bus fixed at 117 kHz via patch `0031`, fast ISP teardown via patch `0032`, zero oops/drops/3D-NR overflows across overnight soaks). The planned seven-day soak was cancelled by the owner on 2026-11-09, so it has no pass result.
