@@ -122,6 +122,15 @@ Rules that apply to every entry:
   `--disruptive` on flash: **44/0/50** (kill loop 50/50, stream cycles 20/20, encoder interrupts follow, config
   unchanged, httpsd PSS 853 kB). 5/5 silent restarts (picture at 107-110 s, no kernel error, no net-guard event);
   MemAvailable 15.1 MB. No Wi-Fi outage after the flash restart here.
+- **Reading 13/12 morning (silent, no restart), both cameras on rc13 in flash:** IPCAMERA1 up 19.6 h, IPCAMERA2 up
+  18.6 h. MemAvailable flat after the first hours: IPCAM1 13.0 MB at boot, 12.3 MB at 3 h, 12.15 MB from 7 h to 17 h,
+  11.6 MB at 19.6 h; IPCAM2 15.0 -> 14.5 -> 14.3-14.4 MB. Kernel order-7 free blocks (`buddyinfo`, last column):
+  IPCAM1 17 -> 16 (one taken near 18 h, none since), IPCAM2 23 -> 22; no compaction stall, no CMA failure. Video:
+  `rtsp_starts` 1, `pic_fail` 0, `exit3` 0, `qbuf_err` 0, 2 clients, 0 dropped. dmesg clean (no allocation failure,
+  oops, segfault, hung task). One crond and `wg0` up on IPCAM1 (none on IPCAM2: schedules and WireGuard off there);
+  MQTT last publish OK on both. **Wi-Fi:** both cameras lost the gateway for about 60 s at the same minute (12/12
+  15:43 Paris) and IPCAM1 once more at 15:55 (60 s): back on their own before the 2-min reassociation, so a router or
+  Wi-Fi side event, not the cameras. Nothing else in 18 h.
 - **Review rc12 -> rc13 (`01c9aec0..768e8d09`):** quirc `fitness_all` bound fix correct (no pointer into the table before
   the version check); Settings reorganisation: every element id of rc11 still there, one added (`tab-security`);
   build-stack drops `cpu-profile.sh`; disk.cgi shows the running kernel version. **VERSION still `3.5.0-rc11`: an rc13

@@ -1,5 +1,14 @@
 # Liste de l'implémenteur — état courant au 2026-12-12 9 h 30 (`main` : `3.5.0-rc4` + correctif `[crond-dup]`, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc11`, Linux 6.18.67 avec WireGuard, flashée sur IPCAM1 avec toutes les nouveautés actives)
 
+## Relais du 13/12 à 9 h 30 (à lire en premier)
+
+- **Relevé du matin (sans redémarrage ni son), les deux caméras en rc13 en flash, ~19 h de marche :** mémoire stable
+  (IPCAM1 11,6-12,2 Mo, IPCAM2 14,3 Mo), un seul bloc noyau de 512 Ko pris sur IPCAM1 vers 18 h, vidéo sans
+  incident (une seule instance depuis le démarrage, 0 image ratée), dmesg propre. Deux coupures Wi-Fi d'une minute
+  le 12/12 vers 15 h 43 (les deux caméras à la même minute : côté box) et 15 h 55 (IPCAM1), revenues seules.
+- **3.5.0 :** CI et construction vertes sur `main` (`e0a66d72`) ; le tag `v3.5.0` doit être poussé par le
+  propriétaire (refusé depuis l'environnement de l'agent), puis `sh scripts/sign-release.sh v3.5.0`.
+
 ## Relais du 12/12 à 15 h 30 (à lire en premier)
 
 - **Demande du propriétaire (15 h 06) : « publie la 3.5.0 public, fais une release note ».**
