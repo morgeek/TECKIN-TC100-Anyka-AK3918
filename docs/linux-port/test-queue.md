@@ -69,6 +69,25 @@ Rules that apply to every entry:
   separate "settings applied again" line from net-guard, no restart. After: video running (2 clients, 0 dropped),
   `wg0` up, the mount removed. The `=8` way back is covered by the host test.
 
+### AWB-06-08 White balance bounds for green/outdoor scenes and manual base G normalisation (`[awb]`, branch `DEV`) — `to test` (IPCAM1 / outdoor or green scene)
+
+- **What:** cherry-picked fixes from the `antibill51` fork (`tc100_rtsp.c`, keeping `ISP_SET_AWB` hysteresis and the
+  software AWB fallback intact):
+  - `AWB-06`: lower default `awb_max` from `1536` (x6) to `340` (x1.33) in automatic mode, with a mirrored floor
+    (`65536 / awb_max`, `192..340` at default `340`).
+  - `AWB-07`: in manual ISP mode (`awb_manual=1`), bound the final `R/G` and `B/G` ratios (`1.0..1.75`, `256..448`
+    x256) instead of only the extra gain.
+  - `AWB-08`: in `awb_manual_on()`, normalise initial `mwb_g > 280` down to `262` (scaling `mwb_r`/`mwb_b`
+    proportionally) to avoid washed, over-bright starts.
+  - Web UI: in `src/webui/index/95-settings-page.js`, ensure a dirty form re-enables its submit button.
+- **Switch / way back:** `RTSP_AWB_MAX=1536` restores the old automatic ceiling; `RTSP_AWB_RATIO=0` restores the
+  extra-gain-only clamp in manual mode; `RTSP_AWB_MANUAL=0` keeps the ISP's automatic mode.
+- **Test:** try the new `tc100_rtsp` (`v3/dev/try-rtsp.sh`) in daylight (especially with green/foliage or mixed
+  indoor lamp light) and after a fresh start in bright light; check `/tmp/logs/tc100_rtsp.log` for `AWB` / `mwb` lines
+  and inspect snapshots.
+- **Pass:** natural colour on green/outdoor scenes (no grey washout, no green tint), no washed-out start, indoor lamp
+  stability unchanged (hysteresis 60 still active). Host: `tests/test_tc100rtsp.py`, `tests/test_feat30.py`.
+
 ### HTTPSD-TLS13 Enable TLS 1.3 by default in `tc100-httpsd` (`[rc13]`, branch `DEV`) — `passed on IPCAM1 and IPCAM2` (IPCAM1 SD + flash, IPCAM2 direct flash, 12/12, signed rc13)
 
 - **What:** `src/httpsd/tc100_httpsd.c` raises `max_tls_version` from `TLS1_2` to `TLS1_3` (when compiled with

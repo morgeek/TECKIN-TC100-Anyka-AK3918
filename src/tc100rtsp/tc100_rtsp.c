@@ -683,7 +683,10 @@ struct isp_awb_ex { int en; struct isp_awb_ctrl c[10]; };
 #define ISP_SET_AWB_EX _IOW('I', 115, int)	/* as the driver defines them (size field int, the struct is copied) */
 #define ISP_GET_AWB_EX _IOR('I', 116, int)
 static int awb_hw = -1, awb_fd = -1, ex_r = 256, ex_b = 256;	/* awb_hw: -1 not tried, 0 software, 1 ISP */
-static int awb_max = 1536, awb_grey = 1, awb_state_on = 1, awb_saved_r = 256, awb_saved_b = 256, awb_last_tu, awb_last_tv;
+/* AWB-06 (2026-12-16, from antibill51): the grey-world loop assumed a grey scene; on a green garden it pushed the extra
+ * red / blue gains to x1.7 / x1.9 (awb_max 1536 = x6) and the picture came out grey and dull. In automatic mode the
+ * extra gain stays within x1.33 by default (340; RTSP_AWB_MAX=1536 restores the old ceiling) with a mirrored floor. */
+static int awb_max = 340, awb_grey = 1, awb_state_on = 1, awb_saved_r = 256, awb_saved_b = 256, awb_last_tu, awb_last_tv;
 static struct isp_awb_ex awb0;
 
 /* AWB-05 (2026-11-14): the ISP's own automatic white balance recomputes its gains every few frames and swung the colour
@@ -700,7 +703,9 @@ struct isp_wb_stat { unsigned int R[10], G[10], B[10], cnt[10]; unsigned short r
 #define ISP_GET_WB_TYPE _IOR('I', 84, int)
 #define ISP_GET_AWB_STAT _IOR('I', 89, int)
 #define ISP_SET_MWB _IOW('I', 99, int)
-static int awb_manual = 1, mwb_r, mwb_g, mwb_b;	/* awb_manual: wanted; mwb_*: the base (the ISP's automatic gains at start) */
+static int awb_manual = 1, awb_ratio_on = 1, mwb_r, mwb_g, mwb_b;	/* awb_manual: wanted; mwb_*: the base (the ISP's automatic gains at start) */
+#define AWB_RATIO_MIN 256	/* AWB-07: R/G and B/G bounds of the manual-mode gains, x256 (1.0 .. 1.75) */
+#define AWB_RATIO_MAX 448
 static int awb_loaded_mr, awb_loaded_mg, awb_loaded_mb, awb_saved_mwb, awb_saved_bw = -1;
 #define AWB_STATE_MAX_AGE (6 * 3600)
 /* AWB-NIGHT (2026-11-23): at night (/tmp/tc100_bw, written by night-mode before the IR light and the IR cut) the loop is
@@ -725,6 +730,9 @@ static int awb_manual_on(void)
 		memset(&st, 0, sizeof st);
 		if (ioctl(awb_fd, ISP_GET_AWB_STAT, &st) < 0 || !st.r || !st.g || !st.b) return -1;
 		mwb_r = st.r; mwb_g = st.g; mwb_b = st.b;
+		/* AWB-08 (2026-12-16, from antibill51): the ISP's G gain at start varies (256..385) with the light of the moment;
+		 * 385 gave a washed, over-bright picture. Normalise the base to G = 262 while keeping the R/G and B/G ratios. */
+		if (mwb_g > 280) { mwb_r = mwb_r * 262 / mwb_g; mwb_b = mwb_b * 262 / mwb_g; mwb_g = 262; }
 	}
 	if (ioctl(awb_fd, ISP_SET_WB_TYPE, &t) < 0) return -1;
 	return 0;
@@ -874,7 +882,7 @@ static void awb_state_load(void)
 		 * state and drops the polluted ones that 3.0.1 / 3.0.2-rc1 left in awb.state. */
 		if ((awb_night_on && sbw == 1) || r > AWB_DAY_EX_MAX || b > AWB_DAY_EX_MAX) {
 			if (r >= 128 && b >= 128) LOG("white balance: saved state ignored (%s: rex %d bex %d)\n", sbw == 1 ? "saved at night" : "implausible for day", r, b);
-		} else if (r >= 128 && r <= awb_max && b >= 128 && b <= awb_max) {
+		} else if (r >= 128 && r <= AWB_DAY_EX_MAX && b >= 128 && b <= AWB_DAY_EX_MAX) {
 			time_t now = time(NULL);
 			int recent = sts > 0 && ((now >= 1700000000L && sts >= 1700000000L && now >= sts && now - sts <= AWB_STATE_MAX_AGE) ||
 			                         (now < 1700000000L && sts >= 1700000000L) ||
@@ -926,6 +934,7 @@ static void awb_hw_init(void)
 	if (es && es[0] == '0') awb_state_on = 0;
 	{ const char *en = getenv("RTSP_AWB_NIGHT"); awb_night_on = !(en && en[0] == '0'); }
 	{ const char *sd = getenv("RTSP_AWB_SHORT_DAY"); if (sd && *sd) { int n = atoi_(sd); if (n >= 0 && n <= 86400) awb_short_day_s = n; } }
+	{ const char *ar = getenv("RTSP_AWB_RATIO"); awb_ratio_on = !(ar && ar[0] == '0'); }
 	{ static int first = 1; if (first) { first = 0; awb_paused = 0; awb_day_r = awb_day_b = 256; } }	/* kept across the re-init of a parameter set switch */
 	{ const char *ea = getenv("RTSP_ISP_AWB_STABLE"); if (ea && *ea) { int n = atoi_(ea); if (n >= 0 && n <= 1000) awb_stable_want = n; } }
 	awb_hw = 0;
@@ -1748,8 +1757,25 @@ static void post_awb_sample(const unsigned char *uv, int bw)
 				int db = (tu >= -3 && tu <= 3) ? (tu > 0 ? -1 : 1) : b * (512 - tu * 5 / 4) / 512 - b;
 				b += db;
 			}
-			r = r < 128 ? 128 : r > awb_max ? awb_max : r;
-			b = b < 128 ? 128 : b > awb_max ? awb_max : b;
+			/* AWB-07 (2026-12-16, from antibill51): in the ISP's manual mode the base gains (mwb_*) change from one start
+			 * to the next (g 256..321), so clamping the extra gain alone could leave R/G at 1.10 (green tint). Bound the
+			 * final R/G and B/G ratios (x256: 256..448); RTSP_AWB_RATIO=0 restores the extra-gain-only clamp. */
+			if (awb_manual && awb_ratio_on && mwb_r && mwb_g && mwb_b) {
+				int rlo = AWB_RATIO_MIN * mwb_g / mwb_r, rhi = AWB_RATIO_MAX * mwb_g / mwb_r;
+				int blo = AWB_RATIO_MIN * mwb_g / mwb_b, bhi = AWB_RATIO_MAX * mwb_g / mwb_b;
+				if (rlo < 1) rlo = 1;
+				if (rhi < rlo) rhi = rlo;
+				if (blo < 1) blo = 1;
+				if (bhi < blo) bhi = blo;
+				r = r < rlo ? rlo : r > rhi ? rhi : r;
+				b = b < blo ? blo : b > bhi ? bhi : b;
+			} else {
+				/* AWB-06: mirrored floor (192..340 at the default awb_max 340; 128..awb_max for larger overrides) */
+				int lo = awb_max > 256 ? 65536 / awb_max : 256;
+				if (lo < 128) lo = 128;
+				r = r < lo ? lo : r > awb_max ? awb_max : r;
+				b = b < lo ? lo : b > awb_max ? awb_max : b;
+			}
 			if (r != ex_r || b != ex_b) { ex_r = r; ex_b = b; awb_hw_set(); hold = AWB_HOLD; }
 			if (tu >= -2 && tu <= 2 && tv >= -2 && tv <= 2) {
 				if (++settled >= AWB_SETTLE) awb_state_save();

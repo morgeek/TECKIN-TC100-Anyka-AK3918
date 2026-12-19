@@ -2365,7 +2365,9 @@ static int awb_hw_set(void) { hw_writes++; return 0; }
 static void awb_state_save(void) { state_saves++; }
 static void post_luts(void) {}
 static void awb_attr_apply(void) {}
-static int awb_manual, mwb_r, awb_warm;
+static int awb_manual, awb_ratio_on = 1, mwb_r, mwb_g, mwb_b, awb_warm;
+#define AWB_RATIO_MIN 256
+#define AWB_RATIO_MAX 448
 static void awb_manual_start(void) {}
 static int awb_night_on, awb_paused;
 static void awb_night_pause(void) {}
@@ -2479,6 +2481,19 @@ class IspAwbHysteresis(unittest.TestCase):
         hw_pos = src.index('if (free_enc) fe_hw_init(&fe_env);')
         self.assertLess(req_pos, hw_pos)
         self.assertLess(hw_pos, src.index('S[0].enc = p_open('))
+
+    def test_awb06_07_08_bounds_and_g_norm(self):
+        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        # AWB-06: default ceiling 340 (x1.33) with mirrored floor; RTSP_AWB_MAX still overrides
+        self.assertIn('static int awb_max = 340,', src)
+        self.assertIn('int lo = awb_max > 256 ? 65536 / awb_max : 256;', src)
+        # AWB-07: manual-mode ratio bounds 1.0..1.75 (256..448), opt-out RTSP_AWB_RATIO=0
+        self.assertIn('#define AWB_RATIO_MIN 256', src)
+        self.assertIn('#define AWB_RATIO_MAX 448', src)
+        self.assertIn('getenv("RTSP_AWB_RATIO")', src)
+        self.assertIn('AWB_RATIO_MIN * mwb_g / mwb_r', src)
+        # AWB-08: normalise manual base G > 280 down to 262
+        self.assertIn('if (mwb_g > 280) { mwb_r = mwb_r * 262 / mwb_g; mwb_b = mwb_b * 262 / mwb_g; mwb_g = 262; }', src)
 
     def test_awb05_saved_manual_gains(self):
         src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
