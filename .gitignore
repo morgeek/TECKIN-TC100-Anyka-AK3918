@@ -1,5 +1,9 @@
-# macOS Finder metadata
+# macOS Finder metadata & editor files
 .DS_Store
+.vscode/
+.idea/
+*.swp
+*~
 
 # Live configs (may hold credentials) — only the .dist templates are tracked;
 # the camera seeds live copies from .dist at boot via install_config.
