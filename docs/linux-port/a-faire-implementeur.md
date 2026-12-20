@@ -1,4 +1,4 @@
-# Liste de l'implémenteur — état courant au 2026-12-12 9 h 30 (`main` : `3.5.0-rc4` + correctif `[crond-dup]`, release publiée : 3.4.0 ; `DEV` : `3.5.0-rc11`, Linux 6.18.67 avec WireGuard, flashée sur IPCAM1 avec toutes les nouveautés actives)
+# Liste de l'implémenteur — état courant au 2026-12-20 (`main` : `v3.5.0` publiée, Linux 6.18.67 + WireGuard + Mbed TLS 4.1.2 / TLS 1.3 ; `DEV` : `v3.5.0` + `AWB-06-08`)
 
 ## Relais du 13/12 à 9 h 30 (à lire en premier)
 

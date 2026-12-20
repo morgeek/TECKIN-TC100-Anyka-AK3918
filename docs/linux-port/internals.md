@@ -379,17 +379,17 @@ camera VLAN or Wi-Fi if your router has one) and use the HTTPS address everywher
 
 | | |
 |---|---|
-| ![Dashboard, light](../screenshots/dashboard.png) Dashboard, light theme | ![Live view](../screenshots/live-view-dark.png) Live view |
+| ![Dashboard, dark](../screenshots/dashboard-dark.png) Dashboard, dark theme | ![Dashboard, light](../screenshots/dashboard.png) Dashboard, light theme |
+| ![Live view](../screenshots/live-view-dark.png) Live view, dark theme | ![Live, light](../screenshots/live-view.png) Live view, light theme |
 | ![Settings, image](../screenshots/settings-image.png) Settings → Image: live tuning | ![Recording](../screenshots/settings-recording.png) Settings → Recording |
 | ![Integrations](../screenshots/settings-integrations.png) Settings → Integrations: MQTT and Home Assistant | ![Update](../screenshots/settings-update.png) Update & backup |
 | ![Install to flash](../screenshots/settings-install-to-flash.png) Install to flash, from the SD card | ![System](../screenshots/settings-system.png) Settings → System |
-| ![Services](../screenshots/tools-services.png) Services → Services | ![Diagnostics](../screenshots/tools-diagnostics.png) System → Diagnostics |
-| ![Logs](../screenshots/tools-logs.png) System → Logs | ![Search](../screenshots/settings-search.png) Settings search |
-| ![Config editor](../screenshots/tools-configeditor.png) System → Config editor | |
-| ![Dark, French](../screenshots/settings-dark-fr.png) Settings in French | ![Phone](../screenshots/dashboard-mobile.png) On a phone |
-| ![Live, light](../screenshots/live-view.png) Live view, light theme | ![Phone settings](../screenshots/settings-mobile.png) Settings on a phone |
+| ![Services](../screenshots/tools-services.png) Tools → Services | ![Diagnostics](../screenshots/tools-diagnostics.png) Tools → Diagnostics |
+| ![Logs](../screenshots/tools-logs.png) Tools → Logs | ![Search](../screenshots/settings-search.png) Settings search |
+| ![Config editor](../screenshots/tools-configeditor.png) Tools → Config editor | ![Dark, French](../screenshots/settings-dark-fr.png) Settings in French |
+| ![Phone](../screenshots/dashboard-mobile.png) Dashboard on a phone | ![Phone settings](../screenshots/settings-mobile.png) Settings on a phone |
 
-<sub>Historical screenshots; live UI reflects recent continuous enhancements.</sub>
+<sub>Anonymized screenshots generated against the mock server (`192.0.2.x`, test pattern). Interactive preview: [docs/index.html](../index.html).</sub>
 Remake them with `python3 src/webui/screenshots/shots.py docs/screenshots` (Playwright, canned answers, no camera needed).
 
 
@@ -412,9 +412,9 @@ Remake them with `python3 src/webui/screenshots/shots.py docs/screenshots` (Play
 | Partition | Offset | Size | Content |
 |---|---|---|---|
 | `boot` | 0x0 | 228 KiB | vendor U-Boot, never written |
-| `kernel` | 0x39000 | 2 MiB | Linux 6.6 uImage (about 1.9 MiB) |
+| `kernel` | 0x39000 | 2 MiB | Linux 6.18 / 6.6 uImage (about 1.9 MiB) |
 | `mac` | 0x239000 | 4 KiB | radio data, never written |
-| `env` | 0x23a000 | 4 KiB | U-Boot environment: the 3.0 start commands are added once, from the stock firmware; read-only for Linux 6.6 |
+| `env` | 0x23a000 | 4 KiB | U-Boot environment: the 3.x start commands are added once, from the stock firmware; read-only for Linux 6.18 / 6.6 |
 | `initrd` | 0x23b000 | 2 MiB | xz initramfs, padded to 2,012,654 bytes |
 | `stack` | 0x43b000 | 3.57 MiB (F6; 2.7 MiB before) | squashfs (xz) of the free user space |
 | `vendor` | 0x7ce000 | 128 KiB (F6; 1 MiB at 0x6ee000 before) | squashfs of this camera's sensor tuning (`isp.conf`, ~12 KB; zero vendor libraries since 3.0.1-rc35) |
@@ -442,7 +442,7 @@ Notes, hardware facts, status and how to build: [README.md](README.md).
 
 ## How it works
 
-- **Kernel**: Linux 6.6 as a series of patches on the stable tag `v6.6.164` (pinned in `.github/ci-pins.sh`): CPU, interrupts, timer, console, SD card, USB host,
+- **Kernel**: Linux 6.18 LTS (default since `3.5.0`, `patches/kernel-6.18/series/`, `v6.18.67` with WireGuard and DCE) and matching Linux 6.6 LTS series (`patches/kernel-6.6/series/`, `v6.6.164`), pinned in `.github/ci-pins.sh`: CPU, interrupts, timer, console, SD card, USB host,
   Wi-Fi (mainline `rtl8xxxu`, access point included), GPIO, I2C, watchdog, audio, **video** (V4L2 driver for the
   JX-F23 sensor and the ISP), the hardware video encoder (`ak39_venc`) and a SPI NOR driver that can write. CI builds
   it on every push.

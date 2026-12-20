@@ -45,7 +45,7 @@ gives YZ01-V1.0.0 for our cameras, next to the marking WVC3310S2_V5.0: to confir
 
 `v3/install/inventory.sh` reads, without writing anything:
 
-| What | Stock firmware (Linux 3.4) | 3.0 (Linux 6.6) |
+| What | Stock firmware (Linux 3.4) | 3.x (Linux 6.18 / 6.6) |
 |---|---|---|
 | Sensor | the sensor module loaded (`sensor_f22+f23+f28+f35+f37_mipi`), the tuning files | the id the kernel matched (`sensor id 0xf23` in its log) |
 | Wi-Fi | USB vendor:product, driver | same |

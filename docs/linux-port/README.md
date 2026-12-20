@@ -13,10 +13,10 @@ Contents: [Status](#status) · [Hardware facts](#hardware-facts-verified-on-the-
 
 ## Status
 
-**Field status (2026-12-09):** **`v3.4.0`** is the current published release (Linux 6.6.163 LTS); `main` carries
-`3.5.0-rc4` + `[crond-dup]` (Linux 6.6.164 LTS) and `DEV` carries **`3.5.0-rc8`** (Linux 6.18.67 LTS with WireGuard
-built in, Mbed TLS 4.1.2 LTS, flashed on IPCAM1 for its 24 h reading; IPCAM2 runs 3.4.0 from flash and will move to
-rc8 once IPCAM1's reading passes). The TECKIN TS100 of issue #18 runs in trial mode ([compatibility.md](../compatibility.md)).
+**Field status (2026-12-20):** **`v3.5.0`** is the current published release (2026-12-13; Linux 6.18.67 LTS with
+WireGuard built in, Mbed TLS 4.1.2 LTS with TLS 1.3 default on HTTPS, both reference cameras IPCAM1 and IPCAM2 flashed
+and soaked cleanly). `DEV` carries `v3.5.0` plus the `AWB-06-08` white-balance fixes ported from the `antibill51` fork.
+The TECKIN TS100 of issue #18 runs in trial mode ([compatibility.md](../compatibility.md)).
 See [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and the latest reports in [test-queue.md](test-queue.md).
 
 | Area | State |
@@ -33,7 +33,7 @@ See [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and the latest reports
 | Free hardware video encoder (`src/h265enc/freeenc.h`) | works (default since 3.0.1-rc34): free H.265/H.264 engine driving the ASIC core directly without vendor libraries (`RTSP_FREE_ENC=1`, 1080p & 720p H.265/H.264 + 360p H.264 sub-stream) |
 | Hardware JPEG (free code, `src/jpegenc`, also inside `tc100_rtsp`) | works (web UI pictures, snapshots) |
 | H.264 / H.265 + RTSP (`src/tc100rtsp`) | works: free hardware encoding via `musl` and `freeenc.h`, H.264/H.265 at 1080p and 720p, H.264 640x360 sub-stream; 25 fps supported. All main-stream modes were decoded without errors on IPCAM2; the latest short field captures on both cameras also decoded cleanly. The asynchronous sender is opt-in as `RTSP_SENDER_THREAD=1`; any default change follows a separate decision after its four-client and mixed TCP/UDP camera qualification. Long soak, UDP, recording, and end-to-end talk checks remain in the [test queue](test-queue.md) |
-| V3 user space on 6.6 / 6.18 (`v3/`) | core services field-tested on both cameras: Pico web UI (6 languages on DEV), CSRF-protected setup, Wi-Fi configuration, ONVIF, MQTT (v5 on DEV), supervisor, day/night, motion, WebRTC (enabled by default), native HTTPS (Mbed TLS 4.1.2 LTS on DEV), and signed web updates. Current published release: `3.4.0`, DEV test build `3.5.0-rc8` (see [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and [current status and remaining work](a-faire-implementeur.md)) |
+| V3 user space on 6.18 / 6.6 (`v3/`) | core services field-tested on both cameras: Pico web UI (6 languages), CSRF-protected setup, Wi-Fi configuration + QR code, ONVIF (PullPoint + Push), MQTT 5, Fleet mDNS, supervisor, day/night, motion zones & tripwire, WebRTC (enabled by default), native HTTPS (Mbed TLS 4.1.2 LTS, TLS 1.3 default), and signed web updates. Current published release: `v3.5.0` (see [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and [current status and remaining work](a-faire-implementeur.md)) |
 | SPI NOR (`spi-ak39`, polled PIO, 4 KiB erase) | works: read and write; `kernel`, `initrd`, `stack`, `vendor`, `cfga`, `cfgb` writable, `boot`, `mac`, `env` read-only |
 | Boot from flash without the SD card | works since 2026-10-24 (cold boot without a card verified: video, snapshots, services) |
 
@@ -54,7 +54,7 @@ See [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and the latest reports
 
 ## Building the 6.6 kernel
 
-The 6.6 port is a series of 32 patches (`0001`–`0033`, with `0013` dropped) on the stable tag `v6.6.164` (`LINUX_TAG` in `.github/ci-pins.sh`), in `patches/kernel-6.6/series/`. On `DEV`, the active release-candidate kernel is the matching 32-patch Linux 6.18 LTS series (`LINUX618_TAG=v6.18.67`, `.github/kernel-series=6.18`) in `patches/kernel-6.18/series/` (built by `.github/workflows/build-kernel-linux618.yml`, with `CONFIG_LD_DEAD_CODE_DATA_ELIMINATION` and `CONFIG_WIREGUARD=y`).
+The active release kernel (`v3.5.0`) is the 32-patch Linux 6.18 LTS series (`LINUX618_TAG=v6.18.67`, `.github/kernel-series=6.18`) in `patches/kernel-6.18/series/` (built with `CONFIG_LD_DEAD_CODE_DATA_ELIMINATION` and `CONFIG_WIREGUARD=y`). The matching 32-patch Linux 6.6 LTS fallback series (`0001`–`0033`, with `0013` dropped) stays pinned on `v6.6.164` (`LINUX_TAG` in `.github/ci-pins.sh`) in `patches/kernel-6.6/series/`.
 
 1. `ARM: anyka` — `ARCH_ANYKA`, machine, interrupt controller, system timer, UART
 2. `soc: anyka` — L2 buffer engine helper and the SD/MMC host (`akmci`)

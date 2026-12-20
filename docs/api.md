@@ -1853,7 +1853,7 @@ again from 3.0.1-rc9 on, test queue R9-03; the entity comes back once that passe
 A revocable token for dashboards and scripts (Home Assistant, Prometheus, Uptime Kuma, curl) that never need the admin
 password. **Off by default.**
 
-- **Create / regenerate / revoke:** Settings → Update & backup → *Security & update policy* → *Read-only API token*.
+- **Create / regenerate / revoke:** Settings → Security → *Security & update policy* → *Read-only API token*.
   The camera makes the token from 32 bytes of `/dev/urandom` (64 hex digits) and shows it **once**: copy it then.
   Only its SHA-256 is stored (`/mnt/config/api-token.hash`, mode 600); it is never logged, never in the support bundle
   nor in the settings export, and a factory reset erases it. *Regenerate* replaces it (the old one stops working at

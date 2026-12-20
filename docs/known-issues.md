@@ -10,22 +10,27 @@ In SD mode (trial from the card) `/mnt/bin/busybox` was the uClibc busybox of th
 is not affected** (there the file is a link to `/bin/busybox`). The scripts now call `/bin/busybox`, and a saved crontab is
 rewritten at boot. Test-queue `SD-BUSYBOX`.
 
-## 3.5 (Linux 6.18.67 LTS — `DEV`, pre-release)
+## 3.5 (Linux 6.18.67 LTS — current stable release `v3.5.0`)
 
-State as of 2026-12-12 (`3.5.0-rc11` on `DEV`, `3.4.0` remains the published release): IPCAM1 running `3.5.0-rc11` from
-flash for 41.7+ hours (`recette` 43 PASS / 0 FAIL, 10/10 restarts clean, 4 concurrent RTSP clients, ONVIF, WireGuard
-`wg0`, S3/MinIO SigV4, Fleet, MQTT 5, Mbed TLS 4.1 LTS); details in [linux-port/test-queue.md](linux-port/test-queue.md):
+State as of 2026-12-20 (`v3.5.0` published on 2026-12-13; both reference cameras IPCAM1 and IPCAM2 flashed and soaked):
+- **Qualification status:** validated on both cameras from SD trial and flash (IPCAM1 `19.6+ h` and IPCAM2 `18.6+ h`
+  on `rc13`, `recette` 44 PASS / 0 FAIL on IPCAM2, 10/10 silent restarts on IPCAM1, 0 video drops, 0 kernel errors,
+  WireGuard `wg0`, S3/MinIO SigV4, Fleet, MQTT 5, ONVIF Push, TLS 1.3 default on HTTPS, `NETGUARD-REPROBE5` 5-min Wi-Fi
+  chip reset); details in [linux-port/test-queue.md](linux-port/test-queue.md).
 - **Kernel & base:** Linux `6.18.67` LTS (supported until Dec 2028) built with `CONFIG_LD_DEAD_CODE_DATA_ELIMINATION`
-  (~137 KB under the `0x1ce000` partition limit) and native WireGuard, Buildroot `2025.02` LTS, Mbed TLS `4.1.2` LTS
-  (PSA Crypto API, supported until 2029). `curl` and `FETCH_CURL` are removed; `/mnt/bin/curl` is `tc100-fetch`.
-- **Memory:** ~14 MB `MemAvailable` on `3.5.0-rc11` with WireGuard, Fleet, and Mbed TLS 4.1 active (vs ~16–17 MB on
-  3.4.0). A one-time ~1 MB kernel allocation observed during the 41.7 h run is being watched.
+  and native WireGuard, Buildroot `2025.02` LTS, Mbed TLS `4.1.2` LTS (PSA Crypto API, supported until 2029) with **TLS 1.3
+  enabled by default** (`HTTPS_TLS13=0` reverts to TLS 1.2). `curl` and `FETCH_CURL` are removed; `/mnt/bin/curl` is
+  `tc100-fetch`.
+- **Memory:** ~11.6–12.2 MB `MemAvailable` on IPCAM1 (with WireGuard, schedules and Mbed TLS 4.1 active) and
+  ~14.3–14.4 MB on IPCAM2, flat after warm-up; 0 compaction stalls, 0 CMA failures.
 - **Motion alert clips (`NOTIFY_CLIP=1`):** clips are cut directly from the secondary stream without re-encoding; the
   secondary stream must be enabled and set to **H.264** (if disabled or H.265, the log records `no-h264-sub`).
 - **Presence schedules:** a schedule row referencing a presence profile (`present` / `away` / `night`) that has never
   been saved is refused until that profile is configured.
 - **Wi-Fi QR code (`QR_WIFI`):** supports WPA/WPA2 with a password on 2.4 GHz only (open and WPA3-only networks are
   refused in v1).
+- **Minor watch item:** one isolated stuck `TERM` of `tc100_rtsp` seen once on IPCAM1 immediately after a 10-minute
+  Wi-Fi outage during `rc13` testing (not repeated since).
 
 ## 3.4 (Linux 6.6.163 LTS)
 
@@ -92,17 +97,16 @@ details and results are in [linux-port/test-queue.md](linux-port/test-queue.md):
 
 The 2.x-era notes (remote syslog 2.1.5, reading the camera logs 2.1.2, the 2026 bring-up fixes, the `tr(1)` platform constraint of the 2.x busybox) moved to [linux-port/history.md](linux-port/history.md#2x-known-issues-history).
 
-## On the development branch (3.5.0-dev, not released)
+## Changes shipped in 3.5.0 (upgrade notes from 3.4.x)
 
-Everything below is on `main` and `DEV` as of 2026-12-09 (`VERSION` `3.5.0-rc4` + `[crond-dup]` on `main`, `3.5.0-rc8` with Linux 6.18.67 on `DEV`, flashed on IPCAM1 for overnight soak), **being tested on cameras**; it is not in the 3.4.0 release. Details:
+Everything below shipped in **`v3.5.0`** (2026-12-13, Linux `6.18.67` LTS). Details:
 [CHANGELOG.md](../CHANGELOG.md), [linux-port/test-queue.md](linux-port/test-queue.md),
 [linux-port/upgrade-3.5/mbedtls4.md](linux-port/upgrade-3.5/mbedtls4.md).
 
-What changes for a tester of a DEV build:
-- **Linux 6.18.67 LTS** (supported until December 2028) with dead-code elimination (`CONFIG_LD_DEAD_CODE_DATA_ELIMINATION`) and **WireGuard built in** (`CONFIG_WIREGUARD=y`, `WG_ENABLE=0` by default; `wgctl` netlink helper). Flashed and running on IPCAM1 (`rc8`); IPCAM2 flash pending after the 24 h reading.
-- **Mbed TLS 4.1.2 LTS only** (supported until March 2029): `tc100-httpsd`, `tc100-whep` and `tc100-fetch` use it through
-  the PSA API. HTTPS and `tc100-fetch` are verified on IPCAM1; WebRTC (`MBEDTLS4-WHEP`) and loaded RAM checks remain in the test queue.
-- **curl and libcurl are gone, and so is the `FETCH_CURL` switch of `boot.conf`** (it still works on 3.4.x / `main`).
+What changes when upgrading from `3.4.0`:
+- **Linux 6.18.67 LTS** (supported until December 2028) with dead-code elimination (`CONFIG_LD_DEAD_CODE_DATA_ELIMINATION`) and **WireGuard built in** (`CONFIG_WIREGUARD=y`, `WG_ENABLE=0` by default; `wgctl` netlink helper).
+- **Mbed TLS 4.1.2 LTS only** (supported until March 2029): `tc100-httpsd` (now with **TLS 1.3 enabled by default**, `HTTPS_TLS13=0` reverts to TLS 1.2), `tc100-whep` and `tc100-fetch` use it through the PSA API.
+- **curl and libcurl are gone, and so is the `FETCH_CURL` switch of `boot.conf`** (it only applied to `3.4.x`).
   `tc100-fetch` is the only HTTP(S) client, and `/mnt/bin/curl` runs it. Anything that needed real curl (for example
   `rtsp://`, `mqtt://` or `-F` uploads) now fails with exit code 2 and one line in `/tmp/logs/tc100-fetch.log`. The legacy
   curl `mqtt://` subscription of the MQTT bridge falls back to polling.

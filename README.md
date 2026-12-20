@@ -12,6 +12,8 @@ the camera.
 
 <sub>Every screenshot shows a test pattern instead of the camera image, and example addresses.</sub>
 
+**Interactive UI preview:** [Explore the web interface live](https://morgeek.github.io/TECKIN-TC100-Anyka-AK3918/) (desktop & mobile, light & dark themes, no camera needed).
+
 **Guides:** [Installation guide](docs/install.md) · [Guide d'installation (français)](docs/install.fr.md) ·
 [Known issues](docs/known-issues.md) · [Changelog](CHANGELOG.md) · [Contributing & UART](CONTRIBUTING.md)
 

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TECKIN TC100 Free Firmware — Interactive UI Preview (v3.5.0)</title>
+  <meta name="description" content="Interactive preview of the free, local-only TECKIN TC100 (Anyka AK3918EV300) camera firmware web interface: Linux 6.18 LTS, H.265/H.264 RTSP, WebRTC, ONVIF, MQTT 5, WireGuard, TLS 1.3.">
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #161d26;
+      --surface-2: #1f2937;
+      --border: #2c3849;
+      --text: #e6edf3;
+      --muted: #9aa7b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #34d399;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    html[data-theme="light"] {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-2: #eef2f7;
+      --border: #d5dde7;
+      --text: #16202a;
+      --muted: #526274;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.11);
+      --green: #059669;
+      --shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      transition: background 0.2s, color 0.2s;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .brand h1 { margin: 0; font-size: clamp(1.35rem, 2.4vw, 1.85rem); letter-spacing: -0.02em; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.95rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .btn:hover { border-color: var(--accent); background: var(--surface-2); }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #07131d;
+    }
+    .btn.primary:hover { filter: brightness(1.06); }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .badge.ok { color: var(--green); border-color: rgba(52, 211, 153, 0.35); }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px 14px 0 0;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tab {
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab:hover { color: var(--text); background: var(--surface-2); }
+    .tab.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .switches { display: flex; gap: 8px; flex-wrap: wrap; }
+    .stage {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-top: none;
+      border-radius: 0 0 14px 14px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .frame {
+      margin: 0 auto;
+      max-width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      transition: max-width 0.25s ease;
+    }
+    .frame.mobile {
+      max-width: 390px;
+      border-width: 8px;
+      border-radius: 28px;
+    }
+    .chrome {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .dots { display: flex; gap: 5px; }
+    .dots span { width: 9px; height: 9px; border-radius: 50%; background: var(--border); }
+    .url {
+      flex: 1;
+      text-align: center;
+      background: var(--surface-2);
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      color: var(--text);
+    }
+    .frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .caption {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .caption strong { color: var(--text); }
+    .nav-btns { display: flex; gap: 8px; }
+    .note {
+      margin-top: 22px;
+      color: var(--muted);
+      font-size: 0.84rem;
+      text-align: center;
+    }
+    .note a { color: var(--accent); text-decoration: none; }
+    .note a:hover { text-decoration: underline; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-top: 30px;
+    }
+    .card {
+      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .card h3 { margin: 0 0 6px; font-size: 0.96rem; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>TECKIN TC100 — Free Firmware UI Preview</h1>
+        <p>Local-only web interface for the Anyka AK3918EV300 camera (v3.5.0). Zero cloud, zero vendor libraries.</p>
+      </div>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.5.0">Download v3.5.0</a>
+        <a class="btn" href="https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/main/docs/install.md">Install Guide</a>
+        <a class="btn" href="https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918">GitHub Repo</a>
+      </div>
+    </header>
+
+    <div class="badges">
+      <span class="badge ok">v3.5.0 Stable</span>
+      <span class="badge">Linux 6.18.67 LTS</span>
+      <span class="badge">Mbed TLS 4.1 · TLS 1.3</span>
+      <span class="badge">Free H.265 / H.264 / JPEG</span>
+      <span class="badge">WireGuard VPN</span>
+      <span class="badge">MQTT 5 &amp; ONVIF Push</span>
+      <span class="badge">6 Languages (EN/FR/ES/DE/PT/ZH)</span>
+    </div>
+
+    <div class="toolbar">
+      <div class="tabs" id="tabs" role="tablist" aria-label="UI Screens"></div>
+      <div class="switches">
+        <button class="btn" id="btnViewport" type="button" title="Toggle desktop or phone preview">📱 Mobile view</button>
+        <button class="btn" id="btnTheme" type="button" title="Toggle light or dark theme">☀️ Light theme</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="frame" id="frame">
+        <div class="chrome">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <div class="url" id="url">https://tc100.local/</div>
+        </div>
+        <img id="shot" src="screenshots/dashboard-dark.png" alt="TC100 Dashboard">
+      </div>
+      <div class="caption">
+        <div id="caption"><strong>Dashboard</strong> — System status, video streams, Wi-Fi, memory, and quick controls.</div>
+        <div class="nav-btns">
+          <button class="btn" id="btnPrev" type="button">← Prev</button>
+          <button class="btn" id="btnNext" type="button">Next →</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="note">
+      Every screenshot is generated against the built-in mock server (test pattern, RFC 5737 <code>192.0.2.x</code> addresses, zero personal data).
+      Use <strong>← / →</strong> keys to browse screens. ·
+      <a href="https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/blob/main/docs/install.fr.md">Guide d'installation (FR)</a> ·
+      <a href="https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/discussions">Discussions</a>
+    </p>
+
+    <section class="grid">
+      <div class="card">
+        <h3>100% Free Video Pipeline</h3>
+        <p>Hardware H.265/H.264 1080p main stream, 640×360 H.264 sub-stream, and JPEG snapshots under musl — no proprietary vendor blobs.</p>
+      </div>
+      <div class="card">
+        <h3>Home Assistant &amp; Frigate</h3>
+        <p>MQTT 5 (with 3.1.1 fallback), ~50 auto-discovered entities, ONVIF Profile T (PullPoint + Push), and ready-to-paste Frigate config.</p>
+      </div>
+      <div class="card">
+        <h3>Security First</h3>
+        <p>HTTPS with TLS 1.3 default, custom cert import, Ed25519 signed updates, non-root daemons, WireGuard VPN, and read-only API token.</p>
+      </div>
+      <div class="card">
+        <h3>Safe SD Trial Mode</h3>
+        <p>Try the firmware from a microSD card before flashing anything. Full verified backups and safe-mode recovery built in.</p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      var screens = [
+        { id: "dashboard", label: "Dashboard", url: "https://tc100.local/", dark: "screenshots/dashboard-dark.png", light: "screenshots/dashboard.png", mobile: "screenshots/dashboard-mobile.png", desc: "System status, video streams, Wi-Fi, memory, and quick controls." },
+        { id: "live", label: "Live View", url: "https://tc100.local/#live", dark: "screenshots/live-view-dark.png", light: "screenshots/live-view.png", desc: "Low-latency WebRTC (WHEP) / HTML5 live view with day/night, IR, and privacy controls." },
+        { id: "image", label: "Image", url: "https://tc100.local/#settings/image", dark: "screenshots/settings-image.png", light: "screenshots/settings-image.png", desc: "Live ISP image tuning, flip/mirror, orientation, and brightness controls." },
+        { id: "recording", label: "Recording", url: "https://tc100.local/#settings/record", dark: "screenshots/settings-recording.png", light: "screenshots/settings-recording.png", desc: "MP4 recording on microSD (failover, continuous, motion) and timelapse export." },
+        { id: "integrations", label: "Integrations", url: "https://tc100.local/#settings/integrations", dark: "screenshots/settings-integrations.png", light: "screenshots/settings-integrations.png", desc: "MQTT 5, Home Assistant discovery, ONVIF, webhooks, and S3 / MinIO." },
+        { id: "system", label: "System", url: "https://tc100.local/#settings/system", dark: "screenshots/settings-system.png", light: "screenshots/settings-system.png", desc: "Hostname, timezone, NTP, scheduled reboot, and memory guard." },
+        { id: "update", label: "Update & Backup", url: "https://tc100.local/#settings/update", dark: "screenshots/settings-update.png", light: "screenshots/settings-update.png", desc: "One-click signed firmware updates, config export/import, and off-site backups." },
+        { id: "flash", label: "Install to Flash", url: "https://tc100.local/#settings/update", dark: "screenshots/settings-install-to-flash.png", light: "screenshots/settings-install-to-flash.png", desc: "Guided flash installation from SD trial mode with verified backups." },
+        { id: "services", label: "Services", url: "https://tc100.local/#tools/services", dark: "screenshots/tools-services.png", light: "screenshots/tools-services.png", desc: "Start, stop, enable, or disable every camera daemon cleanly." },
+        { id: "diag", label: "Diagnostics", url: "https://tc100.local/#tools/diagnostics", dark: "screenshots/tools-diagnostics.png", light: "screenshots/tools-diagnostics.png", desc: "Kernel, memory, Wi-Fi signal, Frigate snippet, and support bundle." },
+        { id: "logs", label: "Logs", url: "https://tc100.local/#tools/logs", dark: "screenshots/tools-logs.png", light: "screenshots/tools-logs.png", desc: "Live log viewer with filtering and quick download." },
+        { id: "config", label: "Config Editor", url: "https://tc100.local/#tools/config", dark: "screenshots/tools-configeditor.png", light: "screenshots/tools-configeditor.png", desc: "Inspect and edit camera configuration files directly from the browser." },
+        { id: "search", label: "Search", url: "https://tc100.local/#settings", dark: "screenshots/settings-search.png", light: "screenshots/settings-search.png", desc: "Instant client-side search across every settings section." },
+        { id: "fr", label: "Français", url: "https://tc100.local/#settings", dark: "screenshots/settings-dark-fr.png", light: "screenshots/settings-dark-fr.png", mobile: "screenshots/settings-mobile.png", desc: "One of 6 built-in web UI languages (EN, FR, ES, DE, PT-BR, ZH-CN)." }
+      ];
+
+      var idx = 0;
+      var mobile = false;
+      var theme = "dark";
+
+      var tabsEl = document.getElementById("tabs");
+      var shotEl = document.getElementById("shot");
+      var urlEl = document.getElementById("url");
+      var capEl = document.getElementById("caption");
+      var frameEl = document.getElementById("frame");
+      var btnTheme = document.getElementById("btnTheme");
+      var btnViewport = document.getElementById("btnViewport");
+
+      function renderTabs() {
+        tabsEl.innerHTML = "";
+        screens.forEach(function (s, i) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "tab" + (i === idx ? " active" : "");
+          b.textContent = s.label;
+          b.setAttribute("role", "tab");
+          b.setAttribute("aria-selected", i === idx ? "true" : "false");
+          b.addEventListener("click", function () { idx = i; render(); });
+          tabsEl.appendChild(b);
+        });
+      }
+
+      function render() {
+        var s = screens[idx];
+        var src = (mobile && s.mobile) ? s.mobile : (theme === "light" ? s.light : s.dark);
+        if (mobile && !s.mobile) {
+          src = screens[0].mobile;
+          s = screens[0];
+          idx = 0;
+        }
+        shotEl.src = src;
+        shotEl.alt = "TC100 " + s.label;
+        urlEl.textContent = s.url;
+        capEl.innerHTML = "<strong>" + s.label + "</strong> — " + s.desc;
+        frameEl.classList.toggle("mobile", mobile);
+        document.documentElement.setAttribute("data-theme", theme);
+        btnTheme.textContent = theme === "dark" ? "☀️ Light theme" : "🌙 Dark theme";
+        btnViewport.textContent = mobile ? "🖥️ Desktop view" : "📱 Mobile view";
+        renderTabs();
+      }
+
+      btnTheme.addEventListener("click", function () {
+        theme = theme === "dark" ? "light" : "dark";
+        render();
+      });
+      btnViewport.addEventListener("click", function () {
+        mobile = !mobile;
+        if (mobile && !screens[idx].mobile) idx = 0;
+        render();
+      });
+      document.getElementById("btnPrev").addEventListener("click", function () {
+        idx = (idx - 1 + screens.length) % screens.length;
+        if (mobile && !screens[idx].mobile) mobile = false;
+        render();
+      });
+      document.getElementById("btnNext").addEventListener("click", function () {
+        idx = (idx + 1) % screens.length;
+        if (mobile && !screens[idx].mobile) mobile = false;
+        render();
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowLeft") document.getElementById("btnPrev").click();
+        if (e.key === "ArrowRight") document.getElementById("btnNext").click();
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
