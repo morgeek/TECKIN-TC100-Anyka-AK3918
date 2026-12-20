@@ -404,7 +404,7 @@ jobs:
           fi
 
       - name: Upload the 3.0 release
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tc100-3-release${{ github.event.inputs.venc_pool && format('-TESTKERNEL-pool{0}', github.event.inputs.venc_pool) || '' }}
           path: |
@@ -456,7 +456,7 @@ jobs:
       # [ci-1204] AU-28: only what the testers take (oipc.img, tc100test/*); the release files (their own artifact above),
       # output/stack and envtool were uploaded a second time here
       - name: Upload Kernel Artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tc100-linux66-cma16-kernel${{ github.event.inputs.venc_pool && format('-pool{0}', github.event.inputs.venc_pool) || '' }}
           path: |
@@ -475,7 +475,7 @@ jobs:
           cp kernel-out/vmlinux.gz symbols/
 
       - name: Upload kernel symbols
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tc100-linux66-symbols
           path: symbols/
