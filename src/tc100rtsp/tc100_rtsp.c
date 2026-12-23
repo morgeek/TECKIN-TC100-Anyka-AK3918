@@ -684,9 +684,10 @@ struct isp_awb_ex { int en; struct isp_awb_ctrl c[10]; };
 #define ISP_GET_AWB_EX _IOR('I', 116, int)
 static int awb_hw = -1, awb_fd = -1, ex_r = 256, ex_b = 256;	/* awb_hw: -1 not tried, 0 software, 1 ISP */
 /* AWB-06 (2026-12-16, from antibill51): the grey-world loop assumed a grey scene; on a green garden it pushed the extra
- * red / blue gains to x1.7 / x1.9 (awb_max 1536 = x6) and the picture came out grey and dull. In automatic mode the
- * extra gain stays within x1.33 by default (340; RTSP_AWB_MAX=1536 restores the old ceiling) with a mirrored floor. */
-static int awb_max = 340, awb_grey = 1, awb_state_on = 1, awb_saved_r = 256, awb_saved_b = 256, awb_last_tu, awb_last_tv;
+ * red / blue gains to x1.7 / x1.9 (awb_max 1536 = x6) and the picture came out grey and dull. RTSP_AWB_MAX=340
+ * keeps the extra gain within x1.33 (automatic mode, or manual without RTSP_AWB_RATIO=1) with a mirrored floor. Not the
+ * default (3.5.1): our cameras need more, see AWB_RATIO_MAX. */
+static int awb_max = 1536, awb_grey = 1, awb_state_on = 1, awb_saved_r = 256, awb_saved_b = 256, awb_last_tu, awb_last_tv;
 static struct isp_awb_ex awb0;
 
 /* AWB-05 (2026-11-14): the ISP's own automatic white balance recomputes its gains every few frames and swung the colour
@@ -703,8 +704,11 @@ struct isp_wb_stat { unsigned int R[10], G[10], B[10], cnt[10]; unsigned short r
 #define ISP_GET_WB_TYPE _IOR('I', 84, int)
 #define ISP_GET_AWB_STAT _IOR('I', 89, int)
 #define ISP_SET_MWB _IOW('I', 99, int)
-static int awb_manual = 1, awb_ratio_on = 1, mwb_r, mwb_g, mwb_b;	/* awb_manual: wanted; mwb_*: the base (the ISP's automatic gains at start) */
-#define AWB_RATIO_MIN 256	/* AWB-07: R/G and B/G bounds of the manual-mode gains, x256 (1.0 .. 1.75) */
+static int awb_manual = 1, awb_ratio_on = 0, mwb_r, mwb_g, mwb_b;	/* awb_manual: wanted; mwb_*: the base (the ISP's automatic gains at start) */
+/* AWB-07: R/G and B/G bounds of the manual-mode gains, x256 (1.0 .. 1.75). Off by default (RTSP_AWB_RATIO=1 turns them on,
+ * with AWB-08): made for one green outdoor scene, they cut the blue our two cameras settle on (B/G 1.87 and 1.98 by day,
+ * 2.52 and 2.74 under lamps, awb.state of 2026-12-21..23) and would leave the picture yellow. */
+#define AWB_RATIO_MIN 256
 #define AWB_RATIO_MAX 448
 static int awb_loaded_mr, awb_loaded_mg, awb_loaded_mb, awb_saved_mwb, awb_saved_bw = -1;
 #define AWB_STATE_MAX_AGE (6 * 3600)
@@ -732,7 +736,7 @@ static int awb_manual_on(void)
 		mwb_r = st.r; mwb_g = st.g; mwb_b = st.b;
 		/* AWB-08 (2026-12-16, from antibill51): the ISP's G gain at start varies (256..385) with the light of the moment;
 		 * 385 gave a washed, over-bright picture. Normalise the base to G = 262 while keeping the R/G and B/G ratios. */
-		if (mwb_g > 280) { mwb_r = mwb_r * 262 / mwb_g; mwb_b = mwb_b * 262 / mwb_g; mwb_g = 262; }
+		if (awb_ratio_on && mwb_g > 280) { mwb_r = mwb_r * 262 / mwb_g; mwb_b = mwb_b * 262 / mwb_g; mwb_g = 262; }
 	}
 	if (ioctl(awb_fd, ISP_SET_WB_TYPE, &t) < 0) return -1;
 	return 0;
@@ -934,7 +938,7 @@ static void awb_hw_init(void)
 	if (es && es[0] == '0') awb_state_on = 0;
 	{ const char *en = getenv("RTSP_AWB_NIGHT"); awb_night_on = !(en && en[0] == '0'); }
 	{ const char *sd = getenv("RTSP_AWB_SHORT_DAY"); if (sd && *sd) { int n = atoi_(sd); if (n >= 0 && n <= 86400) awb_short_day_s = n; } }
-	{ const char *ar = getenv("RTSP_AWB_RATIO"); awb_ratio_on = !(ar && ar[0] == '0'); }
+	{ const char *ar = getenv("RTSP_AWB_RATIO"); awb_ratio_on = ar && ar[0] == '1'; }
 	{ static int first = 1; if (first) { first = 0; awb_paused = 0; awb_day_r = awb_day_b = 256; } }	/* kept across the re-init of a parameter set switch */
 	{ const char *ea = getenv("RTSP_ISP_AWB_STABLE"); if (ea && *ea) { int n = atoi_(ea); if (n >= 0 && n <= 1000) awb_stable_want = n; } }
 	awb_hw = 0;
@@ -1759,7 +1763,7 @@ static void post_awb_sample(const unsigned char *uv, int bw)
 			}
 			/* AWB-07 (2026-12-16, from antibill51): in the ISP's manual mode the base gains (mwb_*) change from one start
 			 * to the next (g 256..321), so clamping the extra gain alone could leave R/G at 1.10 (green tint). Bound the
-			 * final R/G and B/G ratios (x256: 256..448); RTSP_AWB_RATIO=0 restores the extra-gain-only clamp. */
+			 * final R/G and B/G ratios (x256: 256..448); only with RTSP_AWB_RATIO=1. */
 			if (awb_manual && awb_ratio_on && mwb_r && mwb_g && mwb_b) {
 				int rlo = AWB_RATIO_MIN * mwb_g / mwb_r, rhi = AWB_RATIO_MAX * mwb_g / mwb_r;
 				int blo = AWB_RATIO_MIN * mwb_g / mwb_b, bhi = AWB_RATIO_MAX * mwb_g / mwb_b;
@@ -1770,7 +1774,7 @@ static void post_awb_sample(const unsigned char *uv, int bw)
 				r = r < rlo ? rlo : r > rhi ? rhi : r;
 				b = b < blo ? blo : b > bhi ? bhi : b;
 			} else {
-				/* AWB-06: mirrored floor (192..340 at the default awb_max 340; 128..awb_max for larger overrides) */
+				/* AWB-06: mirrored floor (192..340 at RTSP_AWB_MAX=340; 128..1536 by default) */
 				int lo = awb_max > 256 ? 65536 / awb_max : 256;
 				if (lo < 128) lo = 128;
 				r = r < lo ? lo : r > awb_max ? awb_max : r;

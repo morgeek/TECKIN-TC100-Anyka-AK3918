@@ -2484,16 +2484,18 @@ class IspAwbHysteresis(unittest.TestCase):
 
     def test_awb06_07_08_bounds_and_g_norm(self):
         src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
-        # AWB-06: default ceiling 340 (x1.33) with mirrored floor; RTSP_AWB_MAX still overrides
-        self.assertIn('static int awb_max = 340,', src)
+        # AWB-06: ceiling as in 3.5.0 by default (our cameras need it), mirrored floor; RTSP_AWB_MAX=340 for green scenes
+        self.assertIn('static int awb_max = 1536,', src)
         self.assertIn('int lo = awb_max > 256 ? 65536 / awb_max : 256;', src)
-        # AWB-07: manual-mode ratio bounds 1.0..1.75 (256..448), opt-out RTSP_AWB_RATIO=0
+        # AWB-07: manual-mode ratio bounds 1.0..1.75 (256..448), opt-in RTSP_AWB_RATIO=1
+        self.assertIn('awb_ratio_on = 0,', src)
+        self.assertIn("awb_ratio_on = ar && ar[0] == '1';", src)
         self.assertIn('#define AWB_RATIO_MIN 256', src)
         self.assertIn('#define AWB_RATIO_MAX 448', src)
         self.assertIn('getenv("RTSP_AWB_RATIO")', src)
         self.assertIn('AWB_RATIO_MIN * mwb_g / mwb_r', src)
         # AWB-08: normalise manual base G > 280 down to 262
-        self.assertIn('if (mwb_g > 280) { mwb_r = mwb_r * 262 / mwb_g; mwb_b = mwb_b * 262 / mwb_g; mwb_g = 262; }', src)
+        self.assertIn('if (awb_ratio_on && mwb_g > 280) { mwb_r = mwb_r * 262 / mwb_g; mwb_b = mwb_b * 262 / mwb_g; mwb_g = 262; }', src)
 
     def test_awb05_saved_manual_gains(self):
         src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")

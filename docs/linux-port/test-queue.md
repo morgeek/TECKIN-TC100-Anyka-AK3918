@@ -69,24 +69,32 @@ Rules that apply to every entry:
   separate "settings applied again" line from net-guard, no restart. After: video running (2 clients, 0 dropped),
   `wg0` up, the mount removed. The `=8` way back is covered by the host test.
 
-### AWB-06-08 White balance bounds for green/outdoor scenes and manual base G normalisation (`[awb]`, branch `DEV`) — `to test` (IPCAM1 / outdoor or green scene)
+### NETGUARD-PEERS A silent gateway alone is no longer an outage (`[netguard-peers]`, branch `DEV`, 3.5.1) — `testing` (IPCAM1)
 
-- **What:** cherry-picked fixes from the `antibill51` fork (`tc100_rtsp.c`, keeping `ISP_SET_AWB` hysteresis and the
-  software AWB fallback intact):
-  - `AWB-06`: lower default `awb_max` from `1536` (x6) to `340` (x1.33) in automatic mode, with a mirrored floor
-    (`65536 / awb_max`, `192..340` at default `340`).
-  - `AWB-07`: in manual ISP mode (`awb_manual=1`), bound the final `R/G` and `B/G` ratios (`1.0..1.75`, `256..448`
-    x256) instead of only the extra gain.
-  - `AWB-08`: in `awb_manual_on()`, normalise initial `mwb_g > 280` down to `262` (scaling `mwb_r`/`mwb_b`
-    proportionally) to avoid washed, over-bright starts.
-  - Web UI: in `src/webui/index/95-settings-page.js`, ensure a dirty form re-enables its submit button.
-- **Switch / way back:** `RTSP_AWB_MAX=1536` restores the old automatic ceiling; `RTSP_AWB_RATIO=0` restores the
-  extra-gain-only clamp in manual mode; `RTSP_AWB_MANUAL=0` keeps the ISP's automatic mode.
-- **Test:** try the new `tc100_rtsp` (`v3/dev/try-rtsp.sh`) in daylight (especially with green/foliage or mixed
-  indoor lamp light) and after a fresh start in bright light; check `/tmp/logs/tc100_rtsp.log` for `AWB` / `mwb` lines
-  and inspect snapshots.
-- **Pass:** natural colour on green/outdoor scenes (no grey washout, no green tint), no washed-out start, indoor lamp
-  stability unchanged (hysteresis 60 still active). Host: `tests/test_tc100rtsp.py`, `tests/test_feat30.py`.
+- **Why (2026-12-22, both cameras on rc13):** the router answered only 40-80 % of the pings for about a day. Same minute, from
+  the cameras: neighbour camera 2 % lost, Internet 0 %. `net-guard` counted 120 outages in 23 h (80 IPCAM1, 40 IPCAM2), 23
+  reassociations, 5 "settings applied again", 2 chip probes. Several false outages lasted more than 5 min: with the probe
+  at 5 min (NETGUARD-REPROBE5, 3.5.0) they would reset the chip. `wifi-rescue` used the same single test (10 min ->
+  the rescue access point takes `wlan0`).
+- **What:** `scripts/link-peers.sh`, used by `net-guard.sh` and `wifi-rescue.sh`: gateway silent -> ping `NET_GUARD_PING`, then the
+  machines with an ESTABLISHED TCP connection (`/proc/net/tcp`), then the DNS servers; 4 pings of 2 s at most. One answer = the
+  network works. An open connection alone is no proof (it survives a dead link). Not on the rescue access point.
+- **Switch / way back:** `NET_GUARD_PEERS=0` in boot.conf = the gateway alone.
+- **Host:** `tests/test_regressions.py::NetGuard` (`peers`, `silent_gateway`, `dead_network`, `no_proof`).
+- **Camera test (no restart):** run the new script beside the old one with `NG_STATE`, `NG_PERSIST`, `NG_PING`, `NG_REBOOT` and the
+  Wi-Fi commands replaced by stubs. Pass: gateway stub silent -> no `down_since`; everything silent -> reboot stub at 15 min.
+
+### AWB-06-08 White balance bounds for green/outdoor scenes (`[awb]`, branch `DEV`) — `to test`, **off by default since 3.5.1**
+
+- **What:** from the `antibill51` fork, made for one green outdoor scene:
+  - `AWB-06`: `RTSP_AWB_MAX=340` limits the extra gain to x1.33, with a mirrored floor (automatic mode, or manual mode without AWB-07).
+  - `AWB-07`: `RTSP_AWB_RATIO=1` bounds the final `R/G` and `B/G` ratios of the manual mode (1.0..1.75).
+  - `AWB-08`: with `RTSP_AWB_RATIO=1`, the base `mwb_g > 280` is brought to `262`, ratios kept.
+  - Web UI: a dirty form re-enables its submit button (always on).
+- **Why off (2026-12-23):** the settled gains of our cameras (`awb.state`) are outside: `B/G` 2.74 (IPCAM1) and 2.52 (IPCAM2) under
+  lamps, 1.98 and 1.87 by day. The bounds would cut the blue by 31-36 % in the evening, 6-12 % by day: yellow picture.
+  Computed from the saved gains, not seen on a picture. Default = the behaviour of 3.5.0.
+- **Test:** an outdoor camera with green foliage, `RTSP_AWB_RATIO=1` in `/mnt/config/rtsp.env`, snapshots before / after.
 
 ### HTTPSD-TLS13 Enable TLS 1.3 by default in `tc100-httpsd` (`[rc13]`, branch `DEV`) — `passed on IPCAM1 and IPCAM2` (IPCAM1 SD + flash, IPCAM2 direct flash, 12/12, signed rc13)
 

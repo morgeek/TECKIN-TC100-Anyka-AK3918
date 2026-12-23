@@ -29,7 +29,10 @@
 #     settings are applied alone at 5 min first, then the chip probed at that minute (8 = the steps before 3.5.0-rc14).
 #     Why 5 (owner, 2026-12-12): after the rc13 flash of IPCAM1 the camera stayed associated with no gateway for 10 min;
 #     the reassociation did nothing and only the probe at 8 min brought it back.
-# boot.conf: NET_GUARD=1 (0 = off), NET_GUARD_MIN=15, NET_GUARD_SOFT=0, NET_GUARD_REPROBE_MIN=5.
+#   * a silent gateway is not enough (3.5.1): the machines connected to the camera, then its DNS servers, are pinged
+#     before the check fails (scripts/link-peers.sh; a router that ignores part of the pings caused false alarms).
+#     NET_GUARD_PEERS=0 = the gateway alone, as before; NET_GUARD_PING=<IPv4> = one more address, tried first.
+# boot.conf: NET_GUARD=1 (0 = off), NET_GUARD_MIN=15, NET_GUARD_SOFT=0, NET_GUARD_REPROBE_MIN=5, NET_GUARD_PEERS=1.
 #
 #   net-guard.sh once     one check
 #   net-guard.sh status   down_s=<seconds without network> limit_s=<...> reboots=<n>
@@ -87,7 +90,19 @@ _ng_ok()
     [ -n "$_gw" ] || return 1
     ${NG_PING:-ping} -c 1 -W 3 "$_gw" >/dev/null 2>&1 && return 0
     sleep "${NG_RETRY_S:-2}"
-    ${NG_PING:-ping} -c 1 -W 3 "$_gw" >/dev/null 2>&1
+    ${NG_PING:-ping} -c 1 -W 3 "$_gw" >/dev/null 2>&1 && return 0
+    # the gateway is silent: does anyone else answer? (never on the rescue access point: its own clients would)
+    _ng_kv NET_GUARD_PEERS; case "$_kv" in 0|no|off|false) return 1 ;; esac
+    _ng_rescue_ap && return 1
+    _lib="${NG_PEERS_LIB:-/mnt/scripts/link-peers.sh}"
+    [ -r "$_lib" ] && . "$_lib" || return 1
+    _ng_kv NET_GUARD_PING; LP_PING="${NG_PING:-ping}"
+    lp_alive "$_gw" "$_kv" || return 1
+    if [ ! -f "$STATE/gw_quiet" ]; then	# one line per boot: enough to explain it
+        : > "$STATE/gw_quiet"
+        logger -t tc100-event -p user.notice "net-guard: the gateway ignores pings but the network works (another machine answered)" 2>/dev/null
+    fi
+    return 0
 }
 
 _ng_rescue_ap() { _ng_first "$WR_RUN/hostapd.pid"; [ -n "$_f1" ] && kill -0 "$_f1" 2>/dev/null; }

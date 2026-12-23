@@ -1498,6 +1498,72 @@ class NetGuard(unittest.TestCase):
     def test_reprobe_minute_in_boot_conf_dist(self):
         self.assertIn('NET_GUARD_REPROBE_MIN=5', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))
 
+    def _peers_setup(self, answers, tcp=(), dns=(), conf=''):
+        """The gateway (192.0.2.1) is silent; only the addresses of `answers` answer a ping"""
+        d = self.d
+        hx = lambda ip: ''.join('%02X' % int(o) for o in reversed(ip.split('.')))
+        rows = ['  sl  local_address rem_address   st tx_queue rx_queue']
+        rows += ['   %d: %s:022A %s:BD54 %s 00000000:00000000 00:00000000 00000000     0        0' % (i, hx(l), hx(r), st)
+                 for i, (l, r, st) in enumerate(tcp)]
+        (d / 'tcp').write_text('\n'.join(rows) + '\n')
+        (d / 'resolv').write_text(''.join('nameserver %s\n' % x for x in dns))
+        (d / 'boot.conf').write_text('NET_GUARD=1\nNET_GUARD_MIN=15\n' + conf)
+        (d / 'answers').write_text(''.join(x + '\n' for x in answers))
+        (d / 'ping').write_text('#!/bin/sh\necho "$@" >> %s/pings\nfor a; do :; done\ngrep -qxF "$a" %s/answers\n' % (d, d))
+        self.env.update(NG_PEERS_LIB=str(ROOT / 'scripts/link-peers.sh'), LP_TCP=str(d / 'tcp'), LP_RESOLV=str(d / 'resolv'))
+
+    def _down(self):
+        return (self.d / 'st/down_since').exists()
+
+    def test_silent_gateway_but_a_connected_machine_answers(self):
+        """3.5.1: the box drops pings, the recorder answers: no outage, no reboot, however long"""
+        cam = '192.0.2.24'
+        self._peers_setup(['192.0.2.61'], tcp=[('127.0.0.1', '127.0.0.1', '01'), (cam, '192.0.2.61', '01')])
+        for m in range(0, 40, 3):
+            self.once(100 + m * 60)
+            self.assertFalse(self._down())
+        self.assertEqual(self.actions(), [])
+
+    def test_silent_gateway_dns_server_and_extra_address(self):
+        self._peers_setup(['192.0.2.22'], dns=['192.0.2.1', '192.0.2.22'])
+        self.once(100); self.assertFalse(self._down())
+        self._peers_setup(['198.51.100.7'], conf='NET_GUARD_PING=198.51.100.7\n')
+        self.once(200); self.assertFalse(self._down())
+
+    def test_dead_network_still_reboots_with_connections_left_open(self):
+        """an ESTABLISHED line is no proof: nobody answers = outage, reboot at the limit"""
+        self._peers_setup([], tcp=[('192.0.2.24', '192.0.2.61', '01')], dns=['192.0.2.22'])
+        self.once(100); self.assertTrue(self._down())
+        self.once(100 + 15 * 60)
+        self.assertIn('reboot', self.actions())
+
+    def test_what_is_no_proof(self):
+        """its own address, a closing connection, loopback, a bad line; and the switch NET_GUARD_PEERS=0"""
+        cam = '192.0.2.24'
+        self._peers_setup([cam, '192.0.2.61', '127.0.0.1'], dns=['127.0.0.1', 'fe80::1'],
+                          tcp=[(cam, cam, '01'), (cam, '192.0.2.61', '06')])
+        self.once(100); self.assertTrue(self._down())
+        shutil.rmtree(self.d / 'st')
+        self._peers_setup(['192.0.2.61'], tcp=[(cam, '192.0.2.61', '01')], conf='NET_GUARD_PEERS=0\n')
+        self.once(100); self.assertTrue(self._down())
+
+    def test_rescue_access_point_clients_are_no_proof(self):
+        self._peers_setup(['192.0.2.61'], tcp=[('192.0.2.24', '192.0.2.61', '01')])
+        (self.d / 'wr').mkdir(); (self.d / 'wr/hostapd.pid').write_text('%d\n' % os.getpid())
+        self.once(100); self.assertTrue(self._down())
+
+    def test_at_most_four_other_pings(self):
+        self._peers_setup([], tcp=[('192.0.2.24', '192.0.2.%d' % n, '01') for n in range(60, 70)])
+        self.once(100)
+        pinged = [l for l in (self.d / 'pings').read_text(encoding='utf-8').splitlines() if not l.endswith(' 192.0.2.1')]
+        self.assertEqual(len(pinged), 4)
+
+    def test_wifi_rescue_uses_the_same_second_proof(self):
+        src = (ROOT / 'scripts/wifi-rescue.sh').read_text(encoding='utf-8')
+        body = src[src.index('wr_link_ok()'):src.index('_wr_channel()')]
+        self.assertIn('link-peers.sh', body)
+        self.assertLess(body.index('wr_ap_up && return 1'), body.index('lp_alive'))
+
     def test_limit_capped_at_two_hours(self):
         (self.d / 'persist').write_text('9\n')
         r = subprocess.run(['sh', str(ROOT / 'scripts/net-guard.sh'), 'status'], env=dict(self.env, NG_UPTIME='10'),
