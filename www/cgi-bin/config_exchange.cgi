@@ -110,6 +110,7 @@ _ce_row_table() {
     row("boot.conf";"flat";"root";"WHEP_MAX";"u:1:2";"general";.boot.whep_max),
     row("boot.conf";"flat";"root";"WHEP_AUDIO";"bool";"general";.boot.whep_audio),
     row("boot.conf";"flat";"root";"WIFI_ROAM";"bool";"general";.boot.wifi_roam),
+    row("boot.conf";"flat";"root";"WIFI_FAILBACK";"bool";"general";.boot.wifi_failback),
     row("boot.conf";"flat";"root";"BOOT_SOUND";"bool";"general";.boot.boot_sound),
     row("boot.conf";"flat";"root";"BOOT_SOUND_NAME";"identifier";"general";.boot.boot_sound_name),
     row("boot.conf";"flat";"root";"BOOT_STEALTH";"bool";"general";.boot.boot_stealth),

@@ -206,7 +206,7 @@ State-changing endpoint. All commands require `X-CSRF-Token` unless noted otherw
 Since 2026-11-11 a GET (or HEAD) is answered only for the read commands `events_info`, `get_ptt_status`,
 `get_ptt_vol`, `ha_discovery_info`, `hw_state`, `local_rec_status`, `md_zones_info`, `mem_budget`, `motion_heatmap`,
 `nvr_latency`, `presence_info`, `rtsp_server_info`, `sd_card_info`, `showlog`, `wifi_country_info`, `wifi_get_ssid`,
-`wifi_rescue_info` and `wifi_scan`; any other command by GET gets `405 Method Not Allowed` (use POST with the token).
+`wifi_networks_info`, `wifi_rescue_info` and `wifi_scan`; any other command by GET gets `405 Method Not Allowed` (use POST with the token).
 
 **Rate limits:**
 - `reboot`, `shutdown`, `factory_reset`: 3 calls per 300 seconds
@@ -1657,9 +1657,31 @@ curl "http://root:pass@192.168.1.50/cgi-bin/action.cgi?cmd=wifi_get_ssid"
 
 ---
 
+### cmd=wifi_networks_info *(read-only, no CSRF)*
+
+The saved Wi-Fi networks in order of preference (first = main). Passwords are never returned.
+
+**Response:** `{"status":"success","max":4,"networks":[{"n":0,"ssid":"Home","secured":true,"connected":true}]}`
+
+---
+
+### cmd=wifi_network_add / wifi_network_first / wifi_network_up / wifi_network_del
+
+Edit that list; the camera then reconnects (a few seconds without network).
+
+| Parameter | Used by | Description |
+|---|---|---|
+| `ssid` | all | Network name; for `first`, `up` and `del` it must match entry `n` |
+| `psk` | `add` | 8-63 characters. A name already saved keeps its place and gets the new password; a new one goes last |
+| `n` | `first`, `up`, `del` | Position in `wifi_networks_info` (from 0) |
+
+**Errors:** `INVALID_SSID`, `INVALID_PSK`, `INVALID_CHARS`, `OUT_OF_DATE`, `TOO_MANY` (4 at most), `LAST_NETWORK`, `CONFIG_BUSY`, `WRITE_ERROR`
+
+---
+
 ### cmd=wifi_set_config
 
-Writes a new `wpa_supplicant.conf` with the supplied SSID and PSK, then calls `wpa_cli reconfigure` to reconnect.
+Makes this network the main one, keeps the others as fallbacks, then reconnects.
 
 **Parameters:**
 

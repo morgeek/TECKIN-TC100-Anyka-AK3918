@@ -86,6 +86,11 @@ WHEP_AUDIO=1
 # WIFI_ROAM=1 (repeaters, mesh: one SSID, several access points): below -75 dBm for 2 minutes, the camera moves
 # to an access point of the same network at least 15 dB stronger, if there is one (scripts/wifi-roam.sh).
 WIFI_ROAM=1
+# Several saved Wi-Fi networks (Settings, Network): when the main one disappears the camera joins a backup by itself.
+# WIFI_FAILBACK=1: back to the main network once it has been away WIFI_FAILBACK_MIN minutes (2-120) and is seen again
+# with a usable signal; the wait doubles when it does not hold. 0 = stay on the backup until that one fails.
+WIFI_FAILBACK=1
+WIFI_FAILBACK_MIN=10
 # LOW_RAM_PROFILE: set by the performance profile (Settings, MQTT "profile"): 1 for low-cpu and rtsp-only. A
 # marker kept with the profile's snapshot (restore); nothing else reads it. Do not edit by hand.
 LOW_RAM_PROFILE=0

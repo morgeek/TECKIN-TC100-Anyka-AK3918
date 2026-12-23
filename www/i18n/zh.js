@@ -1,6 +1,18 @@
 window.tc100I18nZh = {
   "_comment": "Simplified UI dictionary for www/scripts/i18n.js: English source text -> Simplified Chinese (zh-CN) (machine-made, native review welcome). Served as a plain script: there is no .gz copy of it (v3/build-stack.sh GZ_WWW; it stays uncompressed, the xz squashfs packs it), and the ?v= stamp (src/webui/stamp-assets.sh) renews the browser cache. Same keys and rule patterns as fr.js; src/webui/i18n-strings.py --missing, --unused and --check must print nothing (checked by the tests).",
   "strings": {
+    "Saved networks": "已保存的网络",
+    "The camera joins the first network of the list. When it disappears, the camera moves to the next one by itself, and comes back later. For real redundancy, the second Wi-Fi must come from another device on the same local network.": "摄像头连接列表中的第一个网络。该网络消失时，摄像头会自动切换到下一个，之后再切换回来。要实现真正的冗余，第二个 Wi-Fi 必须来自同一局域网中的另一台设备。",
+    "Add a network": "添加网络",
+    "Add as fallback": "添加为备用",
+    "Fallback": "备用",
+    "Move up": "上移",
+    "Make main": "设为主网络",
+    "Delete this Wi-Fi network?": "删除此 Wi-Fi 网络？",
+    "Wi-Fi networks saved. The camera is reconnecting…": "Wi-Fi 网络已保存。摄像头正在重新连接…",
+    "The list has changed. Nothing was written; reload the page.": "列表已更改。未写入任何内容；请重新加载页面。",
+    "Four networks at most. Delete one first.": "最多四个网络。请先删除一个。",
+    "The last network cannot be deleted.": "最后一个网络无法删除。",
     "Or let the camera download the latest signed release from GitHub: it is checked the same way, and installed only when you confirm.": "也可以让摄像头从 GitHub 下载最新的已签名版本：检查方式相同，只有在您确认后才会安装。",
     "Check for update": "检查更新",
     "Download and verify": "下载并验证",

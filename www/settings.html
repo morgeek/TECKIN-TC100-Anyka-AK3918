@@ -652,6 +652,11 @@
                         <div class="level-left"><div class="level-item"><span class="is-size-7">Current network:</span></div></div>
                         <div class="level-right"><div class="level-item"><span class="tag is-info is-light is-size-7" id="current_ssid_tag">Loading…</span></div></div>
                     </div>
+                    <p class="mb-2"><strong>Saved networks</strong></p>
+                    <p class="is-size-7 mb-2">The camera joins the first network of the list. When it disappears, the camera moves to the next one by itself, and comes back later. For real redundancy, the second Wi-Fi must come from another device on the same local network.</p>
+                    <div id="wifi_networks" class="mb-3" role="list" aria-label="Saved networks"></div>
+                    <p class="help" id="wifi_networks_msg" role="status"></p>
+                    <p class="mt-4 mb-2"><strong>Add a network</strong></p>
                     <article class="message is-warning is-small mb-3">
                         <div class="message-body">The connection will be interrupted while changing networks. Reconnect to this page after a few seconds.</div>
                     </article>
@@ -665,6 +670,7 @@
                         <p class="help">8 to 63 characters. Open networks (no password) cannot be set from here.</p>
                     </div>
                     <div class="buttons is-right mt-3">
+                        <button class="button is-link is-light is-small" type="button" id="btnWifiAdd">Add as fallback</button>
                         <button class="button is-warning is-small" type="button" id="btnWifiApply">Connect to this network</button>
                     </div>
                     <div class="is-divider" data-content="Nearby networks"></div>
@@ -1274,7 +1280,7 @@
                 content.classList.toggle('is-hidden', content.id !== targetId);
             });
             if (targetId === 'tab-integrations') { initHAStatus(); }
-            if (targetId === 'tab-network') { loadWifiSsid(); loadSlot('network_settings_slot'); }
+            if (targetId === 'tab-network') { loadWifiSsid(); loadWifiNetworks(); loadSlot('network_settings_slot'); }
             if (targetId === 'tab-security') { if (window.tcSecLoad) window.tcSecLoad(); }
             if (targetId === 'tab-backup') { loadSlot('backup_slot'); if (window.tcSecLoad) window.tcSecLoad(); }
             if (targetId === 'tab-memory' && window.tcMemLoad) { window.tcMemLoad(); }
@@ -1747,6 +1753,96 @@
                 });
         }
 
+        // Saved networks (scripts/wifi-networks.sh): names come from the user, so textContent only, never innerHTML.
+        function wifiNetSend(cmd, data, btn) {
+            var msg = document.getElementById('wifi_networks_msg');
+            var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+            var body = Object.keys(data).map(function (k) { return k + '=' + encodeURIComponent(data[k]); }).join('&');
+            if (btn) btn.classList.add('is-loading');
+            return cf('cgi-bin/action.cgi?cmd=' + cmd + '&format=json', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body
+            })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    var ok = !!(d && (d.ok === true || d.status === 'success'));
+                    if (msg) msg.textContent = ok ? 'Wi-Fi networks saved. The camera is reconnecting…' : ((d && d.error) || 'Unexpected response');
+                    // the camera leaves the Wi-Fi for some seconds: read the list again once it is back
+                    if (ok) setTimeout(function () { loadWifiNetworks(); }, 15000);
+                    loadWifiNetworks();
+                    return ok;
+                })
+                .catch(function () { if (msg) msg.textContent = 'Read error'; return false; })
+                .finally(function () { if (btn) btn.classList.remove('is-loading'); });
+        }
+
+        function loadWifiNetworks() {
+            var box = document.getElementById('wifi_networks');
+            if (!box) return;
+            fetch('cgi-bin/action.cgi?cmd=wifi_networks_info&format=json&_=' + Date.now(), { cache: 'no-store' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    var list = (d && d.networks) || [];
+                    box.textContent = '';
+                    list.forEach(function (w, i) {
+                        var row = document.createElement('div');
+                        row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;padding:.6rem 0;border-top:1px solid rgba(128,128,128,.25)';
+                        row.setAttribute('role', 'listitem');
+                        var name = document.createElement('strong');
+                        name.className = 'is-size-7 notranslate';
+                        name.style.cssText = 'flex:1 1 100%;overflow-wrap:anywhere';
+                        name.textContent = w.ssid;
+                        row.appendChild(name);
+                        var tag = function (text, cls) {
+                            var t = document.createElement('span');
+                            t.className = 'tag is-light ' + cls;
+                            t.textContent = text;
+                            row.appendChild(t);
+                        };
+                        if (w.connected) tag('Connected', 'is-success');
+                        tag(i === 0 ? 'Main' : 'Fallback', i === 0 ? 'is-info' : '');
+                        var gap = document.createElement('span');
+                        gap.style.flex = '1 1 0';
+                        row.appendChild(gap);
+                        var add = function (text, cmd, cls, question) {
+                            var b = document.createElement('button');
+                            b.type = 'button';
+                            b.className = 'button is-small ' + cls;
+                            b.style.cssText = 'width:auto;margin:0';
+                            b.textContent = text;
+                            b.addEventListener('click', function () {
+                                if (question && !confirm((window.tc100T || String)(question) + '\n' + w.ssid)) return;
+                                wifiNetSend(cmd, { n: w.n, ssid: w.ssid }, b);
+                            });
+                            row.appendChild(b);
+                        };
+                        if (i > 1) add('Move up', 'wifi_network_up', 'is-light');
+                        if (i > 0) add('Make main', 'wifi_network_first', 'is-light');
+                        if (list.length > 1) add('Delete', 'wifi_network_del', 'is-danger is-light', 'Delete this Wi-Fi network?');
+                        box.appendChild(row);
+                    });
+                    if (!list.length) box.textContent = 'Not configured';
+                })
+                .catch(function () { if (!box.childNodes.length) box.textContent = 'Read error'; });
+        }
+
+        (function initWifiAdd() {
+            var btn = document.getElementById('btnWifiAdd');
+            if (!btn) return;
+            btn.addEventListener('click', function () {
+                var name = document.getElementById('wifi_ssid_input');
+                var pass = document.getElementById('wifi_psk_input');
+                var ssid = (name.value || '').trim(), psk = pass.value || '';
+                if (!ssid) { alert('The network name (SSID) is required.'); return; }
+                if (psk.length < 8 || psk.length > 63) { alert('The password must be 8 to 63 characters.'); return; }
+                if (/["\\]/.test(ssid + psk)) { alert('Quotes and backslashes cannot be used in the network name or the password.'); return; }
+                wifiNetSend('wifi_network_add', { ssid: ssid, psk: psk }, btn).then(function (ok) {
+                    if (ok) { name.value = ''; pass.value = ''; }
+                });
+            });
+        })();
+
         (function initWifiApply() {
             var btn = document.getElementById('btnWifiApply');
             if (!btn) return;
@@ -1775,6 +1871,7 @@
                         document.getElementById('wifi_ssid_input').value = '';
                         document.getElementById('wifi_psk_input').value = '';
                         alert('Wi-Fi configuration updated. The camera is reconnecting…');
+                        setTimeout(loadWifiNetworks, 15000);
                     } else {
                         alert('Error: ' + ((d && d.error) || 'Unexpected response'));
                     }

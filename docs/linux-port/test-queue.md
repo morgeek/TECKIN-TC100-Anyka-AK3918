@@ -69,6 +69,20 @@ Rules that apply to every entry:
   separate "settings applied again" line from net-guard, no restart. After: video running (2 clients, 0 dropped),
   `wg0` up, the mount removed. The `=8` way back is covered by the host test.
 
+### MULTI-WIFI Several saved Wi-Fi networks, change and way back (`[multi-wifi]`, branch `feat/multi-wifi`, 3.6.0) — `to test`
+
+- **What:** `scripts/wifi-networks.sh` (list, add, first, up, del on `config/wpa_supplicant.conf`), commands `wifi_networks_info` and
+  `wifi_network_add|first|up|del`, card in Settings -> Network, `scripts/wifi-failover.sh` (housekeeper job, 60 s) and the 2-min step
+  of `net-guard.sh` (another saved network instead of the same again).
+- **Switch / way back:** one saved network = nothing changes. `WIFI_FAILBACK=0` = no automatic return.
+- **Host:** `tests/test_wifi_networks.py`.
+- **Camera test (silent, no restart), two real access points on the same LAN:**
+  1. Add the second network as fallback in the page: the camera reconnects to the main one, list and "Connected" are right.
+  2. Main access point switched off: time without video, same address, Frigate and MQTT back.
+  3. Switched on again: back after about 10 min, one log line, time without video.
+  4. Main access point up, its cable out: change after 2-3 min (`net-guard`), then the way back and the doubled wait.
+  5. Second network on another subnet, if there is one: new address asked for.
+
 ### NETGUARD-PEERS A silent gateway alone is no longer an outage (`[netguard-peers]`, branch `DEV`, 3.5.1) — `passed on IPCAM1` (SD + flash, 23/12, signed 3.5.1-rc1)
 
 - **Why (2026-12-22, both cameras on rc13):** the router answered only 40-80 % of the pings for about a day. Same minute, from
