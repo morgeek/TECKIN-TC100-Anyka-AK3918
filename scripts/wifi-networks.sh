@@ -5,7 +5,8 @@
 # one disappears. This script only edits the file (scripts/action.d/network.sh calls it under cfg_lock, then runs
 # v3/linux66-sd/wifi-apply); scripts/wifi-failover.sh brings the camera back to the main network. Passwords are never printed.
 #
-#   wifi-networks.sh list CONF [LIVE_ID]    JSON array: {"n":0,"ssid":"...","secured":true,"connected":false}
+#   wifi-networks.sh list CONF [LIVE]       JSON array: {"n":0,"ssid":"...","secured":true,"connected":false}
+#                                           LIVE: place in the file of the network joined now
 #   wifi-networks.sh add CONF CRED          CRED: file with the name on line 1, the password on line 2. A new network goes
 #                                           last; one already saved keeps its place and gets the new password.
 #   wifi-networks.sh first CONF N SSID      network N becomes the main one

@@ -14,7 +14,7 @@
 #   wifi-failover.sh next     leave the current network for another one now (0 = joined, 1 = none could be joined)
 # boot.conf: WIFI_FAILBACK=1 (0 = stay on the backup until it fails), WIFI_FAILBACK_MIN=10 (2-120)
 
-CONF="${WF_CONF:-/etc/wpa_supplicant.conf}"	# the copy wpa_supplicant runs on: same order as its network ids
+CONF="${WF_CONF:-/etc/wpa_supplicant.conf}"	# the copy wpa_supplicant runs on
 BOOT="${WF_BOOT:-/mnt/config/boot.conf}"
 ST="${WF_STATE:-/tmp/wifi-failover}"
 MIN_DBM="${WF_MIN_DBM:--75}"
@@ -22,7 +22,7 @@ PATH="$PATH:/mnt/ext/bin"
 W() { ${WF_WPA_CLI:-wpa_cli} -i wlan0 "$@" 2>/dev/null; }
 log() { logger -t tc100-event -p user.notice "wifi-failover: $*" 2>/dev/null; }
 
-# number of networks into $NETS, id of the main one (highest priority, first of the file between equals) into $MAIN
+# number of networks into $NETS, place in the file of the main one (highest priority, first of the file between equals) into $MAIN
 nets()
 {
     NETS=0; MAIN=0; _best=-1; _p=0
@@ -49,6 +49,14 @@ $_s
 X
     [ "$STATE" = COMPLETED ] && [ -n "$ID" ]
 }
+# id and name of the main network into $MID and $MNAME. wpa_supplicant numbers the networks in file order but goes on
+# counting at each reconfigure (2, 3 then 4, 5: seen on IPCAM1 2026-12-24), so the place is looked up in its own list.
+main_id()
+{
+    _s=$(W list_networks | awk -F'\t' -v at="$MAIN" '$1 ~ /^[0-9]+$/ { if (n++ == at) { print $1 "\t" $2; exit } }')
+    MID=${_s%%	*}; MNAME=${_s#*	}
+    [ -n "$MID" ]
+}
 rescue_ap() { _f=; [ -r "${WF_WR_RUN:-/tmp/wifi-rescue}/hostapd.pid" ] && read -r _f < "${WF_WR_RUN:-/tmp/wifi-rescue}/hostapd.pid"; [ -n "$_f" ] && kill -0 "$_f" 2>/dev/null; }
 
 next()
@@ -72,26 +80,28 @@ once()
 {
     nets; [ "$NETS" -ge 2 ] || return 0
     rescue_ap && return 0
-    status || return 0
+    status && main_id || return 0
     mkdir -p "$ST"
     if [ -n "$WF_NOW" ]; then t=$WF_NOW; else read -r t _ < /proc/uptime; t=${t%%.*}; fi
-    num id none; was=$_f
-    if [ "$was" != "$ID" ]; then
-        echo "$ID" > "$ST/id"; echo "$t" > "$ST/since"; rm -f "$ST/seen" "$ST/scan"
-        if [ "$was" != none ]; then
+    # by name and rank, not by id (it changes at each reconfigure)
+    _cur="$SSID"; [ "$ID" = "$MID" ] && _cur="$_cur (main)"
+    was=; [ -r "$ST/net" ] && IFS= read -r was < "$ST/net"
+    if [ "$was" != "$_cur" ]; then
+        printf '%s\n' "$_cur" > "$ST/net"; echo "$t" > "$ST/since"; rm -f "$ST/seen" "$ST/scan"
+        if [ -n "$was" ]; then
             log "network changed: now on \"$SSID\""
             # same local network behind both access points: the address stays good and nothing is cut
             ${WF_GW_OK:-sh /mnt/scripts/wifi-failover.sh gw} || { log "the gateway does not answer: new address"
                 ${WF_LEASE:-sh /mnt/scripts/wifi-failover.sh lease} </dev/null >/dev/null 2>&1; }
         fi
-        if [ "$ID" = "$MAIN" ]; then echo "$t" > "$ST/main_since"
+        if [ "$ID" = "$MID" ]; then echo "$t" > "$ST/main_since"
         elif [ -f "$ST/back" ]; then	# it was brought back to the main network and left it again
             num hold 1; _h=$_f; num main_since 0
             if [ $((t - _f)) -lt 3600 ]; then [ "$_h" -lt 12 ] && _h=$((_h * 2)); else _h=1; fi
             echo "$_h" > "$ST/hold"; rm -f "$ST/back"
         fi
     fi
-    [ "$ID" = "$MAIN" ] && return 0
+    [ "$ID" = "$MID" ] && return 0
     kv WIFI_FAILBACK; case "$_v" in 0|no|off|false) return 0 ;; esac
     kv WIFI_FAILBACK_MIN; _m=$_v; case "$_m" in ''|*[!0-9]*) _m=10 ;; esac
     [ "$_m" -lt 2 ] && _m=2; [ "$_m" -gt 120 ] && _m=120
@@ -101,15 +111,13 @@ once()
     # first look, then every 5 min; the second look follows at the next check
     num scan 0; [ "$_f" -gt 0 ] && [ "$_seen" = 0 ] && [ $((t - _f)) -lt 300 ] && return 0
     echo "$t" > "$ST/scan"
-    _name=$(W list_networks | awk -F'\t' -v id="$MAIN" 'NR > 1 && $1 == id { print $2; exit }')
-    [ -n "$_name" ] || return 0
     W scan >/dev/null; sleep "${WF_SCAN_WAIT:-5}"
-    _sig=$(W scan_results | WF_NAME="$_name" awk -F'\t' 'NR > 1 && $5 == ENVIRON["WF_NAME"] && (b == "" || $3 + 0 > b) { b = $3 + 0 } END { print b }')
+    _sig=$(W scan_results | WF_NAME="$MNAME" awk -F'\t' 'NR > 1 && $5 == ENVIRON["WF_NAME"] && (b == "" || $3 + 0 > b) { b = $3 + 0 } END { print b }')
     case "$_sig" in ''|*[!0-9-]*) echo 0 > "$ST/seen"; return 0 ;; esac
     [ "$_sig" -ge "$MIN_DBM" ] || { echo 0 > "$ST/seen"; return 0; }
     [ "$_seen" -ge 1 ] || { echo 1 > "$ST/seen"; return 0; }
     echo 0 > "$ST/seen"; : > "$ST/back"
-    log "main network \"$_name\" is back ($_sig dBm): joining it again"
+    log "main network \"$MNAME\" is back ($_sig dBm): joining it again"
     W reassociate >/dev/null	# a new choice among all the networks: the highest priority wins
 }
 

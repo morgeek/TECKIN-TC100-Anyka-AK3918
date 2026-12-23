@@ -319,9 +319,10 @@
 
     wifi_networks_info)
         # The saved networks in order of preference, never their passwords (scripts/wifi-networks.sh). "connected" comes
-        # from the id of wpa_supplicant, which numbers the networks in the order of the file it runs on.
+        # from wpa_supplicant: the place of its current id in its own list (file order; the ids do not restart at 0).
         _wn_c=/mnt/config/wpa_supplicant.conf; [ -r "$_wn_c" ] || _wn_c=/etc/wpa_supplicant.conf
         _wn_id="$(wpa_cli -i wlan0 status 2>/dev/null | awk -F= '$1 == "id" { i = $2 } $0 == "wpa_state=COMPLETED" { ok = 1 } END { if (ok) print i }')"
+        [ -n "$_wn_id" ] && _wn_id="$(wpa_cli -i wlan0 list_networks 2>/dev/null | awk -F'\t' -v id="$_wn_id" '$1 ~ /^[0-9]+$/ { if ($1 == id) { print n + 0; exit }; n++ }')"
         _wn_l="$(sh /mnt/scripts/wifi-networks.sh list "$_wn_c" "$_wn_id" 2>/dev/null)"
         printf '{"status":"success","max":4,"networks":%s}\n' "${_wn_l:-[]}"
     ;;

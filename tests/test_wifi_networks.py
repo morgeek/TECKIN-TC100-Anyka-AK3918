@@ -112,22 +112,23 @@ class Failover(unittest.TestCase):
         (d / 'wpa').write_text('''#!/bin/sh
 cd "$(dirname "$0")"; shift 2; echo "$*" >> calls
 case "$1" in
-  status) printf 'bssid=x\nssid=%s\nid=%s\nwpa_state=%s\n' "$(sed -n "$(($(cat id) + 1))p" names)" "$(cat id)" "$(cat state)" ;;
-  list_networks) printf 'network id / ssid / bssid / flags\n0\told\tany\t\n1\tmain\tany\t[CURRENT]\n' ;;
+  status) printf 'bssid=x\nssid=%s\nid=%s\nwpa_state=%s\n' "$(sed -n "$(($(cat id) - $(cat base) + 1))p" names)" "$(cat id)" "$(cat state)" ;;
+  list_networks) b=$(cat base); printf 'network id / ssid / bssid / flags\n%d\told\tany\t\n%d\tmain\tany\t[CURRENT]\n' $b $((b + 1)) ;;
   scan_results) printf 'bssid / frequency / signal level / flags / ssid\n'; cat scan ;;
-  disable_network) [ -f lonely ] || echo $((1 - $2)) > id ;;
-  reassociate) [ -f lonely ] || echo 1 > id ;;
+  disable_network) [ -f lonely ] || echo $((2 * $(cat base) + 1 - $2)) > id ;;
+  reassociate) [ -f lonely ] || echo $(($(cat base) + 1)) > id ;;
 esac
 ''')
         (d / 'wpa').chmod(0o755)
         (d / 'names').write_text('old\nmain\n')
+        (d / 'base').write_text('4\n')                      # the ids go on counting at each reconfigure (IPCAM1)
         self.radio(1); (d / 'scan').write_text('')
         self.env = dict(os.environ, WF_CONF=str(d / 'conf'), WF_BOOT=str(d / 'boot'), WF_STATE=str(d / 'st'), WF_WPA_CLI=str(d / 'wpa'),
                         WF_SCAN_WAIT='0', WF_STEP='0', WF_WAIT='6', WF_WR_RUN=str(d / 'none'), WF_GW_OK='true',
                         WF_LEASE='touch %s/leased' % d)
 
     def radio(self, i, state='COMPLETED'):
-        (self.d / 'id').write_text('%d\n' % i); (self.d / 'state').write_text(state + '\n')
+        (self.d / 'id').write_text('%d\n' % (i + 4)); (self.d / 'state').write_text(state + '\n')
 
     def seen(self, dbm):
         (self.d / 'scan').write_text('' if dbm is None else 'aa\t2412\t%d\t[ESS]\tmain\nbb\t2412\t-20\t[ESS]\tother\n' % dbm)
@@ -194,15 +195,21 @@ esac
 
     def test_next_leaves_a_dead_access_point_and_allows_it_again(self):
         self.assertEqual(subprocess.run(SH + [FAIL, 'next'], env=self.env).returncode, 0)
-        self.assertEqual((self.d / 'id').read_text().strip(), '0')
+        self.assertEqual((self.d / 'id').read_text().strip(), '4')
         c = self.calls()
-        self.assertLess(c.index('disable_network 1'), c.index('enable_network 1'))
+        self.assertLess(c.index('disable_network 5'), c.index('enable_network 5'))
         self.assertEqual(self.calls('reassociate'), [])
 
     def test_next_with_no_other_access_point_in_range_comes_back(self):
         (self.d / 'lonely').write_text('')
         self.assertEqual(subprocess.run(SH + [FAIL, 'next'], env=self.env).returncode, 1)
-        self.assertEqual([x for x in self.calls() if x != 'status'], ['disable_network 1', 'enable_network 1', 'reassociate'])
+        self.assertEqual([x for x in self.calls() if x != 'status'], ['disable_network 5', 'enable_network 5', 'reassociate'])
+
+    def test_reconfigure_alone_is_not_a_change_of_network(self):
+        self.once(0); (self.d / 'base').write_text('8\n'); (self.d / 'id').write_text('9\n')
+        self.once(1, WF_GW_OK='false')
+        self.assertFalse((self.d / 'leased').exists())
+        self.assertEqual(self.calls('scan'), [])
 
 
 class Wiring(unittest.TestCase):
