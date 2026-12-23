@@ -1,6 +1,16 @@
-# Liste de l'implémenteur — état courant au 2026-12-20 (`main` : `v3.5.0` publiée, Linux 6.18.67 + WireGuard + Mbed TLS 4.1.2 / TLS 1.3 ; `DEV` : `v3.5.0` + `AWB-06-08`)
+# Liste de l'implémenteur — état courant au 2026-12-23 (`main` : `v3.5.0`, paquet signé absent de la release ; `DEV` : `3.5.1-rc1`, en flash sur IPCAM1)
 
-## Relais du 13/12 à 9 h 30 (à lire en premier)
+## Relais du 23/12 à 11 h 30 (à lire en premier)
+
+- **Feu vert du propriétaire (9 h 59) : CI, net-guard, AWB désactivé par défaut, essai silencieux sur IPCAM1, puis 3.5.1.**
+- `NETGUARD-PEERS` : une box qui ignore les pings n'est plus une coupure (120 fausses alertes en 23 h le 22/12). Même
+  contrôle dans `wifi-rescue`. Retour en arrière : `NET_GUARD_PEERS=0`.
+- `AWB-06-08` : désactivé par défaut (`RTSP_AWB_RATIO=1`, `RTSP_AWB_MAX=340` pour l'activer) : nos caméras sont hors des bornes.
+- **3.5.1-rc1 signée, en flash sur IPCAM1** : recette 45/0/49 sur carte, 3/3 redémarrages silencieux. IPCAM2 reste en 3.5.0-rc13.
+- **Conseil donné au propriétaire : ne pas signer la 3.5.0** (puce réinitialisée à 5 min + fausses coupures) ; publier la 3.5.1.
+- **Reste :** marche longue d'IPCAM1, IPCAM2 (accord à demander), notes de version 3.5.1, paliers de mémoire (`MEM-STEPS`).
+
+## Relais du 13/12 à 9 h 30
 
 - **Relevé du matin (sans redémarrage ni son), les deux caméras en rc13 en flash, ~19 h de marche :** mémoire stable
   (IPCAM1 11,6-12,2 Mo, IPCAM2 14,3 Mo), un seul bloc noyau de 512 Ko pris sur IPCAM1 vers 18 h, vidéo sans

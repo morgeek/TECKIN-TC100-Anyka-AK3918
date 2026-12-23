@@ -69,7 +69,7 @@ Rules that apply to every entry:
   separate "settings applied again" line from net-guard, no restart. After: video running (2 clients, 0 dropped),
   `wg0` up, the mount removed. The `=8` way back is covered by the host test.
 
-### NETGUARD-PEERS A silent gateway alone is no longer an outage (`[netguard-peers]`, branch `DEV`, 3.5.1) — `testing` (IPCAM1)
+### NETGUARD-PEERS A silent gateway alone is no longer an outage (`[netguard-peers]`, branch `DEV`, 3.5.1) — `passed on IPCAM1` (SD + flash, 23/12, signed 3.5.1-rc1)
 
 - **Why (2026-12-22, both cameras on rc13):** the router answered only 40-80 % of the pings for about a day. Same minute, from
   the cameras: neighbour camera 2 % lost, Internet 0 %. `net-guard` counted 120 outages in 23 h (80 IPCAM1, 40 IPCAM2), 23
@@ -88,7 +88,19 @@ Rules that apply to every entry:
   real gateway: up. Gateway stub silent, 5 checks over 8000 s of simulated uptime: no `down_since`, first connected machine
   answered each time, one log line. `NET_GUARD_PEERS=0`: outage as before. All silent: reassociation +121 s, probe +301 s,
   reboot stub +901 s, 4 other addresses pinged per check. Everything dead costs 2 s per address. `wr_link_ok`: gateway silent
-  -> up, all silent -> down. Still to do: the image on the card, then in flash.
+  -> up, all silent -> down. 
+- **Result 3.5.1-rc1 (`b4fb4b14`, signed `b0b2065e`) on IPCAM1, 2026-12-23, silent (`BOOT_SOUND=0`): passed.**
+  - SD card: recette `--disruptive` **45/0/49**. Live guard with a default gateway that does not exist, LAN intact, 7 min:
+    one line "the gateway ignores pings but the network works", no outage, no reassociation, video without a drop.
+  - A real outage during the recette (the access point: both cameras at the same minute, no signal on IPCAM1) was reported
+    as one, 128 s. So the guard still sees real cuts.
+  - Flash (`update66.sh`, backups on the card): settings kept, TLS 1.3, 3/3 silent restarts (107-109 s), dmesg clean,
+    MemAvailable 13.4 MB. No recette in flash this time. An attempt to repoint the gateway with `arp -s` proved nothing (no
+    `arp` in the image): use `route del default; route add default gw <free address>`.
+  - Not done: IPCAM2 (still 3.5.0-rc13), a long run.
+- **MEM-STEPS (to watch, both cameras on rc13, 35 h):** MemAvailable falls in steps that do not come back: IPCAM2 14.5 -> 12.6 MB
+  (1.1 MB in the minute of the outage of 12-22 20:43 UTC), IPCAM1 12.7 -> 11.3 MB; free order-7 blocks 23 -> 19 and 20 -> 15.
+  Not in slab, anonymous pages or tmpfs. Flat for 11 h afterwards. A link with the outages is possible, not shown.
 
 ### AWB-06-08 White balance bounds for green/outdoor scenes (`[awb]`, branch `DEV`) — `to test`, **off by default since 3.5.1**
 
