@@ -26,6 +26,7 @@ case "$op" in list|add|first|up|del) ;; *) echo "usage: $0 list|add|first|up|del
 wn_awk()
 {
     WN_OP="$op" WN_N="$1" WN_SSID="$2" WN_LIVE="$3" WN_CRED="$4" WN_MAX="$WN_MAX" awk '
+    BEGIN { n = 0 }
     function name(b,   k, a, i, l) {
         k = split(b, a, "\n")
         for (i = 1; i <= k; i++) { l = a[i]; if (l ~ /^[ \t]*ssid=/) { sub(/^[ \t]*ssid=/, "", l); sub(/[ \t]*$/, "", l)
