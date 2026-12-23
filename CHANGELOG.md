@@ -9,6 +9,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [3.5.1-rc1] - 2026-12-23
+
+Bug-fix release candidate on top of 3.5.0.
+
+### Fixed
+- **False network outages when the router ignores pings.** The network guard and the Wi-Fi rescue access point trusted the
+  ping of the gateway alone; a router that drops part of the pings led to needless Wi-Fi reassociations, chip resets and,
+  after 15 min of silence, a restart. The machines connected to the camera, then its DNS servers, are now pinged first
+  (`scripts/link-peers.sh`). `NET_GUARD_PEERS=0` in boot.conf = the gateway alone; `NET_GUARD_PING` = one more address.
+- Web UI: a changed settings form always gets its save button back.
+
+### Added
+- White balance bounds for green outdoor scenes, from the `antibill51` fork, **off by default**: `RTSP_AWB_RATIO=1` and
+  `RTSP_AWB_MAX=340` in rtsp.env (AWB-06-08). On our two cameras they would cut the blue.
+
+---
+
 ## [3.5.0] - 2026-12-12
 
 First stable 3.5 release: the release candidates 3.5.0-rc3 to rc13 below (their sections list every change since 3.4.0)

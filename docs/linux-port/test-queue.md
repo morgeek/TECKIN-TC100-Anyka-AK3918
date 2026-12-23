@@ -84,6 +84,12 @@ Rules that apply to every entry:
 - **Camera test (no restart):** run the new script beside the old one with `NG_STATE`, `NG_PERSIST`, `NG_PING`, `NG_REBOOT` and the
   Wi-Fi commands replaced by stubs. Pass: gateway stub silent -> no `down_since`; everything silent -> reboot stub at 15 min.
 
+- **Result 2026-12-23, IPCAM1 (rc13 in flash, script of `cebe3849` run from /tmp, no restart, live guard untouched):**
+  real gateway: up. Gateway stub silent, 5 checks over 8000 s of simulated uptime: no `down_since`, first connected machine
+  answered each time, one log line. `NET_GUARD_PEERS=0`: outage as before. All silent: reassociation +121 s, probe +301 s,
+  reboot stub +901 s, 4 other addresses pinged per check. Everything dead costs 2 s per address. `wr_link_ok`: gateway silent
+  -> up, all silent -> down. Still to do: the image on the card, then in flash.
+
 ### AWB-06-08 White balance bounds for green/outdoor scenes (`[awb]`, branch `DEV`) — `to test`, **off by default since 3.5.1**
 
 - **What:** from the `antibill51` fork, made for one green outdoor scene:
