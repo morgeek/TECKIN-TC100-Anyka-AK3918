@@ -12,7 +12,8 @@ Status values: `to test`, `testing`, `passed`, `failed`, `blocked`.
 | [test-queue-in-service.md](test-queue-in-service.md) | changes of 3.0 to 3.5.0 in service for weeks, test never written down |
 | [archive/test-queue-archive.md](archive/test-queue-archive.md) | passed, replaced or abandoned |
 
-**State on 2026-12-24:** IPCAM1 runs `3.5.1-rc5` from flash (signed; recette 45/0/49 on the card). IPCAM2 runs `3.5.0-rc13`.
+**State on 2026-12-24, 19:45:** both cameras run `3.5.1-rc7` from flash (signed, settings identical, 0 kernel error). Recette on the card,
+IPCAM1: rc5 45/0/49, rc6 45/0/49; rc7 (web pages only on top of the rc6, same kernel): short card trial.
 `v3.5.0` is published without its signed package, so no camera is offered it; 3.5.1 is to replace it.
 The work planned for 3.5.1: [plan-3.5.1.md](plan-3.5.1.md).
 
@@ -22,12 +23,11 @@ The work planned for 3.5.1: [plan-3.5.1.md](plan-3.5.1.md).
 
 | Entry | What is left |
 |---|---|
-| `ONE-RESTART` | a real outage of 45 min; IPCAM2 |
-| `EVENTS` | number of saves over a quiet night; IPCAM2 |
-| `HEALTH` | camera: card, flash; the page and Home Assistant by the owner |
+| `ONE-RESTART` | a real outage of 45 min |
+| `EVENTS` | number of saves over a quiet night (IPCAM1 slot 661, IPCAM2 slot 502 at the start) |
+| `HEALTH` | the page on a phone and the three Home Assistant sensors, by the owner |
 | `ESSENTIAL` | the owner's eye, on a phone and a computer |
 | `NIGHTLY` | three nights from the NAS |
-| `SLOT-ROOM` | size with the rc6, both cameras |
 | `MULTI-WIFI` | owner: main access point off for 5 min; long run |
 | `NETGUARD-PEERS` | IPCAM2; long run; `MEM-STEPS` to watch |
 | `SIGN-RELEASE` | owner: `sign-release.sh` on a real release |
@@ -111,13 +111,14 @@ Rules that apply to every entry:
 - **Result 2026-12-24, IPCAM1 in flash:** update, change of network and restart from the page all in the file, in order, after the
   restart.
 
-### HEALTH Health tab and its sensors (`[health]`, branch `DEV`, 3.5.1-rc6) — `to test`
+### HEALTH Health tab and its sensors (`[health]`, branch `DEV`, 3.5.1-rc6) — `testing` (both cameras: page and facts right)
 
 - **What:** `scripts/health-facts.sh` (housekeeper, 5 min), `www/cgi-bin/healthinfo.cgi`, first tab of Diagnostics, `wifi_ssid`,
   `last_outage_s` and `settings_used_pct` in the MQTT health message.
 - **Switch:** none needed: the page is read-only; without MQTT nothing is sent. **Host:** `tests/test_health_page.py`.
 - **Camera test (silent):** page under 10 KB, time to answer, values equal to `wpa_cli`, `/proc/meminfo` and the slot; memory before and
   after ten openings. Owner: the page on a phone, the three entities in Home Assistant.
+- **Result 2026-12-24:** both cameras in flash: 1.6 to 2 KB, 0.9 to 1.3 s; on IPCAM1 the slot measured (65 %, 23,243 bytes) is the real one.
 
 ### ESSENTIAL Settings, Essential / Show all (`[essential]`, branch `DEV`, 3.5.1-rc7) — `to test`
 
@@ -130,16 +131,7 @@ Rules that apply to every entry:
 
 - **What:** `tests/camera/nightly.sh`, `nightly-compose.yml`. Reads only, speaks when something changed. **Host:** `tests/test_nightly.py`.
 - **Test:** one run by hand, then three nights in a row without a false alert.
-
-### SLOT-ROOM Room in the settings slot (`[slot-room]`, branch `DEV`, 3.5.1-rc5) — `testing` (one fix in the rc6)
-
-- **What:** `v3/linux66-sd/cfg-persist` leaves out `*.bak*` and `backup-parity-*`; 60 lines of day / night log; state `almost_full` from
-  85 %. Before: 28,609 bytes (IPCAM1) and 29,206 (IPCAM2) of 36,000.
-- **Switch:** `CFG_KEEP_BACKUPS=1`, `DAYNIGHT_KEEP_LINES`. **Host:** `tests/test_rc5_outage.py`.
-- **Result 2026-12-24, IPCAM1 in flash:** every setting identical, the 7 copies gone after the second restart; 28,609 -> 27,805 bytes only:
-  the old 154-line day / night log stayed (start too short to write a new one). Cut at the start since the rc6.
-- **Camera test:** checksum of every setting before and after two restarts (same), size under 23 KB. Settings of both cameras copied to
-  the owner's computer before.
+- **Result 2026-12-24:** two runs by hand on IPCAM2 from another machine: "nothing new".
 
 ### MULTI-WIFI Several saved Wi-Fi networks, change and way back (`[multi-wifi]`, branch `DEV`, 3.5.1-rc4) — `testing` (IPCAM1: SD + flash passed, owner's power-off test left)
 

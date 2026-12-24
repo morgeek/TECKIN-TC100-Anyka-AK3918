@@ -7765,3 +7765,14 @@ use Linux 6.18 since 3.5.0-rc5.
 > 3. **External / lower-priority open entries below** (3.2.x–3.4.x carryover, hardware variants #17/#18, opt-in features
 >    such as `RTSP_SENDER_THREAD=1` and ONVIF backchannel talk).
 >
+
+### SLOT-ROOM Room in the settings slot (`[slot-room]`, branch `DEV`, 3.5.1-rc5) — `passed` (both cameras, 24/12)
+
+- **What:** `v3/linux66-sd/cfg-persist` leaves out `*.bak*` and `backup-parity-*`; 60 lines of day / night log; state `almost_full` from
+  85 %. Before: 28,609 bytes (IPCAM1) and 29,206 (IPCAM2) of 36,000.
+- **Switch:** `CFG_KEEP_BACKUPS=1`, `DAYNIGHT_KEEP_LINES`. **Host:** `tests/test_rc5_outage.py`.
+- **Result 2026-12-24, IPCAM1 in flash:** every setting identical, the 7 copies gone after the second restart; 28,609 -> 27,805 bytes only:
+  the old 154-line day / night log stayed (start too short to write a new one). Cut at the start since the rc6.
+- **Result 2026-12-24, 3.5.1-rc7 in flash:** IPCAM1 28,609 -> 23,243 bytes, IPCAM2 29,206 -> 21,518, of 36,000; every setting identical.
+- **Camera test:** checksum of every setting before and after two restarts (same), size under 23 KB. Settings of both cameras copied to
+  the owner's computer before.
