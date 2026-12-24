@@ -69,7 +69,7 @@ Rules that apply to every entry:
   separate "settings applied again" line from net-guard, no restart. After: video running (2 clients, 0 dropped),
   `wg0` up, the mount removed. The `=8` way back is covered by the host test.
 
-### MULTI-WIFI Several saved Wi-Fi networks, change and way back (`[multi-wifi]`, branch `feat/multi-wifi`, 3.6.0) — `testing` (IPCAM1)
+### MULTI-WIFI Several saved Wi-Fi networks, change and way back (`[multi-wifi]`, branch `DEV`, 3.5.1-rc2) — `testing` (IPCAM1)
 
 - **What:** `scripts/wifi-networks.sh` (list, add, first, up, del on `config/wpa_supplicant.conf`), commands `wifi_networks_info` and
   `wifi_network_add|first|up|del`, card in Settings -> Network, `scripts/wifi-failover.sh` (housekeeper job, 60 s) and the 2-min step
