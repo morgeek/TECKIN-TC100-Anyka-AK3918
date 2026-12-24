@@ -69,7 +69,7 @@ Rules that apply to every entry:
   separate "settings applied again" line from net-guard, no restart. After: video running (2 clients, 0 dropped),
   `wg0` up, the mount removed. The `=8` way back is covered by the host test.
 
-### MULTI-WIFI Several saved Wi-Fi networks, change and way back (`[multi-wifi]`, branch `DEV`, 3.5.1-rc4) — `testing` (IPCAM1)
+### MULTI-WIFI Several saved Wi-Fi networks, change and way back (`[multi-wifi]`, branch `DEV`, 3.5.1-rc4) — `testing` (IPCAM1: SD + flash passed, owner's power-off test left)
 
 - **What:** `scripts/wifi-networks.sh` (list, add, first, up, del on `config/wpa_supplicant.conf`), commands `wifi_networks_info` and
   `wifi_network_add|first|up|del`, card in Settings -> Network, `scripts/wifi-failover.sh` (housekeeper job, 60 s) and the 2-min step
@@ -91,6 +91,12 @@ Rules that apply to every entry:
   `OUT_OF_DATE`, `INVALID_PSK`): right, reconnected in 1-2 s each time, same address. `next`: 1 s. The way back came at the first
   scan (10 min), without the second look nor the log line: wpa_supplicant joins the network of highest priority after any scan.
   Fixed in rc3 (main network set aside, `disable_network`).
+- **Result rc3 / rc4 on IPCAM1, 2026-12-24, silent:** on the fallback, three scans by hand no longer bring it back. The first
+  automatic look (one scan) missed an access point at -46 dBm; the next one, 5 min later, saw it twice and joined it (16.5 min after the
+  change, video clients kept). rc4 (`2678dfb0`, signed `b0b2065e`) scans up to three times per look.
+  Recette `--disruptive` on the card (rc3 image with the rc4 script): **46/0/48**. rc4 in flash: settings and both networks kept,
+  2/2 silent restarts, one more change of network.
+- **Still to do:** an access point really switched off (owner), its cable out, another subnet, the page in a browser on the camera, a long run.
 
 ### NETGUARD-PEERS A silent gateway alone is no longer an outage (`[netguard-peers]`, branch `DEV`, 3.5.1) — `passed on IPCAM1` (SD + flash, 23/12, signed 3.5.1-rc1)
 
@@ -124,6 +130,9 @@ Rules that apply to every entry:
 - **MEM-STEPS (to watch, both cameras on rc13, 35 h):** MemAvailable falls in steps that do not come back: IPCAM2 14.5 -> 12.6 MB
   (1.1 MB in the minute of the outage of 12-22 20:43 UTC), IPCAM1 12.7 -> 11.3 MB; free order-7 blocks 23 -> 19 and 20 -> 15.
   Not in slab, anonymous pages or tmpfs. Flat for 11 h afterwards. A link with the outages is possible, not shown.
+  **3.5.1-rc1, IPCAM1, 2026-12-24: not a leak with time.** Flat at 12.5 MB for 13 h, then one step (free -3.9 MB, of which 1.5 MB of file
+  cache) in the minutes when the owner used the web page and changed the Wi-Fi. Scans, 24 pictures and the page's reads repeated
+  by hand took nothing more. What keeps the remaining 2 MB is not known.
 
 ### AWB-06-08 White balance bounds for green/outdoor scenes (`[awb]`, branch `DEV`) — `to test`, **off by default since 3.5.1**
 

@@ -1,6 +1,14 @@
-# Liste de l'implémenteur — état courant au 2026-12-23 (`main` : `v3.5.0`, paquet signé absent de la release ; `DEV` : `3.5.1-rc1`, en flash sur IPCAM1)
+# Liste de l'implémenteur — état courant au 2026-12-24 (`main` : `v3.5.0`, paquet signé absent de la release ; `DEV` : `3.5.1-rc4`, en flash sur IPCAM1)
 
-## Relais du 23/12 à 11 h 30 (à lire en premier)
+## Relais du 24/12 à 16 h 20 (à lire en premier)
+
+- **Demande du propriétaire (14 h 56) : les Wi-Fi multiples entrent dans la 3.5.1** (et non la 3.6.0). Branche fusionnée dans `DEV`.
+- `MULTI-WIFI` : liste des réseaux dans Réglages > Réseau, bascule, retour automatique au principal, adresse renouvelée si la box ne répond pas.
+- **3.5.1-rc4 signée, en flash sur IPCAM1** : recette 46/0/48, 2/2 redémarrages silencieux, bascules réelles entre deux bornes en 1 à 2 s.
+- **Reste :** borne débranchée pour de vrai (propriétaire), marche longue, IPCAM2 (3.5.0-rc13, accord à demander), notes de version 3.5.1.
+- Mémoire : pas de fuite avec le temps (`MEM-STEPS`), une baisse unique à l'usage de la page web.
+
+## Relais du 23/12 à 11 h 30
 
 - **Feu vert du propriétaire (9 h 59) : CI, net-guard, AWB désactivé par défaut, essai silencieux sur IPCAM1, puis 3.5.1.**
 - `NETGUARD-PEERS` : une box qui ignore les pings n'est plus une coupure (120 fausses alertes en 23 h le 22/12). Même
