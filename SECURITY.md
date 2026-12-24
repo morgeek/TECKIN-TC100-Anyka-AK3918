@@ -49,4 +49,4 @@ Known limits, documented and not treated as new vulnerabilities on their own:
   accepted with a warning; `UPDATE_REQUIRE_SIG=1` in `boot.conf` refuses it.
 
 The current assessment and the planned improvements are in
-[docs/linux-port/audit-2026-11-27-security.md](docs/linux-port/audit-2026-11-27-security.md).
+[docs/linux-port/archive/audit-2026-11-27-security.md](docs/linux-port/archive/audit-2026-11-27-security.md).

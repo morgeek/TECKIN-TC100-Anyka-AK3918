@@ -1,7 +1,7 @@
 # Branch `upgrade-3.2`: the major upgrade (future 3.2)
 
 Owner's request of 2026-11-27: prepare the major upgrade of
-[../plan-upgrade-3.1.md](../plan-upgrade-3.1.md) on its own branch, as the future **3.2** with every phase of that plan
+[../plan-upgrade-3.1.md](../archive/plan-upgrade-3.1.md) on its own branch, as the future **3.2** with every phase of that plan
 (1 to 6), each tested and validated by the GitHub CI, ready to try **from the SD card** (kernel and initramfs in RAM,
 `pack66/boot66b.sh`, nothing written to the flash). `main` stays the 3.0.2 line until 3.0.2 final; this branch is
 merged into `main` only on the owner's word, after the camera rounds.

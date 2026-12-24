@@ -23,7 +23,7 @@ The memory guards of the stray-DMA hunt were removed on 2026-12-07 (AU-42, `[ker
 never been written; the later patches of both drivers only had their line numbers and context moved.
 
 `0013` (USB host: optional 32-bit FIFO access, `otg_hs.fifo32`, off by default) was dropped on 2026-12-07 (AU-42,
-`[kernel-0013]`): no gain measured in rc7 (HW-03, `docs/linux-port/test-queue-archive.md`), decided "not the default".
+`[kernel-0013]`): no gain measured in rc7 (HW-03, `docs/linux-port/archive/test-queue-archive.md`), decided "not the default".
 The USB host source is the one before `0013` again (the byte loops of `out_packet()` and `done()`); `0021`, `0022` and
 `0024` only had their line numbers and context moved. Do not reuse the number `0013`: new patches take the next free
 number at the end.

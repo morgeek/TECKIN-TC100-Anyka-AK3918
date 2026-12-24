@@ -205,7 +205,7 @@ class WiringE2E(unittest.TestCase):
         # dead-code guard: a CGI no page / script / daemon calls must at least be a documented interface (docs/api.md,
         # docs/linux-port/*.md: curl-able debug endpoints)
         called = {c['cgi'] for c in self.calls if c['name'] != c['cgi'] + '.cgi'}
-        docs = read(ROOT / 'docs/api.md') + ''.join(read(p) for p in (ROOT / 'docs/linux-port').glob('*.md'))
+        docs = read(ROOT / 'docs/api.md') + ''.join(read(p) for p in (ROOT / 'docs/linux-port').rglob('*.md'))
         other = ''
         for d in ('scripts', 'controlscripts', 'v3', 'src'):
             for p in (ROOT / d).rglob('*'):

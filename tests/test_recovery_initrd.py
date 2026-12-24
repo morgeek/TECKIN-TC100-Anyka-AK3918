@@ -595,7 +595,7 @@ class Wiring(unittest.TestCase):
     def test_documented(self):
         # closed on 2026-11-27 and moved to the archive by the triage of 2026-11-30: the entry stays findable
         self.assertIn('### AUDIT-1116-RECOVERY', text('docs/linux-port/test-queue.md')
-                      + text('docs/linux-port/test-queue-archive.md'))
+                      + text('docs/linux-port/archive/test-queue-archive.md'))
         self.assertIn('INITRD_RESCUE', text('docs/linux-port/internals.md'))
         self.assertIn('initrd-rescue', text('AGENTS.md'))
 

@@ -49,7 +49,7 @@ class GuardsRemoved(unittest.TestCase):
                 self.assertNotIn('ak39_venc.guard', s, f)
 
     def test_test_queue_entry(self):
-        q = (ROOT / 'docs/linux-port/test-queue.md').read_text(encoding='utf-8')
+        q = ''.join(p.read_text(encoding='utf-8') for p in (ROOT / 'docs/linux-port').rglob('test-queue*.md'))
         self.assertIn('### GUARDS-OFF ', q)
 
 

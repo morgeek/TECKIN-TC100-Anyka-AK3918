@@ -976,8 +976,8 @@ in `v3/install/RELEASE-NOTES.md`.
   binary with the running server's environment (`/proc/<pid>/environ`) plus the `VAR=value` given; measures taken with
   it before were of the uClibc build without the launcher's settings (`performance.md`).
 - **`SECURITY.md`** (supported versions, private reporting, scope and known limits) and the security audit
-  `docs/linux-port/audit-2026-11-27-security.md` (findings SEC-1 to SEC-11, ETSI EN 303 645 mapping, upgrade options
-  for a 3.1 / 4.0 decision), and the upgrade proposal `docs/linux-port/plan-upgrade-3.1.md` (what replaces each
+  `docs/linux-port/archive/audit-2026-11-27-security.md` (findings SEC-1 to SEC-11, ETSI EN 303 645 mapping, upgrade options
+  for a 3.1 / 4.0 decision), and the upgrade proposal `docs/linux-port/archive/plan-upgrade-3.1.md` (what replaces each
   unmaintained component, phases with gates, the owner's decisions).
 
 ### Build
@@ -1060,7 +1060,7 @@ in `v3/install/RELEASE-NOTES.md`.
 
 ## [3.0.2-rc3] - 2026-11-24
 
-Fixes of the audit of the C optimisation code (`docs/linux-port/audit-2026-11-24-optim.md`). No kernel change since
+Fixes of the audit of the C optimisation code (`docs/linux-port/archive/audit-2026-11-24-optim.md`). No kernel change since
 rc1.
 
 ### Security
@@ -1293,7 +1293,7 @@ flash savings asked by the owner on 2026-11-06, each reviewed by the tester (tes
 - **Wi-Fi losses**: `scripts/wifi-diag.sh`, a read-only RAM logger that tells where the losses come from
   (`[wifi-diag]`).
 - **Documentation**: user README and installation guide in English and French, Pico screenshots, the audit of
-  2026-11-06 (`docs/linux-port/audit-2026-11-06.md`) and its corrections of stale docs.
+  2026-11-06 (`docs/linux-port/archive/audit-2026-11-06.md`) and its corrections of stale docs.
 Settings kept by the update (`/mnt/config`); no default changed except the look of the interface (Pico, per browser,
 Classic still selectable). The web pages ship minified with esbuild 0.21.5 (build tool only; the Dependabot alert is
 about esbuild's development server, which the project never runs).

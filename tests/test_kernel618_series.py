@@ -167,7 +167,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('-le 1892352', l)
 
     def test_test_queue_entries(self):
-        q = text('docs/linux-port/test-queue.md')
+        q = ''.join(p.read_text(encoding='utf-8') for p in (ROOT / 'docs/linux-port').rglob('test-queue*.md'))
         self.assertIn('### KERNEL-6.18-A ', q)
         self.assertIn('### KERNEL-6.18-DCE ', q)
 

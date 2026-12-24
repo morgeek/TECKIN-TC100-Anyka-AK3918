@@ -104,7 +104,7 @@ class Assumptions(unittest.TestCase):
         self.assertIn('FE_WR(e, 0x8018, e->dbg[3]);', fe)
 
     def test_queue_entry(self):
-        q = (ROOT / 'docs/linux-port/test-queue.md').read_text(encoding='utf-8')
+        q = ''.join(p.read_text(encoding='utf-8') for p in (ROOT / 'docs/linux-port').rglob('test-queue*.md'))
         self.assertIn('### AUDIT-1116-VENCIRQ ', q)
         self.assertIn('/sys/module/ak39_venc/parameters/irq_unlazy', q)
 

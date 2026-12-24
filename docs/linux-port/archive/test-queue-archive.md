@@ -1,6 +1,6 @@
 # Test queue archive: finished entries
 
-Entries moved out of [test-queue.md](test-queue.md) once finished (passed and made the default, superseded,
+Entries moved out of [test-queue.md](../test-queue.md) once finished (passed and made the default, superseded,
 abandoned, or a build note with nothing left to test), in their original order. Each block keeps its text as it
 was; "From:" names the section it came from. Open entries stay in test-queue.md.
 
@@ -178,7 +178,7 @@ rc12 was pushed before the R11 results came in; rc13 replaces it (same R12-xx te
 
 The owner (2026-10-31): analyse the binaries deeply, put into rc12 all that the stock dump can bring, **check that
 everything is wired in the web UI too**; if rc12 is conclusive, the next step is the complete, persistent flash
-install for a camera that needs no SD card. Findings: [vendor-re-findings.md](vendor-re-findings.md). Nothing touches
+install for a camera that needs no SD card. Findings: [vendor-re-findings.md](../vendor-re-findings.md). Nothing touches
 U-Boot, `boot`, `mac` or `env`. Every new behaviour is switchable from the web page; off by default except the speaker
 fix (a bug fix) and the IR LED protection (the stock behaviour, protective).
 
@@ -218,7 +218,7 @@ then R12-01/02 (a dim room and an evening), R12-03/05 over a night, R12-06, and 
 ### Next build: 3.0.1-rc11 — what the stock binaries taught (2026-10-31)
 
 The owner asked to read the original binaries (Ghidra) and use what they teach. The full stock dump was in the git
-history (`bootloader.bin`, 8 MiB). Findings in [vendor-re-findings.md](vendor-re-findings.md). The owner's choices:
+history (`bootloader.bin`, 8 MiB). Findings in [vendor-re-findings.md](../vendor-re-findings.md). The owner's choices:
 smart mode as an option; for day / night, measure first (the vendor's metric needs the white balance counts in the
 log); push after local CI. rc11 = rc10 +:
 - **R11-01 encoder smart mode** (off by default).
@@ -2675,7 +2675,7 @@ or requires U-Boot prompt commands.
 
 ## Hardware use and memory (2026-10-30, commits `[hwaccel] ...`)
 
-Context: [hardware-acceleration.md](hardware-acceleration.md). None of this was compiled or run before it was pushed
+Context: [hardware-acceleration.md](../hardware-acceleration.md). None of this was compiled or run before it was pushed
 (no compiler on the author's machine): the first check is that the CI run is green.
 
 ## Web UI on 3.0: checks that need the camera (audit of 2026-10-30)
@@ -4002,7 +4002,7 @@ CI et build **verts** sur `ae4769c` (le build de `d5bf172` était rouge, corrig�
 
 ## 2026-11-06 — Pertes Wi-Fi : mesurer d'abord, sans aucun risque pour la liaison (`[wifi-diag]`, audit W1)
 
-- **Pourquoi :** l'audit du 2026-11-06 (`docs/linux-port/audit-2026-11-06.md`, partie W) écarte l'économie d'énergie
+- **Pourquoi :** l'audit du 2026-11-06 (`docs/linux-port/archive/audit-2026-11-06.md`, partie W) écarte l'économie d'énergie
   (mesurée `off`), la mise en veille USB (`CONFIG_PM` absent du noyau), le balayage en arrière-plan (aucun `bgscan`) et
   le pays. Les pings se perdent **avec 0 retransmission et 0 échec radio** : la piste est la réception (`rtl8xxxu` sur le
   pilote hôte USB du portage) ou un blocage de la caméra elle-même. Aucun réglage connu ne corrige cela sans risque :
@@ -5773,7 +5773,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
 - **Closed on 2026-11-30 (triage):** Branch `upgrade-3.2` merged into `main` on 2026-11-28 (3.2.0) and retired; 3.2.1 and 3.2.2 followed on `main`.
 
 ### UP321-HTTPS Native low-CPU HTTPS reverse proxy (`tc100-httpsd`, branch `upgrade-3.2.1`, `[up321-https]`, on by default: `HTTPS=1`) — `passed 2026-11-28` (IPCAM1 5-min soak; default switched to `HTTPS=1` on `main` for 3.2.2, owner confirmed 2026-11-29; the published 3.2.1 keeps `HTTPS=0`)
-- **What / notes:** [upgrade-3.2/https.md](upgrade-3.2/https.md): `tc100-httpsd` (`src/httpsd/tc100_httpsd.c`) on `:443 -> 127.0.0.1:80` using Mbed TLS 3.6.7 (ChaCha20-Poly1305 + X25519 preferred, TLS session tickets + 32-entry cache, HTTP/1.1 Keep-Alive + chunked CGI wrapping, `HTTPSD_MAX_HS=2`, `nice(+5)`, drops root to `tc100net` 1002:1002), persistent ECDSA P-256 cert (`/mnt/config/https-cert.pem`), `cgi-bin/httpscert.cgi` button in Diagnostics.
+- **What / notes:** [upgrade-3.2/https.md](../upgrade-3.2/https.md): `tc100-httpsd` (`src/httpsd/tc100_httpsd.c`) on `:443 -> 127.0.0.1:80` using Mbed TLS 3.6.7 (ChaCha20-Poly1305 + X25519 preferred, TLS session tickets + 32-entry cache, HTTP/1.1 Keep-Alive + chunked CGI wrapping, `HTTPSD_MAX_HS=2`, `nice(+5)`, drops root to `tc100net` 1002:1002), persistent ECDSA P-256 cert (`/mnt/config/https-cert.pem`), `cgi-bin/httpscert.cgi` button in Diagnostics.
 - **Switch:** `HTTPS=0` in `/mnt/config/boot.conf` (and `sh /mnt/controlscripts/https-server stop`).
 - **Test:** Boot `3.2.1-rc1`, verify `ps` shows `tc100-httpsd` under `tc100net` (`1002`), open `https://<ip>/` for 5 min while RTSP H.265 streams, check `scripts/cpu-profile.sh 60`, verify `/tmp/logs/tc100_rtsp.log` shows 0 drops / 0 NR3D overflow, and download `HTTPS Cert (.pem)` from Diagnostics.
 - **Pass:** Web UI loads and polls smoothly over HTTPS on one reused TLS connection, CPU headroom stays healthy, RTSP uninterrupted, `https-key.pem` stays mode `0600`.
@@ -5832,7 +5832,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
 - **Closed on 2026-11-30 (triage):** passed 2026-11-28; `HTTPS=1` is the default since 3.2.2.
 
 ### UP32-KERNEL Kernel 6.6.0 -> 6.6.163, the 25 patches rebased (`[up-kernel]`) — `passed in 3.2.1 flash (2026-11-28/29)`
-- **What / notes:** [upgrade-3.2/kernel.md](upgrade-3.2/kernel.md) (patch by patch, config diff, `oipc.img` 1,814,552
+- **What / notes:** [upgrade-3.2/kernel.md](../upgrade-3.2/kernel.md) (patch by patch, config diff, `oipc.img` 1,814,552
   bytes, 278,528 free in the 2 MiB slot). Reviewed: same patch content, only 0004 resolved by hand (6.6.0 behaviour).
 - **Switch:** none in the kernel; the way back is the flash kernel (power cycle).
 - **Test:** kernel.md "Camera test": `/proc/cmdline` with the full initrd size, `uname -r` = 6.6.163, video 1080p and 720p,
@@ -5845,7 +5845,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
 - **Closed on 2026-11-30 (triage):** passed in the 3.2.1 flash of both cameras (2026-11-28/29, result under UP32-PRIVDROP).
 
 ### UP32-SIGN Signed update packages (Ed25519, `tc100-sigcheck`, `UPDATE_REQUIRE_SIG`) (`[up-sign]`) — `passed in 3.2.1 flash (2026-11-28/29)`
-- **What / notes:** [upgrade-3.2/sign.md](upgrade-3.2/sign.md). Reviewed: nothing reaches the flash before the checks;
+- **What / notes:** [upgrade-3.2/sign.md](../upgrade-3.2/sign.md). Reviewed: nothing reaches the flash before the checks;
   review fixes in (a settings restore never adds keys nor changes the policy; usable-key count; no lock-out without
   `sha256sum`).
 - **Switch:** `UPDATE_REQUIRE_SIG` in `boot.conf` (0 on this branch: unsigned accepted with a warning, bad signature
@@ -5855,7 +5855,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
 - **Closed on 2026-11-30 (triage):** passed in the 3.2.1 flash of both cameras (2026-11-28/29): the owner's key `b0b2065e` is shipped in `v3/install/update-keys/`, both cameras run with `UPDATE_REQUIRE_SIG=1`, a package signed by that key passes the check and a tampered one is refused (UP321-HTTPS, 28/11). `config/boot.conf.dist` keeps `0`: making `1` the default is the owner's decision (summary of test-queue.md).
 
 ### UP32-BASE Base system: Buildroot 2025.02.20, Mbed TLS 3.6.7 (WebRTC port), musl 1.2.6 (`[up-base]`) — `passed in 3.2.1 flash (2026-11-28/29)`
-- **What / notes:** [upgrade-3.2/base.md](upgrade-3.2/base.md): BusyBox 1.37, Dropbear 2026.93, wpa_supplicant/hostapd
+- **What / notes:** [upgrade-3.2/base.md](../upgrade-3.2/base.md): BusyBox 1.37, Dropbear 2026.93, wpa_supplicant/hostapd
   2.12, curl 8.23, the Bootlin toolchain of 2025.02; the WebRTC gateway ported to Mbed TLS 3.6 (aiortc interop green);
   `stack.sqfs` 2,338,816 bytes (491,520 free). Reviewed: SRTP keys derived as before; a build-time check that every
   program of the initramfs and the stack finds its libraries; BusyBox 1.37 `flashcp` always erases; an update cut after
@@ -5867,7 +5867,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
 - **Closed on 2026-11-30 (triage):** passed in the 3.2.1 flash of both cameras (2026-11-28/29, result under UP32-PRIVDROP).
 
 ### UP32-PRIVDROP Network daemons without root (`[up-privdrop]`, `PRIVDROP`) — `passed in 3.2.1 flash (2026-11-28/29)`
-- **What / notes:** [upgrade-3.2/privdrop.md](upgrade-3.2/privdrop.md): `tc100-onvifd` and `tc100-whep` as `tc100svc`
+- **What / notes:** [upgrade-3.2/privdrop.md](../upgrade-3.2/privdrop.md): `tc100-onvifd` and `tc100-whep` as `tc100svc`
   (uid/gid 1001, may read `user.pwd` and `rtspserver.conf`, mode 640 group 1001 while PRIVDROP is on), `tc100-mdnsd`
   and `tc100-logfwd` as `tc100net` (1002, no secret); `httpfront`, `tc100-mqttd`, `tc100_rtsp` keep root (CGIs, admin
   commands, devices). Two review rounds: owner/group/mode kept by every writer (rwconf, rewrite_config, import,
@@ -6255,7 +6255,7 @@ not touched, the way back is a power cycle (the flash firmware boots). Flash wri
   fixed QP from the ISP, three phases per run (vendor's values / one change / vendor's values), raw `.265` / `.264` files
   and `run.csv` (size, QP and the core's status words per picture). `freeenc.h` gets a hook that only the bench defines
   (`FE_BENCH_HOOK`). **Nothing is on by default and `tc100_rtsp` does not change** (same code without the hook).
-  Procedure, experiments E0-E6 and how to read them: [frontier/t1-qp-bench.md](frontier/t1-qp-bench.md).
+  Procedure, experiments E0-E6 and how to read them: [frontier/t1-qp-bench.md](../frontier/t1-qp-bench.md).
 - **Switch / revert:** nothing to turn off: the bench only runs when started by hand, with `tc100_rtsp` stopped
   (`controlscripts/rtsp-h26x stop`, then `start`). It stops at the first failed picture and writes the vendor's values back.
 - **Test:** E0 (`-x ctl`) first, then E1a `min=45`, E1b `max=28 -q 40`, E1c (`ctl` at QP 51 / 48 / 20 / 25), E2 `dq=0`,
@@ -7404,3 +7404,364 @@ Passed on IPCAM1 and superseded by `RC8` (3.5.0-rc8 flashed on IPCAM1).
   and the wizard: `ntpd -q`), a periodic job (`grep run-parts /mnt/config/cron/crontabs/root` shows `/bin/busybox`,
   `crond` runs, `config/migrations.log` has one line), FTP / syslog forward / memory guard if enabled.
 - **Pass:** all of the above work in SD mode; the same checks on a flash camera are unchanged.
+
+## Moved on 2026-12-24 (passed, or replaced)
+
+What was left to the owner in these entries is in the table of [../test-queue.md](../test-queue.md). `KERNEL-6.6.164` was not run: the images
+use Linux 6.18 since 3.5.0-rc5.
+
+### NETGUARD-REPROBE5 Wi-Fi chip probed at 5 min instead of 8 when the gateway does not answer (`[netguard-reprobe5]`, branch `DEV`, 3.5.0) — `passed on IPCAM1` (12/12, script mounted over the rc13 one)
+
+- **Why:** after the rc13 flash restart IPCAM1 stayed associated with no gateway for 10 min; the reassociation at 2 min
+  did nothing, only the chip probe at 8 min brought it back. Owner, 12/12 13:57: yes to the probe at 5 min.
+- **What:** `scripts/net-guard.sh` `_ng_soft`: 2 min -> reassociation (unchanged); `NET_GUARD_REPROBE_MIN` (default 5,
+  bounds 3-14, unreadable = 5) -> `wifi-recover.sh reprobe`, which applies the Wi-Fi settings itself once wlan0 is back,
+  so the separate "settings applied again" step at 5 min is skipped. Above 5, the settings step runs alone at 5 min
+  first, then the probe at that minute. The reboot at `NET_GUARD_MIN` stays the last resort.
+- **Switch / way back:** `NET_GUARD_REPROBE_MIN=8` in boot.conf = the steps before (apply at 5, probe at 8);
+  `NET_GUARD_SOFT=0` = only the reboot. `config/boot.conf.dist` ships `NET_GUARD_REPROBE_MIN=5`.
+- **Host:** `tests/test_regressions.py::NetGuard` (default probe at 5 min and no apply step; old steps with 8; bounds
+  1 -> 3 min, x -> 5, 99 -> 14; probe once per outage; reboot still at the limit).
+- **Camera test (one camera, SD card first, silent, no restart needed):** cut the gateway answer without dropping the
+  association (e.g. `ip route del default` is a failure for net-guard too, or block the gateway's MAC on the router);
+  `/var/log/messages`: "Wi-Fi reassociation" at about 2 min, "Wi-Fi chip probed again" at about 5 min, then
+  wifi-recover "wlan0 back: Wi-Fi settings applied again", no "settings applied again" line from net-guard. Then
+  `NET_GUARD_REPROBE_MIN=8`: the old order. Pass: network back after the probe, no reboot before `NET_GUARD_MIN`.
+- **Result 12/12 afternoon, IPCAMERA1 on rc13 (flash), silent, no restart:** the script of `c2466ef4` bind-mounted over
+  `/mnt/scripts/net-guard.sh`, boot.conf as shipped (no `NET_GUARD_REPROBE_MIN`), then `ip route del default`. Log:
+  "gateway unreachable, reboot in 15 min" at the next check; "no gateway for 121 s: Wi-Fi reassociation" (no effect,
+  still no route); "no gateway for 303 s: Wi-Fi chip probed again"; wifi-recover "probing the Wi-Fi chip again" then
+  "wlan0 back: Wi-Fi settings applied again" (default route back through DHCP); "network back after 362 s". No
+  separate "settings applied again" line from net-guard, no restart. After: video running (2 clients, 0 dropped),
+  `wg0` up, the mount removed. The `=8` way back is covered by the host test.
+
+### HTTPSD-TLS13 Enable TLS 1.3 by default in `tc100-httpsd` (`[rc13]`, branch `DEV`) — `passed on IPCAM1 and IPCAM2` (IPCAM1 SD + flash, IPCAM2 direct flash, 12/12, signed rc13)
+
+- **What:** `src/httpsd/tc100_httpsd.c` raises `max_tls_version` from `TLS1_2` to `TLS1_3` (when compiled with
+  `MBEDTLS_SSL_PROTO_TLS1_3`, now listed in `MBEDTLS4_REQUIRED` in `v3/buildroot/package/mbedtls4/mbedtls4.mk`) and
+  adds `MBEDTLS_TLS1_3_CHACHA20_POLY1305_SHA256` and `MBEDTLS_TLS1_3_AES_128_GCM_SHA256` at the top of `CIPHERS[]`
+  (ChaCha20 first for ARM926EJ-S). TLS 1.2 fallback stays enabled; TLS 1.0/1.1 remain refused. Zero extra flash size
+  (TLS 1.3 was already compiled into `libmbedtls.so`).
+- **Switch / way back:** `HTTPS_TLS13=0` in boot.conf (rc13, read by `controlscripts/https-server`, passed as
+  `HTTPSD_TLS13`) = TLS 1.2 only; default 1. Test: set it to 0, `controlscripts/https-server restart`, `-tls1_3` refused.
+- **Test:** from the Mac, `openssl s_client -connect IPCAM1:443 -tls1_3` (negotiates `TLSv1.3` with
+  `TLS_CHACHA20_POLY1305_SHA256` or `TLS_AES_128_GCM_SHA256`), `openssl s_client -connect IPCAM1:443 -tls1_2` (still
+  negotiates `TLSv1.2`), `openssl s_client -connect IPCAM1:443 -tls1_1` (refused), and web UI loads over HTTPS.
+- **Pass:** TLS 1.3 negotiated, TLS 1.2 fallback works, TLS 1.0/1.1 refused, session resumption works, zero errors in
+  `/tmp/logs/httpsd.log`. Host: `tests/test_httpsd.py`, `tests/httpsd_interop.py`, `tests/httpsd_cert.py`.
+- **Result SD (12/12, IPCAMERA1, build of `3f2f1dc7` = the rc13 code; the package still says `3.5.0-rc11` because
+  VERSION was not raised, so it was not signed nor flashed):** from the Mac (OpenSSL 3.0.2): `-tls1_3` -> TLSv1.3
+  `TLS_CHACHA20_POLY1305_SHA256`; `-ciphersuites TLS_AES_128_GCM_SHA256` -> accepted; `TLS_AES_256_GCM_SHA384` ->
+  handshake failure (not offered); `-tls1_2` -> TLSv1.2 `ECDHE-ECDSA-CHACHA20-POLY1305`; `-tls1_1` and `-tls1` with
+  `-cipher DEFAULT:@SECLEVEL=0` (a client that allows them) -> server alert "protocol version" (refused; without
+  SECLEVEL=0 the OpenSSL 3 client refuses on its own side — the TLS 1.0/1.1 line of the rc11 check of 12/12 morning had
+  that bias); TLS 1.3 resumption: 3 session tickets, the next connection `Reused, TLSv1.3`; TLS 1.2 resumption `Reused`;
+  web over HTTPS 302 in 0.25 s (1.3) / 0.22 s (1.2). Way back: a second tc100-httpsd on port 8443 with `HTTPSD_TLS13=0`
+  -> TLS 1.3 handshake failure, TLS 1.2 accepted. **Review: the way back exists only as an environment variable — no
+  boot.conf key nor start script passes `HTTPSD_TLS13`; the owner's rule wants a switch: proposal `HTTPS_TLS13=0` in
+  boot.conf read by controlscripts/https-server.** tc100-httpsd RSS 1.5 MB (rc11: 1.36 MB). Recette `--disruptive`
+  43/0/51; 5/5 silent restarts (`BOOT_SOUND=0`): picture, one crond, `wg0` up at 101-104 s, TLS 1.3 after each;
+  MemAvailable 15.7 MB after the last. Kernel image unchanged from rc11 (`c66.img` md5 same).
+- **Result 3.5.0-rc13 (`f1ff82f0`, signed `b0b2065e`) on IPCAMERA1, 12/12 afternoon:** SD: the `HTTPS_TLS13` switch
+  checked both ways (key absent -> TLS 1.3; `0` + `https-server restart` -> `HTTPSD_TLS13=0` in the server's
+  environment, TLS 1.3 handshake failure, TLS 1.2 accepted; back to `1` -> TLS 1.3). Flash: `update66.sh apply` from the
+  card mounted on `/mnt/sd` (a first try with the card on `/tmp/sdc` wrote nothing and left an empty log: use `/mnt/sd`),
+  `DONE: 3.5.0-rc13 written`, settings kept (`BOOT_SOUND=0`, schedules, 0600 files). **After that restart the camera
+  was off the network for about 10 min** (associated, gateway unreachable, IPCAM2's ARP for it incomplete): net-guard
+  reassociated at 3 min 54 (no effect), wifi-recover probed the Wi-Fi chip again at 9 min 56, network back at 9 min 59,
+  `wg0` up at 11 min 24. Not seen in about 30 other restarts of 10-12/12 nor in the 10 below. Proposal (not done,
+  owner's call): when the reassociation did not bring the gateway back, probe the chip at the 5-min step instead of 8.
+  Recette `--disruptive` on flash: 40/3/51 — the 3 FAILs are one event: cycle 1 of 50 of the kill loop, the instance
+  started at boot (the one that lived through the Wi-Fi outage, with its RTSP clients cut) did not exit within 15 s
+  after TERM (`stuck-after-TERM`, killed -9 by the recette); cycles 2-50 clean; its log was rotated before it could be
+  read. To watch (rc11 and the rc13 code on SD: 50/50). 10/10 silent restarts (picture, one crond, `wg0` up at
+  108-109 s, no net-guard event), TLS 1.3 after them; MemAvailable 13.2 MB.
+- **Result 3.5.0-rc13 on IPCAMERA2 (direct flash, no SD card, owner's go 12/12 13:57), 12/12 afternoon:** from 3.4.0
+  (kernel 6.6.163, up 6 days). Before: `BOOT_SOUND=0` set and saved to the settings slot (`cfg-persist save`), and the
+  nine MTD partitions read whole to the owner's Mac (there is no card for `flashw -b`, so this is the way back). The
+  signed tar extracted to `/tmp/rc13` (RAM; 9.7 MB available after), `update66.sh check` -> ok, signature
+  `signed b0b2065e`; `UPDATE66_NOBACKUP=1 update66.sh apply /tmp/rc13` (no card = the confirmation the web page asks
+  for); back on the network on `3.5.0-rc13`, kernel 6.18.67, less than 2 min after the start of the write. Settings
+  kept (autostart list, `UPDATE_REQUIRE_SIG=1`, `BOOT_SOUND=0`, settings slot saved again). TLS 1.3
+  `TLS_CHACHA20_POLY1305_SHA256`, TLS 1.2 `ECDHE-ECDSA-CHACHA20-POLY1305`; RTSP (camera's own credentials, not shown)
+  H.265 1920x1080 25 fps + G.711, 350 pictures in 15 s. No crond: normal, schedules are off on IPCAM2. Recette
+  `--disruptive` on flash: **44/0/50** (kill loop 50/50, stream cycles 20/20, encoder interrupts follow, config
+  unchanged, httpsd PSS 853 kB). 5/5 silent restarts (picture at 107-110 s, no kernel error, no net-guard event);
+  MemAvailable 15.1 MB. No Wi-Fi outage after the flash restart here.
+- **Reading 13/12 morning (silent, no restart), both cameras on rc13 in flash:** IPCAMERA1 up 19.6 h, IPCAMERA2 up
+  18.6 h. MemAvailable flat after the first hours: IPCAM1 13.0 MB at boot, 12.3 MB at 3 h, 12.15 MB from 7 h to 17 h,
+  11.6 MB at 19.6 h; IPCAM2 15.0 -> 14.5 -> 14.3-14.4 MB. Kernel order-7 free blocks (`buddyinfo`, last column):
+  IPCAM1 17 -> 16 (one taken near 18 h, none since), IPCAM2 23 -> 22; no compaction stall, no CMA failure. Video:
+  `rtsp_starts` 1, `pic_fail` 0, `exit3` 0, `qbuf_err` 0, 2 clients, 0 dropped. dmesg clean (no allocation failure,
+  oops, segfault, hung task). One crond and `wg0` up on IPCAM1 (none on IPCAM2: schedules and WireGuard off there);
+  MQTT last publish OK on both. **Wi-Fi:** both cameras lost the gateway for about 60 s at the same minute (12/12
+  15:43 Paris) and IPCAM1 once more at 15:55 (60 s): back on their own before the 2-min reassociation, so a router or
+  Wi-Fi side event, not the cameras. Nothing else in 18 h.
+- **Review rc12 -> rc13 (`01c9aec0..768e8d09`):** quirc `fitness_all` bound fix correct (no pointer into the table before
+  the version check); Settings reorganisation: every element id of rc11 still there, one added (`tab-security`);
+  build-stack drops `cpu-profile.sh`; disk.cgi shows the running kernel version. **VERSION still `3.5.0-rc11`: an rc13
+  package needs VERSION = `3.5.0-rc13` (and its CHANGELOG section) before signing.**
+
+### CROND-DUP One crond for the camera's crontab, also stopped during a flash write (`[crond-dup]`, branch `main`) — `passed on DEV/rc8` (IPCAM1, 2026-12-09; main: with the next main build) (one camera; no flash write by the test itself)
+
+- **What:** found on IPCAM1 (rc7 SD trial, 2026-12-09): two `crond` processes, each schedule fired twice. `pidof` and
+  `killall crond` miss a crond started as `busybox crond`. `action.cgi restart_crond_if_enabled` now kills every crond
+  of `/mnt/config/cron/crontabs` (by `ps`) and starts the `crond` applet by name; `update66.sh`, `install66.sh`,
+  `restore-stock.sh` find it by `ps` (`CROND_WAS`) and kill it before the flash write.
+- **Test:** Settings -> System, save the scheduled reboot three times: `ps | grep [c]rond` shows one crond. Start a
+  second one by hand (`/bin/busybox crond -c /mnt/config/cron/crontabs`), save again: one crond left. During a web
+  update, `ps | grep [c]rond` is empty until the reboot.
+- **Pass:** always one crond; none during the flash write. Host: `tests/test_crond_dup.py`, `tests/test_install_lock.py`.
+- **Result (09/12 evening, IPCAMERA1):** rc8 SD and flash: one crond after 3 Schedules saves and after 16 restarts; rc7 had two.
+
+### RC11 3.5.0-rc11 = rc10 + FLEET-OWN-PWD (branch `DEV`) — `passed on IPCAM1` (SD + flash 10/12, 41.7 h reading and the last 5 restarts 12/12; IPCAM2 when the owner says so)
+
+- **What:** Fleet `fleet_apply` with an empty password uses this camera's `/mnt/config/user.pwd` (owner, 10/12: one
+  password on every camera); a typed password still wins; never shown, written or logged.
+  "Check for update" to a 3.4.0 camera (no `update.cgi check`, answers `unknown_command`): "not in its firmware".
+- **Switch / way back:** type a password in the field (used instead); Fleet off by default (`FLEET_ENABLE=0`).
+- **Test:** from IPCAM1, field empty: Check for update on IPCAM2 = ok; Privacy On then Off on IPCAM2 = ok both times
+  (picture back on IPCAM2); a wrong typed password = "password refused". As RC10 otherwise (recette, restarts).
+- **Pass:** all of it. Host: `tests/test_fleet.py`.
+- **Result (10/12 afternoon, IPCAMERA1):** SD: recette 43/0/51, 5/5 restarts. Fleet from IPCAM1 to IPCAM2 (3.4.0), field
+  empty: Privacy On then Off = ok both (the camera's own password authenticated; a wrong typed one = "password
+  refused"); Check for update = "not in its firmware" (3.4.0 has no `update.cgi check`); one browse right after a boot
+  missed IPCAM2 (1.5 s DNS-SD), the next 4 found both. Flash (`update66.sh apply`, signed `b0b2065e`, settings kept):
+  recette 43/0/51; restarts 5/5 (picture, one crond, `wg0` up at 106-107 s), **stopped at 5 of 10: the restarts stress
+  the owner's dog (owner, 15:28) — no more restart series on IPCAM1 without asking**; MemAvailable 13.5 MB.
+- **End-to-end checks without the owner (rc11 flash, a small HTTP sink on IPCAM2 that records each request and
+  answers 200; throw-away keys `TESTAK:TESTSECRET`; signatures checked offline with an S3-style verifier on the Mac):**
+  alert picture to S3: SigV4 valid, body hash matches, JPEG; motion clip to S3 (secondary stream turned on for the test,
+  then back off): SigV4 valid, MP4 H.264 640x360 4.03 s (ffprobe); time-lapse export to S3: two pictures, SigV4 valid,
+  no MKCOL, day marked exported; config backup to S3: SigV4 valid, 57 files, no secret. ONVIF push (second onvifd on a
+  test port, motion file toggled): Notify Initialized false, Changed true, Changed false, nothing after Unsubscribe.
+  WireGuard with the camera's real phone `.conf` (331 bytes, fits the QR) played by the user-space peer on the Mac:
+  handshake 30 ms, 5/5 pings, TCP 80/554/22/443/8081 open; test peer removed. Named zones + tripwire with a real scene
+  change (night mode toggled, motion detection and filter set for the test): `/tmp/md_active_zones` = `Gauche,Droite`,
+  tripwire crossing written; file removed when the zones were cleared. Every setting put back (motion detection off,
+  auto night on, filter on, zones empty, secondary stream off, backup off).
+- **Found and fixed for the next rc:** the clip failure reason was logged as 0; the clip help text was out of date
+  (needs the secondary stream in H.264; goes to S3 too). Telegram `/privacy30` timer: host test that runs the real
+  functions (timer ends its own privacy only).
+- **Reading 12/12 09:05 (IPCAMERA1, flash, 41.7 h with no restart):** the Mac reached both cameras (3/3 pings, no
+  repeat of the 10/12 episode); boot-guard count 0; STAT starts 1, dropped/pic_fail/enc_reopen/cap_stall/dq_err/exit3/
+  qbuf_err 0 (2 clients); no oops, no alloc failure; one crond, `wg0` up; schedules: the 21:27 row fired; MQTT published
+  17 s before; Wi-Fi -47 dBm; day/night 3 switches overnight. MemAvailable 13.5 MB the first 3 h, 12.3 MB from 9 h to
+  36 h, then **11.2 MB from 39 h**: two order-7 blocks (2 x 512 KB) left the free lists at 37 h and 39 h
+  (`memory-hourly.csv` buddyinfo `.../2/0/18` -> `/0/16`) while every counted kind (file, anon, shmem, slab, page
+  tables, vmalloc, CMA free) stayed flat: a kernel allocation of a driver, not a process; nothing in the logs at those
+  times; flat for the last 2 h. **To watch** on the next long run (the other camera on 3.4.0: 15.5-16.0 MB flat over
+  103 h).
+- **Restarts 6-10 of 10 on flash (12/12), with `BOOT_SOUND=0`:** 5/5 (picture, one crond, `wg0` up at 106-107 s);
+  10/10 in all. **Owner, 12/12: no startup sound during tests** — `BOOT_SOUND=0` set on IPCAM1 (flash and card
+  config) for the test period; the startup sound is the only sound of a boot (`WIFI_AIM=0`).
+- **Silent checks 12/12 (no restart, no sound):** (1) configuration export -> import of the camera's own export
+  (`config_exchange.cgi`, 3.7 KB, no secret; a named zone set before the export and cleared before the import):
+  **refused** "Invalid value for timezone.conf:value" — the import's time-zone check had no `,` (every summer-time zone);
+  rolled back cleanly (nothing written). With the fix (`CONFIG_TX_LIB` pointed at the fixed library on the camera):
+  `applied 204, changed_files 4, transactional`, the zone came back, every other value unchanged (the 4 files only
+  gained keys at their default value and quotes around an empty value; checked line by line against a tar of
+  `/mnt/config`). (2) OSD note through the real broker (a one-shot connection of `mqtt-bridge.sh publish command`, the
+  daemon subscribes with MQTT 5 No Local): `{"cmd":"osd_note","value":"Cuisine 21.5°C;`reboot`<b>"}` -> note
+  `cuisine 21.5°crebootb`: filter right, **case lost** (every command value lowercased) -> fixed (`value_text`); an empty
+  value cleared it. (3) Security alert (NOTIFY_SECURITY=1): 10 wrong logins from IPCAM2 -> 401 x10 then refused,
+  `httpfront: login failures, <IPCAM2> locked out for 5 min`, security-alert state for that address, an MQTT publish
+  right after; the Mac kept its access.
+- **More silent checks 12/12:** (4) update signature: `update66.sh check` on copies of the signed rc11 package on the
+  card: original `ok`; one byte changed in `stack.sqfs` -> "damaged or changed (sha256)"; the same with SHA256SUMS
+  and MD5SUMS recomputed -> "signature not valid"; signature removed -> "not signed ... UPDATE_REQUIRE_SIG=1"; VERSION
+  changed -> sha256; signed with a throw-away key (made and destroyed on the Mac) -> "signed by key a257304b, which is
+  not installed". (5) Archive restore (`cfg-persist archive`, 21 KB, 53 entries): **refused by rc11** "Restore refused
+  (timezone.conf:value)" — same cause as the import, fixed by the same change; with it: 52 files, the test zone back,
+  update keys and signature policy not restored (as designed), every other file identical. (6) Recordings on the card
+  (rc11, 10/12): 3 MP4, H.265 1080p + AAC, 37-49 s, dts strictly increasing, no gap over 0.18 s, audio complete; 10 fps
+  because the light was low (`low light: 10 fps`; 25 fps in daylight). (7) HTTPS from the Mac: self-signed cert
+  CN/SAN right, valid to 2029; TLS 1.2 only (ECDHE-ECDSA-CHACHA20-POLY1305), TLS 1.0/1.1 and weak ciphers refused, no
+  TLS 1.3 (tc100-httpsd); TCP ports open on the LAN 1-65535: 22, 80, 443, 554, 8081 only. (8) Read-only API token:
+  created (shown once, kept on the Mac only for the test), metrics 200 text/plain, currentpic 200 JPEG, action.cgi and
+  settings 403, wrong token 401; revoked -> hash file gone, 401; security alerts `api_token_create` and
+  `api_token_revoke` recorded. (Checking that the token is in no log: `grep -r` stalled on the FIFOs of /tmp/log, a
+  file-by-file pass too slow over ssh: not done.) (9) Schedules: an Away row 2 min ahead fired once at the minute
+  (`10:02:02 fire`), refused `profile_not_configured` (Away never set up on this camera) -> **saving such a row is now
+  refused** (PROFILE_NOT_SET_UP, translated), checked on the camera with its own presence.conf in a scratch folder;
+  the owner's schedule put back (one row, 21:27 present), one crond.
+- **With the owner's go (12/12): the camera's own passwords used without being shown.** (10) ONVIF on the real onvifd
+  (127.0.0.1:8081, a script on the camera that reads `user.pwd` into the request only; WS-Security PasswordText):
+  no auth and a wrong password -> fault 400; right password -> GetDeviceInformation (TC100, 3.5.0-rc11), GetProfiles
+  (one profile: sub-stream off), GetStreamUri `rtsp://<host>:554/video0_unicast`, GetSnapshotUri
+  `http://<host>/cgi-bin/currentpic.cgi`, CreatePullPointSubscription -> PullMessages: Initialized State false on
+  CellMotionDetector/Motion and VideoSource/MotionAlarm; Unsubscribe -> the next PullMessages faults; push Subscribe to
+  a sink on IPCAM2 -> Notify Initialized received, Unsubscribe 200. (11) RTSP from the Mac (password in a private
+  temporary file, deleted): wrong password 401; main stream H.265 1920x1080 25 fps + G.711 8 kHz, 239 frames in 10 s,
+  decodes without error. Four more clients at once on top of the two usual ones: the server keeps 4 slots, two of the
+  new ones were refused while connecting ("table full (4 slots)"), the two usual clients kept their stream; 0 dropped,
+  0 queue drops; capture at about 20 fps with 4 clients (20-25 fps with 2), back to 25 after; MemAvailable 15.0 ->
+  14.9 MB. Web UI check in the owner's Chrome not done: the camera asks for its login in a browser dialog.
+- **Still the owner's:** phone WireGuard and the QR scan, a real MinIO, Home Assistant / NVR ONVIF, the real siren,
+  Telegram commands, physical motion; IPCAM2 flash.
+
+### RC10 3.5.0-rc10 = rc9 + RC10-REVIEW + RC10-PREDEPLOY (branch `DEV`) — `passed on IPCAM1` (SD + flash 10/12; IPCAM2 next) (IPCAM1 on 10/12 after the morning reading of rc8: SD card, recette, every feature on, then flash; IPCAM2 by direct flash once IPCAM1 passes)
+
+- **What:** everything of rc8, the rc9 additions (WireGuard QR, S3 clips and time-lapse, Fleet RAM/drops and privacy,
+  ONVIF push, named motion zones and tripwire, Away siren, alert snooze and Telegram quick actions, OSD note by MQTT,
+  Live digital zoom, off-site config backup, Grafana dashboard) RC10-REVIEW and RC10-PREDEPLOY. None of rc9 ran on a camera before.
+- **Test (owner's rule):** SD: recette `--disruptive`, 5 restarts, every feature on and checked (RC8's list plus the
+  rc9 additions the camera can show without the owner's devices); record and fix; flash; recette; 10 restarts; record.
+- **Pass:** recette without FAIL, every restart with a picture, one crond, `wg0` up, no new kernel warning.
+- **Result SD (10/12 midday, IPCAMERA1, build of `71be95c0`, then `90680786` for the backup fixes):** recette
+  `--disruptive` 41/0/53 (the two checks that read the logs were skipped: syslog forwarding on, no `logread`; the
+  recette now reads `/var/log/messages`); 5/5 restarts with a picture, one crond, `wg0` up at 104 s every time.
+  RC10-REVIEW (1) no Share button, (6) zone and OSD filters with the camera's busybox `tr`, (7) French help: pass;
+  (2)(3) config backup: **failed** first (busybox tar has no `-z`; then secrets in the archive) -> fixed in `90680786`,
+  re-checked on the card: archive received by a listener on IPCAM2, 58 files, no secret, no copy of one; daily job
+  added on save, back after a restart, gone when off; "Back up now" when off says so; `backup.conf` mode not checkable
+  on FAT (flash step). (4) ONVIF: see RC10-PREDEPLOY. (5) Fleet privacy: owner (needs the password).
+  RC10-PREDEPLOY (1) Away siren with every alert channel off (fake speaker, the card's own notify.conf): one play, none
+  within 60 s, none Present, none snoozed, none switched off, built-in siren picked; (4) zones/tripwire loaded and
+  unloaded live (`1 named zone(s), tripwire on` / `0 ..., off`), physical motion: owner; (5) a second onvifd without
+  password on a test port: Subscribe to 127.0.0.1, the LAN address, the RTSP port and the `wg0` address refused
+  (`ter:InvalidFilter`), another LAN host accepted. Kernel image unchanged between the two builds.
+- **Result flash (10/12 afternoon, IPCAMERA1, `update66.sh apply` of the signed `b0b2065e` build of `90680786`,
+  settings kept):** recette `--disruptive` 43/0/51 (the two log checks pass now); 10/10 restarts (picture, one crond,
+  `wg0` up at 106-116 s); MemAvailable 14.0 MB; `backup.conf` and `wireguard.conf` 0600. Re-checked on the flash
+  settings: Away siren with every channel off (one play); ONVIF own addresses refused, a LAN host accepted; config
+  backup received by a listener on IPCAM2: 57 files, none secret (the flash holds `rtspserver.conf.bak-*`, the dropbear
+  host key and `wifi_rescue.psk`: left out), daily job on save, gone when off. Left off afterwards.
+
+### RC8 3.5.0-rc8 = rc7 + CROND-DUP (branch `DEV`) — `passed` (IPCAM1 SD + flash, 2026-12-09; morning reading 10/12 clean) (IPCAM1 the evening of 09/12: SD card, recette, then flash, every new feature on)
+
+- **Why:** the rc7 SD trial found two crond processes (each schedule fired twice); fixed on `main` (`[crond-dup]`) and
+  in `scripts/schedules.sh` on `DEV`; at boot too (schedules.sh apply then the boot's own crond start: the boot
+  now starts none when one runs). Everything else as RC7.
+- **Test / pass:** as RC7, plus CROND-DUP: one crond after several saves of Schedules and of the scheduled reboot.
+- **Result (09/12 evening, IPCAMERA1):** SD: recette `--disruptive` 43/0/51, 5/5 restarts with a picture, one crond, `wg0` up (once after ~2 min: the clock wait), CROND-DUP checked (3 saves of Schedules: one crond, one fire per row). Flash by `update66.sh apply` (signed `b0b2065e`, settings kept, `wireguard.conf` 0600): recette 43/0/51, 10/10 restarts (picture, one crond, `wg0` up each time), MemAvailable 14.1 MB with every feature on. Features re-checked on flash: WireGuard probe 5/5 pings + TCP 80/554/443, Fleet lists both cameras, ONVIF WS-Addressing header. The rc6 24 h soak was stopped at 9 h 20 (clean, MemAvailable 13.7 MB) for this trial, at the owner's request.
+- **Morning reading (10/12 11:03, IPCAMERA1, flash, every feature on):** up 12.1 h, no restart, boot-guard count 0 normal
+  mode. STAT: starts 1, dropped 0, pic_fail 0, enc_reopen 0, cap_stall 0, exit3 0, qbuf_err 0 (2 clients). No `alloc
+  failed`, no oops, no new kernel warning. MemAvailable 13.9 MB the first 3 h then flat at 12.4 MB for 9 h (page cache;
+  threads 52-54, `/tmp` 0.8 MB, buddyinfo unchanged). One crond. `wg0` up. Schedules: the 21:27 "present" row applied
+  once. MQTT last publish 12 s before the reading. Wi-Fi -57 dBm. Day/night: 3 switches in the night (23:22 day for one
+  hour: room light), day at 08:58.
+  Observation to watch: at 11:03 the camera answered neither ping nor HTTP **from the test Mac** for 3+ min, while the
+  other camera reached it with no loss; it answered again as soon as the camera itself sent a packet to the Mac (an ARP
+  request of the Mac left unanswered: Wi-Fi power save / broadcast loss suspected). Seen once; watch it on rc10.
+
+### P36-01 HTTPS certificate imported from the web page: local CA or Let's Encrypt (`[p36-01]`, branch `DEV`) — `passed` (IPCAM1 rc7, 2026-12-09) (one camera, SD card first; owner at the browser; no flash write by the change itself)
+
+- **What:** Settings -> Update & backup -> new card *HTTPS certificate* (`www/cgi-bin/httpscert_admin.cgi`): shows the
+  certificate in use (subject, issuer, validity, SHA-256, imported or the camera's own), imports a PEM chain (leaf first,
+  at most 5 certificates) + PEM private key (RSA 2048-4096 or EC P-256 / P-384, no passphrase, upload <= 32 KB) and reverts
+  to the camera's own certificate. `tc100-httpsd --install-cert - DIR` validates before anything is written (parse, key
+  matches the leaf, not expired, key usage digitalSignature + serverAuth) and installs `https-cert-custom.pem` (0644) +
+  `https-key-custom.pem` (0600) with two renames; `tc100-httpsd` uses them at its next start while they load, match and are
+  not expired, and never regenerates over them. The HTTPS server is restarted 2 s after the answer; the settings are saved
+  to the flash slots by cfg-persist (`flush`). TLS 1.2 ECDHE-RSA suites added (RSA certificates). Nothing changes until a
+  certificate is imported. A warning shows 30 days before the expiry. Host tests: `tests/httpsd_cert.py` (whep-interop,
+  both Mbed TLS lines), `tests/test_httpscert_admin.py`, `src/httpsd/httpsd_test.c`.
+- **Switch:** the button *Revert to the camera's own certificate* (or delete the two `https-*-custom.pem` files in
+  `/mnt/config` and restart `controlscripts/https-server`). Way back: the previous package, which ignores the two files.
+- **Test (browser on a PC or a phone, camera LAN name `tc100` or its address in the SAN):**
+  1. Make a local CA and a leaf for the camera's name and IP (`openssl`, or mkcert), install the CA in the browser, import
+     leaf + CA + key: the card shows the new subject / issuer / fingerprint; after the restart `https://<name>/` shows no
+     warning in Chrome, Firefox and Safari/iOS; `curl --cacert ca.pem https://<name>/` works. `openssl s_client -connect <ip>:443`
+     shows the chain sent.
+  2. Same with a Let's Encrypt certificate (DNS name pointing at the camera's LAN address, DNS-01): no warning without
+     installing anything; also with an EC P-256 and an RSA 2048 key.
+  3. Refusals (the current certificate stays in use, no restart): a key that does not match, an expired certificate, a
+     chain of 6, a passphrase-protected key, a file of 40 KB, plain text.
+  4. Reboot (`reboot` from the card or the flash): the imported certificate is still served (it is in the settings slots:
+     check after `cfg-persist` ran, or Settings -> Backup).
+  4b. Settings size: with the settings folder nearly full the import is refused with SETTINGS_NOT_SAVED (nothing installed); an imported certificate that expired shows the fallback notice and the camera's own certificate is served (set the clock back / use a short-lived one to try).
+  5. *Revert*: the camera's own certificate is served again (the first import's browser warning returns), the two files are
+     gone, `https-cert.pem` was not touched. Then check `ls -l /mnt/config/https-*`: the key is 0600 and the log of
+     `https-server` and `/tmp/log/audit.log` never show key material.
+  6. Time: with the imported certificate in place the web pages, WebRTC and the PWA still load; a handshake costs the same
+     as before for EC (RSA 2048 signing costs more CPU: note the `tc100-httpsd` CPU while loading the live page).
+- **Pass:** steps 1-5 as written, no warning in the browser with the CA / Let's Encrypt certificate, refusals leave the
+  service running, the reboot keeps the certificate. Result: _(tester)_
+- **Result (09/12 evening, IPCAMERA1):** HTTPS certificate imported (EC P-256 leaf + test CA, SAN name and address): served by :443, `openssl s_client -CAfile ca.pem` verify 0 by name and by address, warning EXPIRES_SOON (30-day test cert); an upload without a key refused, the installed certificate unchanged; revert: the camera's own certificate served again.
+
+### P36-02 Schedules: weekly time table of the presence profiles, on the camera (`[p36-02]`, branch `DEV`) — `passed` (IPCAM1 rc7/rc8, 2026-12-09) (one camera, SD card first; a day, one reboot; no flash write)
+
+- **What:** `config/schedules.conf` (off by default: `SCHEDULES_ENABLE=0`, empty table) + `scripts/schedules.sh` + the Schedules card (Settings -> System, under Presence modes). Rows `SCHEDULE_n="<days> <HH:MM> <profile>"`
+  become a block of `config/cron/crontabs/root` (`# BEGIN/END TC100 SCHEDULES`, run by crond in the camera's zone); the entry in force (the last one started, across midnight and the week end) is applied after a save and at boot once ntpd has set the clock (waits 10 min at most; log `/tmp/schedules.log`, last result `/tmp/schedules.status`).
+  The profiles are those of Settings -> Presence modes and must be saved there first. Not covered: the front LED (no presence profile controls it).
+- **Switch:** `SCHEDULES_ENABLE=0` (default; the save with the box unticked also removes the crontab lines).
+- **Test:** (1) save the three profiles in Presence modes. (2) Schedules: enable, add 3 rows over one day, e.g. `all HH:MM+5 away`, `all HH:MM+10 night`, `all HH:MM+15 present` (times a few minutes ahead), save: `grep -A6 'BEGIN TC100 SCHEDULES' /mnt/config/cron/crontabs/root` shows 3 lines, `pidof crond` answers, the card shows the profile in force and the presence mode changed at once to that of the last row before now. (3) Wait for each time: the mode follows (`sh /mnt/scripts/presence-mode.sh current`, `/tmp/schedules.log`, Home Assistant presence select). (4) Reboot between two rows: after the clock is set the profile of the current period is applied (`/tmp/schedules.log` "now (entry ...)"). (5) Edit another crontab line (Periodic tasks / reboot schedule): the Schedules block is unchanged and the other way round. (6) Untick the switch and save: no TC100 SCHEDULES lines, no further switch. (7) Real day, 3 entries (e.g. `mon,tue,wed,thu,fri 08:30 away`, `... 18:00 present`, `all 23:00 night`): follow it over 24 h.
+- **Pass:** each row switches at its minute (local time, TZ of `timezone.conf`); after a reboot in the middle of a period the right profile is active within ~2 min of the clock being set; the other crontab lines are byte for byte as before; disabled = no lines and nothing applied; no profile change when none is due.
+- Host tests: `tests/test_schedules.py` (busybox ash, fake crontab, fake clock and presence script).
+- **Result (09/12 evening, IPCAMERA1):** Profile Present saved as the current state (no change for the owner); two rows a minute apart: crontab block written, each row fired at its minute (twice on rc7: CROND-DUP; once on rc8), the profile of the current period applied at save and at boot. Left on (one daily row "present" at 21:27).
+
+### KERNEL-6.6.164 Linux 6.6.163 -> 6.6.164 (`[kernel-6.6.164]`, branch `DEV`) — `to test` (SD kernel in RAM, one camera; no flash write)
+- **What:** `LINUX_TAG=v6.6.164` in `.github/ci-pins.sh` (stable bump, quarterly cadence of `lts-maintenance.md` section 2); the 31
+  patches apply (0020 and 0023, rtl8xxxu debug counters, re-hooked on the reworked RX URB code; Wi-Fi is the part to watch: `rx_urb_alive`/`rx_urb_lost` must stay sane). Take `tc100test/*` of the CI run titled `[kernel-6.6.164] ...`.
+- **Switch / way back:** none; boot it from the SD card (`boot66b.sh`), the way back is the previous CI kernel (6.6.163) or a power cycle.
+- **Test:** `/proc/cmdline` with the full initrd size, `uname -r` = 6.6.164, Wi-Fi up, video 1080p and 720p, audio, 1 h of
+  streaming without kernel errors in `dmesg`.
+- **Pass:** all of the above, no oops, no reboot. Then it may go into a flash write with the owner's agreement.
+
+### UP32-SBOM SBOM and CVE report in every build (`[up-sbom]`) — `CI only` (nothing on the camera)
+- **What / notes:** [upgrade-3.2/sbom.md](../upgrade-3.2/sbom.md). `sbom.cdx.json`, `sbom.md`, `cve-report.md/.json` in the
+  `tc100-3-release` artifact; the CVE step is non-blocking, its NVD data cached per ISO week.
+- **Check (owner, GitHub):** open `cve-report.md` of the latest `main` run (the `upgrade-3.2` branch is retired) and read the kernel line and the
+  Buildroot package findings.
+- **Switch:** none on the camera (build step only; the CVE step never fails the build, the SBOM step only warns).
+- **Pass:** both files present in the artifact, the kernel listed as 6.6.163, no unexplained critical finding.
+
+### VI-GPHYS — `AK39_VI_G_PHYS` refuses a buffer that is not MMAP instead of an oops (`[vi-gphys]`, kernel patch 0030, branch `DEV`) — passed (validated on hardware for 3.3.0: CHANGELOG [3.3.0] "Kernel patches 0027-0030 (validated on hardware)"); step 3 (refused USERPTR case, probe added 2026-12-07) still to run
+
+- **What:** audit 2026-12-03 AU-07. The private ioctl `AK39_VI_G_PHYS` (`vi_default`, patch 0006) read the plane's
+  DMA address through `vb2_dma_contig_plane_dma_addr()`, which dereferences the plane cookie without a check. After a
+  `REQBUFS` with USERPTR or DMABUF memory a buffer has no plane memory until `QBUF`: NULL dereference with `vdev->lock`
+  held, and the video device stayed locked until a reboot (root only). Patch 0030 returns `-EINVAL` unless the queue
+  uses MMAP memory and the plane has its memory (`vb2_plane_cookie()` not NULL). USERPTR and DMABUF capture stay
+  accepted (their removal is a later, separate change). `tc100_rtsp` and the `h265enc` tools use MMAP: unchanged for
+  them. Compiled by CI and by `local-ci.sh kernel` only, never run. One kernel change at a time: after AMPDU-DEFAULT,
+  not in the same boot test.
+- **Switch / way back:** none (a switch back to a NULL dereference would serve nothing); boot the previous CI kernel
+  from the SD card.
+- **Test (SD kernel in RAM, nothing written to the flash):**
+  1. Boot the SD kernel of the `[vi-gphys]` run; check `/proc/cmdline`. `/tmp/logs/tc100_rtsp.log` shows four lines
+     `direct capture: buffer N at 0x... (... bytes, from the driver)`, no `copy mode`; picture on both streams and a
+     snapshot.
+  2. `sh /tmp/recette.sh --out /tmp/r --only AUDIT-1116-KERNEL --disruptive` (`stream-cycles`: 20 stop/start cycles)
+     and one day/night switch: the four `direct capture` lines come back at each start; `dmesg` without an oops.
+  3. Optional, the refused case, with the probe `vi-gphys-probe` (source `v3/dev/vi_gphys_probe.c`, built by CI into the
+     test pack: `tc100test/vi-gphys-probe` of the `[vi-gphys]` run, next to `tc100_rtsp`; never in the flash image; it
+     only opens `/dev/video0` and issues ioctls). Copy it to the SD card (`tc100test/`, `/mnt/tc100test/` on the camera), then:
+     ```sh
+     sh /mnt/controlscripts/rtsp-h26x stop            # the probe refuses to run while tc100_rtsp holds /dev/video0
+     /mnt/tc100test/vi-gphys-probe --mmap             # control, MMAP queue: G_PHYS succeeds
+     /mnt/tc100test/vi-gphys-probe                    # USERPTR (then DMABUF) queue: G_PHYS refused
+     echo "exit $?"; dmesg | tail -30                 # no oops
+     sh /mnt/controlscripts/rtsp-h26x start           # the video server starts normally
+     ```
+     Expected: `PASS: G_PHYS on an MMAP queue: buffer 0 at 0x... (... bytes)`; then `PASS: G_PHYS refused on a USERPTR
+     queue (EINVAL)` and either `PASS: ... DMABUF queue (EINVAL)` or `SKIP: DMABUF not supported by REQBUFS (...)`;
+     exit code `0`; `dmesg` without an oops; four `direct capture` lines in `/tmp/logs/tc100_rtsp.log` after the start.
+     `FAIL:` lines say what came back (`0` or another errno). If the program prints no verdict and does not return,
+     the kernel has oopsed (patch 0030 missing or wrong): `dmesg | tail -50`, report it, reboot. On the old kernel
+     (without 0030) this is exactly the crash the patch fixes: only run it on the `[vi-gphys]` kernel.
+- **Pass:** direct capture from the driver at every start, 20/20 cycles, no oops; step 3 (if run) `EINVAL` and the
+  video still works without a reboot.
+- **2026-12-05 (IPCAM1 / `.24`, `DEV` `3.3.0-dev1` SD trial `47350469275`, steps 1–2):** MMAP direct capture
+  (`direct capture: buffer 0..2 at 0x83300000..0x83b00000 (3460096 bytes, from the driver)`) running cleanly;
+  `stream-cycles` **`20/20 PASS`**, `0` oops across all 70 cycles. (Optional step 3 USERPTR ioctl check remains open.)
+
+### Summary of test-queue.md as it stood until 2026-12-24
+
+> (Linux 6.6.164 LTS); `DEV` is `3.5.0-rc13` (Linux 6.18.67 LTS with WireGuard built in, Mbed TLS 4.1.2 LTS with TLS 1.3
+> on HTTPS, P36-01..07 all off by default, `#tab-security` UI polish, `quirc` UBSan fix). **IPCAM1** runs `3.5.0-rc11`
+> from flash (41.7 h clean, 10/10 restarts); **IPCAM2** runs `3.4.0` from flash and will be flashed directly with the
+> validated signed rc once the owner gives the go-ahead. Finished entries from earlier cycles were archived to
+> `test-queue-archive.md`.
+>
+> **Priority before `v3.5.0`:**
+> 1. **IPCAM1 `rc13` trial -> flash** (`HTTPSD-TLS13`, silent RAM check on long run) -> then **IPCAM2 direct flash**
+>    (signed package).
+> 2. **Owner hands-on checks:** WireGuard from a phone outside the LAN (`WIREGUARD-01`), real MinIO/S3 (`P36-07`), ONVIF
+>    events in HA/NVR (`P36-04`), Fleet remote action with IPCAM2 password (`P36-05`), real-world motion filter (`P36-03`),
+>    security alerts to Telegram/Ntfy (`P36-06`), browser checks (`PWA-01`, `I18N-6`, `MBEDTLS4-WHEP`), `QR-01`, `CLIP-01`,
+>    `TIMELAPSE-01`, `OTA-01` / `SIGN-RELEASE` at tag `v3.5.0`.
+> 3. **External / lower-priority open entries below** (3.2.x–3.4.x carryover, hardware variants #17/#18, opt-in features
+>    such as `RTSP_SENDER_THREAD=1` and ONVIF backchannel talk).
+>

@@ -1,6 +1,6 @@
 # Acceptance bench for the camera (recette)
 
-A test tool for the 3.0.2 final. It runs the scriptable checks of `docs/linux-port/readiness-3.0.2.md` (section 1)
+A test tool for the 3.0.2 final. It runs the scriptable checks of `docs/linux-port/archive/readiness-3.0.2.md` (section 1)
 on one camera, so a tester runs one command per camera instead of many hand commands. It is not part of any build:
 no squashfs, SD package, update tar or test pack takes this folder (`tests/test_recette.py` checks it).
 

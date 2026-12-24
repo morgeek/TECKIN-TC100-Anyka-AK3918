@@ -13,11 +13,11 @@ Contents: [Status](#status) · [Hardware facts](#hardware-facts-verified-on-the-
 
 ## Status
 
-**Field status (2026-12-20):** **`v3.5.0`** is the current published release (2026-12-13; Linux 6.18.67 LTS with
-WireGuard built in, Mbed TLS 4.1.2 LTS with TLS 1.3 default on HTTPS, both reference cameras IPCAM1 and IPCAM2 flashed
-and soaked cleanly). `DEV` carries `v3.5.0` plus the `AWB-06-08` white-balance fixes ported from the `antibill51` fork.
-The TECKIN TS100 of issue #18 runs in trial mode ([compatibility.md](../compatibility.md)).
-See [RELEASE-NOTES.md](../../v3/install/RELEASE-NOTES.md) and the latest reports in [test-queue.md](test-queue.md).
+**Field status (2026-12-24):** `v3.5.0` is published (Linux 6.18.67 LTS with WireGuard, Mbed TLS 4.1.2 LTS with TLS 1.3) but without its
+signed package, so cameras are not offered it: **3.5.1** is to replace it (false network outages fixed, several Wi-Fi networks). `DEV`
+is at `3.5.1-rc4`, in flash on IPCAM1; IPCAM2 runs `3.5.0-rc13`. The TECKIN TS100 of issue #18 runs in trial mode
+([compatibility.md](../compatibility.md)). What comes next: [a-faire-implementeur.md](a-faire-implementeur.md); what waits for a camera:
+[test-queue.md](test-queue.md).
 
 | Area | State |
 |---|---|
@@ -166,9 +166,8 @@ The installed boot order tries the SD test kernel first and then the flash firmw
 
 ## History and open items
 
-- Open items, ranked: [a-faire-implementeur.md](a-faire-implementeur.md) (priority list) and
-  [audit-2026-11-06.md](audit-2026-11-06.md) (audit of the whole project); the hand-off with the real camera is
-  [test-queue.md](test-queue.md).
+- Open items: [a-faire-implementeur.md](a-faire-implementeur.md), [plan-3.5.1.md](plan-3.5.1.md) and [test-queue.md](test-queue.md).
+- Finished audits, tests and work lists: [archive/](archive/README.md).
 - Everything dated and finished (Linux 4.4 video fixes, OpenIPC and Thingino experiments, the H.265 command list, the
   first boot of the slim 6.6 kernel, the first `tc100_rtsp` sub-stream / recorder / Listen / live-video notes):
   [history.md](history.md).

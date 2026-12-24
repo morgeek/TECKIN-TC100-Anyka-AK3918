@@ -366,7 +366,7 @@ sont prêtes avant la mise à jour des caméras, elles peuvent former une 3.2.3.
   copié sur la carte en `config/isp_f23_mipi_2lane.conf` ; (b) après chaque démarrage, `gpio561` (GPIO 49) bas 1 s puis
   haut, et relance du serveur vidéo. Résultat : `sensor id 0xf23`, MIPI 2 voies, H.265 1080p + H.264 640x360,
   enregistrement, aucune erreur de capture. Wi-Fi `0bda:f179` correct, objectif fixe, pas de PTZ ni de LED à piloter.
-  Détails : [hardware-variants.md](../hardware-variants.md) « TS100 of issue #18 ».
+  Détails : [hardware-variants.md](../../hardware-variants.md) « TS100 of issue #18 ».
 - [x] **Reset du capteur sur le GPIO 49 (#18) — fait en 3.2.3-rc1 (patch `0026`).** Les noyaux 3.4 d'origine de la
   TC100 et de la TS100 déclarent le reset du capteur sur le GPIO 49 (actif bas, pas de broche de mise en veille) ;
   notre pilote 6.6 ne le pilotait pas (sur nos TC100 la broche lit 1 toute seule, sur la TS100 elle lit 0). Le noyau
@@ -424,7 +424,7 @@ Chaque point ci-dessous a donc : un interrupteur ou un chemin de retour, des tes
 un essai sur caméra avant release. Un remplacement (F2 à F4) n'est fait que si l'ancien et le nouveau donnent le même
 résultat sur les deux caméras ; sinon on garde l'ancien.
 
-**Constat mesuré sur le paquet 3.2.3-rc2** (détail et méthode : [flash-budget.md](flash-budget.md), « Measured on
+**Constat mesuré sur le paquet 3.2.3-rc2** (détail et méthode : [flash-budget.md](../flash-budget.md), « Measured on
 3.2.3-rc2 ») : la place qui manque est dans **`stack`** seulement.
 
 | Partition | Taille | Occupé (rc2) | Libre |
@@ -577,7 +577,7 @@ Par ordre de priorité (le gain est la taille xz dans l'image `stack`) :
   bouton reset est `/dev/input/event0`, `button-watch.sh`), `CFG80211_WEXT` (`iwconfig` de `wifi-rescue.sh`),
   `PROC_PAGE_MONITOR` (mesures PSS). Pour un autre capteur ou un autre DTB (A2, A3), la marge reste ~88 Ko.
 
-Ouverture à d'autres modèles (détail : [compatibility.md](../compatibility.md), « Other cameras: what is fixed for the
+Ouverture à d'autres modèles (détail : [compatibility.md](../../compatibility.md), « Other cameras: what is fixed for the
 TC100 ») :
 
 - [ ] **A1. Adresses de la flash dans le profil de carte — garde-fou fait sur `DEV` le 01/12, déplacement reporté.** `tests/test_flash_addresses.py` vérifie que les adresses des scripts (`restore-stock.sh`, `isp-from-stock.sh`, `imgcheck.sh`, les commandes U-Boot de `stock-hook.sh`, les constantes F6) concordent avec la table du patch `0010`. Le déplacement dans `v3/board/*.conf` attend une carte qui ait un autre découpage : il faudrait d'abord son DTB (A2), et `stock-hook.sh` ne doit pas grossir. Texte d'origine : Cinq adresses (`0x23b000`, `0x43b000`, `0x438000`...) sont
@@ -594,9 +594,9 @@ TC100 ») :
 ## Suivi post-3.2.2 — issues #17 et #18
 
 - [x] **Faux négatif `cmp.b` dans `v3/install/inventory.sh` (corrigé le 29/11, `test_uboot_cmd_base_name_is_reported_as_cmp_b`) :** la recherche littérale `cmp.b` rate les U-Boot qui n'exposent que la commande de base `cmp` (vu dans #18 comment #3 : `uboot_cmds=fatload mmc sf bootm`) ; reconnaître `cmp` en plus de `cmp.b` et ajouter un cas dans `tests/test_hwinventory.py`.
-- [ ] **Validation terrain `HW-ANYKA8` (3.2.2, [hardware-variants.md](../hardware-variants.md) & [test-queue.md](test-queue.md)) :** retours `ESSAI.txt` (`tc100-trial-report.txt`) sur #17 et #18. TS100 (#18), 30/11 : l'essai SD 3.2.2 démarre (environnement `anyka8` reconnu, flash d'origine intacte), Wi-Fi `0bda:f179` correct sous 6.6, objectif fixe, pas de PTZ, pas de LED à piloter, image obtenue (point TS100 ci-dessus). Restent à confirmer sur la TS100 : IR-cut `81`/`80`, LED IR, bouton reset, haut-parleur, et le démarrage sans carte. #17 est fermée sur GitHub (vu le 02/12) sans essai SD 3.2.2 rapporté ; #18 sera fermée par la réponse prête du 02/12 (point ci-dessus), la suite TS100 dans de nouvelles issues.
+- [ ] **Validation terrain `HW-ANYKA8` (3.2.2, [hardware-variants.md](../../hardware-variants.md) & [test-queue.md](../test-queue.md)) :** retours `ESSAI.txt` (`tc100-trial-report.txt`) sur #17 et #18. TS100 (#18), 30/11 : l'essai SD 3.2.2 démarre (environnement `anyka8` reconnu, flash d'origine intacte), Wi-Fi `0bda:f179` correct sous 6.6, objectif fixe, pas de PTZ, pas de LED à piloter, image obtenue (point TS100 ci-dessus). Restent à confirmer sur la TS100 : IR-cut `81`/`80`, LED IR, bouton reset, haut-parleur, et le démarrage sans carte. #17 est fermée sur GitHub (vu le 02/12) sans essai SD 3.2.2 rapporté ; #18 sera fermée par la réponse prête du 02/12 (point ci-dessus), la suite TS100 dans de nouvelles issues.
 - [x] **Tri de la file de tests (30/11) :** les entrées terminées sont dans `test-queue-archive.md` (section « From:
-  triage of 2026-11-30 ») ; le résumé en tête de [test-queue.md](test-queue.md) range ce qui reste par ce qui le ferme
+  triage of 2026-11-30 ») ; le résumé en tête de [test-queue.md](../test-queue.md) range ce qui reste par ce qui le ferme
   (testeurs externes, un passage du banc `--disruptive --wifi` par caméra en 3.2.x, lectures dans le temps, un
   interrupteur et une nuit, le propriétaire). Nouvelle entrée `WIFI-RESCUE-GW` (reste ouvert de UP32-SD-ESSAI).
 - [ ] **Politique de signature (décision du propriétaire) :** les deux caméras tournent avec `UPDATE_REQUIRE_SIG=1` et
@@ -733,14 +733,14 @@ sombre = exposition au maximum de la trame, 1124 / 1125 lignes, pas un défaut).
 sur une caméra, interrupteur de retour arrière, entrée dans test-queue.md.
 
 ### A. Le dernier levier important
-- [ ] **T1, contrôle QP par bloc de l'encodeur libre (banc).** Hypothèse Fable ([réponse](frontier/encoder-2026-11-15-reponse.md)) :
+- [ ] **T1, contrôle QP par bloc de l'encodeur libre (banc).** Hypothèse Fable ([réponse](../frontier/encoder-2026-11-15-reponse.md)) :
   le tampon « tables » 0x4040 est le tampon de contrôle QP du cœur Allegro (QP min / max câblés 25-48, 36 pour l'IDR,
   puis une carte QP par bloc). Si c'est le cas : saut forcé des blocs immobiles la nuit, zone d'intérêt mieux codée,
   moins de débit à netteté égale. **Banc d'abord** (`src/h265enc/fetest.c`, une valeur à la fois, retour à la valeur du
   vendeur au moindre `picture failed`) ; jamais en défaut avant 24 h sur les deux caméras. Gain : le seul qui change
   nettement le rapport image / débit. Incertain.
   **16/11 : banc écrit** (`[t1-qp]`, rien d'activé, `tc100_rtsp` inchangé) : `src/h265enc/qpbench.c` + `qpctl.h`, procédure
-  et expériences E0-E6 dans [frontier/t1-qp-bench.md](frontier/t1-qp-bench.md), entrée `T1-QP-BENCH` de `test-queue.md`.
+  et expériences E0-E6 dans [frontier/t1-qp-bench.md](../frontier/t1-qp-bench.md), entrée `T1-QP-BENCH` de `test-queue.md`.
   La forme du tampon colle au code public d'Allegro (`vcu-ctrl-sw` : contrôle QP 48 octets dont 20 utilisés, segments
   16 octets, puis un octet par bloc : QP 6 bits, intra forcé, saut forcé) ; reste à voir sur la caméra si le cœur lit la
   carte dans notre configuration. À faire par le propriétaire : E0 puis E1-E5, une expérience par lancement.
@@ -950,7 +950,7 @@ micro inactif sans DSP, MQTT / présence sans fork). Mesurer avant / après sur 
   choisir la valeur par défaut de nuit.
 
 ### 3. Débit vidéo : VBR / smart réellement efficaces
-- **15/11 : revue Fable de l'encodeur libre** ([réponse](frontier/encoder-2026-11-15-reponse.md)). À faire, dans l'ordre :
+- **15/11 : revue Fable de l'encodeur libre** ([réponse](../frontier/encoder-2026-11-15-reponse.md)). À faire, dans l'ordre :
   1. **R1** le budget par image utilise les 25 i/s configurés même à 10 i/s la nuit (d'où les 64 kbit / image mesurés) :
      `fe_set_fps()` appelé au changement de cadence, GOP compté en temps ;
   2. **R2** une image trop grosse échoue en boucle (pas de `rc_done`, même QP au prochain IDR) : QP +6 sur dépassement,
@@ -961,7 +961,7 @@ micro inactif sans DSP, MQTT / présence sans fork). Mesurer avant / après sur 
   5. **L1 + L2** escalade sur échecs répétés (réouverture, puis sortie pour le superviseur) et bascule de `cur` après échec.
   À ne pas faire : SAO, AMP, tranches multiples, plage de recherche (peu ou pas de gain, risque de blocage).
   **15/11 : 1, 2, 3 et 5 codés** (accord du propriétaire ; branche `enc-fixes`, tests hôte seulement) : à vérifier sur
-  une caméra, `test-queue.md` ENC-02 (interrupteurs `RTSP_FE_FPS=0`; tampon sous-flux 128 Ko en option `RTSP_FE_SUBBUF=1`, 57 Ko vendeur par défaut). Reste le 4 (T1, banc). **16/11 :** banc T1 écrit, à lancer : [frontier/t1-qp-bench.md](frontier/t1-qp-bench.md), `T1-QP-BENCH`.
+  une caméra, `test-queue.md` ENC-02 (interrupteurs `RTSP_FE_FPS=0`; tampon sous-flux 128 Ko en option `RTSP_FE_SUBBUF=1`, 57 Ko vendeur par défaut). Reste le 4 (T1, banc). **16/11 :** banc T1 écrit, à lancer : [frontier/t1-qp-bench.md](../frontier/t1-qp-bench.md), `T1-QP-BENCH`.
   **15/11 matin, .24 (fusionné sur main, fc7b754) :** ligne R1 correcte, IDR 71-74 Ko toutes les 2,5 s la nuit, 0 échec
   quand rien ne dérange le test. Le débit d'une scène fixe dépend surtout de la balance des blancs : rc44 400 Ko / 5 s,
   nouveau binaire avec AWB-05 155 Ko / 5 s, sans AWB-05 (`RTSP_AWB_MANUAL=0`) 1 Mo / 5 s (R1 laisse monter au plafond

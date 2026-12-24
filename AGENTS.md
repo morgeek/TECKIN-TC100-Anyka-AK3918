@@ -1,6 +1,6 @@
 # Instructions for AI agents working on this repository
 
-Free firmware for the TECKIN TC100 camera (Anyka AK3918EV300, JX-F23 sensor, RTL8188FU Wi-Fi): Linux 6.6, the V3 web UI,
+Free firmware for the TECKIN TC100 camera (Anyka AK3918EV300, JX-F23 sensor, RTL8188FU Wi-Fi): Linux 6.18, the V3 web UI,
 free H.264/H.265 encoding and RTSP, to behave like the original firmware. Read `docs/linux-port/README.md` first (status,
 hardware facts, test loop), then `docs/known-issues.md`.
 
@@ -74,13 +74,11 @@ hardware facts, test loop), then `docs/known-issues.md`.
   the old history back. The `v3*` tags are moved by the owner (`push-tags.sh`, the proxy refuses tag pushes) and the
   pull-request refs are purged by GitHub Support at the owner's request. Never write a real address, MAC, SSID, user
   name or key into the repository: use `IPCAM1` / `IPCAM2`, `<NAS address>`, `192.168.77.x`.
-- Two active branches since 2026-12-01. On 2026-12-08 the owner had `DEV` merged into `main` (fast-forward, 3.5.0-rc4):
-  - `main` = the 3.5.0 line (release candidates; the last published release is 3.4.0, from its `v3.4.0` tag). It takes
-    fixes for the installed cameras, test notes, docs and issue replies. Releases are cut from `v3*` tags only (a push
-    to `main` builds artifacts, it publishes nothing).
-  - `DEV` = the next step (from 2026-12-08: the Linux 6.18 LTS kernel for 3.5.0-rc5), and anything that changes the
-    flash table, the kernel or the update path. GitHub CI and the kernel builds run on it (artifacts only, no release). Its changes are tried from the SD card first (owner, 2026-12-01); a partition write
-    still needs the owner's agreement for each one. Its test-queue entries say "branch `DEV`".
+- Two active branches:
+  - `main` = the last published version (`v3.5.0`) plus fixes and docs. Releases are cut from `v3*` tags only (a push to `main`
+    builds artifacts, it publishes nothing); the owner pushes the tags and signs.
+  - `DEV` = the next version (3.5.1 release candidates). GitHub CI and the kernel builds run on it (artifacts only). Its changes are
+    tried from the SD card first (owner, 2026-12-01); a partition write needs the owner's agreement.
   - Where a change goes: a fix that an installed camera needs, or that does not depend on DEV, goes on `main`, then
     `main` is merged into `DEV` (subject `[dev-merge] Merge main into DEV (...)`, never a rebase: both are pushed). Do not
     cherry-pick DEV work onto `main` and do not merge `DEV` into `main`: the owner decides when it goes, after its
@@ -138,10 +136,11 @@ hardware facts, test loop), then `docs/known-issues.md`.
 - Killing `tc100_rtsp` is safe again (audio fix), but restart it with the same arguments as `v3/autorun-linux66.sh`.
 
 ## Open items
-- The ranked list of what is left: `docs/linux-port/a-faire-implementeur.md` (French; its top sections are the current
-  priorities), with the measured audit `docs/linux-port/audit-2026-11-06.md` (flash size, Wi-Fi losses, features,
-  hardware headroom). What waits for the cameras: `docs/linux-port/test-queue.md` (closed entries are in
-  `test-queue-archive.md`). Older audits live in `docs/linux-port/archive/` (`feature-audit-2026-10-26.md`, `audit-2026-11-03/04.md`, etc.).
+- Where the project stands and what comes next: `docs/linux-port/a-faire-implementeur.md` (French, one page; keep it that way:
+  replace what is out of date instead of adding a hand-off on top). The next version: `docs/linux-port/plan-3.5.1.md`.
+- What waits for the cameras: `docs/linux-port/test-queue.md` (a table, then the entries). In service but never formally tested:
+  `test-queue-in-service.md`. Finished entries, old audits and old work lists (items AU-xx, DA-xx, R1-R5, P36): `docs/linux-port/archive/`.
+- Index of all documents: `docs/README.md`.
 - Done for the rc32 (owner, 2026-11-06): the Classic look (Bulma, `ui-modern.min.css`, the Appearance choice) and
   `bin/monvifd` are removed; Pico and `tc100-onvifd` are the only ones.
 - The project notes of the claude.ai Project (`claude/status-*`) complement this; the repository is the reference.

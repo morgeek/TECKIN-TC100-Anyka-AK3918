@@ -105,7 +105,7 @@ class UsbUnlinkPatch(unittest.TestCase):
         self.assertIn('if (epfifo != 0 && !READ_ONCE(unlink_wait_irq)) {', fn)
 
     def test_queue_entry(self):
-        q = (ROOT / 'docs/linux-port/test-queue.md').read_text(encoding='utf-8')
+        q = ''.join(p.read_text(encoding='utf-8') for p in (ROOT / 'docs/linux-port').rglob('test-queue*.md'))
         self.assertIn('### AUDIT-1116-USB ', q)
         self.assertIn('/sys/module/otg_hs/parameters/unlink_wait_irq', q)
 
