@@ -479,6 +479,7 @@ window.tc100I18nZh = {
     "On motion (3.0)": "移动时（3.0）",
     "Same password again": "再次输入密码",
     "A card put in while the camera runs: \"Mount the card\". Format it on a computer (FAT32, or exFAT for cards over 32 GB).": "在摄像头运行时插入的存储卡：请点击“挂载存储卡”。请在电脑上格式化（FAT32；容量超过 32 GB 的卡使用 exFAT）。",
+    "Settings memory almost full": "设置存储空间即将用完",
     "Settings not saved": "设置未保存",
     "The settings could not be saved to the flash.": "无法将设置保存到闪存。",
     "The settings could not be saved to the flash:": "无法将设置保存到闪存：",

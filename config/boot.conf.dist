@@ -18,6 +18,14 @@ NET_GUARD_REPROBE_MIN=5
 # Wi-Fi rescue access point. 0 = the gateway alone. NET_GUARD_PING: one more IPv4 address to try first (empty = none).
 NET_GUARD_PEERS=1
 NET_GUARD_PING=
+# One restart per outage, then one a day; none at all while no saved Wi-Fi network is on the air (an access point that is
+# off is not repaired by restarting the camera, and a recording on the card goes on). 1 = a restart after 15, 30, 60, then
+# every 120 min, as before 3.5.1.
+NET_GUARD_BLIND_REBOOT=0
+# Outages, changes of Wi-Fi network and repairs kept over a restart: /mnt/config/log/events-last.log (40 lines). 0 = off.
+EVENT_LOG=1
+# Copies of settings files (*.bak*, backup-parity-*) are not kept over a restart, to save room in the flash. 1 = kept.
+CFG_KEEP_BACKUPS=0
 ENABLE_NTP=1
 # NTP blocked (UDP port 123 filtered): the clock is taken from the "Date:" header of
 # an HTTP answer after 2 minutes (scripts/time-fallback.sh). TIME_HTTP_URLS: space-separated

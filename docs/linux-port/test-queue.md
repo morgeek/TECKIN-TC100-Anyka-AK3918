@@ -22,6 +22,9 @@ The work planned for 3.5.1: [plan-3.5.1.md](plan-3.5.1.md).
 
 | Entry | What is left |
 |---|---|
+| `ONE-RESTART` | camera: card, flash; a real outage |
+| `EVENTS` | camera: card, flash |
+| `SLOT-ROOM` | camera: card, flash; size on both cameras |
 | `MULTI-WIFI` | owner: main access point off for 5 min; long run |
 | `NETGUARD-PEERS` | IPCAM2; long run; `MEM-STEPS` to watch |
 | `SIGN-RELEASE` | owner: `sign-release.sh` on a real release |
@@ -80,6 +83,33 @@ Rules that apply to every entry:
   and C library pages shared by every shell once per process (the C MQTT bridge looked 5 MB lighter in RSS, 0.9 MB in PSS).
 
 ## Entries
+
+### ONE-RESTART One restart per Wi-Fi outage (`[one-restart]`, branch `DEV`, 3.5.1-rc5) — `to test`
+
+- **What:** `scripts/net-guard.sh`: at the limit (15 min) the saved networks are looked for (3 scans). None on the air and the chip
+  hears others: no restart, another look every 15 min. There without a way through, or a deaf chip: one restart, then one a day.
+  Soft repairs again after 30 min, 1 h, then every 2 h. `wlan0` missing: as before.
+- **Switch:** `NET_GUARD_BLIND_REBOOT=1`. **Host:** `tests/test_rc5_outage.py`.
+- **Camera test (silent):** 1. with a settings copy naming a made-up network, `_ng_seen` says "absent"; with the real one, "there"
+  (no link cut). 2. The guard run from a copy with a false route and clock: no restart in the first case. 3. A real outage of 45 min:
+  no restart, recording goes on, back by itself in 2 min.
+- **Pass:** no restart without a network on the air; exactly one otherwise.
+
+### EVENTS Events kept over a restart (`[events]`, branch `DEV`, 3.5.1-rc5) — `to test`
+
+- **What:** `scripts/reboot-tracker.sh`: `/tmp/log/events.log` in RAM, copied to `/mnt/config/log/events-last.log` at start, before a
+  deliberate restart, else at most once an hour.
+- **Switch:** `EVENT_LOG=0`. **Host:** `tests/test_rc5_outage.py`.
+- **Camera test (silent):** a change of network, then a restart: both are in the file, in order. Number of slot saves over a quiet
+  night: none more than before (sequence number of the slot).
+
+### SLOT-ROOM Room in the settings slot (`[slot-room]`, branch `DEV`, 3.5.1-rc5) — `to test`
+
+- **What:** `v3/linux66-sd/cfg-persist` leaves out `*.bak*` and `backup-parity-*`; 60 lines of day / night log; state `almost_full` from
+  85 %. Before: 28,609 bytes (IPCAM1) and 29,206 (IPCAM2) of 36,000.
+- **Switch:** `CFG_KEEP_BACKUPS=1`, `DAYNIGHT_KEEP_LINES`. **Host:** `tests/test_rc5_outage.py`.
+- **Camera test:** checksum of every setting before and after two restarts (same), size under 23 KB. Settings of both cameras copied to
+  the owner's computer before.
 
 ### MULTI-WIFI Several saved Wi-Fi networks, change and way back (`[multi-wifi]`, branch `DEV`, 3.5.1-rc4) — `testing` (IPCAM1: SD + flash passed, owner's power-off test left)
 

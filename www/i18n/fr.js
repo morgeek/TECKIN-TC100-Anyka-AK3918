@@ -479,6 +479,7 @@ window.tc100I18nFr = {
     "On motion (3.0)": "Sur mouvement (3.0)",
     "Same password again": "Le même mot de passe à nouveau",
     "A card put in while the camera runs: \"Mount the card\". Format it on a computer (FAT32, or exFAT for cards over 32 GB).": "Carte insérée pendant que la caméra fonctionne : « Monter la carte ». Formatez-la sur un ordinateur (FAT32, ou exFAT pour les cartes de plus de 32 Go).",
+    "Settings memory almost full": "Mémoire des réglages presque pleine",
     "Settings not saved": "Réglages non enregistrés",
     "The settings could not be saved to the flash.": "Les réglages n’ont pas pu être enregistrés dans la flash.",
     "The settings could not be saved to the flash:": "Les réglages n’ont pas pu être enregistrés dans la flash :",

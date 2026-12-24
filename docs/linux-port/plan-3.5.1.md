@@ -1,6 +1,6 @@
 # Plan de la 3.5.1 : fiabilité et clarté
 
-Demande du propriétaire du 24/12 (17 h 15) : préparer ces huit points pour la 3.5.1. **Rien n'est commencé : il donne le départ.**
+Demande du propriétaire du 24/12 (17 h 15) : préparer ces huit points pour la 3.5.1. **Départ donné le 24/12 à 17 h 30 ; rc5 (points 1, 2, 3) écrite le jour même.**
 Déjà dans la 3.5.1 (`3.5.1-rc4`, en flash sur IPCAM1) : `NETGUARD-PEERS`, `MULTI-WIFI`, limites de couleur éteintes.
 
 Règles de chaque point : un réglage pour revenir en arrière, des tests hôte, une entrée dans [test-queue.md](test-queue.md), un essai

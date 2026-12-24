@@ -9,6 +9,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [3.5.1-rc5] - 2026-12-24
+
+### Added
+- **Events kept over a restart (`[events]`):** network outages with their length, changes of Wi-Fi network, repairs and
+  restarted services in `/mnt/config/log/events-last.log` (40 lines; saved before a deliberate restart and at most once an
+  hour). `EVENT_LOG=0` = off. Also in the support bundle.
+- The web page says "Settings memory almost full" from 85 % of the flash slot, before a save is refused.
+
+### Changed
+- **One restart per Wi-Fi outage instead of a series (`[one-restart]`):** none while no saved network is on the air (the
+  recording on the card goes on); one when the network is there without a way through, or the chip hears nothing, then one
+  a day. The lighter repairs are tried again after 30 min, 1 h, then every 2 h. `NET_GUARD_BLIND_REBOOT=1` = as before.
+- **Room in the settings slot (`[slot-room]`):** 60 lines of the day / night log kept instead of 200; copies of settings files
+  (`*.bak*`, `backup-parity-*`) are no longer stored, so **they are gone after the next restart**: take a full backup first
+  (Backup page) or set `CFG_KEEP_BACKUPS=1`.
+
+---
+
 ## [3.5.1-rc4] - 2026-12-24
 
 ### Fixed

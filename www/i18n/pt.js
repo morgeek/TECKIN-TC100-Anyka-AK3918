@@ -479,6 +479,7 @@ window.tc100I18nPt = {
     "On motion (3.0)": "Em movimento (3.0)",
     "Same password again": "Repita a senha",
     "A card put in while the camera runs: \"Mount the card\". Format it on a computer (FAT32, or exFAT for cards over 32 GB).": "Um cartão inserido com a câmera ligada: “Montar o cartão”. Formate-o em um computador (FAT32, ou exFAT para cartões acima de 32 GB).",
+    "Settings memory almost full": "Memória de configurações quase cheia",
     "Settings not saved": "Configurações não salvas",
     "The settings could not be saved to the flash.": "Não foi possível salvar as configurações na flash.",
     "The settings could not be saved to the flash:": "Não foi possível salvar as configurações na flash:",
