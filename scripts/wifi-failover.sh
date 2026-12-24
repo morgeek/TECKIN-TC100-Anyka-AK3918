@@ -91,8 +91,8 @@ once()
         if [ -n "$was" ]; then
             log "network changed: now on \"$SSID\""
             # same local network behind both access points: the address stays good and nothing is cut
-            ${WF_GW_OK:-sh /mnt/scripts/wifi-failover.sh gw} || { log "the gateway does not answer: new address"
-                ${WF_LEASE:-sh /mnt/scripts/wifi-failover.sh lease} </dev/null >/dev/null 2>&1; }
+            ${WF_GW_OK:-sh "$0" gw} || { log "the gateway does not answer: new address"
+                ${WF_LEASE:-sh "$0" lease} </dev/null >/dev/null 2>&1; }
         fi
         if [ "$ID" = "$MID" ]; then echo "$t" > "$ST/main_since"
         elif [ -f "$ST/back" ]; then	# it was brought back to the main network and left it again
