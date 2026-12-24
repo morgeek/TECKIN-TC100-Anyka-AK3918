@@ -20,6 +20,7 @@
 | [linux-port/internals.md](linux-port/internals.md) | structure of the repository, boot, flash layout, services |
 | [linux-port/a-faire-implementeur.md](linux-port/a-faire-implementeur.md) | where the project stands and what comes next (French) |
 | [linux-port/plan-3.5.1.md](linux-port/plan-3.5.1.md) | plan of the next version (French) |
+| [linux-port/plan-3.6.0.md](linux-port/plan-3.6.0.md) | plan of the version after: less code, no visible change (French) |
 | [linux-port/test-queue.md](linux-port/test-queue.md) | what waits for a camera |
 | [linux-port/lts-maintenance.md](linux-port/lts-maintenance.md) | kernel, Buildroot and Mbed TLS versions |
 | [linux-port/upgrade-3.5/](linux-port/upgrade-3.5) · [upgrade-3.2/](linux-port/upgrade-3.2) | design notes the code refers to |

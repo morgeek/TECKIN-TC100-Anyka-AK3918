@@ -27,9 +27,9 @@ Ce qui attend une caméra ou le propriétaire : [test-queue.md](test-queue.md).
 - Pas de pré-version publique. Il pousse les tags et signe (`sh scripts/sign-release.sh vX.Y.Z`).
 - Aucune adresse, aucun nom de réseau, aucun mot de passe réel dans le dépôt.
 
-## Dette technique (après la 3.5.1, une branche courte par chantier)
+## Dette technique : la 3.6.0
 
-Sans changement de comportement, avec tests hôte, QEMU et caméra, sans grossir la flash ni la RAM.
+Ordre, options à retirer et critères : [plan-3.6.0.md](plan-3.6.0.md) (attend la sortie de la 3.5.1 et l'accord du propriétaire).
 
 - [ ] **REF-01.** `src/tc100rtsp/tc100_rtsp.c` (environ 5 500 lignes) : protocole RTSP, mouvement, audio, OSD dans des fichiers séparés.
 - [ ] **REF-02.** `scripts/mqtt-bridge.sh` (environ 3 300 lignes) : découverte, commandes, télémétrie.
