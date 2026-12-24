@@ -29,7 +29,7 @@ Ce qui attend une caméra ou le propriétaire : [test-queue.md](test-queue.md).
 
 ## Dette technique : la 3.6.0
 
-Ordre, options à retirer et critères : [plan-3.6.0.md](plan-3.6.0.md) (attend la sortie de la 3.5.1 et l'accord du propriétaire).
+Ordre, options à retirer et critères : [plan-3.6.0.md](plan-3.6.0.md) (accepté par le propriétaire le 24/12 ; attend la sortie de la 3.5.1).
 
 - [ ] **REF-01.** `src/tc100rtsp/tc100_rtsp.c` (environ 5 500 lignes) : protocole RTSP, mouvement, audio, OSD dans des fichiers séparés.
 - [ ] **REF-02.** `scripts/mqtt-bridge.sh` (environ 3 300 lignes) : découverte, commandes, télémétrie.

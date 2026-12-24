@@ -1,6 +1,7 @@
 # Plan de la 3.6.0 : alléger, sans rien changer à l'usage
 
-Préparé le 24/12/2026. **Rien ne commence avant la sortie de la 3.5.1 et l'accord du propriétaire sur la liste des options.**
+Préparé le 24/12/2026. **Accord du propriétaire le 24/12/2026 (21 h 27) : listes A et B, retrait du noyau 6.6.
+Rien ne commence avant la sortie de la 3.5.1.**
 
 But : moins de code à entretenir et moins de combinaisons à tester. Le gain de mémoire ou de vitesse sera faible.
 Règle : un morceau par branche courte et par rc ; tests hôte, carte SD, flash, essais silencieux ; aucun changement visible.
@@ -67,7 +68,7 @@ Tout ce qui est un vrai choix : réseau, Wi-Fi de secours, enregistrement, vidé
 Les deux `boot.conf` ont encore une quarantaine de lignes que plus rien ne lit (`LOW_CPU_MAIN_*`, `LOW_CPU_SUB_*`, `MOTION_ARM_*`,
 `MOTION_SCHEDULE_*`, `AUTOSTART_*`, `RTSP_DAYNIGHT_*`, `OVERCLOCK_*`, `NTP_ONE_SHOT`...). Même traitement : mises en commentaire une fois.
 
-## À décider par le propriétaire
+## Décisions du propriétaire (24/12/2026)
 
-1. D'accord avec les listes A et B, ou une option à garder ?
-2. D'accord pour retirer le noyau 6.6 (il reste dans l'historique git) ?
+1. Listes A et B acceptées : 27 options à retirer.
+2. Retrait de la série noyau 6.6 accepté ; elle reste dans l'historique git et sous un tag.
