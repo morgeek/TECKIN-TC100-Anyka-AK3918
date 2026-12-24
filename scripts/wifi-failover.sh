@@ -119,8 +119,12 @@ once()
     # first look, then every 5 min; the second look follows at the next check
     num scan 0; [ "$_f" -gt 0 ] && [ "$_seen" = 0 ] && [ $((t - _f)) -lt 300 ] && return 0
     echo "$t" > "$ST/scan"
-    W scan >/dev/null; sleep "${WF_SCAN_WAIT:-5}"
-    _sig=$(W scan_results | WF_NAME="$MNAME" awk -F'\t' 'NR > 1 && $5 == ENVIRON["WF_NAME"] && (b == "" || $3 + 0 > b) { b = $3 + 0 } END { print b }')
+    # up to three scans: one alone often misses an access point that is there (both cameras, 2026-12-24)
+    _sig=; for _i in 1 2 3; do
+        W scan >/dev/null; sleep "${WF_SCAN_WAIT:-5}"
+        _sig=$(W scan_results | WF_NAME="$MNAME" awk -F'\t' 'NR > 1 && $5 == ENVIRON["WF_NAME"] && (b == "" || $3 + 0 > b) { b = $3 + 0 } END { print b }')
+        [ -n "$_sig" ] && break
+    done
     case "$_sig" in ''|*[!0-9-]*)
         # not seen: gone, or a hidden network, which only answers when it is called by its name (an allowed network with
         # scan_ssid=1). One look in six (30 min) allows it for one scan; nothing is cut when it is not there.

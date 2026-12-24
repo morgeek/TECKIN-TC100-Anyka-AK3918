@@ -167,7 +167,7 @@ esac
             for m in range(1, 40):
                 self.once(m)
             self.assertEqual(self.calls('reassociate'), [])
-            self.assertLessEqual(len([c for c in self.calls('scan') if c == 'scan']), 8)    # every 5 min, not every minute
+            self.assertLessEqual(len([c for c in self.calls('scan') if c == 'scan']), 8 if dbm else 22)    # every 5 min, not every minute
             self.assertEqual((self.d / 'id').read_text().strip(), '4')
 
     def test_wait_doubles_when_the_main_network_does_not_hold(self):
@@ -182,6 +182,13 @@ esac
         for m in range(34, 37):
             self.once(m)
         self.assertEqual(len(self.calls('reassociate')), 2)
+
+    def test_a_scan_that_misses_it_is_tried_again(self):
+        self.once(0); self.radio(0); self.once(1)
+        w = self.d / 'wpa'                                    # the first list is empty, the next ones are right
+        w.write_text(w.read_text().replace('cat scan ;;', '[ -f late ] && cat scan; : > late ;;'))
+        self.seen(-60); self.once(11); self.once(12)
+        self.assertEqual(self.calls('reassociate'), ['reassociate'])
 
     def test_switch_off(self):
         (self.d / 'boot').write_text('WIFI_FAILBACK=0\n')
