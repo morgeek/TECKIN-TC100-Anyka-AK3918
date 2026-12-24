@@ -69,7 +69,7 @@ Rules that apply to every entry:
   separate "settings applied again" line from net-guard, no restart. After: video running (2 clients, 0 dropped),
   `wg0` up, the mount removed. The `=8` way back is covered by the host test.
 
-### MULTI-WIFI Several saved Wi-Fi networks, change and way back (`[multi-wifi]`, branch `DEV`, 3.5.1-rc2) — `testing` (IPCAM1)
+### MULTI-WIFI Several saved Wi-Fi networks, change and way back (`[multi-wifi]`, branch `DEV`, 3.5.1-rc3) — `testing` (IPCAM1)
 
 - **What:** `scripts/wifi-networks.sh` (list, add, first, up, del on `config/wpa_supplicant.conf`), commands `wifi_networks_info` and
   `wifi_network_add|first|up|del`, card in Settings -> Network, `scripts/wifi-failover.sh` (housekeeper job, 60 s) and the 2-min step
@@ -87,7 +87,10 @@ Rules that apply to every entry:
   - Way back (`once`, clock given by hand): main network seen twice, joined at once, 0 ping lost, clients kept.
   - The night before, made-up second network: main one absent -> fallback joined in 2 s; nothing to join -> back after 41 s.
   - Found and fixed: the ids of wpa_supplicant go on counting at each reconfigure.
-  - Still to do: an access point really switched off, the page and the job in an image, another subnet.
+- **Result 3.5.1-rc2 (`d300c516`, signed) on IPCAM1, SD card, 2026-12-24, silent:** commands of the page (add, main, delete, refusals
+  `OUT_OF_DATE`, `INVALID_PSK`): right, reconnected in 1-2 s each time, same address. `next`: 1 s. The way back came at the first
+  scan (10 min), without the second look nor the log line: wpa_supplicant joins the network of highest priority after any scan.
+  Fixed in rc3 (main network set aside, `disable_network`).
 
 ### NETGUARD-PEERS A silent gateway alone is no longer an outage (`[netguard-peers]`, branch `DEV`, 3.5.1) — `passed on IPCAM1` (SD + flash, 23/12, signed 3.5.1-rc1)
 

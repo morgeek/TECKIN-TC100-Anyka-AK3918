@@ -7,6 +7,9 @@
 #     again when seen twice in a row at WF_MIN_DBM (-75) or better. When it does not hold (back on a backup within the
 #     hour) the wait doubles, up to 2 h, so that a sick access point does not cut the video every 10 minutes;
 #   - the address: after a change of network the gateway must answer, else a new lease is asked for.
+# While the camera is on a backup the main network is set aside (disable_network): any scan, ours or that of
+# wifi-roam.sh, would otherwise join it at once, whatever its signal and however often it just failed (IPCAM1 2026-12-24).
+# It is allowed again to go back, and as soon as the backup is lost.
 # One saved network: nothing is done, nothing is forked.
 #
 #   wifi-failover.sh once     the check (housekeeper job, every minute)
@@ -57,6 +60,9 @@ main_id()
     MID=${_s%%	*}; MNAME=${_s#*	}
     [ -n "$MID" ]
 }
+# set the main network aside, once per numbering of the networks (a reconfigure allows them all again)
+park() { _f=; [ -r "$ST/parked" ] && read -r _f < "$ST/parked"; [ "$_f" = "$MID" ] || { W disable_network "$MID" >/dev/null; echo "$MID" > "$ST/parked"; }; }
+unpark() { [ -f "$ST/parked" ] || return 0; rm -f "$ST/parked"; W enable_network all >/dev/null; }
 rescue_ap() { _f=; [ -r "${WF_WR_RUN:-/tmp/wifi-rescue}/hostapd.pid" ] && read -r _f < "${WF_WR_RUN:-/tmp/wifi-rescue}/hostapd.pid"; [ -n "$_f" ] && kill -0 "$_f" 2>/dev/null; }
 
 next()
@@ -64,14 +70,15 @@ next()
     status || return 1
     _old=$ID; _oname=$SSID
     log "no network behind \"$_oname\": trying another saved network"
-    W disable_network "$_old" >/dev/null
+    W enable_network all >/dev/null; W disable_network "$_old" >/dev/null; rm -f "$ST/parked"
     _i=0; _ok=1
     while [ "$_i" -lt "${WF_WAIT:-40}" ]; do
         sleep "${WF_STEP:-2}"; _i=$((_i + 2))
         status && [ "$ID" != "$_old" ] && { _ok=0; break; }
     done
-    # allowed again for later; this alone does not leave the network joined now
-    W enable_network "$_old" >/dev/null
+    if [ "$_ok" = 0 ] && main_id && [ "$_old" = "$MID" ]; then	# the main one stays aside until "once" goes back to it
+        mkdir -p "$ST"; echo "$MID" > "$ST/parked"
+    else W enable_network "$_old" >/dev/null; fi
     [ "$_ok" = 0 ] || { log "no other saved network could be joined"; W reassociate >/dev/null; return 1; }
     return 0
 }
@@ -80,7 +87,7 @@ once()
 {
     nets; [ "$NETS" -ge 2 ] || return 0
     rescue_ap && return 0
-    status && main_id || return 0
+    status && main_id || { unpark; return 0; }
     mkdir -p "$ST"
     if [ -n "$WF_NOW" ]; then t=$WF_NOW; else read -r t _ < /proc/uptime; t=${t%%.*}; fi
     # by name and rank, not by id (it changes at each reconfigure)
@@ -101,7 +108,8 @@ once()
             echo "$_h" > "$ST/hold"; rm -f "$ST/back"
         fi
     fi
-    [ "$ID" = "$MID" ] && return 0
+    [ "$ID" = "$MID" ] && { unpark; return 0; }
+    park
     kv WIFI_FAILBACK; case "$_v" in 0|no|off|false) return 0 ;; esac
     kv WIFI_FAILBACK_MIN; _m=$_v; case "$_m" in ''|*[!0-9]*) _m=10 ;; esac
     [ "$_m" -lt 2 ] && _m=2; [ "$_m" -gt 120 ] && _m=120
@@ -113,12 +121,18 @@ once()
     echo "$t" > "$ST/scan"
     W scan >/dev/null; sleep "${WF_SCAN_WAIT:-5}"
     _sig=$(W scan_results | WF_NAME="$MNAME" awk -F'\t' 'NR > 1 && $5 == ENVIRON["WF_NAME"] && (b == "" || $3 + 0 > b) { b = $3 + 0 } END { print b }')
-    case "$_sig" in ''|*[!0-9-]*) echo 0 > "$ST/seen"; return 0 ;; esac
+    case "$_sig" in ''|*[!0-9-]*)
+        # not seen: gone, or a hidden network, which only answers when it is called by its name (an allowed network with
+        # scan_ssid=1). One look in six (30 min) allows it for one scan; nothing is cut when it is not there.
+        echo 0 > "$ST/seen"; num miss 0; _f=$((_f + 1)); echo "$_f" > "$ST/miss"
+        [ $((_f % 6)) = 0 ] && { unpark; W scan >/dev/null; sleep "${WF_SCAN_WAIT:-5}"; status && [ "$ID" != "$MID" ] && park; }
+        return 0 ;;
+    esac
     [ "$_sig" -ge "$MIN_DBM" ] || { echo 0 > "$ST/seen"; return 0; }
     [ "$_seen" -ge 1 ] || { echo 1 > "$ST/seen"; return 0; }
     echo 0 > "$ST/seen"; : > "$ST/back"
     log "main network \"$MNAME\" is back ($_sig dBm): joining it again"
-    W reassociate >/dev/null	# a new choice among all the networks: the highest priority wins
+    unpark; W reassociate >/dev/null	# a new choice among all the networks: the highest priority wins
 }
 
 case "$1" in

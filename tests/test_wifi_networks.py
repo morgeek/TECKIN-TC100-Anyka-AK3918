@@ -115,8 +115,10 @@ case "$1" in
   status) printf 'bssid=x\nssid=%s\nid=%s\nwpa_state=%s\n' "$(sed -n "$(($(cat id) - $(cat base) + 1))p" names)" "$(cat id)" "$(cat state)" ;;
   list_networks) b=$(cat base); printf 'network id / ssid / bssid / flags\n%d\told\tany\t\n%d\tmain\tany\t[CURRENT]\n' $b $((b + 1)) ;;
   scan_results) printf 'bssid / frequency / signal level / flags / ssid\n'; cat scan ;;
-  disable_network) [ -f lonely ] || echo $((2 * $(cat base) + 1 - $2)) > id ;;
-  reassociate) [ -f lonely ] || echo $(($(cat base) + 1)) > id ;;
+  disable_network) : > off$2; [ -f lonely ] || [ "$(cat id)" != $2 ] || echo $((2 * $(cat base) + 1 - $2)) > id ;;
+  enable_network) if [ "$2" = all ]; then rm -f off*; else rm -f off$2; fi ;;
+  scan) m=$(($(cat base) + 1)); if [ ! -f off$m ] && { grep -q main scan || [ -f hidden ]; }; then echo $m > id; fi ;;
+  reassociate) [ -f lonely ] || [ -f off$(($(cat base) + 1)) ] || echo $(($(cat base) + 1)) > id ;;
 esac
 ''')
         (d / 'wpa').chmod(0o755)
@@ -165,7 +167,8 @@ esac
             for m in range(1, 40):
                 self.once(m)
             self.assertEqual(self.calls('reassociate'), [])
-            self.assertLessEqual(len([c for c in self.calls('scan') if c == 'scan']), 7)    # every 5 min, not every minute
+            self.assertLessEqual(len([c for c in self.calls('scan') if c == 'scan']), 8)    # every 5 min, not every minute
+            self.assertEqual((self.d / 'id').read_text().strip(), '4')
 
     def test_wait_doubles_when_the_main_network_does_not_hold(self):
         self.once(0); self.radio(0); self.seen(-60)
@@ -193,17 +196,40 @@ esac
         self.radio(1); self.once(2, WF_GW_OK='false')
         self.assertTrue((self.d / 'leased').exists())
 
-    def test_next_leaves_a_dead_access_point_and_allows_it_again(self):
+    def test_next_leaves_a_dead_access_point_and_sets_it_aside(self):
         self.assertEqual(subprocess.run(SH + [FAIL, 'next'], env=self.env).returncode, 0)
         self.assertEqual((self.d / 'id').read_text().strip(), '4')
         c = self.calls()
-        self.assertLess(c.index('disable_network 5'), c.index('enable_network 5'))
+        self.assertNotIn('enable_network 5', c)               # set aside until the way back
+        self.assertTrue((self.d / 'st/parked').exists())
         self.assertEqual(self.calls('reassociate'), [])
 
     def test_next_with_no_other_access_point_in_range_comes_back(self):
         (self.d / 'lonely').write_text('')
         self.assertEqual(subprocess.run(SH + [FAIL, 'next'], env=self.env).returncode, 1)
-        self.assertEqual([x for x in self.calls() if x != 'status'], ['disable_network 5', 'enable_network 5', 'reassociate'])
+        self.assertEqual([x for x in self.calls() if x != 'status'], ['enable_network all', 'disable_network 5', 'enable_network 5', 'reassociate'])
+
+    def test_scan_of_another_script_does_not_bring_it_back_early(self):
+        self.once(0); self.radio(0); self.seen(-40); self.once(1)
+        subprocess.run([str(self.d / 'wpa'), '-i', 'wlan0', 'scan'], check=True)      # wifi-roam.sh
+        self.assertEqual((self.d / 'id').read_text().strip(), '4')
+        self.assertTrue((self.d / 'off5').exists())
+
+    def test_backup_lost_allows_the_main_network_at_once(self):
+        self.once(0); self.radio(0); self.once(1)
+        self.radio(0, 'SCANNING'); self.once(2)
+        self.assertFalse((self.d / 'off5').exists())
+
+    def test_nothing_stays_aside_on_the_main_network(self):
+        self.once(0); self.radio(0); self.once(1); self.radio(1); self.once(2)
+        self.assertEqual(list(self.d.glob('off*')), [])
+
+    def test_hidden_main_network_is_called_from_time_to_time(self):
+        (self.d / 'hidden').write_text('')
+        self.once(0); self.radio(0); self.seen(None)
+        for m in range(1, 45):
+            self.once(m)
+        self.assertEqual((self.d / 'id').read_text().strip(), '5')
 
     def test_reconfigure_alone_is_not_a_change_of_network(self):
         self.once(0); (self.d / 'base').write_text('8\n'); (self.d / 'id').write_text('9\n')

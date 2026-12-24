@@ -9,6 +9,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [3.5.1-rc3] - 2026-12-24
+
+### Fixed
+- Several Wi-Fi networks: on a fallback, any scan brought the camera back to the main network at once, so the wait and its
+  doubling did nothing with a sick access point. The main network is now set aside until the way back is decided.
+
+---
+
 ## [3.5.1-rc2] - 2026-12-24
 
 ### Added
