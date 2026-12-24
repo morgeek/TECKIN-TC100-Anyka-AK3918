@@ -6,15 +6,15 @@
 | | |
 |---|---|
 | `main` | `v3.5.0`, publiée **sans** son paquet signé : aucune caméra ne se la voit proposer. Ne pas la signer : la 3.5.1 la remplace |
-| `DEV` | `3.5.1-rc8` (blocage HTTPS corrigé) |
-| IPCAM1 | `3.5.1-rc7` en flash, deux réseaux Wi-Fi, son de démarrage coupé |
-| IPCAM2 | `3.5.1-rc7` en flash, un seul réseau, pas de carte SD |
+| `DEV` | `3.5.1-rc8`, **gelée : corrections seulement** |
+| IPCAM1 | `3.5.1-rc8` en flash, deux réseaux Wi-Fi, son de démarrage coupé |
+| IPCAM2 | `3.5.1-rc8` en flash, un seul réseau, pas de carte SD |
 
 ## À faire maintenant
 
 1. [Plan de la 3.5.1](plan-3.5.1.md) : points 1, 2, 3, 5, 6, 7 faits et installés le 24/12 ; 4 en continu ; 8 reporté à la 3.6.0.
 2. Propriétaire : couper la borne principale d'IPCAM1 5 min (`MULTI-WIFI`), regarder *Santé* et *Essentiel*, lancer le banc de nuit sur le NAS.
-3. Marche longue des deux caméras en rc7, relevé sans redémarrage ; si elle est propre : notes de version, `main`, tag `v3.5.1`.
+3. Marche longue des deux caméras en rc8 (3 à 7 jours), relevé sans redémarrage ; si elle est propre : notes de version, `main`, tag `v3.5.1`.
 4. Dependabot : 5 mises à jour d'actions GitHub ouvertes, à relancer depuis que la CI est réparée.
 
 Ce qui attend une caméra ou le propriétaire : [test-queue.md](test-queue.md).

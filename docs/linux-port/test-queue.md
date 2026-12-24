@@ -12,8 +12,8 @@ Status values: `to test`, `testing`, `passed`, `failed`, `blocked`.
 | [test-queue-in-service.md](test-queue-in-service.md) | changes of 3.0 to 3.5.0 in service for weeks, test never written down |
 | [archive/test-queue-archive.md](archive/test-queue-archive.md) | passed, replaced or abandoned |
 
-**State on 2026-12-24, 19:45:** both cameras run `3.5.1-rc7` from flash (signed, settings identical, 0 kernel error). Recette on the card,
-IPCAM1: rc5 45/0/49, rc6 45/0/49; rc7 (web pages only on top of the rc6, same kernel): short card trial.
+**State on 2026-12-24, 21:20:** both cameras run `3.5.1-rc8` from flash (signed, settings identical, 0 kernel error). Recette on the card,
+IPCAM1: rc5 45/0/49, rc6 45/0/49; rc7 (web pages) and rc8 (HTTPS lockout), same kernel: short card trials. **3.5.1 is frozen: fixes only.**
 `v3.5.0` is published without its signed package, so no camera is offered it; 3.5.1 is to replace it.
 The work planned for 3.5.1: [plan-3.5.1.md](plan-3.5.1.md).
 
@@ -23,9 +23,8 @@ The work planned for 3.5.1: [plan-3.5.1.md](plan-3.5.1.md).
 
 | Entry | What is left |
 |---|---|
-| `LOCKOUT-BARE` | camera: card, flash |
 | `ONE-RESTART` | a real outage of 45 min |
-| `EVENTS` | number of saves over a quiet night (IPCAM1 slot 661, IPCAM2 slot 502 at the start) |
+| `EVENTS` | number of saves over a quiet night (IPCAM1 slot 669, IPCAM2 slot 506 on 24/12 at 21:20) |
 | `HEALTH` | the page on a phone and the three Home Assistant sensors, by the owner |
 | `ESSENTIAL` | the owner's eye, on a phone and a computer |
 | `NIGHTLY` | three nights from the NAS |
@@ -87,13 +86,6 @@ Rules that apply to every entry:
   and C library pages shared by every shell once per process (the C MQTT bridge looked 5 MB lighter in RSS, 0.9 MB in PSS).
 
 ## Entries
-
-### LOCKOUT-BARE HTTPS lockout counts wrong logins only (`[lockout-bare]`, branch `DEV`, 3.5.1-rc8) — `to test`
-
-- **What:** `src/httpsd`: a 401 counts only when the request carried an `Authorization` header.
-- **Way back:** none needed; `WEB_LOCKOUT=0` turns the lockout off as before. **Host:** `httpsd_test.c`, `tests/test_httpsd_keepalive_lockout.py`.
-- **Camera test (silent):** 15 HTTPS requests without login: 401 each, then a right login works; the lockout by wrong logins is the
-  `HTTPSD-AU19D` check and the host test.
 
 ### ONE-RESTART One restart per Wi-Fi outage (`[one-restart]`, branch `DEV`, 3.5.1-rc5) — `testing` (IPCAM1: SD + flash passed)
 

@@ -7776,3 +7776,12 @@ use Linux 6.18 since 3.5.0-rc5.
 - **Result 2026-12-24, 3.5.1-rc7 in flash:** IPCAM1 28,609 -> 23,243 bytes, IPCAM2 29,206 -> 21,518, of 36,000; every setting identical.
 - **Camera test:** checksum of every setting before and after two restarts (same), size under 23 KB. Settings of both cameras copied to
   the owner's computer before.
+
+### LOCKOUT-BARE HTTPS lockout counts wrong logins only (`[lockout-bare]`, branch `DEV`, 3.5.1-rc8) — `passed` (24/12)
+
+- **What:** `src/httpsd`: a 401 counts only when the request carried an `Authorization` header.
+- **Way back:** none needed; `WEB_LOCKOUT=0` turns the lockout off as before. **Host:** `httpsd_test.c`, `tests/test_httpsd_keepalive_lockout.py`.
+- **Camera test (silent):** 15 HTTPS requests without login: 401 each, then a right login works; the lockout by wrong logins is the
+  `HTTPSD-AU19D` check and the host test.
+- **Result 2026-12-24:** IPCAM1 (card and flash) and IPCAM2 (flash): 15 requests without login, 15 x 401, then the right login 200.
+  IPCAM1: 10 wrong logins still lock the address for 300 s.
