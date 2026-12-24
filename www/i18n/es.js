@@ -1,6 +1,18 @@
 window.tc100I18nEs = {
   "_comment": "Spanish UI dictionary for www/scripts/i18n.js: English source text -> Spanish (machine-made, native review welcome). Served as a plain script: there is no .gz copy of it (v3/build-stack.sh GZ_WWW; it stays uncompressed, the xz squashfs packs it), and the ?v= stamp (src/webui/stamp-assets.sh) renews the browser cache. Same keys and rule patterns as fr.js; src/webui/i18n-strings.py --missing, --unused and --check must print nothing (checked by the tests).",
   "strings": {
+    "Saved networks": "Redes guardadas",
+    "The camera joins the first network of the list. When it disappears, the camera moves to the next one by itself, and comes back later. For real redundancy, the second Wi-Fi must come from another device on the same local network.": "La cámara se conecta a la primera red de la lista. Si desaparece, pasa sola a la siguiente y vuelve más tarde. Para una redundancia real, la segunda Wi-Fi debe venir de otro aparato en la misma red local.",
+    "Add a network": "Añadir una red",
+    "Add as fallback": "Añadir como reserva",
+    "Fallback": "Reserva",
+    "Move up": "Subir",
+    "Make main": "Hacer principal",
+    "Delete this Wi-Fi network?": "¿Eliminar esta red Wi-Fi?",
+    "Wi-Fi networks saved. The camera is reconnecting…": "Redes Wi-Fi guardadas. La cámara se está reconectando…",
+    "The list has changed. Nothing was written; reload the page.": "La lista ha cambiado. No se ha escrito nada; recargue la página.",
+    "Four networks at most. Delete one first.": "Cuatro redes como máximo. Elimine una primero.",
+    "The last network cannot be deleted.": "La última red no se puede eliminar.",
     "Or let the camera download the latest signed release from GitHub: it is checked the same way, and installed only when you confirm.": "O deje que la cámara descargue la última versión firmada desde GitHub: se comprueba de la misma forma y solo se instala cuando usted confirma.",
     "Check for update": "Buscar actualización",
     "Download and verify": "Descargar y verificar",

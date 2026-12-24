@@ -1,6 +1,18 @@
 window.tc100I18nFr = {
   "_comment": "French UI dictionary for www/scripts/i18n.js: English source text -> French. Served as a plain script: there is no .gz copy of it (v3/build-stack.sh GZ_WWW; it stays uncompressed, the xz squashfs packs it), and the ?v= stamp (src/webui/stamp-assets.sh) renews the browser cache. Keep it complete and lean: src/webui/i18n-strings.py --missing and --unused must both print nothing (checked by the tests).",
   "strings": {
+    "Saved networks": "Réseaux enregistrés",
+    "The camera joins the first network of the list. When it disappears, the camera moves to the next one by itself, and comes back later. For real redundancy, the second Wi-Fi must come from another device on the same local network.": "La caméra rejoint le premier réseau de la liste. S'il disparaît, elle passe seule au suivant, puis revient plus tard. Pour une vraie redondance, le second Wi-Fi doit venir d'un autre appareil, sur le même réseau local.",
+    "Add a network": "Ajouter un réseau",
+    "Add as fallback": "Ajouter en secours",
+    "Fallback": "Secours",
+    "Move up": "Monter",
+    "Make main": "Rendre principal",
+    "Delete this Wi-Fi network?": "Supprimer ce réseau Wi-Fi ?",
+    "Wi-Fi networks saved. The camera is reconnecting…": "Réseaux Wi-Fi enregistrés. La caméra se reconnecte…",
+    "The list has changed. Nothing was written; reload the page.": "La liste a changé. Rien n'a été écrit ; rechargez la page.",
+    "Four networks at most. Delete one first.": "Quatre réseaux au maximum. Supprimez-en un d'abord.",
+    "The last network cannot be deleted.": "Le dernier réseau ne peut pas être supprimé.",
     "Or let the camera download the latest signed release from GitHub: it is checked the same way, and installed only when you confirm.": "Ou laissez la caméra télécharger la dernière version signée depuis GitHub : elle est vérifiée de la même façon et installée seulement quand vous confirmez.",
     "Check for update": "Rechercher une mise à jour",
     "Download and verify": "Télécharger et vérifier",

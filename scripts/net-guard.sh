@@ -23,7 +23,8 @@
 #     someone may be connected to it to fix the Wi-Fi settings; and while its
 #     watcher runs, not before two full rescue cycles (2 x (10 + 15) = 50 min).
 #   * soft repairs first (item 17, boot.conf NET_GUARD_SOFT=1), while wlan0 exists and the rescue access point is
-#     down, each once per outage: 2 min without the gateway -> Wi-Fi reassociation (wpa_cli reassociate); 5 min ->
+#     down, each once per outage: 2 min without the gateway -> Wi-Fi reassociation (wpa_cli reassociate), or another
+#     saved network when there are several (wifi-failover.sh next); 5 min ->
 #     the USB Wi-Fi chip probed again (wifi-recover.sh reprobe, which then applies the Wi-Fi settings: wpa_supplicant,
 #     DHCP). The reboot stays the last resort. NET_GUARD_REPROBE_MIN moves the probe (3-14 min, default 5): above 5 the
 #     settings are applied alone at 5 min first, then the chip probed at that minute (8 = the steps before 3.5.0-rc14).
@@ -146,7 +147,10 @@ _ng_soft()
     if [ "$1" -ge 120 ] && [ ! -f "$STATE/soft1" ]; then
         : > "$STATE/soft1"
         logger -t tc100-event -p user.warn "net-guard: no gateway for $1 s: Wi-Fi reassociation" 2>/dev/null
-        ${NG_WPA_CLI:-wpa_cli} -i wlan0 reassociate >/dev/null 2>&1
+        # several saved networks: another one instead of the same again (scripts/wifi-failover.sh, up to 40 s)
+        _wf="${NG_FAILOVER:-/mnt/scripts/wifi-failover.sh}"
+        if [ -r "$_wf" ] && sh "$_wf" multi; then sh "$_wf" next </dev/null >/dev/null 2>&1 &
+        else ${NG_WPA_CLI:-wpa_cli} -i wlan0 reassociate >/dev/null 2>&1; fi
     elif [ "$_rp" -gt 300 ] && [ "$1" -ge 300 ] && [ ! -f "$STATE/soft2" ]; then
         # a probe later than 5 min: the settings alone first (the steps before rc14)
         : > "$STATE/soft2"

@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Several Wi-Fi networks (3.6.0, `[multi-wifi]`):** Settings -> Network lists the saved networks (4 at most): add a fallback,
+  change the order, delete; passwords are never shown. The camera moves to the next network when the main one disappears,
+  or after 2 min when the access point is there with no network behind it, and comes back to the main one
+  (`scripts/wifi-failover.sh`; `WIFI_FAILBACK=0` = stay on the fallback, `WIFI_FAILBACK_MIN=10`).
+
 ---
 
 ## [3.5.1-rc1] - 2026-12-23

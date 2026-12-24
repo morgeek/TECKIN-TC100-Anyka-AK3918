@@ -571,6 +571,7 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" WHEP_MAX u:1:2 "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" WHEP_AUDIO bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" WIFI_ROAM bool "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" WIFI_FAILBACK bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" BOOT_SOUND bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" BOOT_SOUND_NAME identifier "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" BOOT_STEALTH bool "$_tc_rel" || return 1

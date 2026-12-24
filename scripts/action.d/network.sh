@@ -317,6 +317,51 @@
         printf '{"status":"success","ssid":"%s"}\n' "$_ssid_safe"
     ;;
 
+    wifi_networks_info)
+        # The saved networks in order of preference, never their passwords (scripts/wifi-networks.sh). "connected" comes
+        # from wpa_supplicant: the place of its current id in its own list (file order; the ids do not restart at 0).
+        _wn_c=/mnt/config/wpa_supplicant.conf; [ -r "$_wn_c" ] || _wn_c=/etc/wpa_supplicant.conf
+        _wn_id="$(wpa_cli -i wlan0 status 2>/dev/null | awk -F= '$1 == "id" { i = $2 } $0 == "wpa_state=COMPLETED" { ok = 1 } END { if (ok) print i }')"
+        [ -n "$_wn_id" ] && _wn_id="$(wpa_cli -i wlan0 list_networks 2>/dev/null | awk -F'\t' -v id="$_wn_id" '$1 ~ /^[0-9]+$/ { if ($1 == id) { print n + 0; exit }; n++ }')"
+        _wn_l="$(sh /mnt/scripts/wifi-networks.sh list "$_wn_c" "$_wn_id" 2>/dev/null)"
+        printf '{"status":"success","max":4,"networks":%s}\n' "${_wn_l:-[]}"
+    ;;
+
+    wifi_network_add|wifi_network_first|wifi_network_up|wifi_network_del)
+        _wn_c=/mnt/config/wpa_supplicant.conf; _wn_op="${F_cmd#wifi_network_}"
+        case "${F_ssid:-}${F_psk:-}" in
+            *\"*|*\\*|*[[:cntrl:]]*) json_body_err "INVALID_CHARS" "The network name and the password cannot contain a double quote or a backslash"; exit 0 ;;
+        esac
+        [ -n "${F_ssid:-}" ] && [ "$(printf '%s' "$F_ssid" | wc -c)" -le 32 ] || { json_body_err "INVALID_SSID" "SSID must be 1-32 characters"; exit 0; }
+        if [ "$_wn_op" = add ]; then
+            _wn_pl="$(printf '%s' "${F_psk:-}" | wc -c)"
+            [ "$_wn_pl" -ge 8 ] && [ "$_wn_pl" -le 63 ] || { json_body_err "INVALID_PSK" "The password must be 8 to 63 characters."; exit 0; }
+        fi
+        [ -f "$_wn_c" ] || { [ -f /etc/wpa_supplicant.conf ] && ( umask 077; cp /etc/wpa_supplicant.conf "$_wn_c" ); }
+        # the lock of the Wi-Fi save, the wizard and the QR code: see wifi_set_config
+        if command -v cfg_lock >/dev/null 2>&1 && ! cfg_lock "$_wn_c"; then
+            json_body_err "CONFIG_BUSY" "The Wi-Fi settings are being changed by another action (a QR code, for example). Nothing was written; try again in a few seconds."
+            exit 0
+        fi
+        if [ "$_wn_op" = add ]; then
+            _wn_t="/tmp/wifi-net.$$"
+            ( umask 077; printf '%s\n%s\n' "$F_ssid" "$F_psk" > "$_wn_t" )
+            sh /mnt/scripts/wifi-networks.sh add "$_wn_c" "$_wn_t"; _wn_rc=$?
+            rm -f "$_wn_t"
+        else
+            sh /mnt/scripts/wifi-networks.sh "$_wn_op" "$_wn_c" "${F_n:-}" "$F_ssid"; _wn_rc=$?
+        fi
+        command -v cfg_unlock >/dev/null 2>&1 && cfg_unlock "$_wn_c"
+        case "$_wn_rc" in
+            0)  ( sh /mnt/v3/linux66-sd/wifi-apply 2 </dev/null >/dev/null 2>&1 & )
+                json_body_ok "Wi-Fi networks saved. The camera is reconnecting…" ;;
+            3) json_body_err "OUT_OF_DATE" "The list has changed. Nothing was written; reload the page." ;;
+            4) json_body_err "TOO_MANY" "Four networks at most. Delete one first." ;;
+            5) json_body_err "LAST_NETWORK" "The last network cannot be deleted." ;;
+            *) json_body_err "WRITE_ERROR" "Failed to write WiFi configuration" ;;
+        esac
+    ;;
+
     wifi_set_config)
         # Must be the very path autorun.sh passes to `wpa_supplicant -c`, or
         # `wpa_cli reconfigure` below re-reads the old file and the change is

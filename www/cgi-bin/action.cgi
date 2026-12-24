@@ -30,7 +30,7 @@ esac
 # changes something and needs a POST with the CSRF token: a GET ?cmd=reboot from an image tag on another site, with
 # the browser's saved login, used to pass (review 2026-11-11, C3). No REQUEST_METHOD = not a web request (scripts,
 # tests): unchanged.
-ACTION_GET_READS="backup_info events_info fleet_info get_ptt_status get_ptt_vol ha_discovery_info hw_state local_rec_status md_zones_info mem_budget motion_heatmap nvr_latency presence_info rtsp_server_info schedules_info sd_card_info security_status showlog timelapse_info wifi_country_info wifi_get_ssid wifi_rescue_info wifi_scan wireguard_info"
+ACTION_GET_READS="backup_info events_info fleet_info get_ptt_status get_ptt_vol ha_discovery_info hw_state local_rec_status md_zones_info mem_budget motion_heatmap nvr_latency presence_info rtsp_server_info schedules_info sd_card_info security_status showlog timelapse_info wifi_country_info wifi_get_ssid wifi_networks_info wifi_rescue_info wifi_scan wireguard_info"
 case "${REQUEST_METHOD:-}" in
   GET|HEAD)
     case " $ACTION_GET_READS " in
@@ -1170,7 +1170,7 @@ if [ -n "$F_cmd" ]; then
   esac
   # Enforce CSRF for all state-changing commands. Read-only queries are whitelisted.
   case "$F_cmd" in
-    showlog|backup_info|get_ptt_vol|get_ptt_status|wifi_scan|wifi_get_ssid|wifi_rescue_info|wifi_country_info|local_rec_status|sd_card_info|md_zones_info|motion_heatmap|rtsp_server_info|events_info|hw_state|mem_budget|security_status|ha_discovery_info|presence_info|timelapse_info|schedules_info|wireguard_info|fleet_info) ;;
+    showlog|wifi_networks_info|backup_info|get_ptt_vol|get_ptt_status|wifi_scan|wifi_get_ssid|wifi_rescue_info|wifi_country_info|local_rec_status|sd_card_info|md_zones_info|motion_heatmap|rtsp_server_info|events_info|hw_state|mem_budget|security_status|ha_discovery_info|presence_info|timelapse_info|schedules_info|wireguard_info|fleet_info) ;;
     *) csrf_check ;;
   esac
   # Polled read-only queries with no per-request arguments share a short-lived RAM
@@ -1269,7 +1269,7 @@ if [ -n "$F_cmd" ]; then
       _action_group=hardware ;;
     mem_budget|reboot|shutdown|factory_reset|clear_mem|set_telnet|set_ftp|settz|set_http_password|set_all_password|service_trim_on|service_trim_off|set_performance_profile|set_reboot_schedule|set_telegram_config|set_syslog_config|save_preset|delete_preset|security_status|set_update_sig_policy|set_api_token)
       _action_group=system ;;
-    set_network|conf_dns|conf_static_ip|wifi_scan|wifi_get_ssid|wifi_rescue_info|wifi_country_info|wifi_set_country|wifi_set_config|nvr_latency)
+    set_network|conf_dns|conf_static_ip|wifi_scan|wifi_get_ssid|wifi_rescue_info|wifi_country_info|wifi_set_country|wifi_set_config|wifi_networks_info|wifi_network_add|wifi_network_first|wifi_network_up|wifi_network_del|nvr_latency)
       _action_group=network ;;
     refresh_ha_discovery|ha_discovery_info|set_mqtt_config|pair_home_assistant)
       _action_group=integrations ;;

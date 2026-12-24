@@ -1,6 +1,18 @@
 window.tc100I18nDe = {
   "_comment": "German UI dictionary for www/scripts/i18n.js: English source text -> German (machine-made, native review welcome). Served as a plain script: there is no .gz copy of it (v3/build-stack.sh GZ_WWW; it stays uncompressed, the xz squashfs packs it), and the ?v= stamp (src/webui/stamp-assets.sh) renews the browser cache. Same keys and rule patterns as fr.js; src/webui/i18n-strings.py --missing, --unused and --check must print nothing (checked by the tests).",
   "strings": {
+    "Saved networks": "Gespeicherte Netzwerke",
+    "The camera joins the first network of the list. When it disappears, the camera moves to the next one by itself, and comes back later. For real redundancy, the second Wi-Fi must come from another device on the same local network.": "Die Kamera verbindet sich mit dem ersten Netzwerk der Liste. Verschwindet es, wechselt sie von selbst zum nächsten und kehrt später zurück. Für echte Redundanz muss das zweite WLAN von einem anderen Gerät im selben lokalen Netzwerk kommen.",
+    "Add a network": "Netzwerk hinzufügen",
+    "Add as fallback": "Als Ersatz hinzufügen",
+    "Fallback": "Ersatz",
+    "Move up": "Nach oben",
+    "Make main": "Als Hauptnetz festlegen",
+    "Delete this Wi-Fi network?": "Dieses WLAN löschen?",
+    "Wi-Fi networks saved. The camera is reconnecting…": "WLAN-Netzwerke gespeichert. Die Kamera verbindet sich neu…",
+    "The list has changed. Nothing was written; reload the page.": "Die Liste hat sich geändert. Es wurde nichts geschrieben; laden Sie die Seite neu.",
+    "Four networks at most. Delete one first.": "Höchstens vier Netzwerke. Löschen Sie zuerst eines.",
+    "The last network cannot be deleted.": "Das letzte Netzwerk kann nicht gelöscht werden.",
     "Or let the camera download the latest signed release from GitHub: it is checked the same way, and installed only when you confirm.": "Oder lassen Sie die Kamera die neueste signierte Version von GitHub herunterladen: Sie wird genauso geprüft und erst installiert, wenn Sie bestätigen.",
     "Check for update": "Nach Update suchen",
     "Download and verify": "Herunterladen und prüfen",
