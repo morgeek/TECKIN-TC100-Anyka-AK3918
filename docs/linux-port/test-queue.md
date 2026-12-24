@@ -25,6 +25,7 @@ The work planned for 3.5.1: [plan-3.5.1.md](plan-3.5.1.md).
 | `ONE-RESTART` | a real outage of 45 min; IPCAM2 |
 | `EVENTS` | number of saves over a quiet night; IPCAM2 |
 | `HEALTH` | camera: card, flash; the page and Home Assistant by the owner |
+| `ESSENTIAL` | the owner's eye, on a phone and a computer |
 | `NIGHTLY` | three nights from the NAS |
 | `SLOT-ROOM` | size with the rc6, both cameras |
 | `MULTI-WIFI` | owner: main access point off for 5 min; long run |
@@ -117,6 +118,13 @@ Rules that apply to every entry:
 - **Switch:** none needed: the page is read-only; without MQTT nothing is sent. **Host:** `tests/test_health_page.py`.
 - **Camera test (silent):** page under 10 KB, time to answer, values equal to `wpa_cli`, `/proc/meminfo` and the slot; memory before and
   after ten openings. Owner: the page on a phone, the three entities in Home Assistant.
+
+### ESSENTIAL Settings, Essential / Show all (`[essential]`, branch `DEV`, 3.5.1-rc7) — `to test`
+
+- **What:** `data-more` on the sections and cards hidden by "Essential" (`www/settings.html`, `www/css/ui.css`).
+- **Way back:** "Show all", the state at first. **Host:** `tests/test_settings_mode.py`; Chrome, 1280 and 390 px, against canned answers:
+  9 of 13 sections shown, search and links to hidden settings reach them, no script error.
+- **Test (owner):** set up what matters without "Show all"; tell what is missing or too much.
 
 ### NIGHTLY Nightly check from another machine (`[nightly]`, branch `DEV`, tool only) — `to test`
 

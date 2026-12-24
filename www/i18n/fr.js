@@ -1,6 +1,9 @@
 window.tc100I18nFr = {
   "_comment": "French UI dictionary for www/scripts/i18n.js: English source text -> French. Served as a plain script: there is no .gz copy of it (v3/build-stack.sh GZ_WWW; it stays uncompressed, the xz squashfs packs it), and the ?v= stamp (src/webui/stamp-assets.sh) renews the browser cache. Keep it complete and lean: src/webui/i18n-strings.py --missing and --unused must both print nothing (checked by the tests).",
   "strings": {
+    "Essential": "Essentiel",
+    "Show all": "Tout afficher",
+    "Settings shown": "Réglages affichés",
     "Signal": "Signal",
     "Good": "Bon",
     "Watch": "À surveiller",

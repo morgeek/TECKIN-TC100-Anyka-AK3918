@@ -9,6 +9,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [3.5.1-rc7] - 2026-12-24
+
+### Added
+- **Settings, "Essential / Show all" (`[essential]`):** "Essential" keeps the picture, day/night, detection, recording, alerts,
+  Wi-Fi, clock, password, update and export; the rest is only hidden. Nothing is moved or switched off, the search still
+  finds everything, the choice is kept per browser and everything is shown at first.
+
+---
+
 ## [3.5.1-rc6] - 2026-12-24
 
 ### Added

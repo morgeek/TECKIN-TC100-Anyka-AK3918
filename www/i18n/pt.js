@@ -1,6 +1,9 @@
 window.tc100I18nPt = {
   "_comment": "Brazilian UI dictionary for www/scripts/i18n.js: English source text -> Brazilian Portuguese (pt-BR) (machine-made, native review welcome). Served as a plain script: there is no .gz copy of it (v3/build-stack.sh GZ_WWW; it stays uncompressed, the xz squashfs packs it), and the ?v= stamp (src/webui/stamp-assets.sh) renews the browser cache. Same keys and rule patterns as fr.js; src/webui/i18n-strings.py --missing, --unused and --check must print nothing (checked by the tests).",
   "strings": {
+    "Essential": "Essencial",
+    "Show all": "Mostrar tudo",
+    "Settings shown": "Configurações exibidas",
     "Signal": "Sinal",
     "Good": "Bom",
     "Watch": "Atenção",

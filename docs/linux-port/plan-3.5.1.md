@@ -79,7 +79,9 @@ défaut des fausses coupures : elle ne doit pas attendre l'interface.
 
 ## 8. Mieux découper le code
 
-- **Dans la 3.5.1 :** seulement `REF-03` : sortir les scripts de `www/settings.html` vers `src/webui/index/`, un onglet à la fois, sans
+- **Décision du 24/12 : reporté à la 3.6.0** (porte de sortie du plan). 1 700 lignes de script à déplacer, 60 contrôles de tests à adapter,
+  aucun gain visible : trop de risque pour une version de corrections.
+- **Prévu au départ :** seulement `REF-03` : sortir les scripts de `www/settings.html` vers `src/webui/index/`, un onglet à la fois, sans
   changer le comportement.
 - **Plus tard :** `REF-01`, `02`, `04`, `05` ([a-faire-implementeur.md](a-faire-implementeur.md)) : trop risqués dans une version de corrections.
 - **Réussi si :** captures d'écran identiques avant et après, tests de l'interface verts.

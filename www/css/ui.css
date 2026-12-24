@@ -674,6 +674,13 @@ input.switch[type="checkbox"]:checked, .services-autorun-cell input.autostart:ch
 #settings_container .search-miss { display: none !important; }
 #settings_container.is-searching .tab-content { margin-bottom: 1.5rem; }
 .settings-main { min-width: 0; }
+/* Essential / Show all: data-more = shown only with everything (or by the search) */
+#settings_container.is-simple:not(.is-searching) [data-more] { display: none !important; }
+#settings_mode { flex: none; width: auto; margin: 0 0 0 auto; }
+.settings-mode { display: inline-flex; border: 1px solid var(--v2-rule); border-radius: 6px; overflow: hidden; }
+.settings-mode button { all: unset; box-sizing: border-box; cursor: pointer; min-height: 2.2rem; padding: 0.3rem 0.8rem; font-size: 0.85rem; font-weight: 500; color: var(--v2-ink); }
+.settings-mode button[aria-pressed="true"] { background: var(--v2-accent-soft); color: var(--v2-accent); font-weight: 650; }
+.settings-mode button:focus-visible { outline: 2px solid var(--v2-accent-fill); outline-offset: -2px; }
 @media (max-width: 900px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
   .settings-nav {
