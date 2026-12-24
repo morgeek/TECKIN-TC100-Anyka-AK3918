@@ -39,6 +39,12 @@ static void test_req_parsing_and_smuggling(void)
 	/* Bad method / bare LF / obs-fold rejected */
 	assert(httpsd_parse_req("BAD / HTTP/1.1\r\nHost: a\n\r\n", 26, &r) == -1);
 	assert(httpsd_parse_req("GET / HTTP/1.1\r\n fold: 1\r\n\r\n", 28, &r) == -1);
+	{
+		const char *a1 = "GET / HTTP/1.1\r\nHost: a\r\naUTHORIZATION:Basic x\r\n\r\n", *a0 = "GET /?Authorization: HTTP/1.1\r\nHost: a\r\nX-Authorization: b\r\n\r\n";
+
+		assert(httpsd_parse_req(a1, strlen(a1), &r) > 0 && r.has_auth == 1);
+		assert(httpsd_parse_req(a0, strlen(a0), &r) > 0 && r.has_auth == 0);
+	}
 	assert(httpsd_parse_req("GET / HTTP/2.0\r\nHost: a\r\n\r\n", 27, &r) == -1);
 
 	/* HTTP/1.0 Keep-Alive logic */

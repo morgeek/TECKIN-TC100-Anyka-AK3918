@@ -6,7 +6,7 @@
 | | |
 |---|---|
 | `main` | `v3.5.0`, publiée **sans** son paquet signé : aucune caméra ne se la voit proposer. Ne pas la signer : la 3.5.1 la remplace |
-| `DEV` | `3.5.1-rc7` |
+| `DEV` | `3.5.1-rc8` (blocage HTTPS corrigé) |
 | IPCAM1 | `3.5.1-rc7` en flash, deux réseaux Wi-Fi, son de démarrage coupé |
 | IPCAM2 | `3.5.1-rc7` en flash, un seul réseau, pas de carte SD |
 

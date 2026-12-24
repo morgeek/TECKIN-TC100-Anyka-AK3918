@@ -49,6 +49,7 @@ struct httpsd_req {
 	int has_host;
 	char host[128];
 	size_t content_length;
+	int has_auth;		/* an Authorization header came with it: only then a 401 is a wrong login */
 };
 
 struct httpsd_resp {
@@ -370,6 +371,8 @@ static inline int httpsd_parse_req(const char *buf, size_t len, struct httpsd_re
 			memcpy(req->host, buf + vstart, hlen);
 			req->host[hlen] = '\0';
 			req->has_host = 1;
+		} else if (httpsd_ieq_n(buf + pos, colon - pos, "Authorization")) {
+			req->has_auth = 1;
 		}
 		pos = lend + 2;
 	}

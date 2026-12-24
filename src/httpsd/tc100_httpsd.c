@@ -1287,7 +1287,9 @@ static void handle_conn(struct conn *c, uint64_t now)
 								     c->req.keepalive, &c->resp,
 								     c->txbuf, sizeof c->txbuf, &c->body_mode);
 					if (rw < 0) { conn_close_be(c); send_http_err(c, 502, "Bad Gateway"); break; }
-					if (G.lockout_on && c->resp.status == 401) {
+					/* a request without login gets a 401 too (the first one of any browser, a script): it guesses
+					 * nothing, and counted it locked out the owner's own devices (found 2026-12-24) */
+					if (G.lockout_on && c->resp.status == 401 && c->req.has_auth) {
 						int lf = httpsd_lockout_fail(&G.lockout, c->ip, now / 1000ULL);	/* P36-06: one line, read by security-alert.sh */
 
 						if (lf == 1)

@@ -23,6 +23,7 @@ The work planned for 3.5.1: [plan-3.5.1.md](plan-3.5.1.md).
 
 | Entry | What is left |
 |---|---|
+| `LOCKOUT-BARE` | camera: card, flash |
 | `ONE-RESTART` | a real outage of 45 min |
 | `EVENTS` | number of saves over a quiet night (IPCAM1 slot 661, IPCAM2 slot 502 at the start) |
 | `HEALTH` | the page on a phone and the three Home Assistant sensors, by the owner |
@@ -86,6 +87,13 @@ Rules that apply to every entry:
   and C library pages shared by every shell once per process (the C MQTT bridge looked 5 MB lighter in RSS, 0.9 MB in PSS).
 
 ## Entries
+
+### LOCKOUT-BARE HTTPS lockout counts wrong logins only (`[lockout-bare]`, branch `DEV`, 3.5.1-rc8) — `to test`
+
+- **What:** `src/httpsd`: a 401 counts only when the request carried an `Authorization` header.
+- **Way back:** none needed; `WEB_LOCKOUT=0` turns the lockout off as before. **Host:** `httpsd_test.c`, `tests/test_httpsd_keepalive_lockout.py`.
+- **Camera test (silent):** 15 HTTPS requests without login: 401 each, then a right login works; the lockout by wrong logins is the
+  `HTTPSD-AU19D` check and the host test.
 
 ### ONE-RESTART One restart per Wi-Fi outage (`[one-restart]`, branch `DEV`, 3.5.1-rc5) — `testing` (IPCAM1: SD + flash passed)
 

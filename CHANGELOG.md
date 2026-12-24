@@ -9,6 +9,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [3.5.1-rc8] - 2026-12-24
+
+### Fixed
+- **HTTPS login lockout (`[lockout-bare]`):** ten requests **without** any login locked the device out for 5 min, like ten wrong
+  passwords. Only a refused login or token counts now, as over HTTP.
+
+---
+
 ## [3.5.1-rc7] - 2026-12-24
 
 ### Added
