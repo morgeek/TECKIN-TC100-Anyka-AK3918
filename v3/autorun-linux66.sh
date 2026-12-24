@@ -574,6 +574,7 @@ on "$BC_WIFI_AIM" && ( exec sh /mnt/scripts/wifi-aim.sh run ) </dev/null >/dev/n
 # item 40: WIFI_ROAM=1: leave a weak access point for a much better one of the same SSID (repeaters, mesh)
 on "$BC_WIFI_ROAM" && sh /mnt/scripts/housekeeper.sh job add wifi-roam bg 60 120 - sh /mnt/scripts/wifi-roam.sh once </dev/null >/dev/null 2>&1
 # several saved Wi-Fi networks: back to the main one, address after a change (does nothing with one network)
+sh /mnt/scripts/housekeeper.sh job add health-facts bg 300 100 - sh /mnt/scripts/health-facts.sh </dev/null >/dev/null 2>&1	# Health page, MQTT
 sh /mnt/scripts/housekeeper.sh job add wifi-failover bg 60 150 - sh /mnt/scripts/wifi-failover.sh once </dev/null >/dev/null 2>&1
 # IR-cut re-assert (2026-11-14): the latching filter coil gets its current position pulsed again every IRCUT_REASSERT_MIN
 # minutes (boot.conf, default 30, 0 = off): the .11's filter was found out of the day position with the state file at day

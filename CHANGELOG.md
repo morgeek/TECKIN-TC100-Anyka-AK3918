@@ -9,6 +9,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [3.5.1-rc6] - 2026-12-24
+
+### Added
+- **Health tab in Diagnostics (`[health]`), on one screen:** Wi-Fi network in use and its role, signal, packet loss, last
+  outage, last restart and its cause, video server, memory, room for the settings, last 15 events
+  (`scripts/health-facts.sh`, `www/cgi-bin/healthinfo.cgi`).
+- Three Home Assistant sensors: Wi-Fi network, last network outage, settings memory used.
+- `tests/camera/nightly.sh`: a silent nightly check from a NAS, compared with the night before (test tool, not in the image).
+
+### Fixed
+- The day / night log kept in the flash is cut to 60 lines at the start too.
+
+---
+
 ## [3.5.1-rc5] - 2026-12-24
 
 ### Added

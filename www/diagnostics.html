@@ -4,7 +4,8 @@
          opened (each one runs several probes on the camera). -->
     <div class="tabs is-centered is-toggle is-small mb-4">
         <ul role="tablist">
-            <li class="is-active" data-diag="diag_system" role="tab" tabindex="0" aria-selected="true"><a><span>System usage</span></a></li>
+            <li class="is-active" data-diag="diag_health" role="tab" tabindex="0" aria-selected="true"><a><span>Health</span></a></li>
+            <li data-diag="diag_system" role="tab" tabindex="0" aria-selected="false"><a><span>System usage</span></a></li>
             <li data-diag="diag_stability" role="tab" tabindex="0" aria-selected="false"><a><span>Stability & Frigate</span></a></li>
             <li data-diag="diag_device" role="tab" tabindex="0" aria-selected="false"><a><span>Device</span></a></li>
             <li data-diag="diag_storage" role="tab" tabindex="0" aria-selected="false"><a><span>Storage</span></a></li>
@@ -41,7 +42,8 @@
         });
     })();
     </script>
-    <div class="diag-panel" id="diag_system" data-src="cgi-bin/sysusageinfo.cgi"></div>
+    <div class="diag-panel" id="diag_health" data-src="cgi-bin/healthinfo.cgi"></div>
+    <div class="diag-panel" id="diag_system" data-src="cgi-bin/sysusageinfo.cgi" hidden></div>
     <div class="diag-panel" id="diag_stability" hidden>
         <div class="diagnostics-head">
             <div>
@@ -111,7 +113,7 @@
             root.innerHTML = '<article class="message is-danger"><div class="message-body">The page scripts did not load. Reload the page.</div></article>';
             return;
         }
-        var current = 'diag_system';
+        var current = 'diag_health';
 
         function drawStabilityChart(csv, memTotal) {
             var canvas = document.getElementById("stability_chart");

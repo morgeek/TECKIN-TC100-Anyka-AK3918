@@ -12,7 +12,7 @@ Status values: `to test`, `testing`, `passed`, `failed`, `blocked`.
 | [test-queue-in-service.md](test-queue-in-service.md) | changes of 3.0 to 3.5.0 in service for weeks, test never written down |
 | [archive/test-queue-archive.md](archive/test-queue-archive.md) | passed, replaced or abandoned |
 
-**State on 2026-12-24:** IPCAM1 runs `3.5.1-rc4` from flash (signed; recette 46/0/48 on the card). IPCAM2 runs `3.5.0-rc13`.
+**State on 2026-12-24:** IPCAM1 runs `3.5.1-rc5` from flash (signed; recette 45/0/49 on the card). IPCAM2 runs `3.5.0-rc13`.
 `v3.5.0` is published without its signed package, so no camera is offered it; 3.5.1 is to replace it.
 The work planned for 3.5.1: [plan-3.5.1.md](plan-3.5.1.md).
 
@@ -22,9 +22,11 @@ The work planned for 3.5.1: [plan-3.5.1.md](plan-3.5.1.md).
 
 | Entry | What is left |
 |---|---|
-| `ONE-RESTART` | camera: card, flash; a real outage |
-| `EVENTS` | camera: card, flash |
-| `SLOT-ROOM` | camera: card, flash; size on both cameras |
+| `ONE-RESTART` | a real outage of 45 min; IPCAM2 |
+| `EVENTS` | number of saves over a quiet night; IPCAM2 |
+| `HEALTH` | camera: card, flash; the page and Home Assistant by the owner |
+| `NIGHTLY` | three nights from the NAS |
+| `SLOT-ROOM` | size with the rc6, both cameras |
 | `MULTI-WIFI` | owner: main access point off for 5 min; long run |
 | `NETGUARD-PEERS` | IPCAM2; long run; `MEM-STEPS` to watch |
 | `SIGN-RELEASE` | owner: `sign-release.sh` on a real release |
@@ -84,7 +86,7 @@ Rules that apply to every entry:
 
 ## Entries
 
-### ONE-RESTART One restart per Wi-Fi outage (`[one-restart]`, branch `DEV`, 3.5.1-rc5) — `to test`
+### ONE-RESTART One restart per Wi-Fi outage (`[one-restart]`, branch `DEV`, 3.5.1-rc5) — `testing` (IPCAM1: SD + flash passed)
 
 - **What:** `scripts/net-guard.sh`: at the limit (15 min) the saved networks are looked for (3 scans). None on the air and the chip
   hears others: no restart, another look every 15 min. There without a way through, or a deaf chip: one restart, then one a day.
@@ -94,20 +96,40 @@ Rules that apply to every entry:
   (no link cut). 2. The guard run from a copy with a false route and clock: no restart in the first case. 3. A real outage of 45 min:
   no restart, recording goes on, back by itself in 2 min.
 - **Pass:** no restart without a network on the air; exactly one otherwise.
+- **Result 2026-12-24, both cameras, scripts run from /tmp (false route and clock, no real restart, link not cut):** real settings: seen
+  in 5 s; made-up network: "absent" in 15 s, no restart after 5.5 h; network there: restart at 15 min, then none for 22 h.
+- **Result 2026-12-24, IPCAM1, 3.5.1-rc5:** card 45 passed / 0 failed / 49 skipped; signed, in flash, settings identical.
 
-### EVENTS Events kept over a restart (`[events]`, branch `DEV`, 3.5.1-rc5) — `to test`
+### EVENTS Events kept over a restart (`[events]`, branch `DEV`, 3.5.1-rc5) — `testing` (IPCAM1: SD + flash passed)
 
 - **What:** `scripts/reboot-tracker.sh`: `/tmp/log/events.log` in RAM, copied to `/mnt/config/log/events-last.log` at start, before a
   deliberate restart, else at most once an hour.
 - **Switch:** `EVENT_LOG=0`. **Host:** `tests/test_rc5_outage.py`.
 - **Camera test (silent):** a change of network, then a restart: both are in the file, in order. Number of slot saves over a quiet
   night: none more than before (sequence number of the slot).
+- **Result 2026-12-24, IPCAM1 in flash:** update, change of network and restart from the page all in the file, in order, after the
+  restart.
 
-### SLOT-ROOM Room in the settings slot (`[slot-room]`, branch `DEV`, 3.5.1-rc5) — `to test`
+### HEALTH Health tab and its sensors (`[health]`, branch `DEV`, 3.5.1-rc6) — `to test`
+
+- **What:** `scripts/health-facts.sh` (housekeeper, 5 min), `www/cgi-bin/healthinfo.cgi`, first tab of Diagnostics, `wifi_ssid`,
+  `last_outage_s` and `settings_used_pct` in the MQTT health message.
+- **Switch:** none needed: the page is read-only; without MQTT nothing is sent. **Host:** `tests/test_health_page.py`.
+- **Camera test (silent):** page under 10 KB, time to answer, values equal to `wpa_cli`, `/proc/meminfo` and the slot; memory before and
+  after ten openings. Owner: the page on a phone, the three entities in Home Assistant.
+
+### NIGHTLY Nightly check from another machine (`[nightly]`, branch `DEV`, tool only) — `to test`
+
+- **What:** `tests/camera/nightly.sh`, `nightly-compose.yml`. Reads only, speaks when something changed. **Host:** `tests/test_nightly.py`.
+- **Test:** one run by hand, then three nights in a row without a false alert.
+
+### SLOT-ROOM Room in the settings slot (`[slot-room]`, branch `DEV`, 3.5.1-rc5) — `testing` (one fix in the rc6)
 
 - **What:** `v3/linux66-sd/cfg-persist` leaves out `*.bak*` and `backup-parity-*`; 60 lines of day / night log; state `almost_full` from
   85 %. Before: 28,609 bytes (IPCAM1) and 29,206 (IPCAM2) of 36,000.
 - **Switch:** `CFG_KEEP_BACKUPS=1`, `DAYNIGHT_KEEP_LINES`. **Host:** `tests/test_rc5_outage.py`.
+- **Result 2026-12-24, IPCAM1 in flash:** every setting identical, the 7 copies gone after the second restart; 28,609 -> 27,805 bytes only:
+  the old 154-line day / night log stayed (start too short to write a new one). Cut at the start since the rc6.
 - **Camera test:** checksum of every setting before and after two restarts (same), size under 23 KB. Settings of both cameras copied to
   the owner's computer before.
 

@@ -293,7 +293,7 @@ class Regressions(unittest.TestCase):
         r = run(code + block)
         self.assertEqual(r.returncode, 0, r.stderr)
         lines = (self.base / 'diag').read_text(encoding="utf-8").strip().split('\n')
-        self.assertEqual(len(lines), 17)   # 14 sensors + 3 binary sensors
+        self.assertEqual(len(lines), 20)   # 14 sensors + 3 binary sensors
         for line in lines:
             topic, payload = line.split('\t', 1)
             d = json.loads(payload)

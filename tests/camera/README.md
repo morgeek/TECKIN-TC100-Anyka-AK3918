@@ -36,6 +36,13 @@ Full run: about 45 minutes on the camera plus about 15 minutes on the host (the 
 MQTT and open-time checks wait a minute each). Shorter runs: `RECETTE_KILLS=10 RECETTE_WIFI_CYCLES=3`
 (in `RECETTE_CAMERA_ARGS` for the host script, or in the environment of `recette.sh` run by hand).
 
+## Every night (`nightly.sh`)
+
+A silent check from another machine of the LAN, compared with the night before: version, restarts and their cause, video
+server starts, failed pictures, kernel errors, outages, memory, room for the settings, Wi-Fi network in use. It only reads;
+it speaks (console, and `NIGHTLY_URL`) only when something changed. `NIGHTLY_RECETTE=1` adds the harmless checks of
+`recette.sh`. For a NAS with Docker: `nightly-compose.yml`. Give it an ssh key of its own.
+
 ## Environment
 
 | Variable | Used by | Meaning |

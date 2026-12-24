@@ -1035,6 +1035,9 @@ unexpected_restarts|Unexpected Restarts (history)|{{ value_json.diag.unexpected_
 wifi_loss|Wi-Fi Packet Loss (1 h)|{{ value_json.diag.wifi_loss_pct }}|"unit_of_meas":"%","stat_cla":"measurement","ent_cat":"diagnostic","ic":"mdi:wifi-alert"
 wifi_retries|Wi-Fi Transmit Retries (1 h)|{{ value_json.diag.wifi_tx_retries }}|"stat_cla":"measurement","ent_cat":"diagnostic","ic":"mdi:wifi-sync"
 wifi_signal_min|Wi-Fi Weakest Signal (1 h)|{{ value_json.diag.wifi_rssi_min }}|"unit_of_meas":"dBm","dev_cla":"signal_strength","stat_cla":"measurement","ent_cat":"diagnostic","ic":"mdi:wifi-strength-1"
+wifi_network|Wi-Fi Network|{{ value_json.diag.wifi_ssid }}|"ent_cat":"diagnostic","ic":"mdi:wifi-settings"
+last_outage|Last Network Outage|{{ value_json.diag.last_outage_s }}|"unit_of_meas":"s","dev_cla":"duration","ent_cat":"diagnostic","ic":"mdi:lan-disconnect"
+settings_used|Settings Memory Used|{{ value_json.diag.settings_used_pct }}|"unit_of_meas":"%","stat_cla":"measurement","ent_cat":"diagnostic","ic":"mdi:content-save-cog"
 DIAG
   publish_discovery_config "${discovery_prefix}/binary_sensor/${node_id}/sd_problem/config" \
     "$(printf '{"name":"%s SD Card Problem","uniq_id":"%s_sd_problem","stat_t":"%s","val_tpl":"{{ \\"ON\\" if value_json.diag.sd_problem == 1 else \\"OFF\\" }}","dev_cla":"problem","ent_cat":"diagnostic","ic":"mdi:sd",%s,%s}' \
@@ -1624,7 +1627,18 @@ build_diag_payload()
       esac
     done < /tmp/wifi-quality
   fi
-  diag_payload="{\"wifi_rssi_dbm\":${_dg_rssi},\"wifi_quality\":${_dg_qual},\"wifi_rx_drop\":${_dg_rxdrop},\"tcp_paws_drop\":${_dg_paws},\"tcp_retrans\":${_dg_retrans},\"mem_available_kb\":${_dg_avail},\"sound_db\":${_dg_sound},\"light_level\":${_dg_lum},\"day_mode\":${_dg_day},\"sd_readonly\":${_dg_ro},\"sd_errors\":${_dg_fat},\"sd_problem\":${_dg_sdprob},\"sd_state\":\"${_dg_sdst:-unknown}\",\"rtsp_clients\":${_dg_rc},\"rtsp_drops\":${_dg_rd},\"last_boot\":\"${_dg_boot}\",\"unexpected_restarts\":${_dg_unexp},\"wifi_loss_pct\":${_dg_wloss},\"wifi_tx_retries\":${_dg_wretry},\"wifi_rssi_min\":${_dg_wmin}}"
+  # scripts/health-facts.sh (housekeeper job, 5 min): Wi-Fi network, length of the last outage, room taken by the settings
+  _dg_ssid=; _dg_out=null; _dg_cfg=null
+  if [ -r /tmp/health-facts ]; then
+    while IFS='=' read -r _dg_k _dg_v; do
+      case "$_dg_k" in
+        ssid) case "$_dg_v" in *\\*|*\"*) ;; *) _dg_ssid="$_dg_v" ;; esac ;;
+        outage_s) case "$_dg_v" in ''|*[!0-9]*) ;; *) _dg_out="$_dg_v" ;; esac ;;
+        cfg_pct) case "$_dg_v" in ''|*[!0-9]*) ;; *) _dg_cfg="$_dg_v" ;; esac ;;
+      esac
+    done < /tmp/health-facts
+  fi
+  diag_payload="{\"wifi_rssi_dbm\":${_dg_rssi},\"wifi_quality\":${_dg_qual},\"wifi_rx_drop\":${_dg_rxdrop},\"tcp_paws_drop\":${_dg_paws},\"tcp_retrans\":${_dg_retrans},\"mem_available_kb\":${_dg_avail},\"sound_db\":${_dg_sound},\"light_level\":${_dg_lum},\"day_mode\":${_dg_day},\"sd_readonly\":${_dg_ro},\"sd_errors\":${_dg_fat},\"sd_problem\":${_dg_sdprob},\"sd_state\":\"${_dg_sdst:-unknown}\",\"rtsp_clients\":${_dg_rc},\"rtsp_drops\":${_dg_rd},\"last_boot\":\"${_dg_boot}\",\"unexpected_restarts\":${_dg_unexp},\"wifi_loss_pct\":${_dg_wloss},\"wifi_tx_retries\":${_dg_wretry},\"wifi_rssi_min\":${_dg_wmin},\"wifi_ssid\":\"${_dg_ssid}\",\"last_outage_s\":${_dg_out},\"settings_used_pct\":${_dg_cfg}}"
 }
 
 build_health_payload()

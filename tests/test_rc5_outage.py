@@ -144,6 +144,12 @@ class Events(unittest.TestCase):
         i = self.keep.stat().st_ino
         self.rt('hk', up=9000); self.assertEqual(self.keep.stat().st_ino, i)
 
+    def test_a_long_day_night_copy_is_cut_at_the_start(self):
+        (self.d / 'keep').mkdir(); f = self.d / 'keep/daynight-last.log'
+        f.write_text(''.join('l%d\n' % n for n in range(154)))
+        self.rt('boot')
+        self.assertEqual(f.read_text().splitlines(), ['l%d' % n for n in range(94, 154)])
+
     def test_forty_short_lines_and_the_switch(self):
         self.rt('boot')
         for n in range(90): self.log('e%d ' % n + 'x' * 300)

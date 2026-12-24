@@ -6,15 +6,15 @@
 | | |
 |---|---|
 | `main` | `v3.5.0`, publiée **sans** son paquet signé : aucune caméra ne se la voit proposer. Ne pas la signer : la 3.5.1 la remplace |
-| `DEV` | `3.5.1-rc4` |
-| IPCAM1 | `3.5.1-rc4` en flash, deux réseaux Wi-Fi, son de démarrage coupé |
+| `DEV` | `3.5.1-rc6` |
+| IPCAM1 | `3.5.1-rc5` en flash, deux réseaux Wi-Fi, son de démarrage coupé |
 | IPCAM2 | `3.5.0-rc13` en flash, un seul réseau, pas de carte SD |
 
 ## À faire maintenant
 
-1. **Attendre le départ du propriétaire** pour le [plan de la 3.5.1](plan-3.5.1.md) (8 points, 3 lots).
-2. Propriétaire : couper la borne principale d'IPCAM1 pendant 5 min (`MULTI-WIFI`) ; dire si IPCAM2 passe en rc4.
-3. Marche longue d'IPCAM1 en rc4, relevé sans redémarrage (`NETGUARD-PEERS`, `MEM-STEPS`).
+1. [Plan de la 3.5.1](plan-3.5.1.md) en cours (départ donné le 24/12) : rc5 faite (points 1 à 3), rc6 à essayer (points 5 et 7), puis rc7 (6 et 8).
+2. Propriétaire : couper la borne principale d'IPCAM1 pendant 5 min (`MULTI-WIFI`) ; IPCAM2 passe à la rc6 une fois celle-ci validée sur IPCAM1.
+3. Marche longue d'IPCAM1, relevé sans redémarrage (`NETGUARD-PEERS`, `MEM-STEPS`).
 4. Dependabot : 5 mises à jour d'actions GitHub ouvertes, à relancer depuis que la CI est réparée.
 
 Ce qui attend une caméra ou le propriétaire : [test-queue.md](test-queue.md).

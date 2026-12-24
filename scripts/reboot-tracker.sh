@@ -236,6 +236,11 @@ rt_boot()
   if [ "$(wc -l < "$HISTORY" 2>/dev/null)" -gt "$KEEP" ] 2>/dev/null; then
     tail -n "$KEEP" "$HISTORY" > "$HISTORY.tmp" 2>/dev/null && mv -f "$HISTORY.tmp" "$HISTORY"
   fi
+  # a longer copy left by an older version, or by a start too short to write a new one
+  _dl="$LOGDIR/daynight-last.log"
+  if [ -f "$_dl" ] && [ "$(wc -l < "$_dl")" -gt "${DAYNIGHT_KEEP_LINES:-60}" ]; then
+    tail -n "${DAYNIGHT_KEEP_LINES:-60}" "$_dl" > "$LOGDIR/.daynight-last.tmp" 2>/dev/null && mv -f "$LOGDIR/.daynight-last.tmp" "$_dl"
+  fi
   if rt_events_on; then
     mkdir -p "${EV_RAM%/*}" 2>/dev/null
     [ -f "$EVENTS" ] && tail -n $((EVENTS_KEEP - 1)) "$EVENTS" > "$EV_RAM" 2>/dev/null

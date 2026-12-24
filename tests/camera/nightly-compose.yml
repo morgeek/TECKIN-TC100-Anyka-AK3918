@@ -1,0 +1,21 @@
+# The nightly check on a NAS (Docker). Folder ./data: key (an ssh key of its own, whose public half is in the camera's
+# Settings -> Security), results. Copy nightly.sh and recette.sh next to this file.
+services:
+  tc100-nightly:
+    image: alpine:3.22
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Paris
+      NIGHTLY_CAMERA: 192.168.1.50
+      NIGHTLY_NAME: IPCAM1
+      NIGHTLY_DIR: /data
+      NIGHTLY_KEY: /data/key
+      NIGHTLY_URL: ""        # an ntfy topic, for example
+      NIGHTLY_RECETTE: "0"   # 1 = also the harmless checks of recette.sh
+    volumes:
+      - ./nightly.sh:/opt/nightly.sh:ro
+      - ./recette.sh:/opt/recette.sh:ro
+      - ./data:/data
+    command: >
+      sh -c "apk add --no-cache openssh-client curl tzdata &&
+             echo '40 3 * * * sh /opt/nightly.sh >> /data/nightly.log 2>&1' | crontab - && exec crond -f"
