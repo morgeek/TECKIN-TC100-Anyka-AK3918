@@ -36,7 +36,7 @@ hardware facts, test loop), then `docs/known-issues.md`.
   start 3.0 from its flash. No other code, script or agent writes the environment, and this hook must not grow.
 - **Bypass U-Boot limitations entirely from Linux:**
   1. **Compiled-in kernel defaults:** Validated parameters (`ak39_vi.sub_channel=1`, `ak39_vi.slots=3`,
-     `ak39_venc.pool=9600K`) must be the C defaults in `patches/kernel-6.6/series/00NN-*.patch` so they work regardless
+     `ak39_venc.pool=9600K`) must be the C defaults in `patches/kernel-6.18/series/00NN-*.patch` so they work regardless
      of `/proc/cmdline`.
   2. **Runtime-writable sysfs parameters (`0644`):** Expose driver switches that are re-read at device open or streaming
      start (e.g. `ak_isp.awb_live`, `0644` since 2026-11-12, read at every frame) as `0644` `module_param` /
@@ -87,19 +87,19 @@ hardware facts, test loop), then `docs/known-issues.md`.
   remain accessible via tags. Do not bring removed 2.x files (vendor kernel 3.4, lighttpd, `libtc100fix`, `src/flash`,
   `autorun.sh`) back. Shared scripts still carry `[ -f /tmp/linux66 ]` branches from the time both lived here: the 3.0 side
   is the one that matters.
-- `patches/kernel-6.6/series/00NN-*.patch` are the source of truth for the kernel (applied on the 6.6.y tag pinned in `.github/ci-pins.sh`: `v6.6.164` on `main` and `DEV`; the 6.18 series in `patches/kernel-6.18/`, `LINUX618_TAG`). `patches/kernel-6.6/audio/`
-  and `defconfig_cma` are reference copies. Editing a patch that adds a whole file: recompute the `@@ -0,0 +1,N @@` count
-  (`git apply --stat` must pass).
-- CI `.github/workflows/build-kernel-linux66.yml` (~12-19 min per push) builds the kernel: artifact `tc100-linux66-cma16-kernel`
-  (`oipc.img` = uImage, `tc100test/*`) and `tc100-linux66-symbols` (System.map, vmlinux). Decode oopses with the symbols of
-  the same run, not with a local build (addresses differ).
-- `src/tc100rtsp` = free RTSP server (H.264/H.265 over RTP, TCP and UDP, optional G.711 A-law audio track, `-a 1`); built as
-  a native `musl`-linked binary with the free encoder (`src/h265enc/freeenc.h`) since `3.0.1-rc34`. `src/libakuio` = userspace
-  access to the encoder kernel driver / vendor encoder libraries. `v3/` = boot script and initramfs for 6.6; `controlscripts/`, `www/` = V3 user space.
-  The other free programs, all built by CI: `src/httpfront` (web front), `src/whep` (WebRTC gateway, built by Buildroot),
-  `src/onvifd`, `src/mqttd`, `src/supervisord`, `src/mdnsd`, `src/logfwd`, `src/netacl`, `src/rwconf`, `src/ispflip`,
-  `src/jpegenc`; research tools: `src/h265enc`; `src/webui` = build steps of the web UI (CSS
-  bundles, index bundle, minification, screenshots). Full list: `docs/linux-port/internals.md` "Repository structure".
+- `patches/kernel-6.18/series/00NN-*.patch` are the sole source of truth for the kernel (`LINUX618_TAG=v6.18.67` pinned in `.github/ci-pins.sh`; the retired 6.6 series is kept at tag `archive/kernel-6.6`). `patches/kernel-6.18/defconfig` is the kernel config. Editing a patch that adds a whole file: recompute the `@@ -0,0 +1,N @@` count (`git apply --stat` must pass).
+- CI workflows:
+  - `.github/workflows/ci.yml` (4 Python shards, `host-tests-extra`, `shell-syntax`, `whep-interop`, `fuzz` — 15 s on PRs, 60 s on push/manual; `concurrency:` cancels obsolete runs).
+  - `.github/workflows/build-firmware.yml` (~15–20 min per push) builds Linux 6.18 + Buildroot + `stack`: artifacts `tc100-linux66-cma16-kernel` (`oipc.img`, `tc100test/*`) and `tc100-linux66-symbols` (`System.map`, `vmlinux`). Decode oopses with the symbols of the same run.
+  - `.github/workflows/build-userspace.yml` (~42 s with cached `musl`) builds all standalone ARM `musl` daemons (`tc100-userspace-arm`). Supports `use_self_hosted=true` on `workflow_dispatch` only (private Proxmox runner `tc100-lxc-111`, label `tc100-lxc`).
+- Modular 3.6.0 code map (read the right module instead of grepping everything):
+  - `src/tc100rtsp/` = free RTSP server (`musl` binary, **0 warnings**, free encoder `src/h265enc/freeenc.h`): `rtsp_internal.h` (shared types/decls), `tc100_rtsp.c` (main/capture/enc/cfg, 1,750 l.), `rtsp_isp.c` (LUTs/AWB/hue/NR/privacy/OSD), `rtsp_proto.c` (NAL/GOP/RTP/RTSP), `rtsp_auth.c` (Basic/Digest/ACL), `rtsp_audio.c` (ALSA/ADSP/AEC/meter), `rtsp_night.c` (ABR/nightceil/night sync), `rtsp_motion.c` (motion grid/tracking).
+  - `src/onvifd/` = ONVIF daemon (`musl`): `onvifd.h`, `onvifd.c`, `onvif_config.c`, `onvif_services.c`, `onvif_events.c`, `onvif_net.c`, `onvif_xml.c`.
+  - `scripts/mqtt-bridge.sh` (core) lazily loads `scripts/mqtt.d/` (`manifest.sh`, `discovery.sh`, `telemetry.sh`, `health.sh`, `commands.sh`, `daemon.sh`).
+  - `www/cgi-bin/action.cgi` loads `scripts/action.d/*.sh`; `www/cgi-bin/state.cgi` loads `scripts/state.d/*.sh`.
+  - `src/webui/settings/` = per-tab source parts for `www/settings.html` (rebuilt via `src/webui/build-settings.sh`).
+  - `v3/dev/smoke-check.sh --full` = read-only on-camera verification (`busybox ash`, checks RAM, daemons, RTSP, ONVIF, HTTP, CGI, MQTT, `dmesg`).
+  - Other free programs: `src/httpfront`, `src/whep`, `src/mqttd`, `src/supervisord`, `src/mdnsd`, `src/logfwd`, `src/netacl`, `src/rwconf`, `src/ispflip`, `src/jpegenc`, `src/h265enc`, `src/libakuio`, `src/qrscan`, `src/wgctl`, `src/mdnsbrowse`. Full list: `docs/linux-port/internals.md` "Repository structure".
 - Project notes (status, test results, traps) live in the claude.ai Project "Teckin Camera Alternative Firmware" as `claude/*.md`
   docs; start with the newest (`status-*`, `clock-480mhz-*`, `audio-mqtt-memoire-*`).
 
@@ -137,7 +137,7 @@ hardware facts, test loop), then `docs/known-issues.md`.
 
 ## Open items
 - Where the project stands and what comes next: `docs/linux-port/a-faire-implementeur.md` (French, one page; keep it that way:
-  replace what is out of date instead of adding a hand-off on top). The next version: `docs/linux-port/plan-3.5.1.md`.
+  replace what is out of date instead of adding a hand-off on top). The current release plan: `docs/linux-port/plan-3.6.0.md` (3.5.1 is archived in `docs/linux-port/archive/plan-3.5.1.md`).
 - What waits for the cameras: `docs/linux-port/test-queue.md` (a table, then the entries). In service but never formally tested:
   `test-queue-in-service.md`. Finished entries, old audits and old work lists (items AU-xx, DA-xx, R1-R5, P36): `docs/linux-port/archive/`.
 - Index of all documents: `docs/README.md`.

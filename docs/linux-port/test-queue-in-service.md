@@ -7,7 +7,7 @@ status of each entry is left as it was. "Runs without a complaint" is not "passe
 How to use this file:
 - a problem in one of these areas: read its entry first, it holds the switch that turns the change off;
 - an entry whose test is run: write the result, then move it to [archive/test-queue-archive.md](archive/test-queue-archive.md);
-- the sorting is point 4 of [plan-3.5.1.md](plan-3.5.1.md): each entry gets its evidence, a check in `tests/camera/recette.sh`, or
+- the sorting is point 4 of [archive/plan-3.5.1.md](archive/plan-3.5.1.md): each entry gets its evidence, a check in `tests/camera/recette.sh`, or
   is closed with a reason.
 
 ## Open entries (triage of 2026-11-30)

@@ -166,7 +166,7 @@ The installed boot order tries the SD test kernel first and then the flash firmw
 
 ## History and open items
 
-- Open items: [a-faire-implementeur.md](a-faire-implementeur.md), [plan-3.5.1.md](plan-3.5.1.md) and [test-queue.md](test-queue.md).
+- Open items: [a-faire-implementeur.md](a-faire-implementeur.md), [plan-3.6.0.md](plan-3.6.0.md) ([archive/plan-3.5.1.md](archive/plan-3.5.1.md)) and [test-queue.md](test-queue.md).
 - Finished audits, tests and work lists: [archive/](archive/README.md).
 - Everything dated and finished (Linux 4.4 video fixes, OpenIPC and Thingino experiments, the H.265 command list, the
   first boot of the slim 6.6 kernel, the first `tc100_rtsp` sub-stream / recorder / Listen / live-video notes):

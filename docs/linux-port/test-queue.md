@@ -15,7 +15,7 @@ Status values: `to test`, `testing`, `passed`, `failed`, `blocked`.
 **State on 2026-12-24, 21:20:** both cameras run `3.5.1-rc8` from flash (signed, settings identical, 0 kernel error). Recette on the card,
 IPCAM1: rc5 45/0/49, rc6 45/0/49; rc7 (web pages) and rc8 (HTTPS lockout), same kernel: short card trials. **3.5.1 is frozen: fixes only.**
 `v3.5.0` is published without its signed package, so no camera is offered it; 3.5.1 is to replace it.
-The work planned for 3.5.1: [plan-3.5.1.md](plan-3.5.1.md).
+The work planned for 3.5.1: [archive/plan-3.5.1.md](archive/plan-3.5.1.md). Current plan: [plan-3.6.0.md](plan-3.6.0.md).
 
 ## What is left
 
