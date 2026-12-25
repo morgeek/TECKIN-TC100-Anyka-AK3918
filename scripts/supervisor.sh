@@ -1,15 +1,15 @@
 #!/bin/sh
 # supervisor.sh: shared by controlscripts/auto-night-detection, controlscripts/button-actions and controlscripts/sound-detection.
 #
-# SUPERVISOR_IMPL=c in config/boot.conf (default sh) runs the day/night loop, the reset button loop and the sound detection loop as jobs of
-# ONE small C process, tc100-supervisord (src/supervisord), instead of three resident busybox shells
-# (scripts/auto-night-daemon.sh, scripts/button-watch.sh and the run_daemon loop of controlscripts/sound-detection,
-# which stay as they are: the default and the fallback).
+# tc100-supervisord (src/supervisord) runs the day/night loop, the reset button loop and the sound detection loop as jobs of
+# ONE small C process instead of three resident busybox shells (scripts/auto-night-daemon.sh, scripts/button-watch.sh
+# and the run_daemon loop of controlscripts/sound-detection, which stay as the automatic fallback if the binary is missing
+# or dies).
 # A job is switched on by a flag file ($SV_RUN/tc100-sv.night, tc100-sv.button, tc100-sv.sound); the daemon runs while
 # one exists and exits when none is left. Both control scripts keep their own pid file: with the C daemon it holds the daemon's pid.
 #
 # Fallback to the shell loops (sv_start returns 1, the control script then starts its shell loop as before):
-#   - SUPERVISOR_IMPL is not c, or the binary is missing or not executable;
+#   - the binary is missing or not executable;
 #   - the daemon is gone while a job flag still exists (it died): the marker $SV_RUN/tc100-supervisord.failed keeps the
 #     shell loops in use until the next boot; the restarter (a housekeeper watch of the service, see below) runs the
 #     control script's "start", which finds the dead daemon, sets the marker and starts the shell loop;
@@ -18,18 +18,7 @@
 
 SV_BIN="${SV_BIN:-/mnt/tc100test/tc100-supervisord}"
 SV_RUN="${SV_RUN:-/var/run}"
-SV_BOOTCONF="${SV_BOOTCONF:-/mnt/config/boot.conf}"
 SV_HK="${SV_HK:-/mnt/scripts/housekeeper.sh}"
-
-# 0 when boot.conf asks for the C daemon (the last SUPERVISOR_IMPL line counts, quotes allowed)
-sv_conf_c()
-{
-  [ -r "$SV_BOOTCONF" ] || return 1
-  _sv_v=
-  while IFS='=' read -r _sv_k _sv_x; do [ "$_sv_k" = SUPERVISOR_IMPL ] && _sv_v=$_sv_x; done < "$SV_BOOTCONF"
-  case "$_sv_v" in c) return 0 ;; esac
-  return 1
-}
 
 # any job flag left / remove them all (a daemon that is gone with a flag behind it died)
 sv_flags_any() { [ -e "$SV_RUN/tc100-sv.night" ] || [ -e "$SV_RUN/tc100-sv.button" ] || [ -e "$SV_RUN/tc100-sv.sound" ]; }
@@ -50,7 +39,7 @@ sv_daemon_pid()
 # sv_start JOB PIDFILE SERVICE: 0 = the C daemon serves JOB (PIDFILE has its pid), 1 = the caller starts its shell loop
 sv_start()
 {
-  [ -x "$SV_BIN" ] && [ ! -e "$SV_RUN/tc100-supervisord.failed" ] && sv_conf_c || return 1
+  [ -x "$SV_BIN" ] && [ ! -e "$SV_RUN/tc100-supervisord.failed" ] || return 1
   _sv_job=$1; _sv_pf=$2; _sv_svc=$3
   _sv_alive="$(sv_daemon_pid)"
   if [ -z "$_sv_alive" ] && sv_flags_any; then

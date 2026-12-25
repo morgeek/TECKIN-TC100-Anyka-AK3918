@@ -109,28 +109,12 @@ class ConsoleTimer(unittest.TestCase):
 
 
 class VmTune(unittest.TestCase):
-    def test_autorun_block_runs_and_respects_switch(self):
+    def test_autorun_always_applies_vm_tuning(self):
         src = text('v3/autorun-linux66.sh')
-        a = src.index('case "$(sed -n \'s/^VM_TUNE=')
-        b = src.index('esac', a) + 4
-        block = src[a:b]
-        for want in ('150 > /proc/sys/vm/vfs_cache_pressure', '5 > /proc/sys/vm/dirty_background_ratio',
-                     '10 > /proc/sys/vm/dirty_ratio'):
-            self.assertIn(want, block)
-        d = Path(tempfile.mkdtemp())
-        try:
-            for conf, applied in (('', True), ('VM_TUNE=1\n', True), ('VM_TUNE="0"\n', False), ('VM_TUNE=off\n', False)):
-                (d / 'boot.conf').write_text(conf)
-                (d / 'vm').mkdir(exist_ok=True)
-                code = block.replace('/mnt/config/boot.conf', str(d / 'boot.conf')).replace('/proc/sys/vm', str(d / 'vm'))
-                for n in ('vfs_cache_pressure', 'dirty_background_ratio', 'dirty_ratio'):
-                    (d / 'vm' / n).write_text('0\n')
-                r = subprocess.run(SH + ['-c', code], capture_output=True, text=True, timeout=10)
-                self.assertEqual(r.returncode, 0, r.stderr)
-                got = [(d / 'vm' / n).read_text(encoding="utf-8").strip() for n in ('vfs_cache_pressure', 'dirty_background_ratio', 'dirty_ratio')]
-                self.assertEqual(got, ['150', '5', '10'] if applied else ['0', '0', '0'], (conf, got))
-        finally:
-            shutil.rmtree(d, ignore_errors=True)
+        for want in ('echo 150 > /proc/sys/vm/vfs_cache_pressure', 'echo 5 > /proc/sys/vm/dirty_background_ratio',
+                     'echo 10 > /proc/sys/vm/dirty_ratio'):
+            self.assertIn(want, src)
+        self.assertNotIn('VM_TUNE=', src)
 
 
 class Validators(unittest.TestCase):
@@ -154,22 +138,22 @@ class Validators(unittest.TestCase):
     def test_checks_and_export_rows(self):
         ct = text('scripts/config-transaction.sh')
         self.assertIn('tc_check_flat "$_tc_file" SERIAL_CONSOLE serial_console', ct)
-        self.assertIn('tc_check_flat "$_tc_file" VM_TUNE bool', ct)
+        self.assertNotIn('VM_TUNE', ct)
         self.assertIn('"$_tc_section" smart smart_mode', ct)
         cgi = text('www/cgi-bin/config_exchange.cgi')
         rows = [l for l in cgi.splitlines() if l.strip().startswith('row("')]
         files = [l.split('"')[1] for l in rows]
-        for k in ('"SERIAL_CONSOLE"', '"VM_TUNE"'):
-            self.assertTrue(any(k in l and l.startswith('    row("boot.conf"') for l in rows), k)
-        # the new rows sit inside the boot.conf run that holds BOOT_STEALTH / ISP_TUNE (no other file in between)
+        self.assertTrue(any('"SERIAL_CONSOLE"' in l and l.startswith('    row("boot.conf"') for l in rows))
+        self.assertNotIn('"VM_TUNE"', cgi)
+        # the new row sits inside the boot.conf run that holds BOOT_STEALTH / ISP_TUNE (no other file in between)
         i = [n for n, l in enumerate(rows) if '"BOOT_STEALTH"' in l][0]
-        j = [n for n, l in enumerate(rows) if '"VM_TUNE"' in l][0]
+        j = [n for n, l in enumerate(rows) if '"SERIAL_CONSOLE"' in l][0]
         self.assertEqual(set(files[i:j + 1]), {'boot.conf'})
 
     def test_dist_documents_the_switches(self):
         dist = text('config/boot.conf.dist')
         self.assertIn('\nSERIAL_CONSOLE=auto\n', dist)
-        self.assertIn('\nVM_TUNE=1\n', dist)
+        self.assertNotIn('\nVM_TUNE=', dist)
 
 
 class SmartMode(unittest.TestCase):

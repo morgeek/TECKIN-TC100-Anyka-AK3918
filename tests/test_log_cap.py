@@ -19,26 +19,24 @@ class LogCap(unittest.TestCase):
             t = Path(t)
             d = t / 'log'
             d.mkdir()
-            (t / 'boot.conf').write_text('LOG_CAP_KB=8\n')
             big = d / 'big.log'
-            big.write_text(''.join('line %05d\n' % i for i in range(3000)))      # 33 KB
+            big.write_text(''.join('line %05d\n' % i for i in range(7000)))      # 77 KB (> 64 KB cap)
             ino = os.stat(big).st_ino
             fd = os.open(big, os.O_WRONLY | os.O_APPEND)                            # a writer holding it open
             (d / 'small.log').write_text('x\n')
-            (d / 'tc100_rtsp.log').write_text('y' * 20000)
-            (d / 'old.log.1').write_text('z' * 20000)
-            env = dict(os.environ, LC_CONF=str(t / 'boot.conf'))
-            r = subprocess.run(SH + [str(ROOT / 'scripts/log-cap.sh'), str(d)], env=env, capture_output=True, text=True)
+            (d / 'tc100_rtsp.log').write_text('y' * 70000)
+            (d / 'old.log.1').write_text('z' * 70000)
+            r = subprocess.run(SH + [str(ROOT / 'scripts/log-cap.sh'), str(d)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             lines = big.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(lines), 200)
-            self.assertEqual(lines[-1], 'line 02999')
+            self.assertEqual(lines[-1], 'line 06999')
             self.assertEqual(os.stat(big).st_ino, ino)                              # same file
             os.write(fd, b'after\n'); os.close(fd)
             self.assertEqual(big.read_text(encoding="utf-8").splitlines()[-1], 'after')             # the writer still reaches it
             self.assertEqual((d / 'small.log').read_text(encoding="utf-8"), 'x\n')
-            self.assertEqual(len((d / 'tc100_rtsp.log').read_text(encoding="utf-8")), 20000)
-            self.assertEqual(len((d / 'old.log.1').read_text(encoding="utf-8")), 20000)
+            self.assertEqual(len((d / 'tc100_rtsp.log').read_text(encoding="utf-8")), 70000)
+            self.assertEqual(len((d / 'old.log.1').read_text(encoding="utf-8")), 70000)
             self.assertFalse(any(p.name.endswith('.tmp') for p in d.iterdir()))
 
     def test_registered_by_autorun(self):

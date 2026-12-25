@@ -725,32 +725,15 @@ class Wiring(unittest.TestCase):
     def text(self, p):
         return (ROOT / p).read_text(encoding='utf-8')
 
-    def test_autorun_makes_the_flag_from_boot_conf(self):
+    def test_autorun_clears_stale_flag(self):
         s = self.text('v3/autorun-linux66.sh')
-        line = [l for l in s.splitlines() if 'BC_PCM_ALSA_UTILS' in l][0]
-        self.assertIn(': > /tmp/pcm-alsa-utils', line)
-        self.assertIn('rm -f /tmp/pcm-alsa-utils', line)
-        self.assertLess(s.index('on() {'), s.index('BC_PCM_ALSA_UTILS'))
-        self.assertLess(s.index('BC_PCM_ALSA_UTILS'), s.index('# 12e.'))      # before the startup chime plays
+        self.assertIn('rm -f /tmp/pcm-alsa-utils', s)
+        self.assertNotIn('BC_PCM_ALSA_UTILS', s)
+        self.assertLess(s.index('rm -f /tmp/pcm-alsa-utils'), s.index('# 12e.'))
 
-    @unittest.skipUnless(shutil.which('busybox') or shutil.which('sh'), 'needs a shell')
-    def test_autorun_lines_in_a_shell(self):
-        s = self.text('v3/autorun-linux66.sh')
-        on = [l for l in s.splitlines() if l.startswith('on() {')][0]
-        sw = [l for l in s.splitlines() if 'BC_PCM_ALSA_UTILS' in l][0]
-        for val, expect in (('1', True), ('yes', True), ('0', False), ('', False)):
-            with tempfile.TemporaryDirectory() as t:
-                flag = Path(t, 'flag')
-                flag.write_text('stale') if not expect else None
-                script = '%s\nBC_PCM_ALSA_UTILS=%s\n%s\n' % (on, val, sw.replace('/tmp/pcm-alsa-utils', str(flag)))
-                subprocess.run(['sh', '-c', script], check=True)
-                self.assertEqual(flag.exists(), expect, val)
-
-    def test_boot_conf_dist_documents_the_switch(self):
+    def test_boot_conf_dist_retires_the_switch(self):
         s = self.text('config/boot.conf.dist')
-        self.assertRegex(s, r'(?m)^PCM_ALSA_UTILS=0$')
-        self.assertIn('/tmp/pcm-alsa-utils', s)
-        self.assertIn('FLASH-F4', s)
+        self.assertNotRegex(s, r'(?m)^PCM_ALSA_UTILS=')
 
     def test_flag_path_of_the_program_is_the_one_of_the_boot_script(self):
         self.assertIn('"/tmp/pcm-alsa-utils"', self.text('src/pcm/pcm.c'))

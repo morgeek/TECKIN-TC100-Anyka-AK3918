@@ -217,21 +217,10 @@ class MemWatch(unittest.TestCase):
         self.run_mw(MEMWATCH_HOUR_DAY='04 100')
         self.assertEqual(self.drop_rows(), [])
 
-    def test_drop_hour_pair_once_a_day(self):
+    def test_drop_hour_retired_from_boot_conf(self):
         (self.t / 'boot.conf').write_text('MEMWATCH_DROP_HOUR=4\n')
-        self.run_mw(MEMWATCH_HOUR_DAY='03 100')
+        self.run_mw(MEMWATCH_HOUR_DAY='04 100')
         self.assertEqual(self.drop_rows(), [])
-        self.run_mw(MEMWATCH_HOUR_DAY='04 100')
-        self.assertEqual(len(self.drop_rows()), 2)
-        self.run_mw(MEMWATCH_HOUR_DAY='04 100')       # same day: not again
-        self.assertEqual(len(self.drop_rows()), 2)
-        self.run_mw(MEMWATCH_HOUR_DAY='04 101')       # next day: again
-        self.assertEqual(len(self.drop_rows()), 4)
-
-    def test_drop_writes_the_cache_file(self):
-        (self.t / 'boot.conf').write_text('MEMWATCH_DROP_HOUR="04"\n')
-        self.run_mw(MEMWATCH_HOUR_DAY='04 100')
-        self.assertEqual((self.proc / 'sys/vm/drop_caches').read_text(encoding="utf-8").strip(), '3')
 
     def test_health_snapshot_hooks_it_in(self):
         s = (ROOT / 'scripts/health-snapshot.sh').read_text(encoding="utf-8")
@@ -242,7 +231,7 @@ class MemWatch(unittest.TestCase):
         self.assertNotIn(b'\r', Path(MW).read_bytes())
         d = (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8")
         self.assertIn('\nMEMWATCH=1\n', d)
-        self.assertIn('\nMEMWATCH_DROP_HOUR=\n', d)
+        self.assertNotIn('\nMEMWATCH_DROP_HOUR=', d)
 
 
 if __name__ == '__main__':

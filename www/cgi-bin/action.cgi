@@ -758,7 +758,7 @@ rtsp_strict_describe_check() {
     return 2
   fi
 
-  rtsp_timeout="$(sanitize_int_range "$(read_kv_or_default /mnt/config/boot.conf RTSP_HEALTHCHECK_TIMEOUT_SECONDS 4)" 2 30 4)"
+  rtsp_timeout=4
   rtsp_port="$(read_config rtspserver.conf PORT)"
   [ -n "$rtsp_port" ] || rtsp_port=554
   describe_uri="rtsp://127.0.0.1:${rtsp_port}/${health_stream}"

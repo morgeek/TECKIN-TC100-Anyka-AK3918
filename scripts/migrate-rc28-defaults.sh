@@ -21,9 +21,7 @@ while read -r f k old new; do
     sed "s|^$k=.*|$k=$new|" "$p" > "$p.tmp.$$" && mv -f "$p.tmp.$$" "$p"
   fi
 done <<EOF
-boot.conf SUPERVISOR_IMPL sh c
 boot.conf WHEP 0 1
-boot.conf HTTPFRONT_NATIVE 0 1
 boot.conf NET_GUARD_SOFT 0 1
 boot.conf WEB_LOCKOUT 0 1
 boot.conf MDNS_SERVICES 0 1

@@ -674,8 +674,8 @@ read_chip_temperature() {
   chip_temp_json="null"
   chip_temp_text="n/a"
 
-  temp_source_path="$(read_conf_value /mnt/config/boot.conf CHIP_TEMP_SOURCE_PATH auto)"
-  temp_raw_divisor="$(read_conf_value /mnt/config/boot.conf CHIP_TEMP_RAW_DIVISOR auto)"
+  temp_source_path="auto"
+  temp_raw_divisor="auto"
 
   temp_candidates=""
   case "$temp_source_path" in
@@ -992,10 +992,7 @@ if [ -n "$F_cmd" ]; then
     rtsp_username_test="$(read_conf_value /mnt/config/rtspserver.conf USERNAME root)"
     rtsp_password_test="$(read_conf_value /mnt/config/rtspserver.conf USERPASSWORD pass)"
     rtsp_substream_enabled_test="$(truthy_flag "$(read_conf_value /mnt/config/boot.conf RTSP_SUBSTREAM 1)")"
-    rtsp_timeout_test="$(sanitize_int "$(read_conf_value /mnt/config/boot.conf RTSP_HEALTHCHECK_TIMEOUT_SECONDS 4)" 4)"
-    if [ "$rtsp_timeout_test" -lt 2 ] || [ "$rtsp_timeout_test" -gt 30 ]; then
-      rtsp_timeout_test=4
-    fi
+    rtsp_timeout_test=4
     onvif_port_test="$(sanitize_int "$(read_conf_value /mnt/config/onvif.conf ONVIF_PORT 8081)" 8081)"
     if [ "$onvif_port_test" -lt 1 ] || [ "$onvif_port_test" -gt 65535 ]; then
       onvif_port_test=8081

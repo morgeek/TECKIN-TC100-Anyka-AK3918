@@ -241,7 +241,7 @@ option subnet 255.255.255.0
 option lease 3600
 EOF
     : > "$RUN/udhcpd.leases"
-    if [ "$(_wr_kv WIFI_RESCUE_HOSTAPD)" = 1 ] || ! _wr_wpas_ap "$_ch" "$_psk"; then
+    if ! _wr_wpas_ap "$_ch" "$_psk"; then
         _wr_hostapd_ap "$_ch" "$_psk"
     fi
     if ! wr_ap_up; then

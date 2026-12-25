@@ -12,14 +12,9 @@ cmp -s $TB/tc100_rtsp /tmp/tc100_rtsp 2>/dev/null || { stop_rtsp; cp $TB/tc100_r
 # the install hook made may only be on the card (/mnt/sd/config).
 if [ ! -s /lib/firmware/anyka/isp.conf ]; then
   if [ ! -s /vendor/isp.conf ]; then
-    _sd_fv=$(sed -n "s/^SD_FLASH_VENDOR=[\"']\{0,1\}\([^\"' 	#]*\).*\$/\1/p" /mnt/config/boot.conf 2>/dev/null | tail -n 1)
-    case "${_sd_fv:-1}" in
-      0|no|off|false) ;;
-      *)
-        # the vendor partition, or the old place of the image on a camera of the F6 layout not moved yet (vendor-mount)
-        _vm=$(sh /mnt/v3/linux66-sd/vendor-mount /vendor 2>/dev/null) &&
-          echo "rtsp-launch: mounted the flash vendor image read-only at /vendor ($_vm)" > /dev/console ;;
-    esac
+    # the vendor partition, or the old place of the image on a camera of the F6 layout not moved yet (vendor-mount)
+    _vm=$(sh /mnt/v3/linux66-sd/vendor-mount /vendor 2>/dev/null) &&
+      echo "rtsp-launch: mounted the flash vendor image read-only at /vendor ($_vm)" > /dev/console
   fi
   mkdir -p /lib/firmware/anyka
   ISPN=$(sed -n 's/^ISP_CONF=//p' /tmp/board.conf 2>/dev/null | head -n 1)

@@ -13,7 +13,7 @@ status() {
 
 start() {
   if [ -n "$(status)" ]; then return 0; fi
-  HEALTH_SNAPSHOT_INTERVAL_SECONDS="$(read_kv_config_value /mnt/config/boot.conf HEALTH_SNAPSHOT_INTERVAL_SECONDS 300)"
+  HEALTH_SNAPSHOT_INTERVAL_SECONDS=300
   export HEALTH_SNAPSHOT_INTERVAL_SECONDS
   if sh /mnt/scripts/housekeeper.sh active </dev/null >/dev/null 2>&1; then
     # the interval as the script clamps it (10..300); the first snapshot at once, as the daemon builds one at start
