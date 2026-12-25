@@ -123,7 +123,7 @@ class Workflow(unittest.TestCase):
                 self.assertRegex(ref, r'^[\w.-]+/[\w./-]+@[0-9a-f]{40}$', name)
 
     def test_release_waits_for_the_workflow_conclusion(self):
-        k = text('.github/workflows/build-kernel-linux66.yml')
+        k = text('.github/workflows/build-firmware.yml')
         self.assertIn('workflows/ci.yml/runs', k)
 
     def test_lf_endings(self):

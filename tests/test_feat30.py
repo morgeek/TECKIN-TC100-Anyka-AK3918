@@ -605,9 +605,9 @@ class Rc9SocWiring(unittest.TestCase):
     """3.0.1-rc9 (test queue R9-00 to R9-03): pool default, 3D-NR switch, anti-flicker field and its use."""
 
     def test_pool_default_and_nr3d_off_by_default(self):
-        p15 = (ROOT / 'patches/kernel-6.6/series/0015-misc-ak39_venc-encoder-pool-from-a-reusable-CMA-area.patch').read_text(encoding='utf-8')
+        p15 = (ROOT / 'patches/kernel-6.18/series/0015-misc-ak39_venc-encoder-pool-from-a-reusable-CMA-area.patch').read_text(encoding='utf-8')
         self.assertIn('+static char *pool = "9600K";', p15)
-        p6 = (ROOT / 'patches/kernel-6.6/series/0006-media-anyka-isp-add-ISP-video-input-and-sensor-drive.patch').read_text(encoding='utf-8', errors='replace')
+        p6 = (ROOT / 'patches/kernel-6.18/series/0006-media-anyka-isp-add-ISP-video-input-and-sensor-drive.patch').read_text(encoding='utf-8', errors='replace')
         self.assertIn('+static int nr3d;\n', p6)
         self.assertIn('module_param_cb(nr3d, &nr3d_ops, &nr3d, 0644);', p6)   # writable since [nr3d], default 0
         # reserved at probe only when asked, never at stream start any more
@@ -715,9 +715,9 @@ class Rc9SocWiring(unittest.TestCase):
 
     def test_speaker_amplifier_active_low(self):
         """R12-04: the stock kernel plays with GPIO 14 low; the amplifier is off at rest"""
-        dts = (ROOT / 'patches/kernel-6.6/series/0009-ARM-dts-anyka-add-TECKIN-TC100-board.patch').read_text(encoding='utf-8')
+        dts = (ROOT / 'patches/kernel-6.18/series/0009-ARM-dts-anyka-add-TECKIN-TC100-board.patch').read_text(encoding='utf-8')
         self.assertIn('+		speak-gpios-en = <0>;', dts)
-        codec = (ROOT / 'patches/kernel-6.6/series/0007-ASoC-arm-add-AK39-codec-and-PCM-driver.patch').read_text(encoding='utf-8', errors='replace')
+        codec = (ROOT / 'patches/kernel-6.18/series/0007-ASoC-arm-add-AK39-codec-and-PCM-driver.patch').read_text(encoding='utf-8', errors='replace')
         self.assertIn('+module_param(spk_active, int, 0444);', codec)
         self.assertNotIn('ak39_codec_speak_on(codec, !plug_in)', codec)
 
@@ -864,7 +864,7 @@ class Lot1B(unittest.TestCase):
         cs = (ROOT / 'controlscripts/mdns').read_text(encoding="utf-8")
         self.assertIn('/mnt/tc100test/tc100-mdnsd', cs)
         self.assertEqual(sh('sh -n %s' % (ROOT / 'controlscripts/mdns')).returncode, 0)
-        self.assertIn('src/mdnsd/mdnsd.c -o $P/tc100-mdnsd', (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding="utf-8"))
+        self.assertIn('src/mdnsd/mdnsd.c -o $P/tc100-mdnsd', (ROOT / '.github/workflows/build-firmware.yml').read_text(encoding="utf-8"))
         self.assertIn('"$PACK/tc100-mdnsd"', (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8"))
         self.assertIn(' mdns"', (ROOT / 'www/cgi-bin/scripts.cgi').read_text(encoding="utf-8"))
         self.assertIn('mdns)            _pf_file="/var/run/mdns.pid"', (ROOT / 'scripts/health-probe.sh').read_text(encoding="utf-8"))

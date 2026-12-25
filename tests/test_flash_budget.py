@@ -58,7 +58,7 @@ class FlashBudget(unittest.TestCase):
 
     def test_regions_are_the_device_tree_partitions(self):
         """audit D6: the model is the 3.0 layout of the device tree, not the stock A/B/C split"""
-        patch = text(glob.glob(os.path.join(ROOT, 'patches/kernel-6.6/series/0010-spi-*.patch'))[0])
+        patch = text(glob.glob(os.path.join(ROOT, 'patches/kernel-6.18/series/0010-spi-*.patch'))[0])
         dt = re.findall(r'label = "([a-z]+)";.*?\n\+\s*reg = <0x([0-9a-f]+) 0x([0-9a-f]+)>;(\n\+\s*read-only;)?', patch)
         self.assertEqual([(n, int(o, 16), int(s, 16), not ro) for n, o, s, ro in dt], flash_budget.REGIONS)
 

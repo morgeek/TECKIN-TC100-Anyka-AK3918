@@ -30,14 +30,14 @@ def function(path, name):
 
 class KernelPatch(unittest.TestCase):
     def test_crop_is_the_whole_window_and_the_parameter_is_read_only(self):
-        p = text('patches/kernel-6.6/series/0016-media-anyka-isp-scale-a-smaller-main-format-from-the.patch')
+        p = text('patches/kernel-6.18/series/0016-media-anyka-isp-scale-a-smaller-main-format-from-the.patch')
         self.assertIn('+		ret = ispdrv_vi_set_crop(l, t, CROP_W, CROP_H);', p)
         self.assertIn('-		ret = ispdrv_vi_set_crop(l, t, vi->width, vi->height);', p)
         self.assertIn('+module_param(main_scale, bool, 0444);', p)
         # the README counts the patches of the series in words
-        n = len(list((ROOT / 'patches/kernel-6.6/series').glob('0*.patch')))
+        n = len(list((ROOT / 'patches/kernel-6.18/series').glob('0*.patch')))
         words = {24: 'Twenty-four', 25: 'Twenty-five', 26: 'Twenty-six', 27: 'Twenty-seven', 28: 'Twenty-eight', 29: 'Twenty-nine', 30: 'Thirty'}
-        self.assertIn('%s patches' % words.get(n, str(n)), text('patches/kernel-6.6/series/README.md'))
+        self.assertIn('%s patches' % words.get(n, str(n)), text('patches/kernel-6.18/series/README.md'))
 
 
 class StreamSummary(unittest.TestCase):
@@ -95,13 +95,13 @@ class SmartPoolTestKernel(unittest.TestCase):
     builds the normal one, and the test artifacts carry the pool in their name"""
 
     def test_workflow_input(self):
-        wf = text('.github/workflows/build-kernel-linux66.yml')
+        wf = text('.github/workflows/build-firmware.yml')
         self.assertIn('      venc_pool:\n', wf)
         self.assertIn('VP="${{ github.event.inputs.venc_pool }}"\n          if [ -n "$VP" ]; then', wf)
         self.assertIn('[ "$n" -ge 4096 ] && [ "$n" -le 12288 ]', wf)
         self.assertIn('sed -i "s/static char \\*pool = \\"9600K\\";/static char *pool = \\"$VP\\";/" drivers/misc/ak39_venc.c', wf)
         self.assertIn("format('-TESTKERNEL-pool{0}', github.event.inputs.venc_pool)", wf)
-        self.assertIn('+static char *pool = "9600K";', text('patches/kernel-6.6/series/0015-misc-ak39_venc-encoder-pool-from-a-reusable-CMA-area.patch'))
+        self.assertIn('+static char *pool = "9600K";', text('patches/kernel-6.18/series/0015-misc-ak39_venc-encoder-pool-from-a-reusable-CMA-area.patch'))
 
 
 if __name__ == '__main__':

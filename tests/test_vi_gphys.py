@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SERIES = sorted(glob.glob(str(ROOT / 'patches/kernel-6.6/series/00*.patch')))
+SERIES = sorted(glob.glob(str(ROOT / 'patches/kernel-6.18/series/00*.patch')))
 
 
 def patch(prefix):
@@ -28,7 +28,7 @@ class GPhysOnlyForMmap(unittest.TestCase):
         p = patch('0030')
         guard = '+\tif (vi->q.memory != VB2_MEMORY_MMAP || !vb || !vb2_plane_cookie(vb, 0))\n+\t\treturn -EINVAL;\n'
         self.assertIn(guard, p)
-        self.assertLess(p.index(' \tvb = vi->q.bufs[ph->index];'), p.index(guard))
+        self.assertLess(p.index(' \tvb = vb2_get_buffer(&vi->q, ph->index);'), p.index(guard))
         self.assertLess(p.index(guard), p.index(' \ty = vb2_dma_contig_plane_dma_addr(vb, 0);'))
         # only additions: the index check and the rest of the ioctl stay
         body = p.split('\n---\n', 1)[1]
@@ -51,7 +51,7 @@ class GPhysOnlyForMmap(unittest.TestCase):
             src = (Path(d) / 'drivers/media/platform/anyka-isp/ak39_vi.c').read_text(encoding='utf-8')
             fn = src[src.index('static long vi_default('):]
             fn = fn[:fn.index('\n}\n')]
-            self.assertLess(fn.index('ph->index >= vi->q.num_buffers'), fn.index('VB2_MEMORY_MMAP'))
+            self.assertLess(fn.index('ph->index >= vb2_get_num_buffers(&vi->q)'), fn.index('VB2_MEMORY_MMAP'))
             self.assertLess(fn.index('!vb2_plane_cookie(vb, 0)'), fn.index('vb2_dma_contig_plane_dma_addr(vb, 0)'))
 
 

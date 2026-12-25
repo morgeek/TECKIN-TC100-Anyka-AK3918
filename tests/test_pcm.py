@@ -769,7 +769,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('/mnt/ext/bin/alsa:/mnt/sd/ext/bin/alsa', c)
 
     def test_release_build_makes_the_binary(self):
-        wf = self.text('.github/workflows/build-kernel-linux66.yml')
+        wf = self.text('.github/workflows/build-firmware.yml')
         self.assertIn('make -C src/pcm CROSS=arm-linux-gnueabi-', wf)
         self.assertIn('cp src/pcm/tc100-pcm bin/tc100-pcm', wf)
         self.assertIn("- 'src/pcm/**'", wf)

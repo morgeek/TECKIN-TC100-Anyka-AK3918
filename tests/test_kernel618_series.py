@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""[kernel-6.18] Roadmap 3.5.0 R4: the Linux 6.18 series (patches/kernel-6.18/), built by its own CI job next to the
-shipped 6.6 one. These checks read the patch text, the defconfig and the CI wiring; the kernel itself is built by
-`tests/docker/local-ci.sh kernel618` and by .github/workflows/build-kernel-linux618.yml."""
+"""[kernel-6.18] The Linux 6.18 series (patches/kernel-6.18/), sole kernel since 3.6.0 (REF-06).
+These checks read the patch text, the defconfig and the CI wiring; the kernel itself is built by
+`tests/docker/local-ci.sh kernel` (or `kernel618`) and by .github/workflows/build-firmware.yml."""
 import glob
 import re
 import shutil
@@ -10,7 +10,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-S66 = sorted(glob.glob(str(ROOT / 'patches/kernel-6.6/series/00*.patch')))
 S618 = sorted(glob.glob(str(ROOT / 'patches/kernel-6.18/series/00*.patch')))
 VI = 'drivers/media/platform/anyka-isp/ak39_vi.c'
 
@@ -40,9 +39,8 @@ def touched(series):
 
 
 class Series(unittest.TestCase):
-    def test_same_numbers_and_names_as_66(self):
-        self.assertEqual(len(S618), 32)   # 0033 (3D-NR UV, 2026-12-09) in both series
-        self.assertEqual([Path(p).name for p in S618], [Path(p).name for p in S66])
+    def test_series_count_and_no_0013(self):
+        self.assertEqual(len(S618), 32)   # 0033 (3D-NR UV, 2026-12-09)
         self.assertFalse([p for p in S618 if Path(p).name.startswith('0013-')])
 
     def test_mail_format_and_identity(self):
@@ -79,11 +77,7 @@ class Series(unittest.TestCase):
         for name in ('tx_urb_free', 'tx_urb_min', 'txq_stops', 'txq_wakes', 'tx_urb_err', 'tx_last_ms', 'rx_urb_lost',
                      'rx_urb_alive', 'ba_tx_start', 'ba_tx_oper', 'ba_tx_stop', 'tx_qos_data', 'tx_other'):
             self.assertTrue([l for l in core if l.startswith('RTL8XXXU_DBG_PARAM(%s,' % name)], name)
-        # the same counter statements as the 6.6 series (counters only, same places)
-        c66 = added_lines(S66, 'drivers/net/wireless/realtek/rtl8xxxu/rtl8xxxu_core.c')
-        pick = lambda ls: sorted(l.strip() for l in ls if 'rtl8xxxu_dbg_' in l)
-        self.assertEqual(pick(core), pick(c66))
-        # 0029: ampdu_tx off by default, as on 6.6
+        # 0029: ampdu_tx off by default
         p29 = next(x for x in S618 if Path(x).name.startswith('0029-'))
         self.assertIn('\n+static bool rtl8xxxu_ampdu_tx;\n', Path(p29).read_text(encoding='utf-8'))
 
@@ -106,13 +100,10 @@ class CaptureBuffers(unittest.TestCase):
         self.assertLess(s.index('qbuf_ret(&qb_s, fd, &b, "init");'), s.index('ioctl(fd, VIDIOC_STREAMON, &bt)'))
 
     def test_memory_map_unchanged(self):
-        # the device tree and the encoder pool default come from the same patches as 6.6
-        dts = [f for f in touched(S66) if f.endswith('.dts') or f.endswith('.dtsi')]
+        dts = [f for f in touched(S618) if f.endswith('.dts') or f.endswith('.dtsi')]
         self.assertTrue(dts)
         for f in dts:
-            a, b = added_lines(S66, f), added_lines(S618, f)
-            self.assertTrue(a, f)
-            self.assertEqual(a, b, f)
+            self.assertTrue(added_lines(S618, f), f)
         venc = added_lines(S618, 'drivers/misc/ak39_venc.c')
         self.assertIn('static char *pool = "9600K";', venc)
 
@@ -120,43 +111,31 @@ class CaptureBuffers(unittest.TestCase):
 class Config(unittest.TestCase):
     def test_defconfig(self):
         c = text('patches/kernel-6.18/defconfig')
-        c66 = text('patches/kernel-6.6/defconfig_cma')
         self.assertRegex(c, r'(?m)^CONFIG_LD_DEAD_CODE_DATA_ELIMINATION=y$')
-        for k in ('CONFIG_CMA', 'CONFIG_CMA_SIZE_MBYTES', 'CONFIG_ARM_APPENDED_DTB', 'CONFIG_ARM_ATAG_DTB_COMPAT',
-                  'CONFIG_RTL8XXXU', 'CONFIG_EXTRA_FIRMWARE', 'CONFIG_HZ_PERIODIC', 'CONFIG_PREEMPT_NONE'):
-            m66 = re.search(r'(?m)^%s=(.*)$' % k, c66)
-            if m66:
-                self.assertRegex(c, r'(?m)^%s=%s$' % (k, re.escape(m66.group(1))), k)
+        for k in ('CONFIG_CMA=y', 'CONFIG_CMA_SIZE_MBYTES=16', 'CONFIG_ARM_APPENDED_DTB=y',
+                  'CONFIG_ARM_ATAG_DTB_COMPAT=y', 'CONFIG_RTL8XXXU=y', 'CONFIG_EXTRA_FIRMWARE=',
+                  'CONFIG_HZ_PERIODIC=y', 'CONFIG_PREEMPT_NONE=y'):
+            self.assertIn(k, c, k)
         self.assertNotRegex(c, r'(?m)^CONFIG_HIGH_RES_TIMERS=y$')
 
 
 class Wiring(unittest.TestCase):
-    def test_ci_job(self):
-        w = text('.github/workflows/build-kernel-linux618.yml')
-        self.assertIn('git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT"', w)
-        self.assertIn('fetch_sha256 "$RTL8188FU_FW_SHA256"', w)
-        self.assertIn('git am --whitespace=nowarn ../patches/kernel-6.18/series/*.patch', w)
-        self.assertIn('-le 1892352', w)
-        self.assertIn('scripts/flash_budget.py --kernel', w)
-        self.assertIn('name: tc100-linux618-kernel', w)
-        self.assertNotIn('contents: write', w)          # artifacts only, never a release
-        self.assertNotIn('softprops', w)
-        self.assertIn("hashFiles('patches/kernel-6.18/series/**'", w)
-
-    def test_release_build_follows_kernel_series(self):
-        """[kernel-series] 3.5.0-rc5: the package build takes the series named by .github/kernel-series (6.18, or 6.6 as
-        the way back, both kept); the 6.18 one with its own tag and defconfig (dead-code elimination on)"""
-        self.assertIn(text('.github/kernel-series').strip(), ('6.18', '6.6'))
-        k = text('.github/workflows/build-kernel-linux66.yml')
-        self.assertIn('6.18) KDIR=patches/kernel-6.18; KCONF=patches/kernel-6.18/defconfig ;;', k)
-        self.assertIn('6.6) KDIR=patches/kernel-6.6; KCONF=patches/kernel-6.6/defconfig_cma ;;', k)
+    def test_release_build_uses_618(self):
+        """[ref-06] 3.6.0: build-firmware.yml builds Linux 6.18 directly (no 6.6 fallback, no .github/kernel-series)."""
+        self.assertFalse((ROOT / '.github/kernel-series').exists())
+        self.assertFalse((ROOT / '.github/workflows/build-kernel-linux618.yml').exists())
+        self.assertFalse((ROOT / 'patches/kernel-6.6').exists())
+        k = text('.github/workflows/build-firmware.yml')
+        self.assertIn('KDIR=patches/kernel-6.18', k)
+        self.assertIn('KCONF=patches/kernel-6.18/defconfig', k)
         self.assertIn('git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT" linux-src $LINUX_URLS', k)
-        self.assertIn('git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT" linux-src $LINUX_URLS', k)
+        self.assertIn('fetch_sha256 "$RTL8188FU_FW_SHA256"', k)
         self.assertIn('git am --whitespace=nowarn ../$KDIR/series/*.patch', k)
         self.assertIn('cp ../$KCONF .config', k)
         self.assertIn('CONFIG_LD_DEAD_CODE_DATA_ELIMINATION=y', text('patches/kernel-6.18/defconfig'))
-        # the 0x1ce000 gate of the release build applies whatever the series
         self.assertIn('[ "$n" -le 1892352 ] || { echo "::error::kernel is $n bytes', k)
+        self.assertIn('scripts/flash_budget.py --kernel', k)
+        self.assertIn("hashFiles('patches/kernel-6.18/series/**'", k)
         self.assertNotIn('kernel-6.18', text('v3/build-release.sh'))
 
     def test_local_ci_stage(self):

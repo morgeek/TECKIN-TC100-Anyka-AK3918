@@ -102,7 +102,7 @@ class Wiring(unittest.TestCase):
                 self.assertLess(start.index('bl tc100_ssp_init'), start.index('bl run'))
 
     def test_ci_builds_take_the_switch(self):
-        wf = text('.github/workflows/build-kernel-linux66.yml')
+        wf = text('.github/workflows/build-firmware.yml')
         lc = text('tests/docker/local-ci.sh')
         self.assertIn("HARDEN: ${{ github.event.inputs.harden == 'false' && '0' || '1' }}", wf)
         self.assertIn("- 'src/ssp-freestanding.h'", wf)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Flash budget of the TC100 (8 MiB SPI NOR, XM25QH64A) for the 3.0 firmware (Linux 6.6).
 
-The partitions are those of the device tree (patches/kernel-6.6/series/0010-spi-*.patch; tests/test_flash_budget.py
+The partitions are those of the device tree (patches/kernel-6.18/series/0010-spi-*.patch; tests/test_flash_budget.py
 checks that both agree). boot (U-Boot and the table), mac and env are never written.
   kernel  0x039000, 2 MiB       uImage (oipc.img)
   initrd  0x23b000, 2 MiB       initramfs; U-Boot loads INITRD_SIZE bytes of it (v3/build-rootfs66.sh)

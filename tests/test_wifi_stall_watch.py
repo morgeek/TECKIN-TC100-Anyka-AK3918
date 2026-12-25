@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'scripts/wifi-stall-watch.sh'
-SERIES = ROOT / 'patches/kernel-6.6/series'
+SERIES = ROOT / 'patches/kernel-6.18/series'
 RTL = 'tx_urb_free tx_urb_min txq_stops txq_wakes tx_urb_err tx_last_ms rx_urb_lost rx_urb_alive'.split()
 RTL23 = 'ba_tx_start ba_tx_oper ba_tx_stop tx_qos_data tx_other'.split()     # patch 0023
 HCD = 'bulk_out_nak bulk_in_nak bulk_out_oldest_ms bulk_in_oldest_ms'.split()
@@ -82,10 +82,10 @@ class WifiStallWatch(unittest.TestCase):
         self.assertIn('+\t\tif (!ep->period)\n+\t\t\tbreak;', p)
 
     def test_patch_headers(self):
-        for pfx, path in (('0020', 'drivers/net/wireless/realtek/rtl8xxxu/rtl8xxxu_core.c'),
+        for pfx, path in (('0020', 'drivers/net/wireless/realtek/rtl8xxxu/core.c'),
                           ('0021', 'drivers/usb/host/anyka/usb-hc.c'),
                           ('0022', 'drivers/usb/host/anyka/usb-hc.c'),
-                          ('0023', 'drivers/net/wireless/realtek/rtl8xxxu/rtl8xxxu_core.c')):
+                          ('0023', 'drivers/net/wireless/realtek/rtl8xxxu/core.c')):
             p = patch(pfx)
             self.assertIn('diff --git a/%s b/%s\n' % (path, path), p)
             self.assertNotIn('\r', p)

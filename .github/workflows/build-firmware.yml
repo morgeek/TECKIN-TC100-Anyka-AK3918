@@ -1,4 +1,4 @@
-name: Build Linux 6.6 LTS Kernel with CMA 16MB for TECKIN TC100 (6.18 from .github/kernel-series)
+name: Build Linux 6.18 LTS Kernel & Firmware for TECKIN TC100
 
 on:
   push:
@@ -6,9 +6,7 @@ on:
     # a tag v3... also publishes the GitHub release (path filters do not apply to tags)
     tags: [ 'v3*' ]
     paths:
-      - 'patches/kernel-6.6/**'
       - 'patches/kernel-6.18/**'
-      - '.github/kernel-series'
       - 'v3/**'
       - 'www/**'
       - 'scripts/**'
@@ -46,7 +44,7 @@ on:
       - 'src/webui/**'
       - '.github/workflows/build-base-rootfs.yml'
       - 'tests/ci-vendor-budget.sh'
-      - '.github/workflows/build-kernel-linux66.yml'
+      - '.github/workflows/build-firmware.yml'
   # [ci-1204] AU-28: the weekly CVE report. The CVE step runs only on v3* tags, on this schedule and on manual runs. A
   # scheduled run builds main (refs/heads/main) and never publishes: the publish step wants refs/tags/v3*
   schedule:
@@ -79,7 +77,7 @@ jobs:
   build-kernel:
     # [audit 3.2] bounded (GitHub default 360 min): kernel ~15 min, CVE step at most 25, release and uploads
     timeout-minutes: 120
-    name: Compile Linux 6.6 + Anyka AK3918 + CMA 16MB
+    name: Compile Linux 6.18 + Anyka AK3918 + CMA 16MB
     needs: base
     runs-on: ubuntu-latest
     permissions:
@@ -105,22 +103,15 @@ jobs:
       - name: Build time of this commit (SOURCE_DATE_EPOCH)
         run: |
           echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
-          # [kernel-series] the kernel of the packages: .github/kernel-series is 6.18 (3.5.0-rc5 onwards, roadmap R4) or
-          # 6.6 (the way back: one line to change). 6.18 is the series of patches/kernel-6.18 on LINUX618_TAG with its
-          # defconfig (dead-code elimination on, under 0x1ce000); 6.6 the former one, unchanged.
-          KSER=$(head -n 1 .github/kernel-series 2>/dev/null | tr -cd '0-9.')
-          case "$KSER" in
-            6.18) KDIR=patches/kernel-6.18; KCONF=patches/kernel-6.18/defconfig ;;
-            6.6) KDIR=patches/kernel-6.6; KCONF=patches/kernel-6.6/defconfig_cma ;;
-            *) echo "::error::.github/kernel-series must be 6.18 or 6.6, not '$KSER'"; exit 1 ;;
-          esac
-          { echo "KSER=$KSER"; echo "KDIR=$KDIR"; echo "KCONF=$KCONF"; } >> "$GITHUB_ENV"
-          echo "### Kernel series of this build: $KSER ($KDIR)" >> "$GITHUB_STEP_SUMMARY"
+          KDIR=patches/kernel-6.18
+          KCONF=patches/kernel-6.18/defconfig
+          { echo "KSER=6.18"; echo "KDIR=$KDIR"; echo "KCONF=$KCONF"; } >> "$GITHUB_ENV"
+          echo "### Kernel series of this build: 6.18 ($KDIR)" >> "$GITHUB_STEP_SUMMARY"
           # [ci-1204] AU-28: the kernel build stamp (uname -v) and the uImage header time come from the last commit that
           # touched the kernel inputs, not from HEAD: the kernel of a user-space-only commit is byte for byte the same
           # (and can come from the cache below). The rest of the build keeps SOURCE_DATE_EPOCH (the time of HEAD).
           KT=
-          [ "$(git rev-parse --is-shallow-repository)" = true ] || KT=$(git log -1 --format=%ct -- "$KDIR" .github/kernel-series .github/ci-pins.sh)
+          [ "$(git rev-parse --is-shallow-repository)" = true ] || KT=$(git log -1 --format=%ct -- "$KDIR" .github/ci-pins.sh)
           [ -n "$KT" ] || KT=$(git log -1 --format=%ct)
           echo "KERNEL_SOURCE_DATE_EPOCH=$KT" >> "$GITHUB_ENV"
           echo "KBUILD_BUILD_TIMESTAMP=$(date -u -d "@$KT" '+%a %b %e %H:%M:%S UTC %Y')" >> "$GITHUB_ENV"
@@ -146,7 +137,7 @@ jobs:
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: kernel-out
-          key: kernel-${{ steps.kkey.outputs.tools }}-${{ hashFiles('.github/kernel-series', 'patches/kernel-6.6/series/**', 'patches/kernel-6.6/defconfig_cma', 'patches/kernel-6.18/series/**', 'patches/kernel-6.18/defconfig', '.github/ci-pins.sh', '.github/workflows/build-kernel-linux66.yml') }}
+          key: kernel-${{ steps.kkey.outputs.tools }}-${{ hashFiles('patches/kernel-6.18/series/**', 'patches/kernel-6.18/defconfig', '.github/ci-pins.sh', '.github/workflows/build-firmware.yml') }}
 
       - name: Kernel from the cache
         if: steps.kcache.outputs.cache-hit == 'true'
@@ -160,16 +151,12 @@ jobs:
           echo "$(md5sum < output/oipc.img | cut -d' ' -f1)  ../output/oipc.img" > output/oipc.img.md5
           echo "### Kernel from the cache (no kernel input changed): oipc.img md5 $(cut -c1-32 kernel-out/oipc.img.md5)" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Clone the Linux stable tree of the series (tag pinned in .github/ci-pins.sh)
+      - name: Clone the Linux 6.18 stable tree (tag pinned in .github/ci-pins.sh)
         if: steps.kcache.outputs.cache-hit != 'true'
         run: |
           # pinned: the tag must be this commit (.github/ci-pins.sh)
           . .github/ci-pins.sh
-          if [ "$KSER" = 6.18 ]; then
-            git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT" linux-src $LINUX_URLS
-          else
-            git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT" linux-src $LINUX_URLS
-          fi
+          git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT" linux-src $LINUX_URLS
 
       - name: Apply Anyka AK3918 Hardware, CMA 16MB & ALSA Audio Patches
         if: steps.kcache.outputs.cache-hit != 'true'

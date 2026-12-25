@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'v3/dev/vi_gphys_probe.c'
-PATCH = next((ROOT / 'patches/kernel-6.6/series').glob('0006-*.patch'))
+PATCH = next((ROOT / 'patches/kernel-6.18/series').glob('0006-*.patch'))
 DEF = re.compile(r"#define\s+AK39_VI_G_PHYS\s+(?:\\\s*)?_IOWR\('V',\s*BASE_VIDIOC_PRIVATE\s*\+\s*(\d+),\s*struct (\w+)\)")
 STRUCT = re.compile(r'struct ak39_vi_phys\s*\{([^}]*)\}', re.S)
 
@@ -44,7 +44,7 @@ class ViGphysProbe(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_shipped_in_test_pack_only(self):
-        wf = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding='utf-8')
+        wf = (ROOT / '.github/workflows/build-firmware.yml').read_text(encoding='utf-8')
         self.assertIn('v3/dev/vi_gphys_probe.c', wf)
         self.assertIn('$P/vi-gphys-probe', wf)
         stack = (ROOT / 'v3/build-stack.sh').read_text(encoding='utf-8')

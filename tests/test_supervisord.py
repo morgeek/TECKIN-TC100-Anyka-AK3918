@@ -1048,7 +1048,7 @@ class Wiring(unittest.TestCase):
             self.assertFalse((ROOT / p).exists() and 'SUPERVISOR_IMPL' in (ROOT / p).read_text(encoding="utf-8"))
 
     def test_built_by_ci_and_packaged(self):
-        wf = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding="utf-8")
+        wf = (ROOT / '.github/workflows/build-firmware.yml').read_text(encoding="utf-8")
         self.assertIn("- 'src/supervisord/**'", wf)
         self.assertIn('make -C src/supervisord CROSS=arm-linux-gnueabi-', wf)
         self.assertIn('cp src/supervisord/tc100-supervisord $P/', wf)

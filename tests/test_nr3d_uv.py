@@ -17,9 +17,6 @@ def body(series):
 
 
 class NoFallbackIntoCapture(unittest.TestCase):
-    def test_same_change_in_both_series(self):
-        self.assertEqual(body('kernel-6.6'), body('kernel-6.18'))
-
     def test_fallback_only_with_the_parameter(self):
         b = '\n'.join(body('kernel-6.18'))
         self.assertIn('+static bool nr3d_uv_fallback;', b)

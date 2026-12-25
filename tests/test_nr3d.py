@@ -15,7 +15,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SERIES = sorted(glob.glob(str(ROOT / 'patches/kernel-6.6/series/00*.patch')))
+SERIES = sorted(glob.glob(str(ROOT / 'patches/kernel-6.18/series/00*.patch')))
 ASH = ['busybox', 'ash'] if shutil.which('busybox') else ['/bin/sh']
 
 

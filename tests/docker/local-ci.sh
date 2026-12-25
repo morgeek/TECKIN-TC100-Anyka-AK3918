@@ -2,7 +2,7 @@
 # Local CI in Docker, run BEFORE pushing (the GitHub runs take 15-20 minutes each).
 #   sh tests/docker/local-ci.sh tests    # Python regressions + frontend tests (as the CI job)
 #   sh tests/docker/local-ci.sh cross    # ARM build of tc100_rtsp, libakuio, httpfront, tc100-mqttd, tc100-onvifd, tc100-logfwd, libnetacl.so (as the kernel job)
-#   sh tests/docker/local-ci.sh kernel   # Linux 6.6.y (LINUX_TAG) + patches/kernel-6.6/series + zImage + dtbs (slow the first time)
+#   sh tests/docker/local-ci.sh kernel   # Linux 6.18.y (LINUX618_TAG) + patches/kernel-6.18/series + zImage + dtbs (slow the first time)
 #   sh tests/docker/local-ci.sh kernel618  # [kernel-6.18] roadmap R4: Linux 6.18.y (LINUX618_TAG) + patches/kernel-6.18 (volume tc100-linux618; NO_DCE=1 = the SD trial build without dead-code elimination; not part of all)
 #   sh tests/docker/local-ci.sh whep     # item 35 / R2: whep, httpsd, fetch against real clients on Mbed TLS 3.6 and 4.1 (builds both, needs network; not part of all)
 #   sh tests/docker/local-ci.sh fuzz      # [up-fuzz] libFuzzer on the network parsers (clang, 60 s per target; FUZZ_SECONDS=300 for longer, FUZZ_TARGETS="httpsd fetch_resp" for some; not part of all)
@@ -149,42 +149,10 @@ run_fuzz() {
 }
 
 run_kernel() {
-	echo "== kernel (stable tag from ci-pins.sh + series, zImage + dtbs)"
-	docker volume create tc100-linux66 >/dev/null
-	docker run --rm -v "$SRC:/src:ro" -v tc100-linux66:/k debian:bookworm sh -c '
-		apt-get update -qq >/dev/null && apt-get install -y -qq build-essential bc libssl-dev libelf-dev flex bison \
-			gcc-arm-linux-gnueabi git curl ca-certificates device-tree-compiler u-boot-tools python3 >/dev/null 2>&1
-		set -e
-		. /src/.github/ci-pins.sh
-		# one directory per pinned tag, so that an old volume content never mixes with a new base
-		KD=/k/linux-$LINUX_TAG
-		[ -d "$KD" ] || git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT" "$KD" $LINUX_URLS
-		cd "$KD" && git config user.email ci@example.invalid && git config user.name ci
-		git am --abort >/dev/null 2>&1 || true
-		git reset -q --hard "$LINUX_COMMIT"
-		git am -q --whitespace=nowarn /src/patches/kernel-6.6/series/*.patch
-		mkdir -p firmware/rtlwifi
-		echo "$RTL8188FU_FW_SHA256  firmware/rtlwifi/rtl8188fufw.bin" | sha256sum -c - >/dev/null 2>&1 || fetch_sha256 "$RTL8188FU_FW_SHA256" firmware/rtlwifi/rtl8188fufw.bin $RTL8188FU_FW_URLS
-		cp /src/patches/kernel-6.6/defconfig_cma .config
-		make -s ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- olddefconfig
-		# no stale image may pass for a new one: the pipe below hides the exit status of make
-		rm -f arch/arm/boot/zImage vmlinux
-		make -s ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- -j"$(nproc)" zImage dtbs >/k/build.log 2>&1 || echo "make failed" >>/k/build.log
-		grep -E "warning:|error:|Error|undefined reference|ld: |make failed" /k/build.log | grep -v "^scripts/" | head -60
-		! grep -q "make failed" /k/build.log
-		test -s arch/arm/boot/zImage && ls -l arch/arm/boot/zImage arch/arm/boot/dts/anyka/*.dtb
-		# [ci-1204] AU-46: the flash budget gate of the CI kernel job, on the same uImage (zImage + DTB, oipc.img):
-		# the KERNEL partition, and the 0x1ce000 bytes that the hand-made flashload of the cameras of 2026-10-24 reads
-		DTB=$(find arch/arm/boot/ -name "*tc100*.dtb" | head -n 1); test -n "$DTB"
-		cat arch/arm/boot/zImage "$DTB" > /tmp/zImage-dtb
-		mkimage -A arm -O linux -T kernel -C none -a 0x80008000 -e 0x80008000 -n "Linux 6.6 True V3 CMA16+ALSA" -d /tmp/zImage-dtb /tmp/oipc.img >/dev/null
-		python3 /src/scripts/flash_budget.py --kernel /tmp/oipc.img
-		n=$(wc -c < /tmp/oipc.img); echo "oipc.img: $n bytes (limit 1892352 = 0x1ce000)"
-		[ "$n" -le 1892352 ] || { echo "kernel is $n bytes: more than the 0x1ce000 that the first hand-made flashload reads"; exit 1; }
-		echo "kernel: ok"' || rc=1
+	run_kernel618
 }
 
-# [kernel-6.18] roadmap 3.5.0 R4: the 6.18 series, as the second CI kernel job (build-kernel-linux618.yml), in a volume of
+# [kernel-6.18] Linux 6.18.y series (sole kernel since 3.6.0 REF-06), in volume tc100-linux618.
 # its own (never tc100-linux66). The 0x1ce000 gate applies unless NO_DCE=1 (SD trial kernel of KERNEL-6.18-A, never flashed).
 run_kernel618() {
 	echo "== kernel618 (LINUX618_TAG + patches/kernel-6.18/series, zImage + dtbs${NO_DCE:+, without dead-code elimination})"

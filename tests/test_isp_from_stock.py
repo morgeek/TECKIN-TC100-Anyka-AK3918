@@ -222,7 +222,7 @@ class Wiring(unittest.TestCase):
 
 
 class SensorReset(unittest.TestCase):
-    PATCH = ROOT / 'patches/kernel-6.6/series/0026-media-anyka-isp-pulse-the-sensor-reset-gpios-GPIO-49.patch'
+    PATCH = ROOT / 'patches/kernel-6.18/series/0026-media-anyka-isp-pulse-the-sensor-reset-gpios-GPIO-49.patch'
 
     def test_patch_pulses_before_probe_and_has_a_switch(self):
         p = self.PATCH.read_text(encoding='utf-8')
@@ -238,7 +238,7 @@ class SensorReset(unittest.TestCase):
         self.assertLess(body.index('gpiod_set_value_cansleep(vi->sensor_reset, 0)'), body.index('msleep(20)'))
 
     def test_loop_device_in_the_kernel_config(self):
-        c = (ROOT / 'patches/kernel-6.6/defconfig_cma').read_text(encoding='utf-8')
+        c = (ROOT / 'patches/kernel-6.18/defconfig').read_text(encoding='utf-8')
         self.assertIn('\nCONFIG_BLK_DEV_LOOP=y\n', c)
         self.assertIn('\nCONFIG_SQUASHFS_XZ=y\n', c)
 
