@@ -24,11 +24,14 @@ ROOT = Path(__file__).resolve().parents[1]
 MQTT = 'scripts/mqtt-bridge.sh'
 
 def state_text(path):
-    """A CGI's text; state.cgi's helpers live in statelib.cgi and scripts/state.d/*.sh."""
+    """A CGI/script's text including its split module parts (statelib/state.d, mqtt.d)."""
     t = (ROOT / path).read_text(encoding="utf-8")
     if path.endswith('cgi-bin/state.cgi'):
         t += '\n' + (ROOT / 'www/cgi-bin/statelib.cgi').read_text(encoding="utf-8")
         for f in sorted((ROOT / 'scripts/state.d').glob('*.sh')):
+            t += '\n' + f.read_text(encoding="utf-8")
+    elif path == MQTT:
+        for f in sorted((ROOT / 'scripts/mqtt.d').glob('*.sh')):
             t += '\n' + f.read_text(encoding="utf-8")
     return t
 
@@ -261,7 +264,7 @@ class Regressions(unittest.TestCase):
         self.assertEqual(data['applied'], {'BRIGHTNESS': 20, 'POWER_HZ': 50, 'EXPOSURE_NOW': 450, 'EXPOSURE_ORIG': 1125})
 
     def test_isp_tune_mqtt_discovery_is_valid_json(self):
-        s = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
+        s = (ROOT / 'scripts/mqtt.d/discovery.sh').read_text(encoding="utf-8")
         block = s[s.index('  # Live image tuning (number/select/switch).'):s.index('  # Maintenance Entities (Buttons/Select)')]
         json_escape = function('www/cgi-bin/func.cgi', 'json_escape')
         code = (json_escape + '\nisp_tune_json() { :; }\nout=' + shlex.quote(str(self.base / 'disc')) +
@@ -288,7 +291,7 @@ class Regressions(unittest.TestCase):
         self.assertEqual(json.loads(sw['pl_on']), {'cmd': 'isp_tune', 'value': 'on'})
 
     def test_diagnostic_discovery_is_valid_json(self):
-        s = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
+        s = (ROOT / 'scripts/mqtt.d/discovery.sh').read_text(encoding="utf-8")
         block = s[s.index('  # --- Diagnostics (value_json.diag'):s.index('  # --- Elite Integration Entities ---')]
         code = ('out=' + shlex.quote(str(self.base / 'diag')) +
                 '\npublish_discovery_config() { printf "%s\\t%s\\n" "$1" "$2" >> "$out"; }\n'
@@ -778,7 +781,7 @@ class Regressions(unittest.TestCase):
 
 
     def decoder(self, data):
-        s = (ROOT / MQTT).read_text(encoding="utf-8")
+        s = (ROOT / 'scripts/mqtt.d/daemon.sh').read_text(encoding="utf-8")
         dec = re.search(r"_mqtt_frame_decoder='(.*?)'\n", s, re.S).group(1)
         return subprocess.run(['awk', '-v', 'max_frame=4096', dec],
                               input=' '.join(str(b) for b in data).encode(),
@@ -815,14 +818,14 @@ class Regressions(unittest.TestCase):
         self.assertEqual(r.stdout.split(b'\n')[:2], [b'LOG MQTT retained command ignored: clear it with an empty retained '
                                                      b'message on camera/command', b'DELIVERED {"cmd":"front_led"}'])
         # the windowed subscriber (MQTT_PERSISTENT_SUBSCRIBE=0) skips it as well
-        s = (ROOT / MQTT).read_text(encoding="utf-8")
+        s = (ROOT / 'scripts/mqtt.d/daemon.sh').read_text(encoding="utf-8")
         once = re.search(r"_sub_payload=\"\$\(awk '(.*?)' \"\$_sub_resp\"", s, re.S).group(1)
         r = subprocess.run(['awk', once], input=' '.join(str(b) for b in b'\x20\x02\x00\x00' + retained + live).encode(),
                            capture_output=True, timeout=5, env=dict(os.environ, LC_ALL='C'))
         self.assertEqual(r.stdout, b'{"cmd":"front_led"}\n')
 
     def mqtt_prefix(self):
-        s = (ROOT / MQTT).read_text(encoding="utf-8")
+        s = (ROOT / 'scripts/mqtt.d/daemon.sh').read_text(encoding="utf-8")
         start = s.index('MQTT_STREAM_RAW="/tmp/mqtt_stream.bin"')
         end = s.index('\nstream_mode_enabled()', start)
         code = s[start:end]
@@ -1757,7 +1760,7 @@ class ForkLightLoops(unittest.TestCase):
 
     def test_waits_fall_back_to_sleep(self):
         for rel, name, var in (('controlscripts/sound-detection', 'sd_wait', 'SD_FIFO'),
-                               ('scripts/mqtt-bridge.sh', 'mqtt_wait', 'MQTT_WAIT_FIFO')):
+                               ('scripts/mqtt.d/daemon.sh', 'mqtt_wait', 'MQTT_WAIT_FIFO')):
             with tempfile.TemporaryDirectory() as d:
                 code = '%s=%s/fifo\n%s\n}\n%s 1\n' % (var, d, self.body(rel, name), name)
                 t0 = time.time()
@@ -1765,7 +1768,7 @@ class ForkLightLoops(unittest.TestCase):
                 self.assertGreaterEqual(time.time() - t0, 0.9, rel)   # dash has no read -t: sleep
 
     def test_mqtt_spool_skipped_when_unchanged(self):
-        drain = self.body('scripts/mqtt-bridge.sh', 'drain_command_spool')
+        drain = self.body('scripts/mqtt.d/daemon.sh', 'drain_command_spool')
         self.assertIn('[ "$_dc_mark" -nt "$_dc_file" ] && return 0', drain)
         self.assertLess(drain.index('-nt "$_dc_file"'), drain.index('wc -c'))
 

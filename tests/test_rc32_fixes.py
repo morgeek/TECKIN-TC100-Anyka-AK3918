@@ -53,7 +53,7 @@ class MqttDiagReadsTc100Rtsp(unittest.TestCase):
     only) and drops were always 0. It reads tc100_rtsp's own /var/run/tc100_rtsp.stat now."""
 
     def test_reads_the_stat_file(self):
-        src = text('scripts/mqtt-bridge.sh')
+        src = text('scripts/mqtt.d/health.sh')
         i = src.index('  _dg_rc=null; _dg_rd=null\n')
         block = src[i:src.index('  # Why the camera last started', i)]
         self.assertNotIn('/var/run/tc100rtsp ', block)

@@ -101,7 +101,7 @@ rewrite_config() { if grep -q "^$2=" "$1"; then sed -i.bak "s|^$2=.*|$2=$3|" "$1
 
     def test_callers_use_sound_path(self):
         self.assertIn('_snd_file="$(sound_path "$_snd_name")"', text('scripts/action.d/audio.sh'))
-        self.assertIn('_snd_path="$(sound_path "$_snd_to_play")"', text('scripts/mqtt-bridge.sh'))
+        self.assertIn('_snd_path="$(sound_path "$_snd_to_play")"', text('scripts/mqtt.d/commands.sh'))
         a = text('v3/autorun-linux66.sh')
         self.assertIn('"/mnt/sd/tc100-3/sounds/$BC_BOOT_SOUND_NAME.pcm" "/mnt/sounds/$BC_BOOT_SOUND_NAME.alaw" '
                       '"/mnt/sounds/$BC_BOOT_SOUND_NAME.pcm"', a)

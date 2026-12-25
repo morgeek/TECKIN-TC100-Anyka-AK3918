@@ -49,7 +49,9 @@ class Wiring(unittest.TestCase):
         self.assertIn('if (priv_on) s = 0;', src)
 
     def test_mqtt_switch_and_boot(self):
-        m = text('scripts/mqtt-bridge.sh')
+        m = (text('scripts/mqtt.d/discovery.sh') + '\n' +
+             text('scripts/mqtt.d/commands.sh') + '\n' +
+             text('scripts/mqtt.d/health.sh'))
         self.assertIn('for cmd in ir_led front_led red_led motion_detection night_mode auto_night_mode privacy; do', m)
         self.assertIn('|auto_night_mode|privacy|ftp|', m)
         self.assertIn('script="/mnt/controlscripts/privacy"', m)

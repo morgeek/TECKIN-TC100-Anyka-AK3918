@@ -141,7 +141,8 @@ class SnapshotOnEvent(unittest.TestCase):
         self.assertIn('mqtt_publish_file "${MQTT_TOPIC_ROOT}/snapshot/image" "$_se_path" 1', fn)
         self.assertIn('[ $((_se_now - _se_last)) -ge "$_se_cd" ] || exit 0', fn)
         self.assertIn('  snapshot-event)\n    snapshot_event_mode "$2" "$3"', bridge)
-        self.assertIn('if is_truthy_local "$MQTT_HA_CAMERA_ENTITY_ENABLE" || is_truthy_local "$MQTT_SNAPSHOT_ON_EVENT"; then', bridge)
+        self.assertIn('if is_truthy_local "$MQTT_HA_CAMERA_ENTITY_ENABLE" || is_truthy_local "$MQTT_SNAPSHOT_ON_EVENT"; then',
+                      text('scripts/mqtt.d/discovery.sh'))
         dist = text('config/mqtt.conf.dist')
         self.assertIn('\nMQTT_SNAPSHOT_ON_EVENT=0\n', dist)
         self.assertIn('\nMQTT_SNAPSHOT_COOLDOWN_SECONDS=10\n', dist)

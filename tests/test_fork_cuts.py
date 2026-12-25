@@ -43,6 +43,9 @@ def code_only(f):
 
 def shfunc(path, name):
     s = (ROOT / path).read_text(encoding="utf-8")
+    if path == "scripts/mqtt-bridge.sh":
+        for f in sorted((ROOT / "scripts/mqtt.d").glob("*.sh")):
+            s += "\n" + f.read_text(encoding="utf-8")
     return re.search(r"^" + re.escape(name) + r"\(\)\s*\{.*?^}", s, re.M | re.S).group(0)
 
 
@@ -478,6 +481,8 @@ class WebActionForkCuts(unittest.TestCase):
         pub = shfunc("scripts/mqtt-bridge.sh", "publish_health")
         ev = shfunc("scripts/mqtt-bridge.sh", "publish_event_simple")
         cmdres = shfunc("scripts/mqtt-bridge.sh", "publish_command_result")
+        mqtt = (ROOT / "scripts/mqtt-bridge.sh").read_text(encoding="utf-8") + "\n" + \
+               (ROOT / "scripts/mqtt.d/health.sh").read_text(encoding="utf-8")
 
         self.assertNotIn("$(printf", diag)
         self.assertNotIn("$(get_current_cpu_usage", health)

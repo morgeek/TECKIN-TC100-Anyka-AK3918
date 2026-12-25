@@ -907,7 +907,7 @@ class Lot1B(unittest.TestCase):
         ar = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8")
         self.assertIn('on "$BC_WIFI_QUALITY"', ar)
         self.assertIn('job add wifi-quality bg 60 30', ar)
-        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
+        mq = (ROOT / 'scripts/mqtt.d/health.sh').read_text(encoding="utf-8") + (ROOT / 'scripts/mqtt.d/discovery.sh').read_text(encoding="utf-8")
         for k in ('\\"wifi_loss_pct\\":${_dg_wloss}', '\\"wifi_tx_retries\\":${_dg_wretry}', '\\"wifi_rssi_min\\":${_dg_wmin}', 'value_json.diag.wifi_loss_pct'):
             self.assertIn(k, mq)
 
@@ -945,7 +945,7 @@ class Lot2BabyphoneAndTamper(unittest.TestCase):
         self.assertIn('job add tamper-detect bg 2 5', (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8"))
 
     def test_mqtt_discovery_for_babyphone_and_tamper(self):
-        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
+        mq = (ROOT / 'scripts/mqtt.d/discovery.sh').read_text(encoding="utf-8")
         self.assertIn('binary_sensor/${node_id}/babyphone/config', mq)
         self.assertIn('binary_sensor/${node_id}/tamper/config', mq)
         self.assertIn('"dev_cla":"sound"', mq)
@@ -1051,14 +1051,15 @@ class Lot3AudioAndSounds(unittest.TestCase):
         self.assertEqual(sh('sh -n %s' % (ROOT / 'scripts/action.d/audio.sh')).returncode, 0)
 
     def test_mqtt_bridge_audio_commands_and_buttons(self):
-        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
+        mq = (ROOT / 'scripts/mqtt.d/commands.sh').read_text(encoding="utf-8") + (ROOT / 'scripts/mqtt.d/discovery.sh').read_text(encoding="utf-8")
         self.assertIn('play_sound|chime|siren|alarm)', mq)
         self.assertIn('publish_discovery_config "${discovery_prefix}/button/${node_id}/chime/config" ""', mq)   # removed
         for gone in ('chime', 'alert', 'startup_2', 'startup_complete'):
             self.assertFalse((ROOT / 'sounds' / (gone + '.pcm')).exists(), gone)
         self.assertIn('button/${node_id}/siren/config', mq)
         self.assertIn('binary_sensor/${node_id}/alarm/config', mq)
-        self.assertEqual(sh('sh -n %s' % (ROOT / 'scripts/mqtt-bridge.sh')).returncode, 0)
+        for f in (ROOT / 'scripts/mqtt.d/commands.sh', ROOT / 'scripts/mqtt.d/discovery.sh'):
+            self.assertEqual(sh('sh -n %s' % f).returncode, 0)
 
     def test_alarm_detection_logic_and_config(self):
         conf = (ROOT / 'config/sound_detection.conf.dist').read_text(encoding="utf-8")

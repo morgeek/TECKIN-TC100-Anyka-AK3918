@@ -31,7 +31,7 @@ class ImageCatalog(unittest.TestCase):
         cls.exch = read("www/cgi-bin/config_exchange.cgi")
         cls.tx = read("scripts/config-transaction.sh")
         cls.dist = read("config/isp_tune.conf.dist")
-        cls.bridge = read("scripts/mqtt-bridge.sh")
+        cls.bridge = read("scripts/mqtt.d/commands.sh") + "\n" + read("scripts/mqtt.d/discovery.sh")
         cls.mqttd = read("src/mqttd/mqttd.c")
 
     def test_family(self):
