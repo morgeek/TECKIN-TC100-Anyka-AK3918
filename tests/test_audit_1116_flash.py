@@ -73,7 +73,7 @@ class RebootGuards(unittest.TestCase):
         self.assertEqual(s.count('sh /mnt/scripts/update-locked.sh'), 2)
 
     def test_scheduled_reboot_cron_line_checks_the_lock(self):
-        a = text('www/cgi-bin/action.cgi')
+        a = text('scripts/action-cron.sh')
         line = [x for x in a.splitlines() if 'scheduled reboot (REBOOT_SCHEDULE)' in x][0]
         self.assertIn('update-locked.sh', line)
         self.assertLess(line.index('update66.running'), line.index('/sbin/reboot'))

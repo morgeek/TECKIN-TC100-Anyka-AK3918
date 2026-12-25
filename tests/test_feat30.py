@@ -24,10 +24,12 @@ def sh(code, env=None, timeout=20):
 
 
 def state_text(path):
-    """A CGI's text; state.cgi's helpers shared with statusline.cgi live in statelib.cgi."""
+    """A CGI's text; state.cgi's helpers live in statelib.cgi and scripts/state.d/*.sh."""
     t = (ROOT / path).read_text(encoding="utf-8")
     if path.endswith('cgi-bin/state.cgi'):
         t += '\n' + (ROOT / 'www/cgi-bin/statelib.cgi').read_text(encoding="utf-8")
+        for f in sorted((ROOT / 'scripts/state.d').glob('*.sh')):
+            t += '\n' + f.read_text(encoding="utf-8")
     return t
 
 
@@ -232,19 +234,17 @@ class DayNightFromExposure(unittest.TestCase):
         self.assertEqual(r.stdout.split(), ['0', '1'])
 
     def test_state_cgi_reading(self):
-        src = (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8")
-        a = src.index('  daynight)')
-        b = src.index('  lumawb)', a)
+        body = (ROOT / 'scripts/state.d/daynight.sh').read_text(encoding="utf-8")
         (self.d / 'ae').write_text('60 1000 512 256 256 1\n')
         (self.d / 'luma').write_text('77\n')
         (self.d / 'daynight.conf').write_text('DAYNIGHT_SOURCE=isp\nAE_NIGHT_ABOVE=5000\n')
         (self.d / 'rtspserver.conf').write_text('daynight=2\n')
-        body = src[a:b].replace('/mnt/config/daynight.conf', str(self.d / 'daynight.conf')) \
-                       .replace('/mnt/config/rtspserver.conf', str(self.d / 'rtspserver.conf')) \
-                       .replace('/tmp/cam_ae', str(self.d / 'ae')).replace('/tmp/cam_luma', str(self.d / 'luma')) \
-                       .replace('/var/run/ircut', str(self.d / 'ircut'))
+        body = body.replace('/mnt/config/daynight.conf', str(self.d / 'daynight.conf')) \
+                   .replace('/mnt/config/rtspserver.conf', str(self.d / 'rtspserver.conf')) \
+                   .replace('/tmp/cam_ae', str(self.d / 'ae')).replace('/tmp/cam_luma', str(self.d / 'luma')) \
+                   .replace('/var/run/ircut', str(self.d / 'ircut'))
         helpers = '\n'.join(function('www/cgi-bin/state.cgi', n) for n in ('load_conf_file', 'get_cfg', 'sanitize_int', 'cfg_int'))
-        r = sh(helpers + '\ncase daynight in\n' + body + '\nesac')
+        r = sh(helpers + '\n' + body)
         self.assertEqual(r.returncode, 0, r.stderr)
         j = json.loads(r.stdout)
         self.assertEqual((j['source'], j['index'], j['dark_flag'], j['luma'], j['ae_available'], j['ae_night_above'],
@@ -546,7 +546,7 @@ class MemoryGuardDefaults(unittest.TestCase):
         self.assertIn('MEM_GUARD_WARN_KB:-6144', mg)
         self.assertIn('MEM_GUARD_CRITICAL_KB:-3072', mg)
         self.assertNotIn('_auto_warn', mg)
-        self.assertIn('6144', (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8"))
+        self.assertIn('6144', (ROOT / 'scripts/state.d/fullconfig.sh').read_text(encoding="utf-8"))
         self.assertIn('6144', (ROOT / 'scripts/action.d/video.sh').read_text(encoding="utf-8"))
 
 
@@ -698,7 +698,7 @@ class Rc9SocWiring(unittest.TestCase):
         for k in ('F_vbr0', 'F_smart0', 'F_dn_vendor_night', 'F_dn_vendor_day', 'F_dn_ir_max_h', 'F_dn_nightstyle', 'F_dn_lowlight',
                   'VENDOR_NIGHT_LUM=%s', 'IR_LED_MAX_ON=%s', 'NIGHT_STYLE=%s', 'LOWLIGHT_FPS=%s'):
             self.assertIn(k, video)
-        state = (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8")
+        state = state_text('www/cgi-bin/state.cgi')
         for k in ('"vbr":%s', '"smart":%s', '"vendor_lum":%s', '"night_style":%s', '"lowlight_fps":%s', 'ae|isp|vendor'):
             self.assertIn(k, state)
         bundle = (ROOT / 'www/scripts/index.bundle.min.js').read_text(encoding='utf-8')

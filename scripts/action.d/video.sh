@@ -4,6 +4,87 @@
 # audit log) and helpers; F_* are the request fields. Only the file of the
 # requested command is read, so a request parses this file, not all of them.
 
+align_up_to_multiple() {
+  value="$1"
+  multiple="$2"
+  fallback="$3"
+
+  case "$value" in
+    ''|*[!0-9]*) value="$fallback" ;;
+  esac
+  case "$multiple" in
+    ''|*[!0-9]*|0) multiple=1 ;;
+  esac
+
+  if [ $((value % multiple)) -ne 0 ]; then
+    value=$(( ((value + multiple - 1) / multiple) * multiple ))
+  fi
+  echo "$value"
+}
+
+sanitize_video_codec() {
+  case "$1" in
+    0|2) echo "$1" ;;
+    *) echo "0" ;;
+  esac
+}
+
+sanitize_codec_profile_for_codec() {
+  codec="$1"
+  profile="$2"
+  stream_index="$3"
+
+  case "$codec" in
+      0)
+      case "$profile" in
+        0|1|2) echo "$profile" ;;
+        *)
+          if [ "$stream_index" = "0" ]; then
+            echo "1"
+          else
+            echo "0"
+          fi
+          ;;
+      esac
+      ;;
+      2)
+      case "$profile" in
+        3|4) echo "$profile" ;;
+        *) echo "3" ;;
+      esac
+      ;;
+      *)
+      if [ "$stream_index" = "0" ]; then
+        echo "1"
+      else
+        echo "0"
+      fi
+      ;;
+  esac
+}
+
+normalize_stream_geometry() {
+  raw_width="$1"
+  raw_height="$2"
+  raw_codec="$3"
+  fallback_width="$4"
+  fallback_height="$5"
+
+  width="$(sanitize_int_range "$raw_width" 160 1920 "$fallback_width")"
+  height="$(sanitize_int_range "$raw_height" 120 1080 "$fallback_height")"
+  codec="$(sanitize_video_codec "$raw_codec")"
+
+  # H265 on this platform is unstable with odd/un-aligned dimensions.
+  if [ "$codec" = "2" ]; then
+    width="$(align_up_to_multiple "$width" 16 "$fallback_width")"
+    height="$(align_up_to_multiple "$height" 8 "$fallback_height")"
+  fi
+
+  NORMALIZED_STREAM_WIDTH="$width"
+  NORMALIZED_STREAM_HEIGHT="$height"
+  NORMALIZED_STREAM_CODEC="$codec"
+}
+
   case "$F_cmd" in
 
     set_video_params)

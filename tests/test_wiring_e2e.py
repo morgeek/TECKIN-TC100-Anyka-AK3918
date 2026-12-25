@@ -154,7 +154,15 @@ def mutating_cmds(cgi):
 def handler_text(cgi):
     t = read(CGI / (cgi + '.cgi'))
     if cgi == 'action':
+        for h in ('scripts/action-stream.sh', 'scripts/action-cron.sh'):
+            p = ROOT / h
+            if p.exists():
+                t += '\n' + read(p)
         t += ''.join(read(p) for p in ACTION_D.glob('*.sh'))
+    elif cgi == 'state':
+        sd = ROOT / 'scripts/state.d'
+        if sd.is_dir():
+            t += ''.join(read(p) for p in sd.glob('*.sh'))
     return t
 
 

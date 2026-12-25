@@ -167,7 +167,7 @@ class BuiltInClipsAlaw(unittest.TestCase):
     def test_readers_take_alaw(self):
         self.assertIn('*.alaw) aplay -q -D plughw:0,0 -t raw -f A_LAW -r 8000 -c 1 "$F" ;;', text('scripts/speaker-play.sh'))
         self.assertIn('"$SOUNDS_SD/$1.pcm" "/mnt/sounds/$1.alaw" "/mnt/sounds/$1.pcm"', text('scripts/common_functions.sh'))
-        self.assertIn('/mnt/sounds/startup.alaw', text('www/cgi-bin/action.cgi'))
+        self.assertIn('/mnt/sounds/startup.alaw', text('scripts/action.d/audio.sh'))
         self.assertIn('python3 scripts/pcm2alaw.py "$T/sounds"', text('v3/build-stack.sh'))
         self.assertIn('alsa', text('v3/buildroot/configs/tc100_defconfig').lower())
         self.assertRegex(text('v3/buildroot/configs/tc100_defconfig'), r'BR2_PACKAGE_ALSA_LIB_PCM_PLUGINS="[^"]*\balaw\b')

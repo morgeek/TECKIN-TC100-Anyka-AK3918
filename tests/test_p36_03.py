@@ -64,7 +64,7 @@ class MotionFilterPage(unittest.TestCase):
             self.assertIn("setVal('%s', svc.%s)" % (name, name), (ROOT / 'www/scripts/index.bundle.min.js').read_text(encoding='utf-8'))
             self.assertIn('"%s":' % name, html)  # the help text
         self.assertIn('name="motion_filter_present"', html)
-        state = (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding='utf-8')
+        state = (ROOT / 'scripts/state.d/fullconfig.sh').read_text(encoding='utf-8')
         self.assertIn('"motion_filter":%s,"motion_filter_global_pct":%s,"motion_filter_min_ms":%s,"motion_filter_ir_hold_s":%s', state)
         for k in KEYS:
             self.assertIn(k, state)

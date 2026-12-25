@@ -4,6 +4,101 @@
 # audit log) and helpers; F_* are the request fields. Only the file of the
 # requested command is read, so a request parses this file, not all of them.
 
+PTT_VOLUME_FILE="/mnt/config/pttvolume.conf"
+PTT_LAST_PCM_FILE="/tmp/ptt-last.pcm"
+# ALSA playback through scripts/speaker-play.sh FILE VOLUME(0-100)
+PTT_SPEAKER_PLAY="/mnt/scripts/speaker-play.sh"
+ptt_ready() { [ -r "$PTT_SPEAKER_PLAY" ] && command -v aplay >/dev/null 2>&1; }
+
+ptt_backend_status() {
+  if ptt_ready; then
+    if wants_json_response; then
+      json_body_ok "OK"
+    else
+      echo "OK"
+    fi
+  else
+    if wants_json_response; then
+      json_body_err "PTT_BIN_MISSING" "PTT_BIN_MISSING"
+    else
+      echo "PTT_BIN_MISSING"
+    fi
+  fi
+}
+
+read_ptt_volume() {
+  ptt_vol_val="$(head -n1 "$PTT_VOLUME_FILE" 2>/dev/null | tr -d '[:space:]')"
+  volume="$(sanitize_int_range "$ptt_vol_val" 0 100 90)"
+  if wants_json_response; then
+    json_body_ok "$volume"
+  else
+    echo "$volume"
+  fi
+}
+
+resolve_audio_test_source() {
+  for candidate in /mnt/config/audio-test.wav /mnt/config/ptt-test.wav "$PTT_LAST_PCM_FILE" /mnt/sounds/startup.alaw /mnt/sounds/startup.pcm sounds/startup.pcm; do
+    [ -r "$candidate" ] || continue
+    echo "$candidate"
+    return 0
+  done
+
+  latest_candidate=""
+  for candidate in /tmp/pttaudio_*.pcm /tmp/pttaudio_*.wav; do
+    [ -r "$candidate" ] || continue
+    latest_candidate="$candidate"
+  done
+
+  if [ -n "$latest_candidate" ]; then
+    echo "$latest_candidate"
+    return 0
+  fi
+
+  return 1
+}
+
+play_audio_test_source() {
+  audio_source="$1"
+  audio_volume="$(sanitize_int_range "$2" 0 100 90)"
+
+  if [ -z "$audio_source" ] || [ ! -r "$audio_source" ]; then
+    if wants_json_response; then
+      json_body_err "AUDIO_TEST_FAILED" "no readable source file. Upload audio first (PTT) or provide a valid path."
+    else
+      echo "Audio test failed: no readable source file. Upload audio first (PTT) or provide a valid path."
+    fi
+    return 1
+  fi
+
+  if ! ptt_ready; then
+    if wants_json_response; then
+      json_body_err "AUDIO_TEST_FAILED" "the speaker player (aplay) is missing on the camera."
+    else
+      echo "Audio test failed: the speaker player (aplay) is missing on the camera."
+    fi
+    return 1
+  fi
+  case "$audio_source" in
+      *.pcm|*.wav)
+      ( sh "$PTT_SPEAKER_PLAY" "$audio_source" "$audio_volume" ) </dev/null >/dev/null 2>&1 &
+      if wants_json_response; then
+        json_body_ok "Playing $audio_source at volume $audio_volume"
+      else
+        echo "Play $audio_source at volume $audio_volume"
+      fi
+      return 0
+      ;;
+      *)
+      if wants_json_response; then
+        json_body_err "AUDIO_TEST_FAILED" "unsupported source format: $audio_source"
+      else
+        echo "Audio test failed: unsupported source format: $audio_source"
+      fi
+      return 1
+      ;;
+  esac
+}
+
   case "$F_cmd" in
 
     conf_audioin)

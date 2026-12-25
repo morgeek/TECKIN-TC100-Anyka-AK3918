@@ -21,6 +21,28 @@ _integ_san_topic() {
   [ -n "$_ist_v" ] || _ist_v="$2"
 }
 
+ensure_autostart_script() {
+  script_name="$1"
+  script_path="/mnt/controlscripts/$script_name"
+  autostart_dir="/mnt/config/autostart"
+  autostart_file="$autostart_dir/$script_name"
+
+  case "$script_name" in
+      ''|*[!A-Za-z0-9._-]*)
+      return 1
+      ;;
+  esac
+
+  if [ ! -x "$script_path" ]; then
+    return 1
+  fi
+
+  mkdir -p "$autostart_dir" >/dev/null 2>&1 || true
+  printf "#!/bin/sh\nsh \"%s\"\n" "$script_path" > "$autostart_file" || return 1
+  chmod +x "$autostart_file" >/dev/null 2>&1 || true
+  return 0
+}
+
   case "$F_cmd" in
 
     refresh_ha_discovery)

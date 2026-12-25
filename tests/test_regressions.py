@@ -24,10 +24,12 @@ ROOT = Path(__file__).resolve().parents[1]
 MQTT = 'scripts/mqtt-bridge.sh'
 
 def state_text(path):
-    """A CGI's text; state.cgi's helpers shared with statusline.cgi live in statelib.cgi."""
+    """A CGI's text; state.cgi's helpers live in statelib.cgi and scripts/state.d/*.sh."""
     t = (ROOT / path).read_text(encoding="utf-8")
     if path.endswith('cgi-bin/state.cgi'):
         t += '\n' + (ROOT / 'www/cgi-bin/statelib.cgi').read_text(encoding="utf-8")
+        for f in sorted((ROOT / 'scripts/state.d').glob('*.sh')):
+            t += '\n' + f.read_text(encoding="utf-8")
     return t
 
 
@@ -39,8 +41,12 @@ def function(path, name):
     return match.group(0)
 
 def action_cgi_text():
-    """action.cgi and its command files (scripts/action.d), as one text."""
+    """action.cgi and its command/helper files (scripts/action.d, action-stream.sh, action-cron.sh), as one text."""
     parts = [(ROOT / 'www/cgi-bin/action.cgi').read_text(encoding="utf-8")]
+    for h in ('scripts/action-stream.sh', 'scripts/action-cron.sh'):
+        p = ROOT / h
+        if p.exists():
+            parts.append(p.read_text(encoding="utf-8"))
     parts += [f.read_text(encoding="utf-8") for f in sorted((ROOT / 'scripts/action.d').glob('*.sh'))]
     return '\n'.join(parts)
 
@@ -122,7 +128,7 @@ class Regressions(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_profile_reply_reports_real_restart_result(self):
-        code = function('www/cgi-bin/action.cgi', 'ui_finalize_stream_apply')
+        code = function('scripts/action-stream.sh', 'ui_finalize_stream_apply')
         code += '''\nwants_json_response() { return 0; }; json_body_err() { printf '{"ok":false,"error":"%s"}\\n' "$1"; };\n'''
         for rc in [0, 1]:
             r = run(code + 'finalize_stream_apply() { echo "diagnostic"; return ' + str(rc) + '; }; ui_finalize_stream_apply test')
@@ -161,14 +167,12 @@ class Regressions(unittest.TestCase):
         (cfg / 'timezone.conf').write_text('UTC+2\n')
         (cfg / 'ntp_srv.conf').write_text('ntp.example.net\n')
         (cfg / 'recording.conf').write_text('rec_postrecord_sec=7\nrec_file_duration_sec=90\nrec_reserverd_disk_mb=512\nrec_motion_activated=1\n')
-        source = (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8")
-        a = source.index('  fullconfig)')
-        b = source.index('  perfprofile)', a)
-        body = source[a:b].replace('/mnt/config', str(cfg)).replace('/proc/sys/kernel/hostname', str(self.base / 'hostname'))
+        body = (ROOT / 'scripts/state.d/fullconfig.sh').read_text(encoding="utf-8")
+        body = body.replace('/mnt/config', str(cfg)).replace('/proc/sys/kernel/hostname', str(self.base / 'hostname'))
         helpers = '\n'.join(function('www/cgi-bin/state.cgi', name) for name in ['load_conf_file', 'load_conf_files', 'read_single_config', 'get_cfg', 'read_rtsp_stream_summary', 'sanitize_int', 'truthy_flag', 'codec_name', 'cfg_int', 'codec_name_to'])
         helpers += '\n' + function('www/cgi-bin/func.cgi', 'json_escape')
         helpers += '\ndetect_primary_ip() { :; }; read_reboot_epoch() { :; }; get_perf_profile() { echo balanced; }; hostname() { echo fixture; };\n'
-        r = run(helpers + 'case fullconfig in\n' + body + '\nesac')
+        r = run(helpers + body)
         self.assertEqual(r.returncode, 0, r.stderr)
         result = json.loads(r.stdout)
         self.assertEqual(result['video']['main']['fps'], 15)        # 19 is not one of 10/12/15/20/25: 15
@@ -317,7 +321,7 @@ class Regressions(unittest.TestCase):
     def test_rtsp_probe_accepts_digest_challenge(self):
         reply = self.base / 'rtsp-reply'
         reply.write_bytes(b'RTSP/1.0 401 Unauthorized\r\nWWW-Authenticate: Digest realm="LIVE555"\r\n\r\n')
-        code = function('www/cgi-bin/state.cgi', 'rtsp_describe_local_ok')
+        code = function('scripts/state.d/integrationtest.sh', 'rtsp_describe_local_ok')
         code += '\nRTSP_REPLY=' + shlex.quote(str(reply)) + '; export RTSP_REPLY; nc() { cat "$RTSP_REPLY"; }; rtsp_describe_local_ok video0_unicast 554 root pass 2'
         self.assertEqual(run(code).returncode, 0)
 
@@ -585,7 +589,7 @@ class Regressions(unittest.TestCase):
                     bad.append('%s:%d: %s' % (p.relative_to(ROOT), n, line.strip()[:120]))
         self.assertEqual(bad, [])
         # the one place that used to build the base URL
-        self.assertIn('web_base_url="http://${web_host}"', (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8"))
+        self.assertIn('web_base_url="http://${web_host}"', (ROOT / 'scripts/state.d/integrationmanifest.sh').read_text(encoding="utf-8"))
 
     def test_json_import_validates_every_new_setting_strictly(self):
         cfg = self.seed_config()
@@ -765,7 +769,7 @@ class Regressions(unittest.TestCase):
         self.assertNotIn('/mnt/bin/curl', probe)
 
     def test_frigate_light_profile_matches_ak3918_budget(self):
-        code = function('www/cgi-bin/action.cgi', 'select_compat_profile_values')
+        code = function('scripts/action-stream.sh', 'select_compat_profile_values')
         code += '\nselect_compat_profile_values frigate-light-ak3918'
         code += '\nprintf "%s|%s|%s|%s|%s|%s|%s|%s|%s" "$codec0" "$width0" "$height0" "$fps0" "$bps0" "$codec1" "$fps1" "$bps1" "$rtsp_audio"'
         r = run(code)

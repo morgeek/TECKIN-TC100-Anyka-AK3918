@@ -124,15 +124,20 @@ class ValidationCache(unittest.TestCase):
 
 class StreamSummaryLoadsItsConfig(unittest.TestCase):
     def test_every_caller_loads_rtspserver_conf_first(self):
-        lines = (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8").split('\n')
-        calls = [i for i, l in enumerate(lines) if l.strip() == 'read_rtsp_stream_summary']
-        self.assertGreaterEqual(len(calls), 6)
-        for i in calls:
-            j = i - 1
-            while j >= 0 and not re.match(r'^  [a-z_|]+\)$', lines[j]) and not re.match(r'^[a-z_]+\(\) \{', lines[j]):
-                j -= 1
-            branch = '\n'.join(lines[j:i])
-            self.assertRegex(branch, r'load_conf_files?\b[^\n]*/mnt/config/rtspserver\.conf', f'state.cgi:{i + 1} ({lines[j]})')
+        files = [ROOT / 'www/cgi-bin/state.cgi'] + sorted((ROOT / 'scripts/state.d').glob('*.sh'))
+        total = 0
+        for fp in files:
+            lines = fp.read_text(encoding="utf-8").split('\n')
+            calls = [i for i, l in enumerate(lines) if l.strip() == 'read_rtsp_stream_summary']
+            total += len(calls)
+            for i in calls:
+                j = i - 1
+                while j >= 0 and not re.match(r'^ {0,2}[a-z_|]+\)$', lines[j]) and not re.match(r'^[a-z_]+\(\) \{', lines[j]):
+                    j -= 1
+                j = max(j, 0)
+                branch = '\n'.join(lines[j:i])
+                self.assertRegex(branch, r'load_conf_files?\b[^\n]*/mnt/config/rtspserver\.conf', f'{fp.name}:{i + 1}')
+        self.assertGreaterEqual(total, 6)
 
 
 if __name__ == '__main__':

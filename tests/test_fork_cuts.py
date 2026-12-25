@@ -450,11 +450,11 @@ class WebActionForkCuts(unittest.TestCase):
             self.assertEqual(_json.loads(r3.stdout), {"status": "success", "ssid": "Cafe*WiFi"})
 
     def test_state_and_stream_and_config_exchange_fork_cuts(self):
-        state = (ROOT / "www/cgi-bin/state.cgi").read_text(encoding="utf-8")
-        im = state[state.index("  integrationmanifest)"):state.index("  healthsnapshot)")]
+        im = (ROOT / "scripts/state.d/integrationmanifest.sh").read_text(encoding="utf-8")
         self.assertNotIn("$(json_escape", im)
         self.assertNotIn("$(read_conf_value", im)
-        fy = state[state.index("  frigateyaml)"):state.index("    ;;", state.index("  frigateyaml)"))]
+        sc = (ROOT / "scripts/state.d/streams-cfg.sh").read_text(encoding="utf-8")
+        fy = sc[sc.index("  frigateyaml)"):sc.index("    ;;", sc.index("  frigateyaml)"))]
         self.assertNotIn("$(read_conf_value", fy)
 
         stream = (ROOT / "scripts/action.d/stream.sh").read_text(encoding="utf-8")

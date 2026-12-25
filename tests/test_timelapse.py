@@ -598,7 +598,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('data-service="timelapse"', st)
         self.assertIn('cmd=set_timelapse_config', st)
         self.assertIn('cgi-bin/timelapse.cgi?cmd=list_days', (ROOT / 'www/view_records.html').read_text(encoding='utf-8'))
-        state = (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding='utf-8')
+        state = (ROOT / 'scripts/state.d/fullconfig.sh').read_text(encoding='utf-8')
         self.assertIn('cfg_int _fc_tli TIMELAPSE_INTERVAL 10', state)
         self.assertNotIn('tlinterval', state)
         self.assertIn('/mnt/config/timelapse.conf', state)

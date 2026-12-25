@@ -25,7 +25,7 @@ class DaynightCatalog(unittest.TestCase):
         cls.p = {e["source"]["key"]: e for e in cat["parameters"] if e.get("family") == "daynight"}
         cls.c = read("src/supervisord/supervisord.c")
         cls.sh = read("scripts/auto-night-daemon.sh")
-        cls.state = read("www/cgi-bin/state.cgi")
+        cls.state = read("scripts/state.d/daynight.sh")
         cls.video = read("scripts/action.d/video.sh")
         cls.exch = read("www/cgi-bin/config_exchange.cgi")
         cls.tx = read("scripts/config-transaction.sh")

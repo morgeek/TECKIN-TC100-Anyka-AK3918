@@ -263,7 +263,7 @@ class LowLightFps(unittest.TestCase):
                 lr.close()
 
     def test_state_validation_and_exchange_know_the_key(self):
-        st = text('www/cgi-bin/state.cgi')
+        st = text('scripts/state.d/daynight.sh')
         self.assertIn('cfg_int _dn_lv LOWLIGHT_FPS_VALUE 10', st)
         self.assertIn('"lowlight_fps_value":%s', st)
         ct = text('scripts/config-transaction.sh')

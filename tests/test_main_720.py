@@ -86,8 +86,8 @@ class Wiring(unittest.TestCase):
                       '<option value="1280x720">1280 x 720 (720p, lighter)</option></select>', html)
         js = text('src/webui/index/95-settings-page.js')
         self.assertIn("if (o720) o720.disabled = vid.main_720 !== true;", js)
-        self.assertIn('"video":{"rtsp_port":%s,"main_720":%s,"main":{', text('www/cgi-bin/state.cgi'))
-        self.assertIn('"$rtsp_port" "$main_720" \\', text('www/cgi-bin/state.cgi'))
+        self.assertIn('"video":{"rtsp_port":%s,"main_720":%s,"main":{', text('scripts/state.d/fullconfig.sh'))
+        self.assertIn('"$rtsp_port" "$main_720" \\', text('scripts/state.d/fullconfig.sh'))
 
 
 class SmartPoolTestKernel(unittest.TestCase):

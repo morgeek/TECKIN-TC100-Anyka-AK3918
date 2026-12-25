@@ -53,7 +53,7 @@ class NoReflectedValues(unittest.TestCase):
                 self.assertEqual(Path(d, 'audit.log').exists(), logged, cmd)
 
     def test_showlog_escapes_the_logs(self):
-        src = text('www/cgi-bin/action.cgi')
+        src = text('scripts/action.d/logs.sh')
         body = src[src.index('emit_log_tail_dir() {'):src.index('\n}\n', src.index('emit_log_tail_dir() {'))]
         self.assertIn("sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g'", body)
         r = subprocess.run(SHELL + ['-c', "printf '%s\\n' '<b>&' | sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g'"],
