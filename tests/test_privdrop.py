@@ -635,7 +635,7 @@ class RealProcesses(unittest.TestCase):
         cls.onvifd = cls.tmp / 'onvifd'
         cls.logfwd = cls.tmp / 'logfwd'
         subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-std=gnu11', '-o', str(cls.onvifd),
-                        str(ROOT / 'src/onvifd/onvifd.c')], check=True)
+                        *(str(p) for p in sorted((ROOT / 'src/onvifd').glob('*.c')))], check=True)
         subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-std=gnu11', '-D_GNU_SOURCE', '-o', str(cls.logfwd),
                         str(ROOT / 'src/logfwd/tc100-logfwd.c')], check=True)
         cls.root = root_prefix()
@@ -894,8 +894,8 @@ class RealProcesses(unittest.TestCase):
         self.assertEqual(self.soap_status('media_service', '<trt:GetProfiles/>'), 400, 'the password is now in force')
 
     def test_onvifd_source_never_derives_open_from_a_read_error(self):
-        s = text('src/onvifd/onvifd.c')
-        lc = s[s.index('static void load_config(void)'):]
+        s = '\n'.join(text(str(p.relative_to(ROOT))) for p in sorted((ROOT / 'src/onvifd').glob('*.[ch]')))
+        lc = s[s.index('void load_config(void)'):]
         self.assertIn('rd_err && rd_err != ENOENT', lc)
         self.assertIn('ct != cfg_sig[i].ct || ctn != cfg_sig[i].ctn || (retry && cfg_sig[i].retry)', s)
         self.assertIn('if (cfg_poll(1, 0)) load_config();', s, 'a request only looks at the signature')
@@ -957,12 +957,12 @@ class RealProcesses(unittest.TestCase):
         self.assertEqual(self.soap_status('media_service', '<trt:GetProfiles/>'), 200, 'an empty file read without error: no password')
 
     def test_onvifd_source_has_no_sentinel_password(self):
-        s = text('src/onvifd/onvifd.c')
+        s = '\n'.join(text(str(p.relative_to(ROOT))) for p in sorted((ROOT / 'src/onvifd').glob('*.[ch]')))
         self.assertNotIn(chr(39) + chr(92) + '001' + chr(39), s)
-        ca = s[s.index('static int check_auth('):]
+        ca = s[s.index('int check_auth('):]
         self.assertLess(ca.index('if (auth_closed) return 0;'), ca.index('if (!G.pass[0]) return 1;'))
         self.assertLess(ca.index('if (auth_closed) return 0;'), ca.index('ct_eq(pw, G.pass)'))
-        lc = s[s.index('static void load_config(void)'):]
+        lc = s[s.index('void load_config(void)'):]
         self.assertEqual(lc.count('auth_closed = 1;'), 1)
         self.assertIn('auth_closed = 0;', lc)
 

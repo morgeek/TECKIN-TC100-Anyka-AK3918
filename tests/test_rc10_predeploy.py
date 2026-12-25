@@ -122,7 +122,7 @@ class StaticChecks(unittest.TestCase):
         self.assertIn("which must be on and in H.264", h)
 
     def test_onvifd_refuses_own_addresses(self):
-        s = (ROOT / "src" / "onvifd" / "onvifd.c").read_text(encoding="utf-8")
+        s = (ROOT / "src" / "onvifd" / "onvif_events.c").read_text(encoding="utf-8")
         self.assertIn("is_own_ipv4(s->dst_ip)", s)
         self.assertIn("getifaddrs(&ifa)", s)
 

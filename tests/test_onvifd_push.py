@@ -52,7 +52,8 @@ class OnvifPushTests(unittest.TestCase):
         cls.td = pathlib.Path(cls._tmp.name)
         cls.bin = cls.td / "tc100-onvifd"
         subprocess.run(
-            [CC, "-O2", "-Wall", "-Wextra", "-Werror", "-std=gnu11", "-o", str(cls.bin), str(ROOT / "src/onvifd/onvifd.c")],
+            [CC, "-O2", "-Wall", "-Wextra", "-Werror", "-std=gnu11", "-o", str(cls.bin),
+             *(str(p) for p in sorted((ROOT / "src/onvifd").glob("*.c")))],
             check=True,
         )
 

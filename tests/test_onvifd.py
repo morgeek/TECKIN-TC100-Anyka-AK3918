@@ -68,7 +68,8 @@ class OnvifD(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp()
         cls.bin = os.path.join(cls.tmp, 'tc100-onvifd-host')
-        subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-std=gnu11', '-o', cls.bin, str(SRC / 'onvifd.c')], check=True)
+        subprocess.run(['cc', '-O1', '-Wall', '-Wextra', '-Werror', '-std=gnu11', '-o', cls.bin,
+                        *(str(p) for p in sorted(SRC.glob('*.c')))], check=True)
 
     @classmethod
     def tearDownClass(cls):
@@ -391,7 +392,7 @@ class OnvifD(unittest.TestCase):
         self.assertIsNotNone(n.find('tr2:Profiles/tr2:Configurations/tr2:AudioOutput', NS))
 
     def test_config_buffer_holds_twice_the_largest_dist_file(self):
-        src = (SRC / 'onvifd.c').read_text(encoding="utf-8")
+        src = '\n'.join(p.read_text(encoding="utf-8") for p in sorted(SRC.glob('*.[ch]')))
         cap = int(re.search(r'static char cbuf\[(\d+)\];', src).group(1))
         largest = max(p.stat().st_size for p in (ROOT / 'config').glob('*.dist'))
         self.assertGreaterEqual(cap, 2 * largest)
@@ -830,8 +831,15 @@ class OnvifD(unittest.TestCase):
 class Sources(unittest.TestCase):
     def test_no_uclibc_missing_imports(self):
         """the camera's uClibc 0.9.33 has no __isoc23_* (glibc 2.38 C2x redirects), no libm in tc100-onvifd"""
-        s = re.sub(r'/\*.*?\*/|//[^\n]*', '', (SRC / 'onvifd.c').read_text(encoding="utf-8"), flags=re.S)  # code only
-        self.assertIsNone(re.search(r'\b(sscanf|fscanf|strtol|strtoul|strtoll|strtod|atoi|atol|log10|sqrt|lrint|memmem|ntohl|htonl)\s*\(', s))
+        for p in sorted(SRC.glob('*.[ch]')):
+            s = re.sub(r'/\*.*?\*/|//[^\n]*', '', p.read_text(encoding="utf-8"), flags=re.S)  # code only
+            self.assertIsNone(re.search(r'\b(sscanf|fscanf|strtol|strtoul|strtoll|strtod|atoi|atol|log10|sqrt|lrint|memmem|ntohl|htonl)\s*\(', s), p.name)
+
+    def test_onvifd_split_modules(self):
+        """[ref-04] onvifd is split into focused modules rather than one 2300-line file"""
+        for mod in ('onvifd.h', 'onvifd.c', 'onvif_config.c', 'onvif_xml.c', 'onvif_services.c', 'onvif_events.c', 'onvif_net.c'):
+            self.assertTrue((SRC / mod).is_file(), mod)
+        self.assertLess(len((SRC / 'onvifd.c').read_text(encoding='utf-8').splitlines()), 300)
 
     def test_wiring(self):
         """the free daemon is the only ONVIF daemon (monvifd removed in rc32, owner 2026-11-06)"""
