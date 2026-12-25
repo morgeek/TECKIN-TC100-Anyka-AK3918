@@ -1,7 +1,7 @@
 # Plan de la 3.6.0 : alléger, sans rien changer à l'usage
 
 Préparé le 24/12/2026. **Accord du propriétaire le 24/12/2026 (21 h 27) : listes A et B, retrait du noyau 6.6.
-Rien ne commence avant la sortie de la 3.5.1.**
+État au 25/12/2026 : les 7 étapes sont implémentées et fusionnées dans `DEV` (PR #26 et #27) ; en attente de recette SD sur IPCAM1 avant fusion dans `main`.**
 
 But : moins de code à entretenir et moins de combinaisons à tester. Le gain de mémoire ou de vitesse sera faible.
 Règle : un morceau par branche courte et par rc ; tests hôte, carte SD, flash, essais silencieux ; aucun changement visible.
