@@ -21,6 +21,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v3') }}
+
 jobs:
   shell-syntax:
     timeout-minutes: 10
@@ -197,8 +201,13 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Install clang (libFuzzer, AddressSanitizer)
         run: sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y -qq -o Acquire::Retries=3 clang
-      - name: Build every harness and run it for 60 s
-        run: sh tests/fuzz/run.sh -t 60 -j 4 -o fuzz-out
+      - name: Build every harness and run it
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            sh tests/fuzz/run.sh -t 15 -j 4 -o fuzz-out
+          else
+            sh tests/fuzz/run.sh -t 60 -j 4 -o fuzz-out
+          fi
       - name: Crash inputs and logs
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

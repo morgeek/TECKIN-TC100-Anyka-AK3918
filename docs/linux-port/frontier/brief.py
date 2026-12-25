@@ -28,7 +28,7 @@ GUARDRAILS = """## Rules for this task (read first)
   is not shown: when something you need is missing, say exactly what (file, function) and continue with what you have.
 - Analysis in writing only. No full rewrite of a file. A change you propose is a minimal unified diff on the excerpts
   shown, at most about 60 lines in all, or a short pseudo-code when the design is the point.
-- Hardware facts: the camera is an Anyka AK3918 (ARM926EJ-S, ARMv5, 64 MB RAM, about 20 MB free), Linux 6.6, musl,
+- Hardware facts: the camera is an Anyka AK3918 (ARM926EJ-S, ARMv5, 64 MB RAM, about 20 MB free), Linux 6.18, musl,
   busybox ash, no compiler on the camera. Every change must stay small in RAM and CPU.
 - Never propose: touching U-Boot or the boot environment, flashing, changing a default value that reaches an installed
   camera without a one-time migration, removing a test, or disabling a security check.
