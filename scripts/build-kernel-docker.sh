@@ -2,7 +2,7 @@
 set -e
 
 # Run directly inside an Ubuntu / Debian environment or via Docker
-echo "=== Building Linux 6.6 LTS with CMA 16MB for TECKIN TC100 ==="
+echo "=== Building Linux 6.18 LTS for TECKIN TC100 ==="
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="$ROOT_DIR/build_kernel"
@@ -10,23 +10,23 @@ mkdir -p "$BUILD_DIR"
 cd "$BUILD_DIR"
 
 if [ ! -d linux-src ]; then
-  echo "[+] Cloning Linux 6.6 stable tree (tag pinned in .github/ci-pins.sh)..."
+  echo "[+] Cloning Linux 6.18 stable tree (tag pinned in .github/ci-pins.sh)..."
   . "$ROOT_DIR/.github/ci-pins.sh"
-  git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT" linux-src $LINUX_URLS
+  git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT" linux-src $LINUX_URLS
 fi
 
 cd linux-src
 git checkout -f
 
 echo "[+] Applying the Anyka AK3918 patch series..."
-git -c user.name=build -c user.email=build@localhost am --whitespace=nowarn "$ROOT_DIR"/patches/kernel-6.6/series/*.patch
+git -c user.name=build -c user.email=build@localhost am --whitespace=nowarn "$ROOT_DIR"/patches/kernel-6.18/series/*.patch
 
 echo "[+] Configuring CMA in kernel..."
 mkdir -p firmware/rtlwifi
 # RTL8188FU firmware from linux-firmware (pinned, checksum checked), as CI does
 . "$ROOT_DIR/.github/ci-pins.sh"
 fetch_sha256 "$RTL8188FU_FW_SHA256" firmware/rtlwifi/rtl8188fufw.bin $RTL8188FU_FW_URLS
-cp "$ROOT_DIR/patches/kernel-6.6/defconfig_cma" .config
+cp "$ROOT_DIR/patches/kernel-6.18/defconfig" .config
 make ARCH=arm CROSS_COMPILE=arm-linux-gnueabi- olddefconfig
 
 echo "[+] Compiling kernel..."

@@ -558,7 +558,7 @@ class Wiring(unittest.TestCase):
 
     def test_sigcheck_in_the_image_and_ci(self):
         self.assertIn('tc100-sigcheck', (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8"))
-        ci = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding="utf-8")
+        ci = (ROOT / '.github/workflows/build-firmware.yml').read_text(encoding="utf-8")
         self.assertIn('make -C src/sigcheck', ci)
         self.assertIn("'src/sigcheck/**'", ci)
         self.assertIn('src/sigcheck', (ROOT / 'tests/docker/local-ci.sh').read_text(encoding="utf-8"))

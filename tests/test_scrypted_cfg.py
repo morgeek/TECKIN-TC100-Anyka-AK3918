@@ -17,7 +17,7 @@ def text(path):
 
 
 def function(name):
-    m = re.search(r'^' + re.escape(name) + r'\(\)\s*\{.*?^}', text('www/cgi-bin/state.cgi'), re.M | re.S)
+    m = re.search(r'^' + re.escape(name) + r'\(\)\s*\{.*?^}', text('scripts/state.d/streams-cfg.sh'), re.M | re.S)
     assert m, name
     return m.group(0)
 
@@ -74,7 +74,7 @@ class Scrypted(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_cgi_reads_no_password_and_page_shows_it(self):
-        s = text('www/cgi-bin/state.cgi')
+        s = text('scripts/state.d/streams-cfg.sh')
         block = s[s.index('  go2rtcyaml|scryptedcfg)'):s.index('    ;;', s.index('  go2rtcyaml|scryptedcfg)'))]
         self.assertNotIn('USERPASSWORD', block)
         self.assertNotIn('$(read_conf_value', block)

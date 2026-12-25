@@ -1,0 +1,115 @@
+        <div class="tab-content is-hidden" id="tab-video">
+            <p class="help mb-3">This firmware encodes the main stream in 1920x1080 and the secondary stream in 640x360, at 15 frames per second unless you choose another rate in the main stream card (one rate for both streams). Set the bit rate below, and the codec under Advanced encoding.</p>
+            <form data-more id="formRtspServer" action="cgi-bin/action.cgi?cmd=set_rtsp_server" method="post">
+                <div class='card status_card mb-4'>
+                    <header class='card-header'><p class='card-header-title'>RTSP server</p></header>
+                    <div class='card-content'>
+                        <div class="columns">
+                            <div class="column is-half">
+                                <div class="field"><input class="switch is-small" id="rtsp_substream" name="rtsp_substream" type="checkbox"><label for="rtsp_substream">Secondary stream (video1)</label></div>
+                                <p class="help">Turn off only if no recorder uses video1 (e.g. Frigate detection on the substream): saves its encoding.</p>
+                                <div class="field mt-2"><input class="switch is-small" id="rtsp_talk" name="rtsp_talk" type="checkbox"><label for="rtsp_talk">Two-way audio</label></div>
+                                <p class="help">go2rtc / Home Assistant can play sound on the speaker through the stream (password required).</p>
+                                <p class="help">Server: tc100_rtsp. The sound a client sends is played on the speaker; the Talk button waits until it is free.</p>
+                            </div>
+                        </div>
+                        <div class="columns">
+                            <div class="column is-half">
+                                <div class="field"><label class="label is-small" for="rtsp_idle_fps">Lower frame rate when nothing moves (frames per second)</label><div class="select is-small is-fullwidth"><select name="rtsp_idle_fps" id="rtsp_idle_fps"><option value="0">Off</option><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="8">8</option></select></div></div>
+                            </div>
+                            <div class="column is-half">
+                                <div class="field"><label class="label is-small" for="rtsp_idle_after">After no motion for (seconds)</label><input class="input is-small" name="rtsp_idle_after" id="rtsp_idle_after" type="number" min="1" max="3600" step="1"></div>
+                            </div>
+                        </div>
+                        <div class="field"><label class="label is-small" for="rtsp_idle_when">When</label><div class="select is-small is-fullwidth"><select name="rtsp_idle_when" id="rtsp_idle_when"><option value="still">When nothing moves (needs motion detection)</option><option value="unwatched">When nobody watches (no RTSP client, no live view)</option><option value="night">In night mode</option></select></div></div>
+                        <p class="help">Saves processor time and bit rate at night or in an empty room. Needs motion detection (Settings, Detection) switched on; without it nothing changes. Back to the full rate at the first motion or sound; the first moment of an event can show a lower frame rate. Not applied while recording continuously. Applied at once, no restart.</p>
+                        <p class="help is-hidden has-text-warning-dark" id="rtsp_idle_warn">Motion detection is off: this setting does nothing for now.</p>
+                        <p class="help" id="rtsp_server_status" role="status"></p>
+                        <div class="buttons is-right mt-2"><button class="button is-primary is-small" type="submit">Apply</button></div>
+                    </div>
+                </div>
+            </form>
+
+            <form data-more id="formVideoAdvanced" action="cgi-bin/action.cgi?cmd=set_video_params" method="post" class="mt-4">
+                <input type="hidden" name="stream" value="0">
+                <div class="card status_card">
+                    <header class="card-header"><p class="card-header-title">Main stream</p></header>
+                    <div class="card-content">
+                        <div class="columns is-multiline"><div class="column is-half"><label class="label is-small" for="brbitrate0">Bitrate (kbit/s)</label><input class="input is-small" name="brbitrate0" id="brbitrate0" type="number" min="32" max="8000" step="1" required></div><div class="column is-half"><label class="label is-small" for="fps0">Frame rate (both streams)</label><div class="select is-small is-fullwidth"><select name="fps0" id="fps0"><option value="10">10</option><option value="12">12</option><option value="15">15</option><option value="20">20</option><option value="25">25</option></select></div></div></div>
+                        <p class="help">Frames per second, the same for the main and the secondary stream (they share the camera's capture). 15 is the tested default; 25 is the sensor's full rate and needs more processor time and bit rate. The stream restarts when you save.</p>
+                        <div class="columns is-multiline"><div class="column is-half"><label class="label is-small" for="video_size0">Resolution</label><div class="select is-small is-fullwidth"><select name="video_size0" id="video_size0"><option value="1920x1080">1920 x 1080 (1080p)</option><option value="1280x720">1280 x 720 (720p, lighter)</option></select></div></div></div>
+                        <p class="help" id="video_size0_help">720p: the same picture, smaller. Less than half the pixels: less bit rate for the same quality, less work for the encoder and the network.</p>
+                        <details class="settings-advanced">
+                            <summary>Advanced encoding</summary>
+                            <p class="help mb-3">Keep these values unless your recorder requires a change. A shorter keyframe interval creates more keyframes.</p>
+                        <div class="columns is-multiline"><div class="column is-half"><label class="label is-small" for="video_codec0">Video codec</label><div class="select is-small is-fullwidth"><select name="video_codec0" id="video_codec0"><option value="0">H.264</option><option value="2">H.265</option></select></div></div><div class="column is-half"><label class="label is-small" for="goplen0">Keyframe interval (frames)</label><input class="input is-small" name="goplen0" id="goplen0" type="number" min="1" max="300" step="1" required></div><div class="column is-half"><label class="label is-small" for="minqp0">Minimum QP (both streams)</label><input class="input is-small" name="minqp0" id="minqp0" type="number" min="10" max="51" step="1" required></div><div class="column is-half"><label class="label is-small" for="maxqp0">Maximum QP (both streams)</label><input class="input is-small" name="maxqp0" id="maxqp0" type="number" min="10" max="51" step="1" required></div><div class="column is-half"><label class="label is-small" for="vbr0">Bit rate mode (both streams)</label><div class="select is-small is-fullwidth"><select name="vbr0" id="vbr0"><option value="0">Constant (CBR)</option><option value="1">Variable (VBR, the bit rate is a ceiling)</option></select></div><p class="help">This global setting applies to both video streams. Smart mode is separate and off by default. Advanced overrides for the sub-stream only are <code>RTSP_VBR_SUB</code> and <code>RTSP_SMART_SUB</code> in <code>/mnt/config/rtsp.env</code>; global mode stays in rtspserver.conf.</p></div><div class="column is-half"><label class="label is-small" for="qp_skip0">Night bitrate saver (HEVC QP skip)</label><div class="select is-small is-fullwidth"><select name="qp_skip0" id="qp_skip0"><option value="1">Night only (recommended)</option><option value="2">Day and night</option><option value="0">Off</option></select></div><p class="help">Skips static areas in H.265 to cut night bitrate without losing motion detail. Stored as <code>RTSP_QP_SKIP</code> in <code>/mnt/config/rtsp.env</code>.</p></div></div>
+                        </details>
+                        <p class="help">Saving this stream may briefly interrupt video.</p>
+                        <div class="buttons is-right mt-3"><button class="button is-primary" type="submit">Save main stream</button></div>
+                    </div>
+                </div>
+            </form>
+
+            <form data-more id="formVideoSub" action="cgi-bin/action.cgi?cmd=set_video_params" method="post" class="mt-4">
+                <input type="hidden" name="stream" value="1">
+                <div class="card status_card">
+                    <header class="card-header"><p class="card-header-title">Secondary stream</p></header>
+                    <div class="card-content">
+                        <div class="columns is-multiline"><div class="column is-half"><label class="label is-small" for="brbitrate1">Bitrate (kbit/s)</label><input class="input is-small" name="brbitrate1" id="brbitrate1" type="number" min="32" max="8000" step="1" required></div></div>
+                        <details class="settings-advanced">
+                            <summary>Advanced encoding</summary>
+                            <p class="help mb-3">Keep these values unless your recorder requires a change. A shorter keyframe interval creates more keyframes.</p>
+                            <div class="columns is-multiline"><div class="column is-half"><label class="label is-small" for="video_codec1">Video codec</label><div class="select is-small is-fullwidth"><select name="video_codec1" id="video_codec1"><option value="0">H.264</option><option value="2">H.265</option></select></div></div><div class="column is-half"><label class="label is-small" for="goplen1">Keyframe interval (frames)</label><input class="input is-small" name="goplen1" id="goplen1" type="number" min="1" max="300" step="1" required></div></div>
+                        </details>
+                        <p class="help">Saving this stream may briefly interrupt video.</p>
+                        <div class="buttons is-right mt-3"><button class="button is-primary" type="submit">Save secondary stream</button></div>
+                    </div>
+                </div>
+            </form>
+
+            <form id="formAudioAdvanced" action="cgi-bin/action.cgi?cmd=conf_audioin" method="post" class="mt-4">
+                <div class="card status_card">
+                    <header class="card-header"><p class="card-header-title">Microphone</p></header>
+                    <div class="card-content">
+                        <div class="field"><label class="label" for="audio_vol">Microphone level (0–15)</label><input class="input" name="audioinVol" id="audio_vol" type="number" min="0" max="15" step="1" required></div>
+                        <p class="help">The microphone is sent as G.711 A-law at 8000 Hz; the level applies at once.</p>
+                        <div class="buttons is-right mt-3"><button class="button is-primary" type="submit">Save audio</button></div>
+                    </div>
+                </div>
+            </form>
+
+            <!-- item 48: the speaker's sounds (cgi-bin/sounds.cgi); the script below converts uploads in the browser -->
+            <div data-more class="card status_card mt-4" id="sounds_card">
+                <header class="card-header"><p class="card-header-title">Speaker sounds</p></header>
+                <div class="card-content">
+                    <div class="field"><label class="label" for="sounds_boot">Startup sound</label><div class="select is-small"><select id="sounds_boot"></select></div></div>
+                    <div id="sounds_list"></div>
+                    <div id="sounds_upload_box" class="mt-3">
+                        <div class="field"><label class="label" for="sounds_file">Add a sound (any audio file, 30 s at most)</label><input id="sounds_file" type="file" accept="audio/*"></div>
+                        <div class="field"><label class="label" for="sounds_name">Name of the sound</label><input class="input is-small" id="sounds_name" type="text" maxlength="32" placeholder="doorbell"></div>
+                        <div class="buttons">
+                            <button class="button is-small is-primary" id="sounds_send" type="button">Convert and save on the SD card</button>
+                            <button class="button is-small is-info is-light" id="sounds_now" type="button">Play now without saving</button>
+                        </div>
+                    </div>
+                    <p class="help" id="sounds_note">A sound named siren or startup replaces the built-in one (Siren button, Home Assistant, startup).</p>
+                </div>
+            </div>
+
+            <div class='card status_card mt-4'>
+                <header class='card-header'><p class='card-header-title'>Stream addresses</p></header>
+                <div class='card-content'>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div><p class="heading">IP Address</p><p class="title is-6" id="dash_ip">--.--.--.--</p></div>
+                        <div><p class="heading">Gateway</p><p class="title is-6" id="dash_gw">--.--.--.--</p></div>
+                    </div>
+                    <div class="buttons mt-2">
+                        <a class="button is-small is-primary" id="dash_rtsp_link_0" href="#" target="_blank">RTSP Main</a>
+                        <a class="button is-small is-light" id="dash_snapshot_link" href="cgi-bin/currentpic.cgi" target="_blank">Snapshot</a>
+                    </div>
+                    <p class="help">Secondary stream: same address ending in <code>video1_unicast</code>. A Frigate configuration ready to paste is under More tools → Diagnostics on the main screen.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Detection -->

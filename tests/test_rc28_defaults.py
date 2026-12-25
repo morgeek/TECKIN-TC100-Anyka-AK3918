@@ -31,18 +31,17 @@ class Rc28Defaults(unittest.TestCase):
             for f in {r[0] for r in rows}:
                 shutil.copy(ROOT / 'config' / (f + '.dist'), c / (f + '.dist'))
             # an installed camera: old defaults written, one key chosen by the owner, one key missing
-            (c / 'boot.conf').write_text('SUPERVISOR_IMPL=sh\nWHEP=0\nWEB_LOCKOUT="0"\nMDNS_INFO=7\nNET_GUARD_SOFT=0\n')
+            (c / 'boot.conf').write_text('WHEP=0\nWEB_LOCKOUT="0"\nMDNS_INFO=7\nNET_GUARD_SOFT=0\n')
             (c / 'onvif.conf').write_text('ONVIF_IMPL=monvifd\nONVIF_PORT=8081\n')
             (c / 'mqtt.conf').write_text('MQTT_ENABLE=1\nMQTT_BRIDGE_IMPL=shell\n')
             run = lambda: subprocess.run(SH + [str(ROOT / 'scripts/migrate-rc28-defaults.sh')], check=True,
                                          env={'MR_CONF_DIR': str(c), 'PATH': '/usr/bin:/bin'})
             run()
             boot = (c / 'boot.conf').read_text(encoding="utf-8")
-            self.assertIn('SUPERVISOR_IMPL=c\n', boot)
             self.assertIn('WHEP=1\n', boot)
             self.assertIn('WEB_LOCKOUT=1\n', boot)              # quoted old default too
             self.assertIn('MDNS_INFO=7\n', boot)                # a value chosen by someone stays
-            self.assertIn('HTTPFRONT_NATIVE=1\n', boot)          # missing: added
+            self.assertIn('WIFI_QUALITY=1\n', boot)             # missing: added
             self.assertIn('ONVIF_IMPL=c\n', (c / 'onvif.conf').read_text(encoding="utf-8"))
             self.assertIn('ONVIF_PORT=8081', (c / 'onvif.conf').read_text(encoding="utf-8"))
             mq = (c / 'mqtt.conf').read_text(encoding="utf-8")

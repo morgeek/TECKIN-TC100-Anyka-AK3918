@@ -4,7 +4,7 @@ on:
   # [ci-1204] AU-28: a push or pull request that changes only docs (Markdown files, docs/) does not run this workflow.
   # Some host tests read the docs (test-queue entries, README facts): tests/docker/local-ci.sh tests still runs them
   # before every push (AGENTS.md). A v3* tag always runs it (path filters do not apply to tags): the release step of
-  # build-kernel-linux66.yml waits for a passed CI run of the tagged commit, which may be a docs-only commit
+  # build-firmware.yml waits for a passed CI run of the tagged commit, which may be a docs-only commit
   # (v3/install/RELEASE-NOTES.md).
   push:
     branches: [main, DEV]
@@ -50,7 +50,7 @@ jobs:
   # split into SHARDS shards that run at the same time; tests/ci_shard.py gives each module to exactly one of them (greedy
   # packing on tests/ci-durations.json) and fails a shard if the shards do not cover tests/test_*.py exactly once.
   # fail-fast is off: every shard reports, and the workflow concludes "failure" if any job fails (the release step of
-  # build-kernel-linux66.yml waits for the conclusion of the ci.yml run). To change the count, change the matrix AND the
+  # build-firmware.yml waits for the conclusion of the ci.yml run). To change the count, change the matrix AND the
   # `--of` value of both steps (tests/test_ci_shards.py checks that they agree).
   host-tests-shard:
     name: Python regressions (shard ${{ matrix.shard }}/4)

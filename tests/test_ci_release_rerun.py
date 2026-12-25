@@ -1,4 +1,4 @@
-"""[update-installcard] The "Publish the GitHub release" step of build-kernel-linux66.yml is idempotent: a re-pushed tag
+"""[update-installcard] The "Publish the GitHub release" step of build-firmware.yml is idempotent: a re-pushed tag
 (the history rewrite of 2026-12-08, run 48035338475) whose release already exists publishes nothing and passes, so no
 asset is replaced (never the signed tc100-<V>-update.tar). The VERSION / tag check and the wait for a passed CI run
 stay in front of it. The step's own script runs here in bash with a stub `gh`."""
@@ -10,7 +10,7 @@ import textwrap
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WF = os.path.join(ROOT, '.github', 'workflows', 'build-kernel-linux66.yml')
+WF = os.path.join(ROOT, '.github', 'workflows', 'build-firmware.yml')
 BASH = shutil.which('bash')
 
 

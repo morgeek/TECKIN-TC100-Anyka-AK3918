@@ -9,10 +9,11 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class Up32SdVendorTest(unittest.TestCase):
-    def test_boot_conf_has_sd_flash_vendor_switch(self):
+    def test_boot_conf_size_and_retired_sd_switches(self):
         bc = ROOT / 'config/boot.conf.dist'
         txt = bc.read_text(encoding="utf-8")
-        self.assertIn('SD_FLASH_VENDOR=1', txt)
+        self.assertNotIn('SD_FLASH_VENDOR=', txt)
+        self.assertNotIn('SD_FLASH_WIFI=', txt)
         # Keep well under the 64 KiB config buffer in supervisord/onvifd
         self.assertLess(bc.stat().st_size, 65536)
 
@@ -27,48 +28,10 @@ class Up32SdVendorTest(unittest.TestCase):
             txt = p.read_text(encoding="utf-8")
             # read only, through the shared helper (the vendor partition, or the F6 old place by a read-only loop)
             self.assertIn('sh /mnt/v3/linux66-sd/vendor-mount /vendor', txt, rel)
-            self.assertIn('SD_FLASH_VENDOR', txt, rel)
             self.assertIn('[ -s "$f" ]', txt, rel)
             self.assertIn('chmod 644 /lib/firmware/anyka/isp.conf', txt, rel)
 
-    def test_rtsp_launch_sd_flash_vendor_parsing(self):
-        txt = (ROOT / 'v3/linux66-sd/rtsp-launch.sh').read_text(encoding="utf-8")
-        snippet = None
-        for line in txt.splitlines():
-            if '_sd_fv=' in line:
-                snippet = line.strip()
-                break
-        self.assertIsNotNone(snippet)
-
-        cases = [
-            ('', 'run'),
-            ('SD_FLASH_VENDOR=1\n', 'run'),
-            ('SD_FLASH_VENDOR="1"\n', 'run'),
-            ('SD_FLASH_VENDOR=0\n', 'skip'),
-            ("SD_FLASH_VENDOR='0'\n", 'skip'),
-            ('SD_FLASH_VENDOR=0 # disabled\n', 'skip'),
-            ('SD_FLASH_VENDOR=off\n', 'skip'),
-            ('SD_FLASH_VENDOR=false\n', 'skip'),
-            ('SD_FLASH_VENDOR=no\n', 'skip'),
-            ('SD_FLASH_VENDOR=0\nSD_FLASH_VENDOR=1\n', 'run'),
-        ]
-        with tempfile.TemporaryDirectory() as td:
-            conf = Path(td) / 'boot.conf'
-            script = (
-                f"{snippet.replace('/mnt/config/boot.conf', str(conf))}\n"
-                'case "${_sd_fv:-1}" in\n'
-                '  0|no|off|false) echo skip ;;\n'
-                '  *) echo run ;;\n'
-                'esac\n'
-            )
-            for content, expected in cases:
-                conf.write_text(content)
-                r = subprocess.run(['sh', '-c', script], capture_output=True, text=True, check=True)
-                self.assertEqual(r.stdout.strip(), expected, f'content={content!r}')
-
-    def test_onboard_packaging_and_config_switches(self):
-        bc = (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8")
-        self.assertIn('SD_FLASH_WIFI=1', bc)
+    def test_onboard_packaging(self):
         tpl = ROOT / 'v3/install/wifi.txt.dist'
         self.assertTrue(tpl.is_file())
         tpl_txt = tpl.read_text(encoding="utf-8")
@@ -87,7 +50,6 @@ class Up32SdVendorTest(unittest.TestCase):
         for rel in ('v3/S39tc100-linux66', 'v3/S50dropbear-linux66', 'scripts/web-guard.sh'):
             r = subprocess.run(['sh', '-n', str(ROOT / rel)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f'{rel}: {r.stderr}')
-        self.assertIn('SD_FLASH_WIFI', s39)
         self.assertIn('$RS settings /tmp/sd-flash-cfg', s39)
         self.assertIn('rm -rf /tmp/sd-flash-cfg', s39)
         self.assertIn('/mnt/sd/config/dropbear_ed25519_host_key', s39)
@@ -135,7 +97,6 @@ class Up32SdVendorTest(unittest.TestCase):
 
             self.assertIn('ssid="FlashNet"', run_wf(''))
             self.assertFalse((d / 'tmp_sfc').exists())
-            self.assertIsNone(run_wf('SD_FLASH_WIFI=0\n'))
             self.assertIn('ssid="CardNet"', run_wf('', card_wpa=True))
 
 

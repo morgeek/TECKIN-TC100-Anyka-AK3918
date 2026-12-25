@@ -413,7 +413,7 @@ class Places(unittest.TestCase):
 
     def test_patch_0010_table(self):
         import glob
-        p = Path(glob.glob(str(ROOT / 'patches/kernel-6.6/series/0010-spi-*.patch'))[0]).read_text(encoding='utf-8')
+        p = Path(glob.glob(str(ROOT / 'patches/kernel-6.18/series/0010-spi-*.patch'))[0]).read_text(encoding='utf-8')
         self.assertIn('partition@7ce000 {', p)
         self.assertIn('reg = <0x43b000 0x393000>;', p)
         self.assertIn('reg = <0x7ce000 0x020000>;', p)

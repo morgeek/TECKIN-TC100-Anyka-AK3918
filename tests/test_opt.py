@@ -54,7 +54,7 @@ class DashinfoCache(Tmp):
     def call(self, uptime, host='cam', compute='x'):
         (self.d / 'uptime').write_text('%d.00 0.00\n' % uptime)
         (self.d / 'host').write_text(host + '\n')
-        code = function('www/cgi-bin/state.cgi', 'dashinfo_cached')
+        code = function('scripts/state.d/dashinfo.sh', 'dashinfo_cached')
         code = code.replace('/proc/uptime', str(self.d / 'uptime')).replace('/proc/sys/kernel/hostname', str(self.d / 'host'))
         for f in ('/mnt/config/rtspserver.conf', '/mnt/config/hostname.conf', '/mnt/config/boot.conf', '/etc/wpa_supplicant.conf',
                   '/mnt/VERSION', '/tmp/flashmode', '/tmp/tc100-storage', '/tmp/camera_ip.txt'):
@@ -89,7 +89,7 @@ class DashinfoCache(Tmp):
         self.assertEqual(self.calls(), 4)
 
     def test_failed_compute_is_not_cached(self):
-        code = function('www/cgi-bin/state.cgi', 'dashinfo_cached').replace('/proc/uptime', str(self.d / 'up'))
+        code = function('scripts/state.d/dashinfo.sh', 'dashinfo_cached').replace('/proc/uptime', str(self.d / 'up'))
         (self.d / 'up').write_text('5.0 1\n')
         r = sh('DASHINFO_CACHE_FILE=%s; DASHINFO_CACHE_TTL_SECONDS=300\ndashinfo_compute() { echo oops; }\n%s\ndashinfo_cached'
                % (self.d / 'cache', code))
@@ -97,10 +97,10 @@ class DashinfoCache(Tmp):
         self.assertFalse((self.d / 'cache').exists())
 
     def test_dashinfo_uses_the_cache_and_no_nested_subshells_for_the_stream_summary(self):
+        self.assertIn('dashinfo_cached', read('scripts/state.d/dashinfo.sh'))
         s = read('www/cgi-bin/state.cgi')
         self.assertIn('  dashinfo)', s)
-        arm = s[s.index('  dashinfo)'):s.index('  fullconfig)')]
-        self.assertIn('dashinfo_cached', arm)
+        self.assertIn('/mnt/scripts/state.d/dashinfo.sh', s)
         summary = function('www/cgi-bin/state.cgi', 'read_rtsp_stream_summary')
         self.assertNotIn('$(', summary)
 

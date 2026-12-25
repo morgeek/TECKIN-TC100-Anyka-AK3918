@@ -75,7 +75,8 @@ class Health(unittest.TestCase):
     def test_wired(self):
         self.assertIn('job add health-facts', (ROOT / 'v3/autorun-linux66.sh').read_text())
         self.assertIn('cgi-bin/healthinfo.cgi', (ROOT / 'www/diagnostics.html').read_text())
-        sh, c = (ROOT / 'scripts/mqtt-bridge.sh').read_text(), (ROOT / 'src/mqttd/mqttd.c').read_text()
+        sh = (ROOT / 'scripts/mqtt.d/health.sh').read_text() + '\n' + (ROOT / 'scripts/mqtt.d/discovery.sh').read_text()
+        c = (ROOT / 'src/mqttd/mqttd.c').read_text()
         for k in ('wifi_ssid', 'last_outage_s', 'settings_used_pct'):
             self.assertIn('\\"%s\\":' % k, sh); self.assertIn('value_json.diag.%s ' % k, sh); self.assertIn('"%s"' % k, c)
 

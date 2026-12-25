@@ -29,7 +29,7 @@
 #include <unistd.h>
 #include <linux/videodev2.h>
 
-/* Copy of the definition of kernel patch 0006 (patches/kernel-6.6/series/0006-media-anyka-isp-add-ISP-video-input-and-
+/* Copy of the definition of kernel patch 0006 (patches/kernel-6.18/series/0006-media-anyka-isp-add-ISP-video-input-and-
  * sensor-drive.patch, ak39_vi.h) and of src/tc100rtsp/tc100_rtsp.c (direct_setup).  tests/test_vi_gphys_probe.py checks it. */
 struct ak39_vi_phys { uint32_t index, phys_y, phys_uv, size; };
 #define AK39_VI_G_PHYS _IOWR('V', BASE_VIDIOC_PRIVATE + 0, struct ak39_vi_phys)

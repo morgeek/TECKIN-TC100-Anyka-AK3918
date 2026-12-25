@@ -50,7 +50,7 @@ class NoCardBusybox(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_candidate_lists_test_that_the_binary_runs(self):
-        for path, name in (('scripts/common_functions.sh', 'get_busybox_bin'), ('www/cgi-bin/action.cgi', 'cron_busybox_bin')):
+        for path, name in (('scripts/common_functions.sh', 'get_busybox_bin'), ('scripts/action-cron.sh', 'cron_busybox_bin')):
             f = function(path, name)
             self.assertIn('"$_bb" true' if 'common' in path else '"$_cb" true', f)
             self.assertRegex(f, r'in /bin/busybox /mnt/bin/busybox')                    # /bin/busybox first
@@ -90,7 +90,7 @@ class Candidates(unittest.TestCase):
         self.check('scripts/common_functions.sh', 'get_busybox_bin', 'get_busybox_bin')
 
     def test_cron_busybox_bin(self):
-        self.check('www/cgi-bin/action.cgi', 'cron_busybox_bin', 'cron_busybox_bin')
+        self.check('scripts/action-cron.sh', 'cron_busybox_bin', 'cron_busybox_bin')
 
 
 class CrontabMigration(unittest.TestCase):

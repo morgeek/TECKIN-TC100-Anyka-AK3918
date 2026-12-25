@@ -366,8 +366,9 @@ class Wiring(unittest.TestCase):
                       'id="schedules_save"'):
             self.assertIn(ident, st)
         self.assertLess(st.index('id="presence_modes"'), st.index('id="schedules_card"'))
-        js = (ROOT / 'src/webui/index/95-settings-page.js').read_text(encoding='utf-8')
-        self.assertIn('initSchedules(dash);', js)
+        js_main = (ROOT / 'src/webui/index/95-settings-page.js').read_text(encoding='utf-8')
+        js = (ROOT / 'src/webui/index/96-settings-presence-schedules.js').read_text(encoding='utf-8')
+        self.assertIn('initSchedules(dash);', js_main)
         self.assertIn('cmd=schedules_info', js)
         self.assertIn('cmd=schedules_save', js)
         self.assertIn('csrfFetch("cgi-bin/action.cgi?cmd=schedules_save', js)   # a write: the CSRF token goes with it

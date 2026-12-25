@@ -263,7 +263,7 @@ class LowLightFps(unittest.TestCase):
                 lr.close()
 
     def test_state_validation_and_exchange_know_the_key(self):
-        st = text('www/cgi-bin/state.cgi')
+        st = text('scripts/state.d/daynight.sh')
         self.assertIn('cfg_int _dn_lv LOWLIGHT_FPS_VALUE 10', st)
         self.assertIn('"lowlight_fps_value":%s', st)
         ct = text('scripts/config-transaction.sh')
@@ -275,14 +275,14 @@ class LowLightFps(unittest.TestCase):
         self.assertIn('name="dn_lowlight_fps"', text('www/settings.html'))
 
     def test_tc100_rtsp_reads_the_value_and_scales_the_exposure(self):
-        c = text('src/tc100rtsp/tc100_rtsp.c')
+        c = text('src/tc100rtsp/rtsp_isp.c')
         self.assertIn('getenv("RTSP_LOWLIGHT_FPS_VALUE")', c)
         self.assertIn('lowlight_fps = n;', c)
         self.assertNotIn('atoi(v)', c)   # uClibc: see test_tc100rtsp test_no_uclibc_missing_imports
         self.assertIn('lowlight_exp = (unsigned int)(LOWLIGHT_EXP * 10 / lowlight_fps);', c)
         self.assertIn('a[0] = enter ? lowlight_exp : ae0[0];', c)
         self.assertIn('if (lowlight_on && !p_expct) a[0] = lowlight_exp;', c)
-        self.assertNotIn('f == 10', c[c.index('static void lowlight_check'):c.index('static void ispx_ae_report')])
+        self.assertNotIn('f == 10', c[c.index('static void lowlight_check'):c.index('void ispx_ae_report')])
         # the limits the Settings help quotes: 2812 lines at 10 fps (unchanged), 1874 at 15, 1406 at 20
         self.assertEqual([2812 * 10 // r for r in (10, 15, 20)], [2812, 1874, 1406])
         self.assertIn('2812 lines at 10 fps, 1874 at 15, 1406 at 20', text('www/settings.html'))
@@ -292,7 +292,7 @@ class LowLightFps(unittest.TestCase):
         cc = shutil.which('gcc') or shutil.which('cc')
         if not cc:
             self.skipTest('no C compiler')
-        c = text('src/tc100rtsp/tc100_rtsp.c')
+        c = text('src/tc100rtsp/rtsp_isp.c')
         parse = '\n'.join(re.search(r'^\s*(' + re.escape(k) + r'[^\n]*)$', c, re.M).group(1)
                           for k in ('int n = v && v[0]', 'lowlight_fps = n;', 'lowlight_exp = (unsigned int)'))
         prog = ('#include <stdio.h>\n#include <stdlib.h>\n#define LOWLIGHT_EXP 2812\nstatic int lowlight_fps = 10;\n'

@@ -24,7 +24,7 @@ class Wiring(unittest.TestCase):
         self.assertNotIn('.cgi', m)                       # CGI shell scripts (wizard.cgi included) untouched
 
     def test_ci_installs_a_pinned_esbuild_and_requires_it(self):
-        wf = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding="utf-8")
+        wf = (ROOT / '.github/workflows/build-firmware.yml').read_text(encoding="utf-8")
         # since item CI-PIN: npm ci from the lock file (esbuild 0.25.12 and the integrity of every package)
         self.assertIn('npm ci --prefix src/webui --no-audit --no-fund', wf)
         self.assertIn('"version": "0.25.12"', (WEBUI / 'package-lock.json').read_text(encoding="utf-8"))

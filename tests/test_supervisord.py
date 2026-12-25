@@ -927,13 +927,8 @@ class Switch(unittest.TestCase):
         except OSError:
             return False
 
-    def test_default_is_the_shell_path(self):
-        self.assertIn('\nSUPERVISOR_IMPL=c\n', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))   # C by default since the rc28
-        (self.d / 'boot.conf').write_text('FOO=1\n')
-        self.assertEqual(self.sh('sv_start night %s x' % (self.d / 'n.pid')).returncode, 1)
-        (self.d / 'boot.conf').write_text('SUPERVISOR_IMPL=sh\n')
-        self.assertEqual(self.sh('sv_start night %s x' % (self.d / 'n.pid')).returncode, 1)
-        (self.d / 'boot.conf').write_text('SUPERVISOR_IMPL=c\n')
+    def test_missing_binary_falls_back_to_shell(self):
+        self.assertNotIn('\nSUPERVISOR_IMPL=', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))
         self.env['SV_BIN'] = str(self.d / 'missing')                                         # no binary: shell
         self.assertEqual(self.sh('sv_start night %s x' % (self.d / 'n.pid')).returncode, 1)
         self.assertFalse(any((self.d / 'run').iterdir()))                                    # nothing was started
@@ -1029,26 +1024,17 @@ class Wiring(unittest.TestCase):
 
     def test_validator_and_exchange_row(self):
         ct = ROOT / 'scripts/config-transaction.sh'
-        for v, rc in (('c', 0), ('sh', 0), ('', 1), ('C', 1), ('yes', 1), ('c;x', 1)):
-            r = subprocess.run(['sh', '-c', '. %s; tc_normalize_and_validate supervisor_impl "$1"' % shlex.quote(str(ct)), 'x', v],
-                               capture_output=True, text=True)
-            self.assertEqual(r.returncode, rc, (v, r.stderr))
-        self.assertIn('tc_check_flat "$_tc_file" SUPERVISOR_IMPL supervisor_impl', ct.read_text(encoding="utf-8"))
-        cgi = (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text(encoding="utf-8").split('\n')
-        rows = [i for i, ln in enumerate(cgi) if ln.strip().startswith('row("boot.conf";"flat";"root";"')]
-        mine = [i for i, ln in enumerate(cgi) if '"SUPERVISOR_IMPL"' in ln]
-        self.assertEqual(len(mine), 1)
-        self.assertIn(mine[0] - 1, rows)                              # inside the boot.conf block, next to its neighbours
-        self.assertIn('"supervisor_impl";"general";.boot.supervisor_impl', cgi[mine[0]])
+        self.assertNotIn('SUPERVISOR_IMPL', ct.read_text(encoding="utf-8"))
+        self.assertNotIn('"SUPERVISOR_IMPL"', (ROOT / 'www/cgi-bin/config_exchange.cgi').read_text(encoding="utf-8"))
 
-    def test_one_authoritative_key(self):
+    def test_retired_key(self):
         dist = (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8")
-        self.assertEqual(dist.count('\nSUPERVISOR_IMPL='), 1)
+        self.assertNotIn('\nSUPERVISOR_IMPL=', dist)
         for p in ('config/daynight.conf.dist',):
             self.assertFalse((ROOT / p).exists() and 'SUPERVISOR_IMPL' in (ROOT / p).read_text(encoding="utf-8"))
 
     def test_built_by_ci_and_packaged(self):
-        wf = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding="utf-8")
+        wf = (ROOT / '.github/workflows/build-firmware.yml').read_text(encoding="utf-8")
         self.assertIn("- 'src/supervisord/**'", wf)
         self.assertIn('make -C src/supervisord CROSS=arm-linux-gnueabi-', wf)
         self.assertIn('cp src/supervisord/tc100-supervisord $P/', wf)
@@ -1731,8 +1717,8 @@ class SoundSwitch(unittest.TestCase):
             self.assertEqual(subprocess.run(['sh', '-n', str(ROOT / p)]).returncode, 0, p)
         self.assertIn('sound-detection)      _hk_wpf=', (ROOT / 'scripts/housekeeper.sh').read_text(encoding="utf-8"))
         self.assertIn('sound-detection)      _wd_pf=', (ROOT / 'scripts/service-watchdog.sh').read_text(encoding="utf-8"))
-        self.assertEqual((ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8").count('\nSUPERVISOR_IMPL='), 1)
-        self.assertNotIn('SOUND_IMPL', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))          # one switch for all the jobs
+        self.assertNotIn('\nSUPERVISOR_IMPL=', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))
+        self.assertNotIn('SOUND_IMPL', (ROOT / 'config/boot.conf.dist').read_text(encoding="utf-8"))
 
 
 if __name__ == '__main__':

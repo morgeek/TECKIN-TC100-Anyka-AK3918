@@ -688,19 +688,17 @@ class BootWiring(unittest.TestCase):
     def read(self, p):
         return (ROOT / p).read_text(encoding="utf-8")
 
-    def test_housekeeper_switch_and_separate_daemons_path(self):
+    def test_housekeeper_always_started_with_fallbacks_kept(self):
         a = self.read('v3/autorun-linux66.sh')
-        self.assertIn('"$BC_HOUSEKEEPER" != 0', a)
+        self.assertNotIn('BC_HOUSEKEEPER', a)
         self.assertIn('housekeeper.sh start', a)
-        # HOUSEKEEPER=0 (or a loop that is not running): today's start lines
         self.assertIn('log-persist.sh run', a)
         self.assertIn('web-guard.sh run', a)
         self.assertIn('housekeeper.sh active', a)
-        # the restarter is started only inside the HOUSEKEEPER-on branch, right after the loop
         i = a.index('housekeeper.sh start')
         self.assertLess(i, a.index('housekeeper.sh supervise'))
         self.assertLess(a.index('housekeeper.sh supervise'), a.index('\nfi', i))
-        self.assertIn('HOUSEKEEPER=1', self.read('config/boot.conf.dist'))
+        self.assertNotIn('\nHOUSEKEEPER=', self.read('config/boot.conf.dist'))
 
     def test_every_control_script_has_a_fallback_to_its_own_daemon(self):
         for name, own in (('mqtt-bridge', 'service-watchdog.sh /mnt/controlscripts/mqtt-bridge'),

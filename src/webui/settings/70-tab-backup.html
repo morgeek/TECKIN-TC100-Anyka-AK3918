@@ -1,0 +1,167 @@
+        <div class="tab-content is-hidden" id="tab-backup">
+            <div class='card status_card mb-4'>
+                <header class='card-header'><p class='card-header-title'>Firmware update</p></header>
+                <div class='card-content'>
+                    <p class="is-size-7 mb-2">This firmware, running from the flash memory: upload <code>tc100-&lt;version&gt;-update.tar</code> from the release page; the system, kernel and boot image are written to the flash, read back, and the camera restarts. Settings, Wi-Fi and the camera's own libraries are kept.</p>
+                    <p class="is-size-7 mb-3" id="fwuStatus">Installed version: <span id="fwuCurrent">…</span></p>
+                    <p class="is-size-7 mb-3" id="fwuSig" style="display:none"></p>
+                    <p class="is-size-7 mb-2">Or let the camera download the latest signed release from GitHub: it is checked the same way, and installed only when you confirm.</p>
+                    <p class="is-size-7 mb-2" id="fwuLatest" style="display:none"></p>
+                    <p class="is-size-7 mb-3" id="fwuBackup" style="display:none"></p>
+                    <div class="file is-small is-fullwidth mb-2">
+                        <label class="file-label" style="width:100%">
+                            <input class="file-input" type="file" id="fwuFile" accept=".tar,.bin">
+                            <span class="file-cta" style="flex-shrink:0"><span class="file-label">Choose…</span></span>
+                            <span class="file-name" id="fwuFileName" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">No file selected</span>
+                        </label>
+                    </div>
+                    <progress class="progress is-small is-info mb-2" id="fwuProgress" value="0" max="100" style="display:none"></progress>
+                    <div class="buttons">
+                        <button class="button is-info is-small" type="button" id="btnFwuUpload" disabled>Upload &amp; check</button>
+                        <button class="button is-small is-light" type="button" id="btnFwuCheck">Check for update</button>
+                        <button class="button is-info is-small" type="button" id="btnFwuFetch" style="display:none" disabled>Download and verify</button>
+                        <button class="button is-warning is-small" type="button" id="btnFwuInstall" style="display:none">Install &amp; reboot</button>
+                        <a class="button is-small is-light" href="cgi-bin/supportbundle.cgi" download>Support Bundle</a>
+                        <a class="button is-small is-light" href="cgi-bin/httpscert.cgi" download>HTTPS Cert (.pem)</a>
+                    </div>
+                </div>
+            </div>
+            <div data-more class='card status_card mb-4' id="auto_backup_card">
+                <header class='card-header'><p class='card-header-title'>Scheduled off-site config backup</p></header>
+                <div class='card-content'>
+                    <p class="is-size-7 mb-2">Upload a configuration archive to WebDAV or an S3 / MinIO bucket. Secret files are excluded by default.</p>
+                    <div class="field"><input class="switch is-small" id="bk_enable" type="checkbox"><label for="bk_enable">Enable scheduled config backup</label></div>
+                    <div class="columns is-multiline">
+                        <div class="column is-half"><label class="label is-small" for="bk_url">Backup address</label><input class="input is-small" id="bk_url" type="url" maxlength="200" autocomplete="off" placeholder="http://nas:9000/tc100-backups"></div>
+                        <div class="column is-half"><label class="label is-small" for="bk_auth">Backup login (optional)</label><input class="input is-small" id="bk_auth" type="password" maxlength="250" autocomplete="off" placeholder="user:password or ACCESS:SECRET"><p class="help" id="bk_auth_help">Empty keeps the saved login; a single - removes it.</p></div>
+                        <div class="column is-half"><label class="label is-small" for="bk_sigv4">S3 / MinIO SigV4 (optional)</label><input class="input is-small" id="bk_sigv4" type="text" maxlength="64" autocomplete="off" placeholder="aws:amz:us-east-1:s3"></div>
+                        <div class="column is-half"><div class="field mt-4"><input class="switch is-small" id="bk_secrets" type="checkbox"><label for="bk_secrets">Include secrets in archive</label></div></div>
+                    </div>
+                    <p class="is-size-7 mb-2" id="bk_status"></p>
+                    <div class="buttons is-right">
+                        <button class="button is-light is-small" type="button" id="bk_run">Backup now</button>
+                        <button class="button is-primary is-small" type="button" id="bk_save">Save backup</button>
+                    </div>
+                    <p class="help mt-2" id="bk_feedback" role="status" aria-live="polite"></p>
+                </div>
+            </div>
+            <div data-more class='card status_card mb-4' id="factoryResetCard">
+                <header class='card-header'><p class='card-header-title' id="fr_card_title">Factory reset &amp; data erase</p></header>
+                <div class='card-content'>
+                    <p class="is-size-7 mb-2">Erases all camera settings, passwords, logs, presets and TLS certificates on flash, and reboots into the first-boot wizard. Update signing keys and policy are preserved.</p>
+                    <form id="factoryResetForm" action="cgi-bin/action.cgi?cmd=factory_reset" method="post" aria-labelledby="fr_card_title">
+                        <div class="field">
+                            <label class="checkbox is-size-7" for="fr_keep_wifi">
+                                <input type="checkbox" id="fr_keep_wifi" name="keep_wifi" value="1" checked>
+                                <span>Keep Wi-Fi credentials (recommended)</span>
+                            </label>
+                        </div>
+                        <div class="field">
+                            <label class="label is-small" for="fr_confirm">Type RESET to confirm</label>
+                            <input class="input is-small" type="text" id="fr_confirm" name="confirm" placeholder="RESET" autocomplete="off" spellcheck="false">
+                        </div>
+                        <div class="buttons">
+                            <button type="submit" class="button is-small is-danger" id="btnFactoryReset">Factory reset &amp; reboot</button>
+                        </div>
+                        <p id="frMsg" class="help" role="status" aria-live="polite"></p>
+                    </form>
+                </div>
+            </div>
+            <div data-more class='card status_card mb-4' id="flashInstallCard" style="display:none">
+                <header class='card-header'><p class='card-header-title'>Install to flash (run without the SD card)</p></header>
+                <div class='card-content'>
+                    <p class="is-size-7 mb-2" id="fiIntro">Writes the firmware of this card into the camera's own memory: the free system, and a copy of the camera's own libraries (taken from this camera, never published). Each partition is saved to tc100-3/backup on the card first and read back after writing. At the end the camera restarts from its flash; the card is then only used for recordings. Way back: rename tc100test/c66.img.installed to c66.img on the card.</p>
+                    <p class="is-size-7 mb-2"><strong id="fiState">…</strong></p>
+                    <pre class="is-size-7 mb-2" id="fiLog" style="display:none;white-space:pre-wrap;max-height:10em;overflow:auto"></pre>
+                    <div class="buttons">
+                        <button class="button is-warning is-small" type="button" id="btnFiInstall" style="display:none">Install to flash and restart</button>
+                    </div>
+                </div>
+            </div>
+            <article data-more class="message is-info is-small">
+                <div class="message-body">
+                    <p><strong>Which one to use?</strong> Four ways to keep settings, from the whole camera to one setting page:</p>
+                    <ul class="backup-guide">
+                        <li><strong>Full backup</strong> (.tar.gz, in the Full backup card below): every configuration file of this camera, passwords included, to put back on this camera; keep one before a reset or a card change.</li>
+                        <li><strong>JSON exchange</strong> (JSON Configuration Exchange card below): the settings as one JSON file, to copy them to another camera (its name, address and secrets can be left out).</li>
+                        <li><strong>Presets</strong> (Presets card): named setups of the settings forms kept on the camera, to switch between them; Export current and Import file keep a preset as a small file in this browser.</li>
+                        <li><strong>Restore point</strong> (Restore point card): one "last known good" copy on the camera, saved before trying new settings and put back in one click.</li>
+                    </ul>
+                </div>
+            </article>
+            <div data-more class='card status_card'>
+                <header class='card-header'><p class='card-header-title'>Presets and restore point</p></header>
+                <div class='card-content'>
+                    <div class="is-divider" data-content="Restore point"></div>
+                    <div class="columns mb-0">
+                        <div class="column">
+                            <form action="cgi-bin/action.cgi?cmd=save_known_good_profile" method="post">
+                                <button class="button is-link is-small is-fullwidth" type="submit">Save Known-Good Snapshot</button>
+                            </form>
+                            <p class="help mt-1">Capture current stable profile as a restore point.</p>
+                        </div>
+                        <div class="column">
+                            <form action="cgi-bin/action.cgi?cmd=restore_known_good_profile" method="post">
+                                <button class="button is-warning is-small is-fullwidth" type="submit">Restore Known-Good Snapshot</button>
+                            </form>
+                            <p class="help mt-1">Revert if a profile change causes image issues.</p>
+                        </div>
+                    </div>
+                    <div class="is-divider" data-content="Configuration profiles"></div>
+                    <p class="mb-4">Save your current configuration as a named preset, or load a previously saved preset to restore settings.</p>
+                    <div class="columns">
+                        <div class="column is-half">
+                            <label class="label is-small" for="preset_dropdown">Load Preset</label>
+                            <div class="field has-addons">
+                                <div class="control is-expanded">
+                                    <div class="select is-small is-fullwidth"><select id="preset_dropdown"><option value="">-- Select a preset --</option></select></div>
+                                </div>
+                                <div class="control"><button type="button" id="btn_load_preset" class="button is-info is-small">Load preset</button></div>
+                            </div>
+                            <p class="help">Load a previously saved configuration.</p>
+                        </div>
+                        <div class="column is-half">
+                            <label class="label is-small" for="preset_name_input">Save as New Preset</label>
+                            <div class="field has-addons">
+                                <div class="control is-expanded">
+                                    <input class="input is-small" id="preset_name_input" type="text" placeholder="e.g., frigate-night, universal-h264">
+                                </div>
+                                <div class="control"><button type="button" id="btn_save_preset" class="button is-success is-small">Save</button></div>
+                            </div>
+                            <p class="help">Save current settings with a new name.</p>
+                        </div>
+                    </div>
+                    <div class="is-divider" data-content="Saved presets"></div>
+                    <table class="table is-fullwidth is-hoverable is-size-7" id="presets_table" style="display:none">
+                        <thead>
+                            <tr><th>Preset Name</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody id="presets_tbody"></tbody>
+                    </table>
+                    <p id="presets_empty" class="help">No presets saved yet.</p>
+                    <div class="buttons mt-4">
+                        <button type="button" id="btn_refresh_presets" class="button is-light is-small">Refresh List</button>
+                        <button type="button" id="btn_export_config" class="button is-light is-small">Export Current</button>
+                        <button type="button" id="btn_import_config" class="button is-light is-small">Import File</button>
+                    </div>
+                    <p class="help">Export current and Import file only handle the values of the settings forms of this page (a preset as a file). To copy all the settings to another camera, or to back them up, use the JSON exchange below instead.</p>
+                    <input type="file" id="import_file_input" accept=".json" style="display:none;">
+                </div>
+            </div>
+
+            <div class='card status_card mt-4'>
+                <header class='card-header'><p class='card-header-title'>Export and import settings</p></header>
+                <div class='card-content'>
+                    <p class="is-size-7">Export, import and push of the settings to another camera (one JSON file, secrets optional) are in the JSON Configuration Exchange card below; the whole camera in one archive is in the Full backup card below it.</p>
+                </div>
+            </div>
+            <div id="backup_slot" class="mt-4" data-src="backup.html">
+                <p class="help">Loading…</p>
+            </div>
+        </div>
+
+    </div>
+    </div>
+    </div>
+</div>
+

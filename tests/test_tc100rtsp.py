@@ -233,11 +233,12 @@ class AudioProcessing(unittest.TestCase):
         self.assertIn('all OK', r.stdout)
 
     def test_aec_is_off_by_default_and_ordered_in_the_pump(self):
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
-        self.assertIn("if (ae && ae[0] == '1') {", src)                       # RTSP_AUDIO_AEC=1 only; unset or 0 allocates nothing
-        pump = src[src.index('static void aud_pump(void)'):src.index('static int send_pkt(')]
+        src = (SRC / 'rtsp_audio.c').read_text(encoding="utf-8")
+        tc = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        self.assertIn("if (ae && ae[0] == '1') {", tc)                        # RTSP_AUDIO_AEC=1 only; unset or 0 allocates nothing
+        pump = src[src.index('void aud_pump(void)'):]
         self.assertIn('else if (dsp) s = adsp_sample(&aud_dsp, s, spk);', pump)  # the switch off path is the old one
-        helper = src[src.index('static int aud_aec_sample('):src.index('static void aud_pump(void)')]
+        helper = src[src.index('static int aud_aec_sample('):src.index('void aud_pump(void)')]
         self.assertLess(helper.index('adsp_hpf('), helper.index('aec_process('))      # high-pass, AEC (suppressor inside), level control
         self.assertLess(helper.index('aec_process('), helper.index('adsp_rest('))
         self.assertLess(pump.index('lvl_add(&snd_w, s)'), pump.index('aud_aec_sample(s, spk)'))
@@ -270,19 +271,20 @@ class AudioProcessing(unittest.TestCase):
             ready.unlink(missing_ok=True)
 
     def test_meter_before_the_processing_and_switches_on_unless_zero(self):
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
-        pump = src[src.index('static void aud_pump(void)'):src.index('static int send_pkt(')]
+        src = (SRC / 'rtsp_audio.c').read_text(encoding="utf-8")
+        tc = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        pump = src[src.index('void aud_pump(void)'):]
         self.assertLess(pump.index('lvl_add(&snd_w, s)'), pump.index('s = adsp_sample(&aud_dsp, s, spk)'))
         self.assertLess(pump.index('s = adsp_sample(&aud_dsp, s, spk)'), pump.index('aud_buf[aud_n++] = alaw(s)'))
         # AU-09: the validated defaults are the C's (on unless the variable starts with 0), not only rtsp-launch.sh's
-        self.assertIn("aud_direct_cfg = !(ad && ad[0] == '0');", src)
-        self.assertIn("adsp_init(&aud_dsp, !(h && h[0] == '0'), !(a && a[0] == '0'), !(d && d[0] == '0'));", src)
+        self.assertIn("aud_direct_cfg = !(ad && ad[0] == '0');", tc)
+        self.assertIn("adsp_init(&aud_dsp, !(h && h[0] == '0'), !(a && a[0] == '0'), !(d && d[0] == '0'));", tc)
 
     def test_idle_mic_skips_dsp_and_resets_on_resume(self):
         """When only snd_on keeps the mic open (no RTSP audio client, no Listen FIFO, no audio recording),
         aud_pump skips access(speaker-play.lock) and adsp_sample, and resets adsp/aec filter state on resume."""
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
-        pump = src[src.index('static void aud_pump(void)'):src.index('static int send_pkt(')]
+        src = (SRC / 'rtsp_audio.c').read_text(encoding="utf-8")
+        pump = src[src.index('void aud_pump(void)'):]
         self.assertIn('lis = lis_count() > 0;', pump)
         self.assertIn('int rec_w = rec_audio_wanted(), out = aud_tx || rec_w || lis;', pump)
         self.assertIn('if (!out) dsp_active = 0;', pump)
@@ -1006,7 +1008,7 @@ class MainSize(unittest.TestCase):
         self.assertIn('/  1920x1080 ', out)
 
     def test_samplers_follow_the_picture_size(self):
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        src = '\n'.join((SRC / f).read_text(encoding="utf-8") for f in ('tc100_rtsp.c', 'rtsp_motion.c'))
         self.assertIn('const int k = W / SW, c = k / 2;', src)                  # CPU sub picture: 1 pixel in 3 or 2
         self.assertIn('sy[(y * (H / MD_GH) + H / MD_GH / 2) * W + x * (W / MD_GW) + W / MD_GW / 2]', src)
         self.assertNotIn('#define W 1920', src)
@@ -1066,7 +1068,7 @@ class IdleClients(Server):
                 s.close()
 
     def test_a_playing_client_is_never_evicted(self):
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        src = (SRC / 'rtsp_proto.c').read_text(encoding="utf-8")
         accept = src[src.index('static int cli_victim'):]
         self.assertIn('cl[k].authed || cl[k].playing', accept[:600])                # unauthenticated first, never a playing one
         self.assertIn('!cl[k].playing && nowt - cl[k].last >= 2', accept[:1400])
@@ -1397,7 +1399,7 @@ class CloseReasons(DigestAuth):
         self.assertGreaterEqual(len(lines), 15)
 
     def test_every_close_goes_through_the_logging_helper(self):
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        src = '\n'.join((SRC / f).read_text(encoding="utf-8") for f in ('rtsp_proto.c', 'tc100_rtsp.c'))
         self.assertEqual(len(re.findall(r'cli_close\(', src)), 3, 'only its definition and the helper call it')
         self.assertIn('cli_end(&cl[k], exit_code == 3', src)        # server shutdown and encoder failure
         self.assertIn('keepalive timeout (UDP:', src)               # the UDP rule, not reachable without a video stream on the host
@@ -1648,10 +1650,10 @@ class AudioTrack(Server):
     def test_tcp_audio_is_flushed_once_per_pump_in_order(self):
         """AU-26 (c): over TCP aud_send only queues; aud_flush sends once at the end of aud_pump. Nothing is lost or
         reordered: RTP sequence numbers step by 1 and timestamps by 160 (20 ms)"""
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        src = (SRC / 'rtsp_audio.c').read_text(encoding="utf-8")
         body = src[src.index('static void aud_send('):src.index('static void aud_flush(')]
         self.assertNotIn('qflush', body)
-        pump = src[src.index('static void aud_pump('):src.index('static int send_pkt(')]
+        pump = src[src.index('void aud_pump(void)'):]
         self.assertIn('aud_flush();', pump)
         c = self.client()
         self.describe(c, require=False)
@@ -2306,14 +2308,22 @@ class RtpPath(Server):
 class Sources(unittest.TestCase):
     def test_no_uclibc_missing_imports(self):
         """the camera's uClibc 0.9.33 has no __isoc23_* (glibc 2.38 C2x redirects), no libm in tc100_rtsp"""
-        for name in ('tc100_rtsp.c', 'rec.c', 'util.h', 'talk.c', 'alisten.c', 'mp4box.c', 'livemp4.c', 'aec.c', 'apb.c'):
+        for name in ('tc100_rtsp.c', 'rtsp_isp.c', 'rtsp_auth.c', 'rtsp_proto.c', 'rtsp_audio.c', 'rtsp_motion.c', 'rtsp_night.c',
+                     'rec.c', 'util.h', 'talk.c', 'alisten.c', 'mp4box.c', 'livemp4.c', 'aec.c', 'apb.c'):
             s = re.sub(r'/\*.*?\*/|//[^\n]*', '', (SRC / name).read_text(encoding="utf-8"), flags=re.S)  # code only
             self.assertIsNone(re.search(r'\b(sscanf|fscanf|strtol|strtoul|atoi|atol|log10|sqrt|lrint)\s*\(', s), name)
+
+    def test_tc100_rtsp_split_modules(self):
+        """REF-01: tc100_rtsp.c split into focused domain modules"""
+        for name in ('rtsp_internal.h', 'rtsp_isp.c', 'rtsp_auth.c', 'rtsp_proto.c', 'rtsp_audio.c', 'rtsp_motion.c', 'rtsp_night.c'):
+            self.assertTrue((SRC / name).is_file(), name)
+        lines = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8").splitlines()
+        self.assertLess(len(lines), 2000, f'tc100_rtsp.c too large: {len(lines)} lines')
 
     def test_udp_backpressure_idr_request_is_rate_limited(self):
         """UDP EAGAIN: the client waits for an IDR, but the encoder is asked for one at most every UDP_IDR_MIN_S per stream;
         sg_pkt stops queuing the rest of a frame for a UDP client in wait_idr (TCP unchanged)"""
-        s = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        s = (SRC / 'rtsp_proto.c').read_text(encoding="utf-8")
         m = re.search(r'static int udp_err_ok\(struct cli \*c\)\n\{.*?\n\}\n', s, flags=re.S)
         self.assertIsNotNone(m)
         body = m.group(0)
@@ -2328,7 +2338,7 @@ class Sources(unittest.TestCase):
         self.assertIn('if (!c->tcp && c->wait_idr) return 0;', m.group(0))
 
     def test_nr3d_auto_needs_capture_fps_at_most_15(self):
-        s = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        s = (SRC / 'rtsp_isp.c').read_text(encoding="utf-8")
         m = re.search(r'static void nr3d_auto_sync\(void\)\n\{.*?\n\}\n', s, flags=re.S)
         self.assertIsNotNone(m)
         self.assertRegex(m.group(0), r'want = dim && fps <= 15')
@@ -2341,7 +2351,7 @@ class Sources(unittest.TestCase):
         # AWB-02 (rounding, unit steps near zero, lock) + AWB-03 (2026-11-14: wait AWB_HOLD samples (0.5 s each) after a change,
         # decide on the mean of AWB_AVG samples, half step): the .11 kept pumping, the error changed sign at nearly
         # every sample because the ISP shows a change only 2-3 samples later
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        src = (SRC / 'rtsp_isp.c').read_text(encoding="utf-8")
         start = src.index('#ifndef AWB_HOLD')
         end = src.index('\n/* The capture memory is uncached', start)
         # post_awb_sample steps its grid with awb_grid_next of util.h (W2, audit 2026-11-24)
@@ -2444,7 +2454,7 @@ class IspAwbHysteresis(unittest.TestCase):
     """AWB-04 (2026-11-14): the ISP's colour-temperature hysteresis raised to RTSP_ISP_AWB_STABLE (default 60)."""
 
     def test_raised_at_start_and_rechecked(self):
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        src = (SRC / 'rtsp_isp.c').read_text(encoding="utf-8")
         self.assertIn('#define ISP_GET_AWB _IOR(\'I\', 86, int)', src)
         self.assertIn('#define ISP_SET_AWB _IOW(\'I\', 85, int)', src)
         self.assertIn('static int awb_stable_want = 60;', src)
@@ -2483,7 +2493,7 @@ class IspAwbHysteresis(unittest.TestCase):
         self.assertLess(hw_pos, src.index('S[0].enc = p_open('))
 
     def test_awb06_07_08_bounds_and_g_norm(self):
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        src = (SRC / 'rtsp_isp.c').read_text(encoding="utf-8")
         # AWB-06: ceiling as in 3.5.0 by default (our cameras need it), mirrored floor; RTSP_AWB_MAX=340 for green scenes
         self.assertIn('static int awb_max = 1536,', src)
         self.assertIn('int lo = awb_max > 256 ? 65536 / awb_max : 256;', src)
@@ -2498,11 +2508,12 @@ class IspAwbHysteresis(unittest.TestCase):
         self.assertIn('if (awb_ratio_on && mwb_g > 280) { mwb_r = mwb_r * 262 / mwb_g; mwb_b = mwb_b * 262 / mwb_g; mwb_g = 262; }', src)
 
     def test_awb05_saved_manual_gains(self):
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        src = (SRC / 'rtsp_isp.c').read_text(encoding="utf-8")
+        tc = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         self.assertIn('#define AWB_STATE_MAX_AGE (6 * 3600)', src)
         self.assertIn('if (awb_manual && !mwb_r && awb_loaded_mr)', src)
         fn_load = src[src.index('static const char *awb_next_tok'):src.index('static void awb_hw_init(void)')]
-        atoi_fn = src[src.index('static int atoi_(const char *s)'):src.index('static void sscanf_4')]
+        atoi_fn = tc[tc.index('int atoi_(const char *s)'):tc.index('void sscanf_4')]
         harness = """
 #include <stdio.h>
 #include <string.h>
@@ -2595,7 +2606,7 @@ int main(int argc, char **argv) {
 
     def test_awb_night_pause_and_day_resume(self):
         # AWB-NIGHT: the loop hands white balance back to the ISP at night and takes the day gains again at dawn
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        src = (SRC / 'rtsp_isp.c').read_text(encoding="utf-8")
         seg = src[src.index('struct isp_awb_ctrl'):src.index('static void awb_manual_start(void)')]
         self.assertIn('if (awb_night_on && !awb_paused) awb_night_pause();', src)
         self.assertIn('if (awb_hw == 1 && awb_paused) awb_day_resume();', src)
@@ -2604,11 +2615,13 @@ int main(int argc, char **argv) {
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
+#include <unistd.h>
 #include <sys/ioctl.h>
 #define LOG(...) do { printf("LOG "); printf(__VA_ARGS__); } while (0)
+#define CONF "/nonexistent/"
 #include <time.h>
 static int fake_type = 0, last_mwb_b, ioctls_type, ioctls_ex, ioctls_mwb;
-static int bw_want;
+static int bw_want, p_awb, p_du, p_dv;
 static time_t fake_now = 5000;
 static time_t mono_t(void) { return fake_now; }
 static int fake_ioctl(int, unsigned long, void *);
@@ -2666,9 +2679,10 @@ int main(void)
         self.assertIn('getenv("RTSP_AWB_SHORT_DAY")', src)
 
     def _nightstyle_harness(self):
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        src = (SRC / 'rtsp_isp.c').read_text(encoding="utf-8")
+        tc = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
         seg = src[src.index('struct isp_awb_ctrl'):src.index('/* The sensor runs at 25 fps')]
-        atoi_fn = src[src.index('static int atoi_(const char *s)'):src.index('static void sscanf_4')]
+        atoi_fn = tc[tc.index('int atoi_(const char *s)'):tc.index('void sscanf_4')]
         self.assertIn('static int first = 1;', seg)
         self.assertIn('if (awb_hw == 1 && awb_paused) awb_day_resume();', src)
         self.assertIn('isp_bases_reset', src)
@@ -2681,8 +2695,9 @@ int main(void)
 #include <unistd.h>
 #include <sys/ioctl.h>
 #define LOG(...) do { printf("LOG "); printf(__VA_ARGS__); } while (0)
+#define CONF "/nonexistent/"
 #define O_RDWR 2
-static int bw_want, p_du, p_dv, fake_type = 1, type0_at_night, last_type_set = -1;
+static int bw_want, p_awb, p_du, p_dv, fake_type = 1, type0_at_night, last_type_set = -1;
 static char sfile[256];
 static time_t fake_mono = 100000;
 static time_t mono_t(void) { return fake_mono; }
@@ -2864,8 +2879,10 @@ int main(void)
 """
 
     def test_hue_kept_across_switches_and_reinit(self):
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
-        a = src[src.index('static int atoi_(const char *s)'):src.index('/* hue: rotate (U,V)')]
+        src = (SRC / 'rtsp_isp.c').read_text(encoding="utf-8")
+        tc = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        a = (tc[tc.index('int atoi_(const char *s)'):tc.index('static void *ld(')]
+             + src[src.index('static unsigned char ylut[256]'):src.index('/* hue: rotate (U,V)')])
         b = src[src.index('struct isp_effect {'):src.index('/* ---- more of the picture work in the ISP')]
         c = c_function(src, 'static void isp_bases_reset(void)')
         d = c_function(src, 'static void ispx_status(void)')
@@ -2945,7 +2962,7 @@ int main(void)
 """
 
     def test_byte_identical_to_the_old_loop(self):
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        src = (SRC / 'rtsp_isp.c').read_text(encoding="utf-8")
         fn = c_function(src, 'static void fill(unsigned char *y, int w, int h, int x1, int y1, int x2, int y2, int col)\n{')
         self.assertNotIn('r[x + 1] = 128', fn)
         self.assertIn('memset(y + w * h + yy * w + x1, 128, (size_t)(x2 - x1));', fn)
@@ -2961,7 +2978,7 @@ int main(void)
 
     def test_every_caller_wants_neutral_chroma(self):
         # the chroma is 128 whatever col is: privacy black (16), masks (16 / 235 / 128), the clock box (16)
-        src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        src = (SRC / 'rtsp_isp.c').read_text(encoding="utf-8")
         calls = re.findall(r'\n\t+(fill\([^;]*;)', src)
         self.assertEqual(len(calls), 3, calls)                         # priv_black, the masks, the clock box
         self.assertTrue(all(c.startswith('fill(p, w, h, ') for c in calls), calls)
@@ -3058,7 +3075,7 @@ class PrivacyInTheIsp(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.src = (SRC / 'tc100_rtsp.c').read_text(encoding="utf-8")
+        cls.src = '\n'.join((SRC / f).read_text(encoding="utf-8") for f in ('rtsp_isp.c', 'rtsp_motion.c', 'rtsp_audio.c', 'tc100_rtsp.c', 'rtsp_internal.h'))
 
     def harness(self, main):
         s = self.src
@@ -3066,7 +3083,7 @@ class PrivacyInTheIsp(unittest.TestCase):
              'struct isp_mask1 { unsigned short x1, x2, y1, y2; unsigned char en, pad; };\n'
              'struct isp_masks { struct isp_mask1 m[4]; };\n'
              'static int priv_on;\n#define PRIV_CPU_FRAMES 6\nstatic int priv_isp, priv_cpu;\n#define PRIV_WIN_W 1920\n#define PRIV_WIN_H 1080\n'
-             + c_function(s, 'static void priv_masks(') + c_function(s, 'static int priv_cpu_paint(void)')
+             + c_function(s, 'static void priv_masks(') + c_function(s, 'int priv_cpu_paint(void)\n{')
              + 'static int priv_stats_frozen(void) { return priv_on && priv_isp; }\n' + main)
         with tempfile.TemporaryDirectory() as t:
             Path(t, 'p.c').write_text(c)
@@ -3107,7 +3124,7 @@ class PrivacyInTheIsp(unittest.TestCase):
         self.assertIn('if (p) { priv_isp = priv_isp_set(1); priv_cpu = PRIV_CPU_FRAMES; }', s)
         self.assertIn('else if (priv_isp) { priv_isp = 0; priv_isp_set(0); }', s)
         # the user masks are not sent over the privacy masks by a config reload
-        apply = c_function(s, 'static void ispx_apply(void)\n{')
+        apply = c_function(s, 'void ispx_apply(void)\n{')
         self.assertIn('if (priv_isp) { mask_n = n; goto masks_done; }', apply)
         # the frame loop: one decision per frame, used for both pictures; luma and white balance samples frozen
         self.assertEqual(s.count('int priv_paint = priv_cpu_paint();'), 1)
@@ -3117,7 +3134,7 @@ class PrivacyInTheIsp(unittest.TestCase):
         self.assertIn('if (d_luma && !priv_stats_frozen())', s)
         self.assertIn('tn - t_awb >= 0.5 && !priv_stats_frozen()', s)
         # the switch back to the CPU fill, and the black colour
-        setf = c_function(s, 'static int priv_isp_set(int on)')
+        setf = c_function(s, 'int priv_isp_set(int on)')
         self.assertIn('getenv("RTSP_PRIVISP")', setf)
         self.assertIn('mask_hw == 0', setf)
         self.assertIn('mc.y = 16; mc.u = mc.v = 128;', setf)

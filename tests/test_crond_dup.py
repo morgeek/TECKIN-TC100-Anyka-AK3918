@@ -40,7 +40,7 @@ class Crond(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
     def test_settings_restart_stops_every_crond_then_starts_one_by_name(self):
-        a = (ROOT / 'www/cgi-bin/action.cgi').read_text()
+        a = (ROOT / 'scripts/action-cron.sh').read_text()
         log = self.run_sh(fn(a, 'cron_busybox_bin') + fn(a, 'restart_crond_if_enabled') + 'restart_crond_if_enabled 1\n')
         self.assertEqual(log, ['killall crond', 'kill 3689', 'kill 3783', 'crond -c /mnt/config/cron/crontabs'])
         self.assertEqual(self.run_sh(fn(a, 'cron_busybox_bin') + fn(a, 'restart_crond_if_enabled') + 'restart_crond_if_enabled 0\n'), [])

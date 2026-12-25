@@ -19,10 +19,11 @@ CC=${CC:-clang}
 SAN="-fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined -fno-sanitize=alignment"
 CF="-g -O1 -fno-stack-protector -fno-omit-frame-pointer -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-format-truncation -Wno-pointer-sign -Wno-macro-redefined"
 RT=src/tc100rtsp
-RTSRC="$RT/rec.c $RT/mp4box.c $RT/aacenc.c $RT/livemp4.c $RT/clip.c $RT/talk.c $RT/alisten.c $RT/acap.c $RT/adsp.c $RT/aec.c $RT/apb.c"
+RTSRC="$RT/rtsp_isp.c $RT/rtsp_auth.c $RT/rtsp_proto.c $RT/rtsp_audio.c $RT/rtsp_motion.c $RT/rtsp_night.c $RT/rec.c $RT/mp4box.c $RT/aacenc.c $RT/livemp4.c $RT/clip.c $RT/talk.c $RT/alisten.c $RT/acap.c $RT/adsp.c $RT/aec.c $RT/apb.c"
+ONVIFSRC="src/onvifd/onvif_config.c src/onvifd/onvif_events.c src/onvifd/onvif_net.c src/onvifd/onvif_services.c src/onvifd/onvif_xml.c"
 # quirc as src/qrscan/Makefile builds it (audit DA-08): the same region limit and float type
 QF="-DQUIRC_FLOAT_TYPE=float -DQUIRC_MAX_REGIONS=65534 -Wno-sign-compare"
-RTF="-DTC100_HOST_TEST -I$RT/../jpegenc -I$RT/../h265enc -std=gnu11 -U_FORTIFY_SOURCE"
+RTF="-DTC100_HOST_TEST -DCONF='\"/tmp/fuzz-conf/\"' -I$RT/../jpegenc -I$RT/../h265enc -std=gnu11 -U_FORTIFY_SOURCE"
 
 # name | sources | flags | dictionary
 TARGETS="mdns|tests/fuzz/fuzz_mdns.c||
@@ -34,9 +35,9 @@ mqttd|tests/fuzz/fuzz_mqttd.c||mqttd
 rtsp_req|tests/fuzz/fuzz_rtsp.c $RTSRC|-DMODE_REQ $RTF -ldl -lpthread -lm|rtsp
 rtsp_auth|tests/fuzz/fuzz_rtsp.c $RTSRC|-DMODE_AUTH $RTF -ldl -lpthread -lm|rtsp
 rtsp_talk|tests/fuzz/fuzz_rtsp.c $RTSRC|-DMODE_TALK $RTF -ldl -lpthread -lm|
-onvif_soap|tests/fuzz/fuzz_onvif.c|-DMODE_SOAP|onvif
-onvif_http|tests/fuzz/fuzz_onvif.c|-DMODE_HTTP|onvif
-onvif_wsd|tests/fuzz/fuzz_onvif.c|-DMODE_WSD|onvif
+onvif_soap|tests/fuzz/fuzz_onvif.c $ONVIFSRC|-DMODE_SOAP -Isrc/onvifd|onvif
+onvif_http|tests/fuzz/fuzz_onvif.c $ONVIFSRC|-DMODE_HTTP -Isrc/onvifd|onvif
+onvif_wsd|tests/fuzz/fuzz_onvif.c $ONVIFSRC|-DMODE_WSD -Isrc/onvifd|onvif
 httpfront|tests/fuzz/fuzz_httpfront.c||http
 httpsd|tests/fuzz/fuzz_httpsd.c|-Isrc/httpsd|http
 fetch_resp|tests/fuzz/fuzz_fetch.c|-DMODE_RESP|fetch

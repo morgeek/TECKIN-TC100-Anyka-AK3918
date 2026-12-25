@@ -41,9 +41,9 @@ mw_conf() {
   MEMWATCH=1; MEMWATCH_DROP_HOUR=
   [ -r "$CONF" ] || return 0
   while IFS== read -r _k _v; do
-    case "$_k" in MEMWATCH|MEMWATCH_DROP_HOUR) ;; *) continue ;; esac
+    [ "$_k" = MEMWATCH ] || continue
     _v="${_v#\"}"; _v="${_v%\"}"; _v="${_v#\'}"; _v="${_v%\'}"
-    case "$_k" in MEMWATCH) MEMWATCH="$_v" ;; *) MEMWATCH_DROP_HOUR="$_v" ;; esac
+    MEMWATCH="$_v"
   done < "$CONF"
 }
 

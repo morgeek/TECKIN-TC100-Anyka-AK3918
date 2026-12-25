@@ -99,12 +99,6 @@ class RescueApTool(unittest.TestCase):
         self.assertIn('hostapd -B -P', calls)
         self.assertIn('wpa_supplicant did not bring the access point up (state: DISCONNECTED)', log)
 
-    def test_switch_uses_hostapd_only(self):
-        r, calls, conf, tool, log = self.run_ap(AP_UP, boot='WIFI_RESCUE_HOSTAPD=1\n')
-        self.assertIn('rc=0', r.stdout, r.stderr)
-        self.assertEqual(tool, 'hostapd')
-        self.assertNotIn('wpas ', calls)
-
     def test_no_access_point_at_all(self):
         r, calls, conf, tool, log = self.run_ap(AP_NOT_UP, with_hostapd=False)
         self.assertIn('rc=1', r.stdout)
@@ -116,9 +110,9 @@ class RescueApTool(unittest.TestCase):
         r, calls, conf, tool, log = self.run_ap(AP_UP, boot='WIFI_RESCUE_PSK=a\\b%sxyz12\n')
         self.assertIn('\tpsk="a\\b%sxyz12"\n', conf)
 
-    def test_build_and_switch_are_shipped(self):
+    def test_build_and_fallback_are_shipped(self):
         self.assertIn('BR2_PACKAGE_WPA_SUPPLICANT_AP_SUPPORT=y', (ROOT / 'v3/buildroot/configs/tc100_defconfig').read_text(encoding="utf-8"))
-        self.assertIn('\nWIFI_RESCUE_HOSTAPD=0\n', (ROOT / 'config/boot.conf.dist').read_text(encoding='utf-8'))
+        self.assertNotIn('\nWIFI_RESCUE_HOSTAPD=', (ROOT / 'config/boot.conf.dist').read_text(encoding='utf-8'))
         # Buildroot turns Wi-Fi Direct on with the AP mode: kept off
         mk = (ROOT / 'v3/buildroot/external.mk').read_text(encoding='utf-8')
         self.assertIn('WPA_SUPPLICANT_CONFIG_ENABLE := $(filter-out CONFIG_P2P,$(WPA_SUPPLICANT_CONFIG_ENABLE))', mk)

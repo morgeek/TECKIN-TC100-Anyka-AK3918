@@ -1,0 +1,67 @@
+        <div class="tab-content is-hidden" id="tab-daynight">
+            <div class='card status_card'>
+                <header class='card-header'><p class='card-header-title'>Day/night mode</p></header>
+                <div class='card-content'>
+                    <p class="help mb-3">The Auto, Day and Night buttons and the IR light, IR filter and Black &amp; white switches are under the live picture, not repeated here. Auto follows the light level with the thresholds below; Day and Night fix the mode until you change it.</p>
+                    <p class="help"><a href="#live" data-home-view="live">Open the controls under the live picture</a></p>
+                </div>
+            </div>
+            <form data-more id="formDayNight" action="cgi-bin/action.cgi?cmd=isp_pro" method="post" class="mt-4">
+                <div class='card status_card'>
+                    <header class='card-header'><p class='card-header-title'>Automatic switching thresholds</p></header>
+                    <div class='card-content'>
+                        <p class="help mb-3">Used in Auto mode. Night starts when the light falls below the first value; day comes back above the second one (the gap avoids flapping at dusk).</p>
+                        <div class="field">
+                            <label class="label is-small" for="dn_source">Light measurement</label>
+                            <div class="select is-small is-fullwidth"><select name="dn_source" id="dn_source"><option value="luma">Picture luminance (default)</option><option value="ae">ISP exposure index</option><option value="isp">ISP dark flag</option><option value="vendor">Stock firmware method (exposure, brightness, white balance)</option></select></div>
+                            <p class="help">The picture luminance stays near the auto-exposure target whatever the light, and rises when the infrared lights come on. The exposure index (exposure time times the gains) measures the scene light itself; the dark flag is the image processor's own decision. If the exposure data is missing, the luminance is used.</p>
+                        </div>
+                        <div class="box dn-live" id="dn_live" aria-live="off">
+                            <p class="heading">Live reading</p>
+                            <div class="tags">
+                                <span class="tag is-light">Mode: <b id="dn_live_mode">–</b></span>
+                                <span class="tag is-light">Luminance: <b id="dn_live_luma">–</b></span>
+                                <span class="tag is-light">Exposure index: <b id="dn_live_idx">–</b></span>
+                                <span class="tag is-light">Dark flag: <b id="dn_live_dark">–</b></span>
+                                <span class="tag is-light">Stock method value: <b id="dn_live_lum">–</b></span>
+                            </div>
+                            <p class="help">Exposure time, analogue gain, digital gain, ISP gain: <span id="dn_live_raw">–</span></p>
+                            <p class="help">At dusk, read the index and set the two index thresholds around it.</p>
+                        </div>
+                        <div class="columns">
+                            <div class="column is-half">
+                                <p class="heading">Day → Night (Darkness)</p>
+                                <div class="field" data-dn-method="luma"><label class="label is-small" for="daynightlum">Luminance below</label><input class="input is-small" name="daynightlum" id="daynightlum" type="number" min="0" max="255"></div>
+                                <div class="field" data-dn-method="ae"><label class="label is-small" for="ae_night_above">Exposure index above</label><input class="input is-small" name="ae_night_above" id="ae_night_above" type="number" min="1" max="999999999"></div>
+                                <div class="field"><label class="label is-small" for="dn_night_hold">Hold time (s)</label><input class="input is-small" name="dn_night_hold" id="dn_night_hold" type="number" min="1" max="3600"></div>
+                            </div>
+                            <div class="column is-half">
+                                <p class="heading">Night → Day (Brightness)</p>
+                                <div class="field" data-dn-method="luma"><label class="label is-small" for="nightdaylum">Luminance above</label><input class="input is-small" name="nightdaylum" id="nightdaylum" type="number" min="0" max="255"></div>
+                                <div class="field" data-dn-method="ae"><label class="label is-small" for="ae_day_below">Exposure index below</label><input class="input is-small" name="ae_day_below" id="ae_day_below" type="number" min="0" max="999999999"></div>
+                                <div class="field"><label class="label is-small" for="dn_day_hold">Hold time (s)</label><input class="input is-small" name="dn_day_hold" id="dn_day_hold" type="number" min="1" max="3600"></div>
+                            </div>
+                        </div>
+                        <div class="columns" data-dn-method="vendor">
+                            <div class="column is-half"><div class="field"><label class="label is-small" for="dn_vendor_night">Stock method: night above</label><input class="input is-small" name="dn_vendor_night" id="dn_vendor_night" type="number" min="1" max="999999"></div></div>
+                            <div class="column is-half"><div class="field"><label class="label is-small" for="dn_vendor_day">Stock method: day below</label><input class="input is-small" name="dn_vendor_day" id="dn_vendor_day" type="number" min="0" max="999999"></div></div>
+                        </div>
+                        <div class="field">
+                            <label class="label is-small" for="dn_ir_led_mode">Infrared LEDs in night mode</label>
+                            <div class="select is-small is-fullwidth"><select name="dn_ir_led_mode" id="dn_ir_led_mode"><option value="auto">Automatic (on at night)</option><option value="off">Off — Behind glass / window mode (IR-cut off &amp; B&amp;W, no IR glare)</option><option value="force">Always on</option></select></div>
+                            <p class="help">Choose "Off — Behind glass" when the camera looks through a window so the infrared LEDs do not blind the sensor by reflection while still removing the IR-cut filter at night.</p>
+                        </div>
+                        <div class="field"><label class="label is-small" for="dn_ir_max_h">Infrared light protection (hours)</label><input class="input is-small" name="dn_ir_max_h" id="dn_ir_max_h" type="number" min="0" max="48"><p class="help">After this many hours of night, day mode for 10 minutes, as the stock firmware does (14 by default, 0 = off).</p></div>
+                        <div class="field"><input class="switch is-small" id="dn_nightstyle" name="dn_nightstyle" type="checkbox" value="1"><label for="dn_nightstyle">Night picture settings of the sensor tuning (longer exposure, night noise filter, 10 fps at night)</label></div>
+                        <div class="field"><input class="switch is-small" id="dn_night720" name="dn_night720" type="checkbox" value="1"><label for="dn_night720">Dynamic 720p resolution at night (lighter memory footprint, sharper night image)</label></div>
+                        <div class="field"><input class="switch is-small" id="dn_lowlight" name="dn_lowlight" type="checkbox" value="1"><label for="dn_lowlight">10 fps in low light by day (brighter, less noise; needed by the stock method's thresholds)</label></div>
+                        <div class="field"><label class="label is-small" for="dn_lowlight_fps">Low-light frame rate</label><div class="select is-small is-fullwidth"><select name="dn_lowlight_fps" id="dn_lowlight_fps"><option value="10">10 fps (default, as the stock firmware)</option><option value="15">15 fps</option><option value="20">20 fps</option></select></div><p class="help">The rate the sensor drops to in low light when the switch above is on. Higher: smoother video and a better match for a recorder or Frigate at 15 fps, but a shorter exposure and a darker, noisier picture (the exposure limit is 2812 lines at 10 fps, 1874 at 15, 1406 at 20). A rate above the stream's own is ignored. Applied after the video restarts.</p></div>
+                        <p class="help">Only the thresholds of the selected light measurement are shown (the others keep their saved values). The luminance thresholds (0 to 255, defaults 40 and 100) apply to the luminance measurement; the index thresholds and hold times apply to the exposure index and to the dark flag (hold times). With the infrared lights on the scene is lit and the index falls: keep the day threshold clearly below the index you see at night, and the day hold time long.</p>
+                        <div class="buttons is-right mt-3"><button class="button is-primary is-small" type="submit">Save thresholds</button></div>
+                    </div>
+                </div>
+
+            </form>
+        </div>
+
+        <!-- Streams & audio -->

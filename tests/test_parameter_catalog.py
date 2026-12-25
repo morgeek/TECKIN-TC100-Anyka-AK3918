@@ -50,7 +50,7 @@ class RtspParameterCatalog(unittest.TestCase):
 
     def test_ui_state_and_json_use_canonical_keys(self):
         html = (ROOT / "www/settings.html").read_text(encoding="utf-8")
-        state = (ROOT / "www/cgi-bin/state.cgi").read_text(encoding="utf-8")
+        state = (ROOT / "scripts/state.d/fullconfig.sh").read_text(encoding="utf-8")
         exchange = (ROOT / "www/cgi-bin/config_exchange.cgi").read_text(encoding="utf-8")
         self.assertIn('name="vbr0"', html)
         self.assertIn('"vbr":%s,"smart":%s', state)

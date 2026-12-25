@@ -1243,7 +1243,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('eclipse-mosquitto:2', sh.read_text(encoding='utf-8'))
 
     def test_built_by_ci_and_packaged(self):
-        wf = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding="utf-8")
+        wf = (ROOT / '.github/workflows/build-firmware.yml').read_text(encoding="utf-8")
         self.assertIn('make -C src/mqttd CROSS=arm-linux-gnueabi-', wf)
         self.assertIn('cp src/mqttd/tc100-mqttd $P/', wf)
         self.assertIn('"$PACK/tc100-mqttd"', (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8"))

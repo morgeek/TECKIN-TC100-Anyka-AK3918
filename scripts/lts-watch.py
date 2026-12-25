@@ -4,8 +4,7 @@
 For every pin of .github/ci-pins.sh that the 3.5.0 stack uses, finds the latest release of the SAME series upstream
 (`git ls-remote --tags`, no download) and decides whether an issue is needed:
 
-  Linux 6.18.y  LINUX618_TAG        the kernel of the images when .github/kernel-series says 6.18 (else "way back")
-  Linux 6.6.y   LINUX_TAG           the kernel of the images when kernel-series says 6.6, else the way back (still built)
+  Linux 6.18.y  LINUX618_TAG        the kernel of the images
   Buildroot     BUILDROOT_TAG       2025.02.x
   Mbed TLS 4.1  MBEDTLS4_VERSION    4.1.x, the image
   Mbed TLS 3.6  MBEDTLS_VERSION     3.6.x, host tests only (excluded from the SBOM)
@@ -27,8 +26,6 @@ KERNEL_LAG_ALERT = 5      # patch releases behind that raise an alert
 COMPONENTS = [
     ('linux618', 'Linux 6.18 LTS', 'LINUX618_TAG', 'https://github.com/gregkh/linux.git', 'refs/tags/v6.18.*',
      r'^v(6\.18\.[0-9]+)$', 'v', 'Dec 2028 (check kernel.org/category/releases)', 'kernel'),
-    ('linux66', 'Linux 6.6 LTS', 'LINUX_TAG', 'https://github.com/gregkh/linux.git', 'refs/tags/v6.6.*',
-     r'^v(6\.6\.[0-9]+)$', 'v', 'Dec 2027', 'kernel'),
     ('buildroot', 'Buildroot 2025.02 LTS', 'BUILDROOT_TAG', 'https://gitlab.com/buildroot.org/buildroot.git',
      'refs/tags/2025.02.*', r'^(2025\.02\.[0-9]+)$', '', '2028.02 release', 'any'),
     ('mbedtls4', 'Mbed TLS 4.1 LTS (the image)', 'MBEDTLS4_VERSION', 'https://github.com/Mbed-TLS/mbedtls.git',
@@ -57,11 +54,8 @@ def parse_pins(path):
 
 
 def kernel_series(root):
-    try:
-        s = read(os.path.join(root, '.github', 'kernel-series')).splitlines()[0].strip()
-    except (OSError, IndexError):
-        s = '6.6'
-    return s if s in ('6.18', '6.6') else '6.6'
+    (void_root := root)
+    return '6.18'
 
 
 def vkey(v):
@@ -136,15 +130,15 @@ def check(root, fake_dir=None, cve_text=''):
 
 def body(rows, reasons, ser, cve_text):
     t = ['Automated monthly LTS & CVE check (see `docs/linux-port/lts-maintenance.md` and `.github/ci-pins.sh`).', '',
-         'Kernel series of the images (`.github/kernel-series`): `%s`.' % ser, '',
+         'Kernel series of the images: `%s`.' % ser, '',
          '| Component | Pinned (`.github/ci-pins.sh`) | Latest upstream (same series) | EOL |', '|---|---|---|---|']
     for label, pin, lat, eol in rows:
         t.append('| %s | `%s` | `%s` | %s |' % (label, pin, lat or 'unknown', eol))
     t += ['', '### Action items']
     t += ['- ' + r for r in reasons] or ['None - all pins are within policy thresholds.']
     t += ['', '### `cve-report.sh` summary', '```', cve_text.strip() or 'no output', '```', '',
-          '_Maintenance cadence: quarterly pin bump on `DEV` (or within 48 h for critical TLS/network CVEs). The 3.5.0 '
-          'stack is Linux 6.18 (6.6 as the way back), Mbed TLS 4.1 and Buildroot 2025.02._', '']
+          '_Maintenance cadence: quarterly pin bump (or within 48 h for critical TLS/network CVEs). The 3.6.0 '
+          'stack is Linux 6.18 LTS, Mbed TLS 4.1 LTS and Buildroot 2025.02 LTS._', '']
     return '\n'.join(t)
 
 

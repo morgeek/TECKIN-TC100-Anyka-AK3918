@@ -17,7 +17,15 @@ CLIENT_SIDE = {('action', 'logout')}
 def handler_text(cgi):
     t = (CGI / (cgi + '.cgi')).read_text(encoding='utf-8', errors='ignore')
     if cgi == 'action':
+        for h in ('scripts/action-stream.sh', 'scripts/action-cron.sh'):
+            p = ROOT / h
+            if p.exists():
+                t += '\n' + p.read_text(encoding='utf-8', errors='ignore')
         t += ''.join(p.read_text(encoding='utf-8', errors='ignore') for p in (ROOT / 'scripts/action.d').glob('*.sh'))
+    elif cgi == 'state':
+        sd = ROOT / 'scripts/state.d'
+        if sd.is_dir():
+            t += ''.join(p.read_text(encoding='utf-8', errors='ignore') for p in sd.glob('*.sh'))
     return t
 
 

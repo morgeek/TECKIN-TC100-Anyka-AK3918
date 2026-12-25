@@ -145,16 +145,10 @@ for f in $CFGD/wpa_supplicant.conf /mnt/sd/wpa_supplicant.conf /mnt/sd/tc100test
   [ -f "$f" ] && { WF=$f; case "$f" in /mnt/sd/*) log "Wi-Fi settings from the SD card" ;; *) log "Wi-Fi settings from the saved settings" ;; esac; break; }
 done
 if [ -z "$WF" ] && [ "$FM" = 0 ] && [ -z "$RESCUE" ] && [ -x "$RS" ]; then
-  _sd_fw=$(sed -n "s/^[[:space:]]*SD_FLASH_WIFI=[\"']\{0,1\}\([^\"'#[:space:]]*\).*/\1/p" "$CFGD/boot.conf" 2>/dev/null | tail -n 1)
-  case "${_sd_fw:-1}" in
-    0|no|off|false) ;;
-    *)
-      if $RS settings /tmp/sd-flash-cfg 2>/dev/null && [ -s /tmp/sd-flash-cfg/config/wpa_supplicant.conf ]; then
-        WF=/tmp/sd-flash-cfg/config/wpa_supplicant.conf
-        log "Wi-Fi settings from the flash slots (read-only, SD fallback)"
-      fi
-      ;;
-  esac
+  if $RS settings /tmp/sd-flash-cfg 2>/dev/null && [ -s /tmp/sd-flash-cfg/config/wpa_supplicant.conf ]; then
+    WF=/tmp/sd-flash-cfg/config/wpa_supplicant.conf
+    log "Wi-Fi settings from the flash slots (read-only, SD fallback)"
+  fi
 fi
 if [ -n "$WF" ]; then
   WC=$(sed -n 's/^WIFI_COUNTRY="\{0,1\}\([A-Z][A-Z]\)"\{0,1\}$/\1/p' $CFGD/boot.conf 2>/dev/null | tail -n 1)

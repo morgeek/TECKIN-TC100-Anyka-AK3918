@@ -5,7 +5,7 @@ one command on the owner's machine, and the cameras offer it only once it is sig
     happy path (canonical asset uploaded, verifies as on the camera, SHA256SUMS.txt / MD5SUMS.txt updated), run again
     (nothing to do), interrupted run (lists fixed), asset missing, checksum mismatch, key missing, foreign key, gh not
     logged in, a release published before R4c; the private key path and content never appear in any output;
-  - the publish step of .github/workflows/build-kernel-linux66.yml, run with a stand-in `gh`: the package goes out as
+  - the publish step of .github/workflows/build-firmware.yml, run with a stand-in `gh`: the package goes out as
     tc100-<version>-update-unsigned.tar, never under the canonical name, and the checksum lists name the unsigned file.
 (update-check.sh with and without the canonical asset: tests/test_update_fetch.py.)
 Run: python3 -m unittest tests.test_sign_release -v
@@ -262,7 +262,7 @@ class SignRelease(unittest.TestCase):
 
 def publish_step():
     """the run: block of the step that publishes the release, dedented"""
-    lines = (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding='utf-8').splitlines()
+    lines = (ROOT / '.github/workflows/build-firmware.yml').read_text(encoding='utf-8').splitlines()
     i = next(n for n, l in enumerate(lines) if l.strip() == '- name: Publish the GitHub release (tags v3*)')
     j = next(n for n in range(i, len(lines)) if lines[n].strip() == 'run: |')
     ind = len(lines[j]) - len(lines[j].lstrip())

@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SERIES = ROOT / 'patches/kernel-6.6/series'
+SERIES = ROOT / 'patches/kernel-6.18/series'
 ASH = ['busybox', 'ash'] if shutil.which('busybox') else ['/bin/sh']
 
 

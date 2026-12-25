@@ -11,10 +11,7 @@
 # 400 lines, ~64 KB: the cap would cut that history in half) are left alone.
 #
 #   log-cap.sh [DIR...]   one pass (default: /tmp/log /tmp/logs)
-CONF="${LC_CONF:-/mnt/config/boot.conf}"
-kb=$(sed -n 's/^LOG_CAP_KB="\{0,1\}\([0-9]*\)"\{0,1\}$/\1/p' "$CONF" 2>/dev/null | tail -n 1)
-case "$kb" in ''|*[!0-9]*) kb=64 ;; esac
-[ "$kb" -ge 8 ] || kb=8
+kb=64
 lines="${LOG_CAP_LINES:-200}"
 max=$((kb * 1024))
 [ $# -gt 0 ] || set -- /tmp/log /tmp/logs

@@ -149,7 +149,7 @@ class ReqbufsRetryRun(unittest.TestCase):
 
 class SourceChecks(unittest.TestCase):
     def setUp(self):
-        self.src = read(SRC)
+        self.src = read(SRC) + '\n' + read(os.path.join(ROOT, 'src', 'tc100rtsp', 'rtsp_internal.h'))
 
     def test_reqbufs_goes_through_the_retry(self):
         self.assertIn('if (reqbufs_retry(fd, &rq) < 0) { LOG("REQBUFS: %s\\n", strerror(errno)); return 1; }', self.src)

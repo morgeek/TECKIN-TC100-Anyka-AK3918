@@ -431,8 +431,8 @@ uses and contributes to its work:
   map, boot chain, U-Boot SD recovery, Wi-Fi interfaces, vendor media API).
 - The flash design follows OpenIPC's approach: a small read-only system, settings in their own partition, and
   nothing that needs the cloud.
-- Anyone porting OpenIPC to the AK3918EV300 can reuse the Linux 6.6 patch series
-  ([patches/kernel-6.6/series](../../patches/kernel-6.6/series/README.md)), the encoder driver and `src/libakuio`.
+- Anyone porting OpenIPC to the AK3918EV300 can reuse the Linux 6.18 patch series
+  ([patches/kernel-6.18/series](../../patches/kernel-6.18/series/README.md)), the encoder driver and `src/libakuio`.
 
 Notes, hardware facts, status and how to build: [README.md](README.md).
 
@@ -442,7 +442,7 @@ Notes, hardware facts, status and how to build: [README.md](README.md).
 
 ## How it works
 
-- **Kernel**: Linux 6.18 LTS (default since `3.5.0`, `patches/kernel-6.18/series/`, `v6.18.67` with WireGuard and DCE) and matching Linux 6.6 LTS series (`patches/kernel-6.6/series/`, `v6.6.164`), pinned in `.github/ci-pins.sh`: CPU, interrupts, timer, console, SD card, USB host,
+- **Kernel**: Linux 6.18 LTS (`patches/kernel-6.18/series/`, `v6.18.67` with WireGuard and DCE; sole kernel since `3.6.0`), pinned in `.github/ci-pins.sh`: CPU, interrupts, timer, console, SD card, USB host,
   Wi-Fi (mainline `rtl8xxxu`, access point included), GPIO, I2C, watchdog, audio, **video** (V4L2 driver for the
   JX-F23 sensor and the ISP), the hardware video encoder (`ak39_venc`) and a SPI NOR driver that can write. CI builds
   it on every push.
@@ -564,7 +564,7 @@ and licences: [CREDITS.md](../../CREDITS.md).
 
 ```
 VERSION             Firmware version
-patches/kernel-6.6/ Linux 6.6 patch series (series/), kernel config
+patches/kernel-6.18/ Linux 6.18 LTS patch series (series/), kernel config
 v3/                 3.0 system: boot script (autorun-linux66.sh), initramfs and user space builders, Buildroot base
   install/          SD card install hook, flash install and update, way back to the stock firmware
   linux66-sd/       Glue between the web interface and the free stack, flash writer (flashw), settings slots

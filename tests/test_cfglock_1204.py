@@ -300,7 +300,7 @@ class Wiring(unittest.TestCase):
         self.assertNotIn("/tmp/configeditor-${_file}.lock", ce)
         sv = ce[ce.index("  save)"):]
         self.assertLess(sv.index('cfg_unlock "$_path"'), sv.index("sh /mnt/scripts/presence-mode.sh current"))
-        self.assertIn("cfg_unlock_all", text("scripts/mqtt-bridge.sh"))
+        self.assertIn("cfg_unlock_all", text("scripts/mqtt.d/daemon.sh"))
 
     def test_every_rwconf_write_of_the_actions_is_checked(self):
         """a busy (or failed) rwconf write ends the web action with an error, never a silent success"""
@@ -344,7 +344,7 @@ class RefusedWrites(Base):
         self.assertNotIn("RESTART", r.stdout)
 
     def test_mqtt_not_applied_when_a_write_was_refused(self):
-        m = text("scripts/mqtt-bridge.sh")
+        m = text("scripts/mqtt.d/commands.sh")
         fn = m[m.index("publish_command_result()\n{"):]
         fn = fn[:fn.index("\n}\n") + 3]
         log = self.t / "pub.log"

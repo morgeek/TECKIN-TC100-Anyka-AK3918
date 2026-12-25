@@ -24,10 +24,15 @@ ROOT = Path(__file__).resolve().parents[1]
 MQTT = 'scripts/mqtt-bridge.sh'
 
 def state_text(path):
-    """A CGI's text; state.cgi's helpers shared with statusline.cgi live in statelib.cgi."""
+    """A CGI/script's text including its split module parts (statelib/state.d, mqtt.d)."""
     t = (ROOT / path).read_text(encoding="utf-8")
     if path.endswith('cgi-bin/state.cgi'):
         t += '\n' + (ROOT / 'www/cgi-bin/statelib.cgi').read_text(encoding="utf-8")
+        for f in sorted((ROOT / 'scripts/state.d').glob('*.sh')):
+            t += '\n' + f.read_text(encoding="utf-8")
+    elif path == MQTT:
+        for f in sorted((ROOT / 'scripts/mqtt.d').glob('*.sh')):
+            t += '\n' + f.read_text(encoding="utf-8")
     return t
 
 
@@ -39,8 +44,12 @@ def function(path, name):
     return match.group(0)
 
 def action_cgi_text():
-    """action.cgi and its command files (scripts/action.d), as one text."""
+    """action.cgi and its command/helper files (scripts/action.d, action-stream.sh, action-cron.sh), as one text."""
     parts = [(ROOT / 'www/cgi-bin/action.cgi').read_text(encoding="utf-8")]
+    for h in ('scripts/action-stream.sh', 'scripts/action-cron.sh'):
+        p = ROOT / h
+        if p.exists():
+            parts.append(p.read_text(encoding="utf-8"))
     parts += [f.read_text(encoding="utf-8") for f in sorted((ROOT / 'scripts/action.d').glob('*.sh'))]
     return '\n'.join(parts)
 
@@ -122,7 +131,7 @@ class Regressions(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_profile_reply_reports_real_restart_result(self):
-        code = function('www/cgi-bin/action.cgi', 'ui_finalize_stream_apply')
+        code = function('scripts/action-stream.sh', 'ui_finalize_stream_apply')
         code += '''\nwants_json_response() { return 0; }; json_body_err() { printf '{"ok":false,"error":"%s"}\\n' "$1"; };\n'''
         for rc in [0, 1]:
             r = run(code + 'finalize_stream_apply() { echo "diagnostic"; return ' + str(rc) + '; }; ui_finalize_stream_apply test')
@@ -161,14 +170,12 @@ class Regressions(unittest.TestCase):
         (cfg / 'timezone.conf').write_text('UTC+2\n')
         (cfg / 'ntp_srv.conf').write_text('ntp.example.net\n')
         (cfg / 'recording.conf').write_text('rec_postrecord_sec=7\nrec_file_duration_sec=90\nrec_reserverd_disk_mb=512\nrec_motion_activated=1\n')
-        source = (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8")
-        a = source.index('  fullconfig)')
-        b = source.index('  perfprofile)', a)
-        body = source[a:b].replace('/mnt/config', str(cfg)).replace('/proc/sys/kernel/hostname', str(self.base / 'hostname'))
+        body = (ROOT / 'scripts/state.d/fullconfig.sh').read_text(encoding="utf-8")
+        body = body.replace('/mnt/config', str(cfg)).replace('/proc/sys/kernel/hostname', str(self.base / 'hostname'))
         helpers = '\n'.join(function('www/cgi-bin/state.cgi', name) for name in ['load_conf_file', 'load_conf_files', 'read_single_config', 'get_cfg', 'read_rtsp_stream_summary', 'sanitize_int', 'truthy_flag', 'codec_name', 'cfg_int', 'codec_name_to'])
         helpers += '\n' + function('www/cgi-bin/func.cgi', 'json_escape')
         helpers += '\ndetect_primary_ip() { :; }; read_reboot_epoch() { :; }; get_perf_profile() { echo balanced; }; hostname() { echo fixture; };\n'
-        r = run(helpers + 'case fullconfig in\n' + body + '\nesac')
+        r = run(helpers + body)
         self.assertEqual(r.returncode, 0, r.stderr)
         result = json.loads(r.stdout)
         self.assertEqual(result['video']['main']['fps'], 15)        # 19 is not one of 10/12/15/20/25: 15
@@ -257,7 +264,7 @@ class Regressions(unittest.TestCase):
         self.assertEqual(data['applied'], {'BRIGHTNESS': 20, 'POWER_HZ': 50, 'EXPOSURE_NOW': 450, 'EXPOSURE_ORIG': 1125})
 
     def test_isp_tune_mqtt_discovery_is_valid_json(self):
-        s = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
+        s = (ROOT / 'scripts/mqtt.d/discovery.sh').read_text(encoding="utf-8")
         block = s[s.index('  # Live image tuning (number/select/switch).'):s.index('  # Maintenance Entities (Buttons/Select)')]
         json_escape = function('www/cgi-bin/func.cgi', 'json_escape')
         code = (json_escape + '\nisp_tune_json() { :; }\nout=' + shlex.quote(str(self.base / 'disc')) +
@@ -284,7 +291,7 @@ class Regressions(unittest.TestCase):
         self.assertEqual(json.loads(sw['pl_on']), {'cmd': 'isp_tune', 'value': 'on'})
 
     def test_diagnostic_discovery_is_valid_json(self):
-        s = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
+        s = (ROOT / 'scripts/mqtt.d/discovery.sh').read_text(encoding="utf-8")
         block = s[s.index('  # --- Diagnostics (value_json.diag'):s.index('  # --- Elite Integration Entities ---')]
         code = ('out=' + shlex.quote(str(self.base / 'diag')) +
                 '\npublish_discovery_config() { printf "%s\\t%s\\n" "$1" "$2" >> "$out"; }\n'
@@ -317,7 +324,7 @@ class Regressions(unittest.TestCase):
     def test_rtsp_probe_accepts_digest_challenge(self):
         reply = self.base / 'rtsp-reply'
         reply.write_bytes(b'RTSP/1.0 401 Unauthorized\r\nWWW-Authenticate: Digest realm="LIVE555"\r\n\r\n')
-        code = function('www/cgi-bin/state.cgi', 'rtsp_describe_local_ok')
+        code = function('scripts/state.d/integrationtest.sh', 'rtsp_describe_local_ok')
         code += '\nRTSP_REPLY=' + shlex.quote(str(reply)) + '; export RTSP_REPLY; nc() { cat "$RTSP_REPLY"; }; rtsp_describe_local_ok video0_unicast 554 root pass 2'
         self.assertEqual(run(code).returncode, 0)
 
@@ -585,7 +592,7 @@ class Regressions(unittest.TestCase):
                     bad.append('%s:%d: %s' % (p.relative_to(ROOT), n, line.strip()[:120]))
         self.assertEqual(bad, [])
         # the one place that used to build the base URL
-        self.assertIn('web_base_url="http://${web_host}"', (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8"))
+        self.assertIn('web_base_url="http://${web_host}"', (ROOT / 'scripts/state.d/integrationmanifest.sh').read_text(encoding="utf-8"))
 
     def test_json_import_validates_every_new_setting_strictly(self):
         cfg = self.seed_config()
@@ -765,7 +772,7 @@ class Regressions(unittest.TestCase):
         self.assertNotIn('/mnt/bin/curl', probe)
 
     def test_frigate_light_profile_matches_ak3918_budget(self):
-        code = function('www/cgi-bin/action.cgi', 'select_compat_profile_values')
+        code = function('scripts/action-stream.sh', 'select_compat_profile_values')
         code += '\nselect_compat_profile_values frigate-light-ak3918'
         code += '\nprintf "%s|%s|%s|%s|%s|%s|%s|%s|%s" "$codec0" "$width0" "$height0" "$fps0" "$bps0" "$codec1" "$fps1" "$bps1" "$rtsp_audio"'
         r = run(code)
@@ -774,7 +781,7 @@ class Regressions(unittest.TestCase):
 
 
     def decoder(self, data):
-        s = (ROOT / MQTT).read_text(encoding="utf-8")
+        s = (ROOT / 'scripts/mqtt.d/daemon.sh').read_text(encoding="utf-8")
         dec = re.search(r"_mqtt_frame_decoder='(.*?)'\n", s, re.S).group(1)
         return subprocess.run(['awk', '-v', 'max_frame=4096', dec],
                               input=' '.join(str(b) for b in data).encode(),
@@ -811,14 +818,14 @@ class Regressions(unittest.TestCase):
         self.assertEqual(r.stdout.split(b'\n')[:2], [b'LOG MQTT retained command ignored: clear it with an empty retained '
                                                      b'message on camera/command', b'DELIVERED {"cmd":"front_led"}'])
         # the windowed subscriber (MQTT_PERSISTENT_SUBSCRIBE=0) skips it as well
-        s = (ROOT / MQTT).read_text(encoding="utf-8")
+        s = (ROOT / 'scripts/mqtt.d/daemon.sh').read_text(encoding="utf-8")
         once = re.search(r"_sub_payload=\"\$\(awk '(.*?)' \"\$_sub_resp\"", s, re.S).group(1)
         r = subprocess.run(['awk', once], input=' '.join(str(b) for b in b'\x20\x02\x00\x00' + retained + live).encode(),
                            capture_output=True, timeout=5, env=dict(os.environ, LC_ALL='C'))
         self.assertEqual(r.stdout, b'{"cmd":"front_led"}\n')
 
     def mqtt_prefix(self):
-        s = (ROOT / MQTT).read_text(encoding="utf-8")
+        s = (ROOT / 'scripts/mqtt.d/daemon.sh').read_text(encoding="utf-8")
         start = s.index('MQTT_STREAM_RAW="/tmp/mqtt_stream.bin"')
         end = s.index('\nstream_mode_enabled()', start)
         code = s[start:end]
@@ -1753,7 +1760,7 @@ class ForkLightLoops(unittest.TestCase):
 
     def test_waits_fall_back_to_sleep(self):
         for rel, name, var in (('controlscripts/sound-detection', 'sd_wait', 'SD_FIFO'),
-                               ('scripts/mqtt-bridge.sh', 'mqtt_wait', 'MQTT_WAIT_FIFO')):
+                               ('scripts/mqtt.d/daemon.sh', 'mqtt_wait', 'MQTT_WAIT_FIFO')):
             with tempfile.TemporaryDirectory() as d:
                 code = '%s=%s/fifo\n%s\n}\n%s 1\n' % (var, d, self.body(rel, name), name)
                 t0 = time.time()
@@ -1761,7 +1768,7 @@ class ForkLightLoops(unittest.TestCase):
                 self.assertGreaterEqual(time.time() - t0, 0.9, rel)   # dash has no read -t: sleep
 
     def test_mqtt_spool_skipped_when_unchanged(self):
-        drain = self.body('scripts/mqtt-bridge.sh', 'drain_command_spool')
+        drain = self.body('scripts/mqtt.d/daemon.sh', 'drain_command_spool')
         self.assertIn('[ "$_dc_mark" -nt "$_dc_file" ] && return 0', drain)
         self.assertLess(drain.index('-nt "$_dc_file"'), drain.index('wc -c'))
 
@@ -2354,6 +2361,8 @@ class ActionCommandFiles(unittest.TestCase):
             (mnt / 'config/pttvolume.conf').write_text('55\n')
             cgi = mnt / 'www/cgi-bin/action.cgi'
             cgi.write_text(cgi.read_text(encoding="utf-8").replace('/mnt/', str(mnt) + '/'))
+            audio = mnt / 'scripts/action.d/audio.sh'
+            audio.write_text(audio.read_text(encoding="utf-8").replace('/mnt/', str(mnt) + '/'))
             def get(q):
                 env = dict(os.environ, REQUEST_METHOD='GET', QUERY_STRING=q, REMOTE_ADDR='127.0.0.%d' % (len(q) % 200 + 2))
                 return subprocess.run(['busybox', 'sh', str(cgi)], cwd=d, env=env, capture_output=True,

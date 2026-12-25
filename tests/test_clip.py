@@ -150,13 +150,15 @@ class ClipSources(unittest.TestCase):
 
     def test_tc100_rtsp_wiring(self):
         s = (SRC / 'tc100_rtsp.c').read_text(encoding='utf-8')
-        self.assertIn('#include "clip.h"', s)
+        hdr = (SRC / 'rtsp_internal.h').read_text(encoding='utf-8')
+        self.assertIn('#include "clip.h"', hdr)
         self.assertIn('clip_scan(nus / 1000, S[1].on && !S[1].hevc)', s)       # H.264 sub stream only
         self.assertIn('(k == 1 && clip_wants())', s)                            # the sub encoder runs during a clip
         self.assertIn('if (k == 1) clip_frame(d, len, ts);', s)
         mk = (SRC / 'Makefile').read_text(encoding='utf-8')
-        self.assertIn('clip.o', mk)
-        self.assertEqual(mk.count('livemp4.c clip.c'), 4)                       # musl (2), test_rtsp (2)
+        self.assertIn('clip.c', mk)
+        self.assertIn('livemp4.c clip.c', mk)
+        self.assertIn('$(RTSP_MOD_SRCS)', mk)
         self.assertIn('$RT/clip.c', (ROOT / 'tests/fuzz/run.sh').read_text(encoding='utf-8'))
 
 

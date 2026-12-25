@@ -58,7 +58,7 @@ class SecretsGet(unittest.TestCase):
         self.assertNotIn('TopSecret123', r_bad.stdout)
 
     def test_no_telegram_token_in_fullconfig(self):
-        s = text('www/cgi-bin/state.cgi')
+        s = text('scripts/state.d/fullconfig.sh')
         self.assertIn('"telegram":{"enabled":%s,"token":"%s","token_set":%s,"chat_id":"%s"}', s)
         self.assertNotIn('json_escape "$(get_cfg apiToken', s)
 

@@ -7,7 +7,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SERIES = ROOT / 'patches/kernel-6.6/series'
+SERIES = ROOT / 'patches/kernel-6.18/series'
 DRIVER = 'drivers/misc/ak39_venc.c'
 
 
