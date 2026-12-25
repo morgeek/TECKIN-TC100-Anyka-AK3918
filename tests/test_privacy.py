@@ -37,7 +37,7 @@ class ControlScript(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_server_blackens_before_use(self):
-        src = text('src/tc100rtsp/tc100_rtsp.c')
+        src = '\n'.join(text('src/tc100rtsp/' + f) for f in ('rtsp_isp.c', 'rtsp_motion.c', 'rtsp_audio.c', 'tc100_rtsp.c'))
         self.assertIn('fill(p, w, h, 0, 0, w, h, 16);', src)                     # fill marks the rows for dm_clean
         # W1-PRIVFILL: the CPU paints only while the ISP masks are not on (tests/test_tc100rtsp.py PrivacyInTheIsp)
         sub = src[src.index('post_overlay(sp, SW, SH, 0);'):]

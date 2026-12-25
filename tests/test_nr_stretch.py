@@ -80,7 +80,7 @@ class NrStretch(unittest.TestCase):
             return rc, f.read(4096).decode("utf-8", "replace")
 
     def test_properties(self):
-        src = (ROOT / "src/tc100rtsp/tc100_rtsp.c").read_text(encoding="utf-8")
+        src = (ROOT / "src/tc100rtsp/rtsp_isp.c").read_text(encoding="utf-8")
         fn = re.search(r"static void nr_stretch\(.*?\n\}\n", src, re.S).group(0)
         with tempfile.TemporaryDirectory() as t:
             c = Path(t) / "t.c"

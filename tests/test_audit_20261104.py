@@ -94,8 +94,8 @@ class NoControlCharacters(unittest.TestCase):
 class RtspInterleavedFrame(unittest.TestCase):
 
     def test_buffer_ended_after_a_consumed_frame(self):
-        src = text('src/tc100rtsp/tc100_rtsp.c')
-        body = src[src.index('static void cli_read(struct cli *c)'):src.index('/* ---- motion detection')]
+        src = text('src/tc100rtsp/rtsp_proto.c')
+        body = src[src.index('void cli_read(struct cli *c)'):src.index('#ifdef TC100_HOST_TEST')]
         start = body.index('if (c->blen < len) return;', body.index("== '$'"))   # a whole frame (AU-26 f: a larger one is skipped above)
         frame = body[start:body.index('continue;', start)]
         self.assertIn('c->buf[c->blen] = 0;', frame)

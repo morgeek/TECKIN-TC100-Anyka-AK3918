@@ -255,7 +255,7 @@ class WhepForwardsFullRtpPackets(unittest.TestCase):
     FU-A fragment, so no IDR reached the viewer (IPCAM2, rc27: audio fine, 0 video picture)."""
 
     def test_limit_fits_tc100_rtsp_packets(self):
-        payload = int(re.search(r'#define RTP_PAYLOAD (\d+)', (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding="utf-8")).group(1))
+        payload = int(re.search(r'#define RTP_PAYLOAD (\d+)', (ROOT / 'src/tc100rtsp/rtsp_internal.h').read_text(encoding="utf-8")).group(1))
         src = (ROOT / 'src/whep/tc100_whep.c').read_text(encoding="utf-8")
         self.assertNotIn('n > 1400', src)
         tag = int(re.search(r'#define WH_SRTP_TAG (\d+)', src).group(1))

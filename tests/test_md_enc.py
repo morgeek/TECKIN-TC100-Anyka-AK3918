@@ -158,8 +158,8 @@ int main(void)
 @unittest.skipUnless(shutil.which('gcc'), 'needs gcc')
 class MdEnc(unittest.TestCase):
     def test_detector(self):
-        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
-        block = src[src.index('#define MD_ENC_WARM_N'):src.index('/* ---- local recording (rec.c)')]
+        src = (ROOT / 'src/tc100rtsp/rtsp_motion.c').read_text(encoding='utf-8')
+        block = src[src.index('#define MD_ENC_WARM_N'):]
         with tempfile.TemporaryDirectory() as t:
             Path(t, 'm.c').write_text(HARNESS.replace('@BLOCK@', block))
             subprocess.run(['gcc', '-Wall', '-o', str(Path(t, 'm')), str(Path(t, 'm.c'))], check=True)
@@ -187,7 +187,8 @@ class MdEnc(unittest.TestCase):
         self.assertIn('vbr_down kept=1 motion=0', out)
 
     def test_wiring(self):
-        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
+        src = '\n'.join((ROOT / 'src/tc100rtsp' / f).read_text(encoding='utf-8')
+                        for f in ('rtsp_motion.c', 'tc100_rtsp.c', 'rtsp_night.c'))
         self.assertIn('if (!k) md_enc_frame(len, idr, t_frame);', src)
         self.assertIn("md_enc_on = !(me && me[0] == '0');", src)                 # on unless 0 (AU-09)
         # R1: the main free encoder's budget per picture is followed at every picture (capture rate, ABR, reopen)
@@ -196,7 +197,7 @@ class MdEnc(unittest.TestCase):
         self.assertIn('if (!k) md_enc_track((uint32_t)fe->rc.budget, !fe->rc.vbr);', src)
         self.assertEqual(src.count('md_enc_restart();'), 3)     # md_enc_budget (bigger), the smart floor, a night setting change
         self.assertIn('if (was && !fe->still && !k && !moving) md_enc_restart();', src)
-        self.assertNotIn('md_enc_restart', src[src.index('static void abr_tick('):src.index('static void abr_tick(') + 1500])
+        self.assertNotIn('md_enc_restart', src[src.index('void abr_tick('):src.index('void abr_tick(') + 1500])
 
 
 if __name__ == '__main__':

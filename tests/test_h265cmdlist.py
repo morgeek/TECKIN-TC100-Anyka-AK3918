@@ -723,7 +723,8 @@ class FreeEncEnc02Wiring(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.src = open(os.path.join(ROOT, 'src/tc100rtsp/tc100_rtsp.c'), encoding='utf-8').read()
+        cls.src = '\n'.join(open(os.path.join(ROOT, 'src/tc100rtsp', f), encoding='utf-8').read()
+                           for f in ('tc100_rtsp.c', 'rtsp_isp.c'))
         cls.fe = open(os.path.join(ROOT, 'src/h265enc/freeenc.h'), encoding='utf-8').read()
 
     def test_capture_rate_and_clock_reach_every_free_encoder(self):
@@ -735,7 +736,7 @@ class FreeEncEnc02Wiring(unittest.TestCase):
         self.assertNotIn('RTSP_FE_FPS', self.src)                                          # AU-41: the switch is gone
         self.assertNotIn('RTSP_OSD_NIBBLE', self.src)
         # cap_fps_now knows the night set and the low-light rate; fr the idle rate
-        f = self.src[self.src.index('static int cap_fps_now(void)'):]
+        f = self.src[self.src.index('int cap_fps_now(void)'):]
         f = f[:f.index('\n}\n')]
         self.assertIn('night_style == 1', f)
         self.assertIn('lowlight_on', f)
@@ -769,7 +770,8 @@ class FreeEncSmartWiring(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.src = open(os.path.join(ROOT, 'src/tc100rtsp/tc100_rtsp.c'), encoding='utf-8').read()
+        cls.src = '\n'.join(open(os.path.join(ROOT, 'src/tc100rtsp', f), encoding='utf-8').read()
+                           for f in ('tc100_rtsp.c', 'rtsp_internal.h', 'rtsp_proto.c'))
 
     def test_vbr_reaches_the_free_encoder(self):
         self.assertIn('fe_set_vbr(e, (int)pa->rc_vbr);', self.src)

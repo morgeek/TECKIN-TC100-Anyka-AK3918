@@ -621,7 +621,7 @@ class Rc9SocWiring(unittest.TestCase):
         m = re.search(r'<select name="isp_power_hz" id="isp_power_hz">(.*?)</select>', html)
         self.assertIsNotNone(m)
         self.assertEqual(re.findall(r'value="(\d*)"', m.group(1)), ['', '50', '60'])
-        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
+        src = '\n'.join((ROOT / 'src/tc100rtsp' / f).read_text(encoding='utf-8') for f in ('tc100_rtsp.c', 'rtsp_isp.c'))
         self.assertIn('"POWER_HZ"', src)
         self.assertIn('a[8] = (unsigned int)((rate + p_hz) / (2 * p_hz))', src)
         # 28125 sensor lines a second: one lamp pulse is 281 lines at 50 Hz, 234 at 60 Hz
@@ -632,7 +632,7 @@ class Rc9SocWiring(unittest.TestCase):
         html = (ROOT / 'www/settings.html').read_text(encoding='utf-8')
         self.assertIn('<option value="">Camera default</option>', html)
         self.assertIn('id="isp_power_hz_base"', html)
-        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
+        src = (ROOT / 'src/tc100rtsp/rtsp_isp.c').read_text(encoding='utf-8')
         self.assertIn('POWER_HZ_BASE=%d', src)
         self.assertIn('POWER_HZ_BASE', (ROOT / 'scripts/isp-tune.sh').read_text(encoding="utf-8"))
         self.assertIn('"Camera default: " + hb + " Hz."', (ROOT / 'www/scripts/index.bundle.min.js').read_text(encoding='utf-8'))
@@ -707,9 +707,10 @@ class Rc9SocWiring(unittest.TestCase):
         launch = (ROOT / 'v3/linux66-sd/rtsp-launch.sh').read_text(encoding="utf-8")
         for k in ('RTSP_VBR_CONFIG=1', 'RTSP_SMART_CONFIG=$2', 'export RTSP_NIGHTSTYLE=0', 'export RTSP_LOWLIGHT_FPS=0'):
             self.assertIn(k, launch)
-        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
-        for k in ('getenv("RTSP_NIGHTSTYLE")', 'getenv("RTSP_LOWLIGHT_FPS")', 'ISP_SET_TUNING_STYLE', 'style_switch(bw)'):
+        src = (ROOT / 'src/tc100rtsp/rtsp_isp.c').read_text(encoding='utf-8')
+        for k in ('getenv("RTSP_NIGHTSTYLE")', 'getenv("RTSP_LOWLIGHT_FPS")', 'ISP_SET_TUNING_STYLE'):
             self.assertIn(k, src)
+        self.assertIn('style_switch(bw)', (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8'))
         daemon = (ROOT / 'scripts/auto-night-daemon.sh').read_text(encoding="utf-8")
         self.assertIn('VENDOR_NIGHT_LUM|VENDOR_DAY_LUM|AWB_DAY_CNT|AWB_NIGHT_CNT|VENDOR_LOCK|IR_LED_MAX_ON|IR_LED_REST)', daemon)
 
@@ -832,7 +833,7 @@ class FirstBatchEnhancements(unittest.TestCase):
             shutil.rmtree(d)
 
     def test_global_awb_clamp_and_state_in_rtsp(self):
-        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
+        src = (ROOT / 'src/tc100rtsp/rtsp_isp.c').read_text(encoding='utf-8')
         for token in ('awb_max = 1536', 'RTSP_AWB_MAX', 'RTSP_AWB_RATIO', 'RTSP_AWB_GREY', 'RTSP_AWB_STATE', 'RTSP_AWB_NIGHT',
                       '/mnt/config/awb.state', 'rex=%d bex=%d u=%d v=%d'):
             self.assertIn(token, src)

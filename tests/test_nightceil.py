@@ -17,7 +17,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / 'src/tc100rtsp/tc100_rtsp.c'
+SRC = ROOT / 'src/tc100rtsp/rtsp_night.c'
 
 HEAD = r'''
 #include <fcntl.h>
@@ -36,6 +36,7 @@ static int atoi_(const char *s) { return atoi(s); }
 struct fe_enc { struct rc rc; int fps_now; };
 struct strm { void *enc; };
 static struct strm S[2];
+static unsigned enc_gen;
 static int free_enc = 1, bw_want, nr_now, sharp_now = 5, p_tune = 1, p_con = -3, cap_fps = 25;
 static int cap_fps_now(void) { return cap_fps; }
 static int (*p_set_br)(void *, int);
@@ -154,11 +155,11 @@ int main(int argc, char **argv)
 
 
 def block(src):
-    return src[src.index('/* ---- NIGHT-CEIL (2026-11-25)'):src.index('/* Smart mode of the free encoder')]
+    return src[src.index('/* ---- NIGHT-CEIL (2026-11-25)'):]
 
 
 def abr_block(src):
-    return src[src.index('static int abr_on, abr_cur'):src.index('/* RTSP_PROFILE=1: kernel (system) CPU time')]
+    return src[src.index('int abr_on, abr_cur'):src.index('/* ---- NIGHT-CEIL')]
 
 
 def build(t, name, main):
@@ -366,7 +367,8 @@ class NightSetting(unittest.TestCase):
 
 class NightCeilWiring(unittest.TestCase):
     def test_hooks(self):
-        src = SRC.read_text(encoding='utf-8')
+        src = '\n'.join((ROOT / 'src/tc100rtsp' / f).read_text(encoding='utf-8')
+                        for f in ('rtsp_night.c', 'rtsp_isp.c', 'tc100_rtsp.c'))
         self.assertIn('style_switch(bw); nc_mark(1); }', src)                          # every black-and-white change
         self.assertIn('if (nc_first) { nc_first = 0; nc_mark(0); }', src)                # the start
         stat = src.index('LOG("STAT cap %lu')
@@ -377,17 +379,17 @@ class NightCeilWiring(unittest.TestCase):
         self.assertLess(src.index('\tnc_stop();'), src.index('if (S[k].enc) p_close(S[k].enc);'))
         # review: the card file is trimmed only at the stop, never in the capture loop
         self.assertIn('if (!sd || at_stop) nc_trim(', src)
-        self.assertIn('nc_flush(1);', src[src.index('static void nc_stop(void)'):])
+        self.assertIn('nc_flush(1);', src[src.index('void nc_stop(void)'):])
         # the same total gain as low light
         self.assertIn('g = ae_gain(r);', src)
         self.assertIn('return (int)(((long long)r->isp_d_gain * (((long long)r->a_gain * r->d_gain) >> 8)) >> 16);', src)
         # measurement only: the block calls no encoder or ISP setter
-        b = block(src)
+        b = block(SRC.read_text(encoding='utf-8'))
         for call in ('ioctl(', 'p_set_br', 'fe_set_', 'rc_set_', 'md_enc_'):
             self.assertNotIn(call, b[:b.index('/* ---- NIGHT-CEIL, the night setting') if '/* ---- NIGHT-CEIL, the night setting' in b else len(b)])
         self.assertIn('nc_on = !(e && e[0] == \'0\')', b)                                 # on unless RTSP_NIGHTCEIL_LOG=0
         # the night setting: once the encoders are open, before the free encoders' per-picture settings (fe_set_fps)
-        i = src.index('night_enc_sync();\t/* NIGHT-CEIL')
+        i = src.index('night_enc_sync();')
         self.assertLess(src.index('if (fail_main) { LOG("ak_venc_open failed'), i)
         self.assertLess(i, src.index('fe_set_fps(fe, enc_rate);'))
         self.assertEqual(src.count('night_enc_sync();'), 1)

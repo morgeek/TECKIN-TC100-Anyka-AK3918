@@ -23,7 +23,7 @@ class ImageCatalog(unittest.TestCase):
         cat = json.loads(read("config/parameter-catalog.json"))
         cls.p = {e["source"]["key"]: e for e in cat["parameters"] if e.get("family") == "image"}
         cls.eff = [k for k, e in cls.p.items() if e["type"] == "effect"]
-        cls.rtsp = read("src/tc100rtsp/tc100_rtsp.c")
+        cls.rtsp = read("src/tc100rtsp/rtsp_isp.c")
         cls.tune = read("scripts/isp-tune.sh")
         cls.video = read("scripts/action.d/video.sh")
         cls.html = read("www/settings.html")

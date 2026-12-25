@@ -15,6 +15,7 @@ HARNESS = r'''
 #define LOG(...) printf(__VA_ARGS__)
 struct strm { void *enc; };
 static struct strm S[2];
+static unsigned enc_gen;
 static int (*p_set_br)(void *, int);
 static int refuse;
 static int fake_br(void *h, int k) { (void)h; printf("SET %d\n", k); return refuse ? -1 : 0; }
@@ -36,8 +37,8 @@ int main(void)
 @unittest.skipUnless(shutil.which('gcc'), 'needs gcc')
 class Abr(unittest.TestCase):
     def test_regulation(self):
-        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
-        block = src[src.index('static int abr_on, abr_cur'):src.index('/* RTSP_PROFILE=1: kernel (system) CPU time')]
+        src = (ROOT / 'src/tc100rtsp/rtsp_night.c').read_text(encoding='utf-8')
+        block = src[src.index('int abr_on, abr_cur'):src.index('/* ---- NIGHT-CEIL')]
         with tempfile.TemporaryDirectory() as t:
             Path(t, 'a.c').write_text(HARNESS.replace('@BLOCK@', block))
             subprocess.run(['gcc', '-Wall', '-o', str(Path(t, 'a')), str(Path(t, 'a.c'))], check=True)

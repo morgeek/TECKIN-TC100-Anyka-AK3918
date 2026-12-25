@@ -18,7 +18,7 @@ def text(p):
 @unittest.skipUnless(shutil.which('gcc'), 'needs gcc')
 class MainsHz(unittest.TestCase):
     def test_country_table(self):
-        src = text('src/tc100rtsp/tc100_rtsp.c')
+        src = text('src/tc100rtsp/rtsp_isp.c')
         fn = re.search(r'^static int mains_hz\(const char \*cc\)\n\{.*?^}', src, re.M | re.S).group(0)
         prog = ('#include <string.h>\n#include <stdio.h>\n' + fn +
                 '\nint main(int c, char **v) { for (int i = 1; i < c; i++) printf("%s=%d ", v[i], mains_hz(v[i])); return 0; }\n')
@@ -37,7 +37,7 @@ class Wiring(unittest.TestCase):
         self.assertIn("isp_power_hz) case \"$_tc_value\" in ''|50|60|auto)", text('scripts/config-transaction.sh'))
         self.assertIn('<option value="auto">Automatic (from the Wi-Fi country)</option>', text('www/settings.html'))
         self.assertIn('} else if (v == "auto" && t == "isp_power_hz") {', text('www/cgi-bin/config_exchange.cgi'))
-        src = text('src/tc100rtsp/tc100_rtsp.c')
+        src = text('src/tc100rtsp/rtsp_isp.c')
         self.assertIn('p_hz = cfg_get(CONF "boot.conf", "", "WIFI_COUNTRY", cc, sizeof cc) ? mains_hz(cc) : 0;', src)
 
     def test_state_json_reports_auto(self):

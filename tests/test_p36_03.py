@@ -43,7 +43,7 @@ class MotionFilterConfig(unittest.TestCase):
             self.assertNotEqual(validate(base + bad + '\n'), 0, bad)
 
     def test_tc100_rtsp_reads_the_keys_and_filters_before_the_hit_counter(self):
-        c = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
+        c = '\n'.join((ROOT / 'src/tc100rtsp' / f).read_text(encoding='utf-8') for f in ('rtsp_motion.c', 'tc100_rtsp.c'))
         for k in KEYS:
             self.assertIn('"%s"' % k, c)
         self.assertIn('mdf_sample(&md_f, chg, md_watch, md_triggered(chg, md_watch, md_sens), bw_want, tn)', c)
@@ -51,8 +51,8 @@ class MotionFilterConfig(unittest.TestCase):
         u = (ROOT / 'src/tc100rtsp/util.h').read_text(encoding='utf-8')
         self.assertIn('if (!f->on) return trig;', u)
         self.assertIn('mdf_reset(&md_f)', c)
-        self.assertIn('static int cfg_flag', c)
-        self.assertIn('O_NOFOLLOW', c[c.index('static void wfile'):c.index('static void qr_dump')])
+        self.assertIn('int cfg_flag(', c)
+        self.assertIn('O_NOFOLLOW', c[c.index('void wfile('):c.index('static void qr_dump(')])
 
 
 class MotionFilterPage(unittest.TestCase):

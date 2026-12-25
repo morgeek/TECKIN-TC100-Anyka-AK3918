@@ -109,7 +109,7 @@ class StaticChecks(unittest.TestCase):
         self.assertEqual(r.stdout.strip(), "bad")
 
     def test_rtsp_active_zones_follow_the_hits(self):
-        s = (ROOT / "src" / "tc100rtsp" / "tc100_rtsp.c").read_text(encoding="utf-8")
+        s = (ROOT / "src" / "tc100rtsp" / "rtsp_motion.c").read_text(encoding="utf-8")
         self.assertIn('unlink("/tmp/md_active_zones");', s)
         self.assertIn("strcmp(zn, md_zones_last)", s)
 

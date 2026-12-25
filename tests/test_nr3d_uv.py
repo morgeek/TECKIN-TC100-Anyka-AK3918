@@ -31,7 +31,7 @@ class NoFallbackIntoCapture(unittest.TestCase):
         a = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding='utf-8')
         self.assertIn('but the kernel refused the reference frame (no CMA room or already streaming): left off', a)
         self.assertIn('LOG("3D-NR auto: disabled (%s)\\n", strerror(errno));',
-                      (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8'))
+                      (ROOT / 'src/tc100rtsp/rtsp_isp.c').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':
