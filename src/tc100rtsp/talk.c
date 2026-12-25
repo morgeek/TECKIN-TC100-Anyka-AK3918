@@ -155,7 +155,7 @@ static int spawn(uint64_t now, int hold)
 {
 	int p[2];
 	pid_t c;
-	const char *sc = script();
+	const char *volatile sc = script();
 
 	if (access(sc, R_OK)) { blocked_until = now + 5000000ULL; LOGT("%s missing\n", sc); return -1; }
 	if (pipe(p)) return -1;
@@ -168,7 +168,7 @@ static int spawn(uint64_t now, int hold)
 		dup2(p[0], 0);
 		if (i >= 0) { dup2(i, 1); dup2(i, 2); }
 		for (i = 3; i < 256; i++) close(i);
-		execl("/bin/sh", "sh", sc, hold ? "-hold" : "-", (char *)NULL);
+		execl("/bin/sh", "sh", (const char *)sc, hold ? "-hold" : "-", (char *)NULL);
 		_exit(127);
 	}
 	close(p[0]);
