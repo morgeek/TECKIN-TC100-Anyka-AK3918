@@ -2361,6 +2361,8 @@ class ActionCommandFiles(unittest.TestCase):
             (mnt / 'config/pttvolume.conf').write_text('55\n')
             cgi = mnt / 'www/cgi-bin/action.cgi'
             cgi.write_text(cgi.read_text(encoding="utf-8").replace('/mnt/', str(mnt) + '/'))
+            audio = mnt / 'scripts/action.d/audio.sh'
+            audio.write_text(audio.read_text(encoding="utf-8").replace('/mnt/', str(mnt) + '/'))
             def get(q):
                 env = dict(os.environ, REQUEST_METHOD='GET', QUERY_STRING=q, REMOTE_ADDR='127.0.0.%d' % (len(q) % 200 + 2))
                 return subprocess.run(['busybox', 'sh', str(cgi)], cwd=d, env=env, capture_output=True,

@@ -215,7 +215,7 @@ class ForkCuts(unittest.TestCase):
     def test_mqtt_bridge_skip_exec_and_manifest_fast_path(self):
         mb = ROOT / "scripts/mqtt-bridge.sh"
         ssri_fn = shfunc(mb, "service_script_running_int")
-        pim_fn = shfunc(mb, "publish_integration_manifest")
+        pim_fn = shfunc(ROOT / "scripts/mqtt.d/manifest.sh", "publish_integration_manifest")
         self.assertIn("-nt", pim_fn)
         self.assertIn("_MANIFEST_LAST_HOST", pim_fn)
         with tempfile.TemporaryDirectory() as d:
