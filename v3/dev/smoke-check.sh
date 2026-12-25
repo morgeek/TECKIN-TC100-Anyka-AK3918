@@ -1,7 +1,7 @@
 #!/bin/sh
 # Read-only on-camera smoke check after deploying a build (no writes to flash, SD, or config).
-# Run directly on the camera: sh /path/to/recette-check.sh
-# Or via SSH: ssh root@<camera> 'sh -s' < v3/dev/recette-check.sh
+# Run directly on the camera: sh /path/to/smoke-check.sh
+# Or via SSH: ssh root@<camera> 'sh -s' < v3/dev/smoke-check.sh
 set -u
 
 fail=0
