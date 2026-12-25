@@ -1,0 +1,338 @@
+        function recStatusParts(d) {
+            if (!d || !d.ok) return ['Status unavailable.'];
+            if (d.rec_local !== '1') return ['Off.'];
+            var state = {
+                recording: 'Recording', standby: 'Standing by: Frigate receives the video',
+                waiting: 'Waiting for the video', paused: 'Paused (card can be removed)',
+                'no-card': 'No usable SD card', full: 'Card full', error: 'Write error, retrying'
+            }[d.state];
+            if (!state) return [d.card ? 'Starting…' : 'No usable SD card.'];
+            var parts = [state];
+            if (d.files) parts.push(d.files + ' file(s) this session');
+            if (d.free_mb) parts.push(d.free_mb + ' MB free');
+            return parts;
+        }
+        function showRecStatus(text, d) {
+            // One text node per part, so the French dictionary can translate each.
+            text.textContent = '';
+            recStatusParts(d).forEach(function (part, i) {
+                if (i) text.appendChild(document.createTextNode(' · '));
+                var span = document.createElement('span');
+                span.textContent = part;
+                text.appendChild(span);
+            });
+        }
+        function loadLocalRec(keepForm) {
+            var text = document.getElementById('rec_status_text');
+            fetch('cgi-bin/action.cgi?cmd=local_rec_status&format=json&_=' + Date.now(), { cache: 'no-store' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (text) showRecStatus(text, d);
+                    var form = document.getElementById('formLocalRec');
+                    if (!form || keepForm || form.dataset.loaded) return;
+                    form.dataset.loaded = '1';
+                    document.getElementById('rec_local').checked = d.rec_local === '1';
+                    document.getElementById('rec_when').value = (d.rec_when === 'always' || d.rec_when === 'motion') ? d.rec_when : 'offline';
+                    document.getElementById('rec_stream').value = d.rec_stream === 'sub' ? 'sub' : 'main';
+                    document.getElementById('rec_segment_min').value = d.rec_segment_min || 5;
+                    document.getElementById('rec_reserve_mb').value = d.rec_reserve_mb || 256;
+                })
+                .catch(function () { if (text) text.textContent = 'Status unavailable.'; });
+        }
+        // Settings → Recording: the SD card (action.cgi sd_card_info / sd_card_mount,
+        // the question box of index.html for formatting).
+        function loadSdCard() {
+            var box = document.getElementById('sd_card_summary');
+            if (!box) return;
+            fetch('cgi-bin/action.cgi?cmd=sd_card_info&format=json&_=' + Date.now(), { cache: 'no-store' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    var kind = d.storage !== 'flash' ? 'sdmode' : (d.present ? (d.kind || 'blank') : 'none');
+                    box.setAttribute('data-kind', kind);
+                    box.setAttribute('data-mounted', d.mounted ? '1' : '0');
+                    var size = document.getElementById('sd_card_size');
+                    if (size) size.textContent = d.size_mb ? '(' + (d.size_mb / 1024).toFixed(1) + ' GB' + (d.mounted && d.free_mb !== null ? ', ' + (d.free_mb / 1024).toFixed(1) + ' GB ' + (window.tc100SdFreeWord ? window.tc100SdFreeWord() : 'free') : '') + ')' : '';
+                    var mount = document.getElementById('btnSdMount');
+                    if (mount) mount.style.display = (kind === 'data' || kind === 'empty') && !d.mounted ? '' : 'none';
+                    // R14: the automatic repair at boot had no room for fsck.fat: say it on the Recording page
+                    var diagMsg = document.getElementById('sd_diag_msg'), dirty = document.getElementById('sd_dirty_word');
+                    if (diagMsg && dirty && d.diag === 'dirty-not-checked' && !diagMsg.textContent) diagMsg.textContent = dirty.textContent;
+                })
+                .catch(function () {});
+        }
+        (function initSdCard() {
+            var mount = document.getElementById('btnSdMount');
+            if (mount) mount.addEventListener('click', function () {
+                mount.classList.add('is-loading');
+                EliteUI.csrfFetch('cgi-bin/action.cgi?cmd=sd_card_mount&format=json', { method: 'POST' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) { if (window.showResult) window.showResult(d.ok ? d.message : (d.message || d.error), d.ok ? 'is-success' : 'is-danger'); })
+                    .catch(function () { if (window.showResult) window.showResult('Could not reach the camera.', 'is-danger'); })
+                    .finally(function () { mount.classList.remove('is-loading'); loadSdCard(); loadLocalRec(true); });
+            });
+            var btnCheck = document.getElementById('btnSdCheck');
+            var btnRepair = document.getElementById('btnSdRepair');
+            var btnFormat = document.getElementById('btnSdFormat');
+            var diagMsg = document.getElementById('sd_diag_msg');
+            if (btnCheck) btnCheck.addEventListener('click', function() {
+                btnCheck.classList.add('is-loading');
+                EliteUI.csrfFetch('cgi-bin/action.cgi?cmd=sd_card_check&format=json', { method: 'POST' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (diagMsg) diagMsg.textContent = 'Diagnostic: ' + (d.state || 'ok') + ' (errors: ' + (d.errors || 0) + ', write: ' + (d.write_speed_kb || 0) + ' KB/s)';
+                        if (window.showResult) window.showResult('Diagnostic: ' + (d.state || 'ok'), d.state === 'ok' ? 'is-success' : 'is-warning');
+                    })
+                    .catch(function () { if (window.showResult) window.showResult('Diagnostic failed', 'is-danger'); })
+                    .finally(function () { btnCheck.classList.remove('is-loading'); loadSdCard(); });
+            });
+            if (btnRepair) btnRepair.addEventListener('click', function() {
+                if (!confirm('Run SD card repair? Recording will pause temporarily.')) return;
+                btnRepair.classList.add('is-loading');
+                EliteUI.csrfFetch('cgi-bin/action.cgi?cmd=sd_card_repair&format=json', { method: 'POST' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (diagMsg) diagMsg.textContent = 'Repair result: ' + (d.state || 'completed') + (d.message ? ' (' + d.message + ')' : '');
+                        if (window.showResult) window.showResult('Repair: ' + (d.state || 'completed'), d.state === 'ok' ? 'is-success' : 'is-warning');
+                    })
+                    .catch(function () { if (window.showResult) window.showResult('Repair failed', 'is-danger'); })
+                    .finally(function () { btnRepair.classList.remove('is-loading'); loadSdCard(); loadLocalRec(true); });
+            });
+            if (btnFormat) btnFormat.addEventListener('click', function() {
+                if (!confirm('Format microSD card as FAT32? ALL DATA AND RECORDINGS ON THE CARD WILL BE DELETED!')) return;
+                btnFormat.classList.add('is-loading');
+                EliteUI.csrfFetch('cgi-bin/action.cgi?cmd=sd_card_format&format=json', { method: 'POST' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (window.showResult) window.showResult(d.ok ? d.message : (d.error || 'Formatting failed'), d.ok ? 'is-success' : 'is-danger');
+                        if (diagMsg) diagMsg.textContent = d.ok ? d.message : ('Error: ' + (d.error || 'format failed'));
+                    })
+                    .catch(function () { if (window.showResult) window.showResult('Formatting failed', 'is-danger'); })
+                    .finally(function () { btnFormat.classList.remove('is-loading'); loadSdCard(); loadLocalRec(true); });
+            });
+            loadSdCard();
+        })();
+        ['btnRecEject', 'btnRecResume'].forEach(function (id) {
+            var btn = document.getElementById(id);
+            if (!btn) return;
+            btn.addEventListener('click', function () {
+                btn.classList.add('is-loading');
+                EliteUI.csrfFetch('cgi-bin/action.cgi?cmd=' + (id === 'btnRecEject' ? 'local_rec_eject' : 'local_rec_resume') + '&format=json', { method: 'POST' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (window.showResult) window.showResult(d.ok ? (id === 'btnRecEject' ? 'The card can be removed' : 'Recording resumed') : (d.error || 'Failed'), d.ok ? 'is-success' : 'is-danger');
+                    })
+                    .catch(function () { if (window.showResult) window.showResult('Failed', 'is-danger'); })
+                    .finally(function () { btn.classList.remove('is-loading'); loadLocalRec(true); });
+            });
+        });
+
+        // Parts that live in their own page (IP/DNS/Wi-Fi scan from
+        // network.cgi, the full backup from backup.html) are loaded the first
+        // time their tab is opened.
+        function loadSlot(id) {
+            var slot = document.getElementById(id);
+            if (!slot || slot.dataset.loaded || !window.EliteUI || !window.EliteUI.loadInto) return Promise.resolve();
+            slot.dataset.loaded = '1';
+            return window.EliteUI.loadInto(slot, slot.dataset.src);
+        }
+
+        // Nearby networks, inside the Wi-Fi card: a click on a row fills the
+        // network name (rows carry the escaped SSID in data-ssid).
+        (function initWifiScan() {
+            var btn = document.getElementById('wifi_scan_btn');
+            var results = document.getElementById('wifi_scan_results');
+            if (!btn || !results) return;
+            btn.addEventListener('click', function () {
+                btn.classList.add('is-loading');
+                results.innerHTML = '';
+                fetch('cgi-bin/action.cgi?cmd=wifi_scan&_=' + Date.now(), { cache: 'no-store' })
+                    .then(function (r) { return r.text(); })
+                    .then(function (t) { results.innerHTML = t.replace('<hr/>', '').trim(); })
+                    .catch(function (e) { results.textContent = 'Scan failed: ' + e; })
+                    .finally(function () { btn.classList.remove('is-loading'); });
+            });
+            results.addEventListener('click', function (ev) {
+                var row = ev.target.closest('tr.wifi-pick');
+                if (!row || !row.dataset.ssid) return;
+                var ssid = document.getElementById('wifi_ssid_input');
+                if (ssid) { ssid.value = row.dataset.ssid; ssid.dispatchEvent(new Event('input', { bubbles: true })); }
+                var psk = document.getElementById('wifi_psk_input');
+                if (psk) psk.focus();
+            });
+        })();
+
+        function loadWifiSsid() {
+            var tag = document.getElementById('current_ssid_tag');
+            if (!tag || tag.dataset.loaded) return;
+            fetch('cgi-bin/action.cgi?cmd=wifi_get_ssid&format=json&_=' + Date.now())
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    if (d && d.ssid) {
+                        tag.textContent = d.ssid;
+                        tag.className = 'tag is-success is-light is-size-7';
+                    } else {
+                        tag.textContent = 'Not configured';
+                        tag.className = 'tag is-warning is-light is-size-7';
+                    }
+                    tag.dataset.loaded = '1';
+                })
+                .catch(function() {
+                    tag.textContent = 'Read error';
+                    tag.className = 'tag is-danger is-light is-size-7';
+                });
+        }
+
+        // Saved networks (scripts/wifi-networks.sh): names come from the user, so textContent only, never innerHTML.
+        function wifiNetSend(cmd, data, btn) {
+            var msg = document.getElementById('wifi_networks_msg');
+            var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+            var body = Object.keys(data).map(function (k) { return k + '=' + encodeURIComponent(data[k]); }).join('&');
+            if (btn) btn.classList.add('is-loading');
+            return cf('cgi-bin/action.cgi?cmd=' + cmd + '&format=json', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body
+            })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    var ok = !!(d && (d.ok === true || d.status === 'success'));
+                    if (msg) msg.textContent = ok ? 'Wi-Fi networks saved. The camera is reconnecting…' : ((d && d.error) || 'Unexpected response');
+                    // the camera leaves the Wi-Fi for some seconds: read the list again once it is back
+                    if (ok) setTimeout(function () { loadWifiNetworks(); }, 15000);
+                    loadWifiNetworks();
+                    return ok;
+                })
+                .catch(function () { if (msg) msg.textContent = 'Read error'; return false; })
+                .finally(function () { if (btn) btn.classList.remove('is-loading'); });
+        }
+
+        function loadWifiNetworks() {
+            var box = document.getElementById('wifi_networks');
+            if (!box) return;
+            fetch('cgi-bin/action.cgi?cmd=wifi_networks_info&format=json&_=' + Date.now(), { cache: 'no-store' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    var list = (d && d.networks) || [];
+                    box.textContent = '';
+                    list.forEach(function (w, i) {
+                        var row = document.createElement('div');
+                        row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;padding:.6rem 0;border-top:1px solid rgba(128,128,128,.25)';
+                        row.setAttribute('role', 'listitem');
+                        var name = document.createElement('strong');
+                        name.className = 'is-size-7 notranslate';
+                        name.style.cssText = 'flex:1 1 100%;overflow-wrap:anywhere';
+                        name.textContent = w.ssid;
+                        row.appendChild(name);
+                        var tag = function (text, cls) {
+                            var t = document.createElement('span');
+                            t.className = 'tag is-light ' + cls;
+                            t.textContent = text;
+                            row.appendChild(t);
+                        };
+                        if (w.connected) tag('Connected', 'is-success');
+                        tag(i === 0 ? 'Main' : 'Fallback', i === 0 ? 'is-info' : '');
+                        var gap = document.createElement('span');
+                        gap.style.flex = '1 1 0';
+                        row.appendChild(gap);
+                        var add = function (text, cmd, cls, question) {
+                            var b = document.createElement('button');
+                            b.type = 'button';
+                            b.className = 'button is-small ' + cls;
+                            b.style.cssText = 'width:auto;margin:0';
+                            b.textContent = text;
+                            b.addEventListener('click', function () {
+                                if (question && !confirm((window.tc100T || String)(question) + '\n' + w.ssid)) return;
+                                wifiNetSend(cmd, { n: w.n, ssid: w.ssid }, b);
+                            });
+                            row.appendChild(b);
+                        };
+                        if (i > 1) add('Move up', 'wifi_network_up', 'is-light');
+                        if (i > 0) add('Make main', 'wifi_network_first', 'is-light');
+                        if (list.length > 1) add('Delete', 'wifi_network_del', 'is-danger is-light', 'Delete this Wi-Fi network?');
+                        box.appendChild(row);
+                    });
+                    if (!list.length) box.textContent = 'Not configured';
+                })
+                .catch(function () { if (!box.childNodes.length) box.textContent = 'Read error'; });
+        }
+
+        (function initWifiAdd() {
+            var btn = document.getElementById('btnWifiAdd');
+            if (!btn) return;
+            btn.addEventListener('click', function () {
+                var name = document.getElementById('wifi_ssid_input');
+                var pass = document.getElementById('wifi_psk_input');
+                var ssid = (name.value || '').trim(), psk = pass.value || '';
+                if (!ssid) { alert('The network name (SSID) is required.'); return; }
+                if (psk.length < 8 || psk.length > 63) { alert('The password must be 8 to 63 characters.'); return; }
+                if (/["\\]/.test(ssid + psk)) { alert('Quotes and backslashes cannot be used in the network name or the password.'); return; }
+                wifiNetSend('wifi_network_add', { ssid: ssid, psk: psk }, btn).then(function (ok) {
+                    if (ok) { name.value = ''; pass.value = ''; }
+                });
+            });
+        })();
+
+        (function initWifiApply() {
+            var btn = document.getElementById('btnWifiApply');
+            if (!btn) return;
+            btn.addEventListener('click', function() {
+                var ssid = (document.getElementById('wifi_ssid_input').value || '').trim();
+                var psk  = document.getElementById('wifi_psk_input').value || '';
+                if (!ssid) { alert('The network name (SSID) is required.'); return; }
+                if (psk.length < 8 || psk.length > 63) { alert('The password must be 8 to 63 characters.'); return; }
+                if (/["\\]/.test(ssid + psk)) { alert('Quotes and backslashes cannot be used in the network name or the password.'); return; }
+                if (!confirm('Change the Wi-Fi network to "' + ssid + '" ?\n\nThe connection will be interrupted. Reconnect after a few seconds.')) return;
+
+                btn.classList.add('is-loading');
+                var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+                var body = 'ssid=' + encodeURIComponent(ssid) + '&psk=' + encodeURIComponent(psk);
+                cf('cgi-bin/action.cgi?cmd=wifi_set_config&format=json', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: body
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    btn.classList.remove('is-loading');
+                    if (d && (d.ok === true || d.status === 'success')) {
+                        var tag = document.getElementById('current_ssid_tag');
+                        if (tag) { tag.textContent = ssid; tag.className = 'tag is-success is-light is-size-7'; delete tag.dataset.loaded; }
+                        document.getElementById('wifi_ssid_input').value = '';
+                        document.getElementById('wifi_psk_input').value = '';
+                        alert('Wi-Fi configuration updated. The camera is reconnecting…');
+                        setTimeout(loadWifiNetworks, 15000);
+                    } else {
+                        alert('Error: ' + ((d && d.error) || 'Unexpected response'));
+                    }
+                })
+                .catch(function(e) {
+                    btn.classList.remove('is-loading');
+                    alert('Network error: ' + e.message);
+                });
+            });
+        })();
+
+        (function initWizardReset() {
+            var btn = document.getElementById('btnWizardReset');
+            if (!btn) return;
+            btn.addEventListener('click', function() {
+                if (!confirm('Restart the setup wizard?\n\nYou will be redirected to the wizard. The current configuration is preserved.')) return;
+                btn.classList.add('is-loading');
+                var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+                cf('cgi-bin/action.cgi?cmd=wizard_reset&format=json', { method: 'POST' })
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    if (d && (d.ok === true || d.status === 'success')) {
+                        window.location.replace('/cgi-bin/wizard.cgi');
+                    } else {
+                        btn.classList.remove('is-loading');
+                        alert('Error: ' + ((d && d.error) || 'Unexpected response'));
+                    }
+                })
+                .catch(function(e) {
+                    btn.classList.remove('is-loading');
+                    alert('Network error: ' + e.message);
+                });
+            });
+        })();
+

@@ -1,0 +1,160 @@
+        <div data-more class="tab-content is-hidden" id="tab-system">
+            <div class="card status_card mb-4" id="presence_modes">
+                <header class="card-header"><p class="card-header-title">Presence modes</p></header>
+                <div class="card-content">
+                    <p class="is-size-7 mb-3">Save the actions for each profile, then select a profile to apply them. The initial mode is Custom and changes nothing. Home Assistant lists every profile; save a profile here before applying it there. Editing privacy, motion detection, local recording or alert-channel settings manually changes the selected profile to Custom. Custom keeps the live settings and restores normal notification delivery. MQTT events remain available in every mode.</p>
+                    <div class="columns is-vcentered mb-2">
+                        <div class="column">
+                            <p class="is-size-7">Selected profile: <strong id="presence_mode_active">Loading…</strong></p>
+                        </div>
+                        <div class="column is-two-fifths">
+                            <label class="label is-small" for="presence_mode_choice">Apply profile</label>
+                            <div class="field has-addons">
+                                <div class="control is-expanded">
+                                    <div class="select is-small is-fullwidth">
+                                        <select id="presence_mode_choice">
+                                            <option value="custom">Custom (keep current settings)</option>
+                                            <option value="present">Present</option>
+                                            <option value="away">Away</option>
+                                            <option value="night">Night</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="control"><button class="button is-primary is-small" type="button" id="presence_apply">Apply</button></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="columns is-multiline">
+                        <div class="column is-one-third">
+                            <div class="box p-3">
+                                <p class="has-text-weight-semibold mb-1">Present</p>
+                                <p class="help mb-2" id="presence_present_status">Loading…</p>
+                                <label class="checkbox is-size-7"><input type="checkbox" id="presence_present_privacy"> Privacy screen</label><br>
+                                <label class="checkbox is-size-7"><input type="checkbox" id="presence_present_motion"> Motion detection</label><br>
+                                <label class="checkbox is-size-7"><input type="checkbox" id="presence_present_recording"> Local SD recording</label><br>
+                                <label class="checkbox is-size-7"><input type="checkbox" id="presence_present_notifications"> Push notifications</label>
+                                <div class="buttons is-right mt-2 mb-0"><button class="button is-small is-light" type="button" data-presence-save="present">Save profile</button></div>
+                            </div>
+                        </div>
+                        <div class="column is-one-third">
+                            <div class="box p-3">
+                                <p class="has-text-weight-semibold mb-1">Away</p>
+                                <p class="help mb-2" id="presence_away_status">Loading…</p>
+                                <label class="checkbox is-size-7"><input type="checkbox" id="presence_away_privacy"> Privacy screen</label><br>
+                                <label class="checkbox is-size-7"><input type="checkbox" id="presence_away_motion"> Motion detection</label><br>
+                                <label class="checkbox is-size-7"><input type="checkbox" id="presence_away_recording"> Local SD recording</label><br>
+                                <label class="checkbox is-size-7"><input type="checkbox" id="presence_away_notifications"> Push notifications</label>
+                                <div class="buttons is-right mt-2 mb-0"><button class="button is-small is-light" type="button" data-presence-save="away">Save profile</button></div>
+                            </div>
+                        </div>
+                        <div class="column is-one-third">
+                            <div class="box p-3">
+                                <p class="has-text-weight-semibold mb-1">Night</p>
+                                <p class="help mb-2" id="presence_night_status">Loading…</p>
+                                <label class="checkbox is-size-7"><input type="checkbox" id="presence_night_privacy"> Privacy screen</label><br>
+                                <label class="checkbox is-size-7"><input type="checkbox" id="presence_night_motion"> Motion detection</label><br>
+                                <label class="checkbox is-size-7"><input type="checkbox" id="presence_night_recording"> Local SD recording</label><br>
+                                <label class="checkbox is-size-7"><input type="checkbox" id="presence_night_notifications"> Push notifications</label>
+                                <div class="buttons is-right mt-2 mb-0"><button class="button is-small is-light" type="button" data-presence-save="night">Save profile</button></div>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="help mt-2" id="presence_feedback" role="status" aria-live="polite"></p>
+                </div>
+            </div>
+
+            <div class="card status_card mb-4" id="schedules_card">
+                <header class="card-header"><p class="card-header-title">Schedules</p></header>
+                <div class="card-content">
+                    <p class="is-size-7 mb-3">Switch the presence profiles on a weekly time table, on the camera itself, without Home Assistant. Each row starts a saved profile (Presence modes above) at a time on the chosen days, and it stays in force until the next row starts, also across midnight and the week end. After a restart the profile of the current period is applied once the clock is set. Times are the camera's local time. Off by default.</p>
+                    <div class="field"><input class="switch is-small" id="schedules_enable" type="checkbox"><label for="schedules_enable">Enable schedules</label></div>
+                    <p class="is-size-7 mb-2">In force now: <strong id="schedules_active">Loading…</strong></p>
+                    <div id="schedules_rows"></div>
+                    <div class="buttons mt-2 mb-0">
+                        <button class="button is-small is-light" type="button" id="schedules_add">Add a time</button>
+                        <button class="button is-primary is-small" type="button" id="schedules_save">Save schedules</button>
+                    </div>
+                    <p class="help mt-2" id="schedules_feedback" role="status" aria-live="polite"></p>
+                </div>
+            </div>
+
+            <div class="card status_card mb-4" id="fleet_card">
+                <header class="card-header"><p class="card-header-title">Fleet</p></header>
+                <div class="card-content">
+                    <p class="is-size-7 mb-3">The TC100 cameras of this network, found by their mDNS records (version, load, uptime, Wi-Fi level), with one action for all of them at once. The other cameras need their web password for an action: it is used for this request only and never saved. Off by default.</p>
+                    <div class="field"><input class="switch is-small" id="fleet_enable" type="checkbox"><label for="fleet_enable">Enable the fleet view</label></div>
+                    <div id="fleet_body" hidden>
+                        <div class="buttons mb-2"><button class="button is-light is-small" type="button" id="fleet_refresh">Search the network</button></div>
+                        <div class="table-container"><table class="table is-narrow is-fullwidth is-size-7">
+                            <thead><tr><th><input type="checkbox" id="fleet_all" aria-label="All cameras" checked></th><th>Camera</th><th>Address</th><th>Version</th><th>Load</th><th>Uptime</th><th>RAM</th><th>Drops</th><th>Wi-Fi</th><th>Result</th></tr></thead>
+                            <tbody id="fleet_rows"></tbody>
+                        </table></div>
+                        <div class="field is-grouped is-grouped-multiline">
+                            <div class="control"><div class="select is-small"><select id="fleet_do" aria-label="Action">
+                                <option value="present">Presence mode: Present</option>
+                                <option value="away">Presence mode: Away</option>
+                                <option value="night">Presence mode: Night</option>
+                                <option value="privacy_on">Privacy mode: On</option>
+                                <option value="privacy_off">Privacy mode: Off</option>
+                                <option value="update_check">Check for update</option>
+                            </select></div></div>
+                            <div class="control"><input class="input is-small" id="fleet_password" type="password" autocomplete="off" placeholder="Empty: this camera's password" aria-label="Password of the other cameras (empty: this camera's password)"></div>
+                            <div class="control"><button class="button is-primary is-small" type="button" id="fleet_apply">Apply to the selected cameras</button></div>
+                        </div>
+                    </div>
+                    <p class="help mt-2" id="fleet_feedback" role="status" aria-live="polite"></p>
+                </div>
+            </div>
+
+            <div class='card status_card mt-4'>
+                <header class='card-header'><p class='card-header-title'>LEDs at start-up</p></header>
+                <div class='card-content'>
+                    <p class="help mb-3">The state the two LEDs take every time the camera starts (applied now too). The Blue LED and Red LED buttons under the live picture only switch them for the moment, and the Hardware test page tries them.</p>
+                    <div class="columns">
+                        <div class="column is-half">
+                            <form id="formLeds" action="cgi-bin/action.cgi?cmd=set_led_config" method="post">
+                                <div class="field"><input class="switch is-small" id="led_front" name="led_front" type="checkbox"><label for="led_front">Front Activity LED</label></div>
+                                <div class="field"><input class="switch is-small" id="led_red" name="led_red" type="checkbox"><label for="led_red">Infrared Red Dot</label></div>
+                                <div class="buttons is-right"><button class="button is-primary is-small" type="submit">Save LEDs</button></div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class='card status_card mt-4'>
+                <header class='card-header'><p class='card-header-title'>Maintenance</p></header>
+                <div class='card-content'>
+                    <form id="formRebootSchedule" action="cgi-bin/action.cgi?cmd=set_reboot_schedule" method="post">
+                         <div class="field"><input class="switch is-small" id="reboot_enable" name="reboot_enable" type="checkbox"><label for="reboot_enable">Enable Scheduled Reboot</label></div>
+                         <div class="columns is-mobile">
+                            <div class="column"><label class="label is-small" for="reboot_schedule_hour">Hour (0-23)</label><input class="input is-small" name="reboot_hour" id="reboot_schedule_hour" type="number" min="0" max="23" step="1"></div>
+                            <div class="column"><label class="label is-small" for="reboot_schedule_min">Min (0-59)</label><input class="input is-small" name="reboot_min" id="reboot_schedule_min" type="number" min="0" max="59" step="1"></div>
+                            <div class="column is-half"><label class="label is-small" for="reboot_schedule_dow">Weekday (* or 0-6)</label><input class="input is-small" name="reboot_dow" id="reboot_schedule_dow" type="text"></div>
+                         </div>
+                         <div class="buttons is-right"><button class="button is-primary is-small" type="submit">Set Schedule</button></div>
+                    </form>
+                    <hr class="mt-2 mb-3">
+                    <p class="help">To restart the camera now, use Tools, then Reboot (top menu). The memory needs no cleaning: the system gives its cache back whenever a program needs it.</p>
+                </div>
+            </div>
+
+            <div class='card status_card mt-4'>
+                <header class='card-header'><p class='card-header-title'>Setup wizard</p></header>
+                <div class='card-content'>
+                    <p class="is-size-7 mb-3">Restart the initial setup wizard (profile, security, MQTT). The current configuration is unchanged until the wizard is submitted.</p>
+                    <button class="button is-warning is-small is-fullwidth" type="button" id="btnWizardReset">Restart setup wizard</button>
+                </div>
+            </div>
+
+            <style>
+                .tc-tip { display: inline-flex; align-items: center; justify-content: center; width: 1.1rem; height: 1.1rem;
+                    margin-left: 0.3rem; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: none;
+                    color: var(--v2-muted, #6b7280); font-size: 0.7rem; line-height: 1; cursor: help; vertical-align: middle; }
+                .tc-tip:hover, .tc-tip[aria-expanded="true"] { color: var(--v2-accent, #4f46e5); }
+                .tc-tip-text { margin-top: 0.2rem; }
+            </style>
+
+        </div>
+
+        <!-- Security -->

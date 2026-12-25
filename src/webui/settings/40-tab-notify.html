@@ -1,0 +1,51 @@
+        <div class="tab-content is-hidden" id="tab-notify">
+            <form id="formNotify" action="cgi-bin/action.cgi?cmd=set_notify_config" method="post">
+                <div class='card status_card'>
+                    <header class='card-header'><p class='card-header-title'>Alerts to your phone or server</p></header>
+                    <div class='card-content'>
+                        <p class="help mb-3">One alert per event, with the picture, to every channel switched on below. Off by default: alerts leave your home network.</p>
+                        <div class="field"><input class="switch is-small" id="notify_event_motion" name="notify_event_motion" type="checkbox"><label for="notify_event_motion">Motion</label></div>
+                        <div class="field"><input class="switch is-small" id="notify_event_sound" name="notify_event_sound" type="checkbox"><label for="notify_event_sound">Sound (and the alarm sound)</label></div>
+                        <div class="field"><input class="switch is-small" id="notify_event_tamper" name="notify_event_tamper" type="checkbox"><label for="notify_event_tamper">Tamper</label></div>
+                        <div class="columns">
+                            <div class="column is-half"><label class="label is-small" for="notify_cooldown">Seconds between two alerts of the same kind</label><input class="input is-small" name="notify_cooldown" id="notify_cooldown" type="number" min="0" max="3600" step="1"></div>
+                            <div class="column is-half"><div class="field mt-4"><input class="switch is-small" id="notify_attach_snapshot" name="notify_attach_snapshot" type="checkbox"><label for="notify_attach_snapshot">Send the picture</label></div></div>
+                        </div>
+                        <div class="columns">
+                            <div class="column is-half"><div class="field mt-4"><input class="switch is-small" id="notify_clip" name="notify_clip" type="checkbox"><label for="notify_clip">Send a short video after a motion alert</label></div></div>
+                            <div class="column is-half"><label class="label is-small" for="notify_clip_min_s">Seconds between two videos</label><input class="input is-small" name="notify_clip_min_s" id="notify_clip_min_s" type="number" min="60" max="3600" step="1"></div>
+                        </div>
+                        <p class="help mb-3">The video (4 s, cut from the secondary stream 640×360, which must be on and in H.264) follows the picture to Telegram, to the webhook when it takes pictures and to the upload address. Not to Ntfy.</p>
+                        <div class="field"><input class="switch is-small" id="notify_security" name="notify_security" type="checkbox"><label for="notify_security">Alert when an address is locked out or the password or security settings change</label></div>
+                        <p class="help mb-3">One message with the address or the name of what changed, never a password. Off by default.</p>
+                        <div class="field"><input class="switch is-small" id="notify_siren_away" name="notify_siren_away" type="checkbox"><label for="notify_siren_away">Sound the siren on motion while in Away mode</label></div>
+                        <div class="is-divider" data-content="Telegram"></div>
+                        <div class="field"><input class="switch is-small" id="telegram_notify_enable" name="telegram_notify_enable" type="checkbox"><label for="telegram_notify_enable">Send alerts to Telegram</label> <small id="telegram_notify_ready"></small></div>
+                        <p class="help">Uses the bot token and chat id of Integrations, Telegram. <a href="javascript: void(0)" data-goto-tab="tab-integrations" data-goto-focus="telegram_token">Open the Telegram token and chat</a></p>
+                        <div class="is-divider" data-content="Ntfy"></div>
+                        <div class="field"><input class="switch is-small" id="ntfy_enable" name="ntfy_enable" type="checkbox"><label for="ntfy_enable">Send alerts to Ntfy</label></div>
+                        <div class="columns is-multiline">
+                            <div class="column is-half"><label class="label is-small" for="ntfy_url">Ntfy server</label><input class="input is-small" name="ntfy_url" id="ntfy_url" type="url" placeholder="https://ntfy.sh"></div>
+                            <div class="column is-half"><label class="label is-small" for="ntfy_topic">Topic</label><input class="input is-small" name="ntfy_topic" id="ntfy_topic" type="text" maxlength="64" pattern="[A-Za-z0-9_-]*" placeholder="my-camera-alerts"></div>
+                            <div class="column is-half"><label class="label is-small" for="ntfy_priority">Priority</label><div class="select is-small is-fullwidth"><select name="ntfy_priority" id="ntfy_priority"><option value="min">Minimum</option><option value="low">Low</option><option value="default">Default</option><option value="high">High</option><option value="urgent">Urgent</option></select></div></div>
+                            <div class="column is-half"><label class="label is-small" for="ntfy_auth">Access token (optional)</label><input class="input is-small" name="ntfy_auth" id="ntfy_auth" type="password" autocomplete="off" placeholder="Bearer tk_..."><p class="help" id="ntfy_auth_help">Empty keeps the saved token; a single - removes it.</p></div>
+                        </div>
+                        <div class="is-divider" data-content="Webhook"></div>
+                        <div class="field"><input class="switch is-small" id="webhook_enable" name="webhook_enable" type="checkbox"><label for="webhook_enable">Send alerts to a webhook (JSON)</label></div>
+                        <div class="columns">
+                            <div class="column"><label class="label is-small" for="webhook_url">Address</label><input class="input is-small" name="webhook_url" id="webhook_url" type="url" placeholder="http://192.168.1.10:8123/api/webhook/camera"></div>
+                            <div class="column is-3"><label class="label is-small" for="webhook_method">Method</label><div class="select is-small is-fullwidth"><select name="webhook_method" id="webhook_method"><option value="POST">POST</option><option value="PUT">PUT</option></select></div></div>
+                        </div>
+                        <div class="is-divider" data-content="WebDAV / S3 / MinIO upload"></div>
+                        <div class="columns is-multiline">
+                            <div class="column is-half"><label class="label is-small" for="notify_upload_url">Upload address (optional)</label><input class="input is-small" name="notify_upload_url" id="notify_upload_url" type="url" maxlength="300" autocomplete="off" placeholder="http://nas:9000/tc100-clips"></div>
+                            <div class="column is-half"><label class="label is-small" for="notify_upload_auth">Upload login (optional)</label><input class="input is-small" name="notify_upload_auth" id="notify_upload_auth" type="password" maxlength="250" autocomplete="off" placeholder="user:password or ACCESS:SECRET"><p class="help" id="notify_upload_auth_help">Empty keeps the saved login; a single - removes it.</p></div>
+                            <div class="column is-half"><label class="label is-small" for="notify_upload_sigv4">S3 / MinIO SigV4 (optional)</label><input class="input is-small" name="notify_upload_sigv4" id="notify_upload_sigv4" type="text" maxlength="64" autocomplete="off" placeholder="aws:amz:us-east-1:s3"><p class="help">Empty uses WebDAV PUT; set for an S3 / MinIO bucket (pictures and MP4 clips).</p></div>
+                        </div>
+                        <div class="buttons is-right mt-2"><button class="button is-primary is-small" type="submit">Save alerts</button></div>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Integrations -->

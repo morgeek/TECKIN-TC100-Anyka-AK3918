@@ -73,7 +73,7 @@ class Duplicates(unittest.TestCase):
         for i in ('json_export_btn', 'archive_download_btn', 'archive_restore_btn', 'cmd=push'):
             self.assertIn(i, bk)
         # the preset export/import is NOT a duplicate of the JSON exchange: it captures the form values in the browser
-        js = read('src/webui/index/95-settings-page.js')
+        js = read('src/webui/index/98-settings-backup-presets.js')
         self.assertIn('captureCurrentConfig()', js[js.index('btnExportConfig.onclick'):])
         self.assertNotIn('config_exchange', js)
         self.assertIn('Export current and Import file only handle', b)

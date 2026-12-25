@@ -1,0 +1,53 @@
+        <div data-more class="tab-content is-hidden" id="tab-overlay">
+            <form id="formMasks" action="cgi-bin/action.cgi?cmd=isp_tune" method="post">
+                <div class='card status_card'>
+                    <header class='card-header'><p class='card-header-title'>Privacy masks</p></header>
+                    <div class='card-content'>
+                        <p class="help mb-2">Drag on the picture to hide up to 4 areas (a neighbour's window, a street). The camera paints them before encoding: they are gone from the stream, the snapshots, the recordings and what Frigate sees, at no CPU cost. They apply whether or not live image tuning is on.</p>
+                        <div class="mask-editor" id="mask_editor"><img id="mask_preview" alt="Current camera picture" draggable="false"><div class="mask-layer" id="mask_layer"></div></div>
+                        <input type="hidden" name="isp_mask_form" value="1"><input type="hidden" name="isp_mask1"><input type="hidden" name="isp_mask2"><input type="hidden" name="isp_mask3"><input type="hidden" name="isp_mask4">
+                        <div class="field is-grouped is-grouped-multiline mt-2">
+                            <div class="control"><div class="select is-small"><select name="isp_mask_color" id="isp_mask_color" aria-label="Mask colour"><option value="black">Black</option><option value="gray">Grey</option><option value="white">White</option></select></div></div>
+                            <div class="control"><button class="button is-small is-light" type="button" id="mask_clear">Remove all masks</button></div>
+                            <div class="control"><button class="button is-small is-light" type="button" id="mask_reload">Refresh picture</button></div>
+                            <div class="control"><span class="tag is-light" id="mask_count">0 / 4</span></div>
+                        </div>
+                        <p class="help" id="mask_applied" role="status"></p>
+                        <div class="buttons is-right mt-3"><button class="button is-primary is-small" type="submit">Apply privacy masks</button></div>
+                    </div>
+                </div>
+            </form>
+            <form id="formISP" action="cgi-bin/action.cgi?cmd=isp_pro" method="post" class="mt-4">
+                <input type="hidden" name="osd_form" value="1">
+                <div class='card status_card'>
+                    <header class='card-header'><p class='card-header-title'>On-screen clock</p></header>
+                    <div class='card-content'>
+                        <div class="field mb-3"><input class="switch is-small" id="osdenabled" name="osdenabled" type="checkbox"><label for="osdenabled">Enable OSD Text</label></div>
+                        <div class="field"><label class="label is-small" for="osdtext">OSD Text Pattern</label><input class="input is-small" name="osdtext" id="osdtext" type="text" placeholder="e.g. %H:%M:%S %d.%m.%Y"></div>
+                        
+                        <div class="is-divider" data-content="OSD Styling"></div>
+                        <p class="help">This firmware draws the clock text itself: colour, background, alpha and rotation are not available.</p>
+                        <div class="columns is-multiline is-mobile">
+                            <div class="column is-3"><label class="label is-small" for="osd_position_preset">Position</label>
+                                <div class="select is-small is-fullwidth">
+                                    <select id="osd_position_preset">
+                                        <option value="custom">Custom</option>
+                                        <option value="top-left">Top-Left</option>
+                                        <option value="top-right">Top-Right</option>
+                                        <option value="bottom-left">Bottom-Left</option>
+                                        <option value="bottom-right">Bottom-Right</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="column is-3"><label class="label is-small" for="osdfontsize0">Size</label><input class="input is-small" name="osdfontsize0" id="osdfontsize0" type="number" min="8" max="128" step="1"></div>
+                            <div class="column is-3"><label class="label is-small" for="osdx0">X pos</label><input class="input is-small" name="osdx0" id="osdx0" type="number" min="0" max="2000" step="1"></div>
+                            <div class="column is-3"><label class="label is-small" for="osdy0">Y pos</label><input class="input is-small" name="osdy0" id="osdy0" type="number" min="0" max="2000" step="1"></div>
+                        </div>
+
+                        <div class="buttons is-right mt-3"><button class="button is-primary is-small" type="submit">Apply clock</button></div>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Day/night -->

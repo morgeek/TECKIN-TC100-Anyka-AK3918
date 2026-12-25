@@ -1,0 +1,373 @@
+        (function initSecurityPolicy() {
+            var card = document.getElementById('secPolicyCard');
+            var sum = document.getElementById('sec32Summary');
+            var form = document.getElementById('secSigForm');
+            var chk = document.getElementById('sec_require_sig');
+            var hchk = document.getElementById('sec_host_check');
+            var ahosts = document.getElementById('sec_allowed_hosts');
+            var btn = document.getElementById('btnSaveSigPolicy');
+            var msg = document.getElementById('secPolicyMsg');
+            if (!card || !form || !chk || !btn) return;
+            var T = window.tc100T || function (s) { return s; };
+            var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+            function render(d) {
+                if (!d || !d.ok) { if (sum) sum.textContent = T('Security status unavailable.'); return; }
+                chk.checked = d.update_require_sig === 1;
+                if (hchk) hchk.checked = d.host_check !== 0;
+                if (ahosts) ahosts.value = d.allowed_hosts || '';
+                if (sum) {
+                    sum.textContent = T('Privilege drop:') + ' ' + (d.privdrop ? T('On') : T('Off')) + ' · ' +
+                        T('Signing keys:') + ' ' + (d.sig_keys || 0) + (d.sig_key_ids ? ' (' + d.sig_key_ids + ')' : '') + ' · ' +
+                        T('HTTPS proxy:') + ' ' + (d.https_enabled ? (':' + (d.https_port || 443)) : T('Off')) + ' · ' +
+                        T('Host guard:') + ' ' + (d.host_check !== 0 ? T('On') : T('Off'));
+                }
+                if (window.tcApiTokenRender) window.tcApiTokenRender(d);
+            }
+            function load() {
+                fetch('cgi-bin/action.cgi?cmd=security_status&format=json', { cache: 'no-store' })
+                    .then(function (r) { return r.json(); })
+                    .then(render)
+                    .catch(function () { if (sum) sum.textContent = T('Security status unavailable.'); });
+            }
+            window.tcSecLoad = load;
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                btn.disabled = true;
+                btn.classList.add('is-loading');
+                if (msg) msg.textContent = T('Saving…');
+                var body = 'require_sig=' + (chk.checked ? '1' : '0');
+                if (hchk) body += '&host_check=' + (hchk.checked ? '1' : '0');
+                if (ahosts) body += '&allowed_hosts=' + encodeURIComponent((ahosts.value || '').trim());
+                cf('cgi-bin/action.cgi?cmd=set_update_sig_policy&format=json', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: body
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d || !d.ok) throw new Error((d && (d.message || d.error)) || 'refused');
+                        if (msg) {
+                            msg.textContent = d.update_require_sig
+                                ? (d.effective ? T('Saved: signed updates are now required.') : T('Saved (will enforce once a .pub signing key is installed).'))
+                                : T('Saved: unsigned updates allowed (with warning).');
+                        }
+                        load();
+                    })
+                    .catch(function (err) { if (msg) msg.textContent = T('Error:') + ' ' + err.message; })
+                    .then(function () { btn.disabled = false; btn.classList.remove('is-loading'); });
+            });
+            load();
+        })();
+
+        // R3: the read-only API token (action.cgi set_api_token, POST + CSRF); the token is shown once, never stored here
+        (function initApiToken() {
+            var st = document.getElementById('apiTokenState');
+            var show = document.getElementById('apiTokenShow');
+            var val = document.getElementById('api_token_value');
+            var bc = document.getElementById('btnApiTokenCreate');
+            var br = document.getElementById('btnApiTokenRevoke');
+            var msg = document.getElementById('apiTokenMsg');
+            if (!st || !bc || !br) return;
+            var T = window.tc100T || function (s) { return s; };
+            var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+            var on = false;
+            function render(d) {
+                on = !!(d && d.api_token === 1);
+                st.textContent = T('API token:') + ' ' + (on ? T('On') : T('Off'));
+                bc.textContent = on ? T('Regenerate token') : T('Create token');
+                br.disabled = !on;
+            }
+            window.tcApiTokenRender = render;
+            function send(op) {
+                bc.disabled = true; br.disabled = true;
+                if (msg) msg.textContent = T('Saving…');
+                if (show) show.style.display = 'none';
+                if (val) val.value = '';
+                return cf('cgi-bin/action.cgi?cmd=set_api_token&format=json', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'op=' + op
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d || !d.ok) throw new Error((d && (d.message || d.error)) || 'refused');
+                        render(d);
+                        if (op === 'create' && d.token && val && show) {
+                            val.value = d.token;
+                            show.style.display = '';
+                            val.focus(); val.select();
+                            if (msg) msg.textContent = '';
+                        } else if (msg) msg.textContent = T('Token revoked.');
+                    })
+                    .catch(function (err) { if (msg) msg.textContent = T('Error:') + ' ' + err.message; br.disabled = !on; })
+                    .then(function () { bc.disabled = false; });
+            }
+            bc.addEventListener('click', function () {
+                if (on && !window.confirm(T('Replace the API token? Scripts that use the current one stop working.'))) return;
+                send('create');
+            });
+            br.addEventListener('click', function () {
+                if (!window.confirm(T('Revoke the API token? Scripts that use it stop working.'))) return;
+                send('revoke');
+            });
+        })();
+
+        // P36-01: the HTTPS certificate (httpscert_admin.cgi): the PEM chain and key are read here, sent once in one POST
+        // body (never stored in the page, never shown again), and the daemon restarts after the answer
+        (function initHttpsCert() {
+            var $ = function (id) { return document.getElementById(id); };
+            var bi = $('btnHttpsCertImport'), br = $('btnHttpsCertRevert');
+            if (!bi || !br) return;
+            var T = window.tc100T || function (s) { return s; };
+            var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+            var msg = $('httpsCertMsg'), warn = $('httpsCertWarn'), custom = false;
+            function say(t) { if (msg) msg.textContent = t; }
+            function render(d) {
+                var c = d && d.cert, facts = $('httpsCertFacts');
+                custom = !!(d && d.custom);
+                br.disabled = !custom;
+                if (warn) { warn.style.display = 'none'; warn.textContent = ''; }
+                if (!c) {
+                    $('httpsCertState').textContent = T('No certificate yet (it is made when the HTTPS server starts).');
+                    if (facts) facts.style.display = 'none';
+                    return;
+                }
+                $('httpsCertState').textContent = T('Current certificate:') + ' ' + (custom ? T('imported') : T("the camera's own (self-signed)"));
+                $('hc_subject').textContent = c.subject; $('hc_issuer').textContent = c.issuer;
+                $('hc_from').textContent = c.not_before; $('hc_to').textContent = c.not_after;
+                $('hc_sha').textContent = c.sha256; $('hc_key').textContent = c.key; $('hc_chain').textContent = String(c.chain);
+                if (facts) facts.style.display = '';
+                if (custom && (d.fallback === 'EXPIRED' || c.expired)) {
+                    warn.textContent = T('The imported certificate has expired: the camera uses its own certificate. Import a renewed one.');
+                    warn.style.display = '';
+                } else if (custom && d.fallback) {
+                    warn.textContent = T('The imported certificate is not in use (it cannot be read or does not match its key): the camera uses its own certificate.');
+                    warn.style.display = '';
+                } else if (custom && d.expiring && c.days_left !== null) {
+                    warn.textContent = T('This certificate expires in') + ' ' + c.days_left + ' ' + T('days: import a renewed one.');
+                    warn.style.display = '';
+                }
+            }
+            function load() {
+                return fetch('cgi-bin/httpscert_admin.cgi', { cache: 'no-store' })
+                    .then(function (r) { return r.json(); })
+                    .then(render)
+                    .catch(function () { $('httpsCertState').textContent = T('Error:') + ' ' + T('status unavailable'); });
+            }
+            function read(f) {
+                return new Promise(function (ok, ko) {
+                    var fr = new FileReader();
+                    fr.onload = function () { ok(String(fr.result || '')); };
+                    fr.onerror = function () { ko(new Error('read')); };
+                    fr.readAsText(f);
+                });
+            }
+            function send(url, body) {
+                bi.disabled = true; br.disabled = true;
+                return cf(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: body })
+                    .then(function (r) { return r.json(); });
+            }
+            function done() { bi.disabled = false; br.disabled = !custom; }
+            bi.addEventListener('click', function () {
+                var fc = $('hc_cert_file').files[0], fk = $('hc_key_file').files[0];
+                if (!fc || !fk) { say(T('Choose both a certificate and a private key.')); return; }
+                if (fc.size + fk.size > 32000) { say(T('The files are larger than 32 KB.')); return; }
+                say(T('Importing…'));
+                Promise.all([read(fc), read(fk)]).then(function (t) {
+                    return send('cgi-bin/httpscert_admin.cgi?action=install', t[0] + '\n' + t[1] + '\n');
+                }).then(function (d) {
+                    $('hc_key_file').value = ''; $('hc_cert_file').value = '';
+                    if (!d || !d.ok) throw new Error(T('Certificate refused:') + ' ' + ((d && d.error) || ''));
+                    say(T('Certificate imported. The HTTPS server restarts: reload this page in a few seconds and accept the certificate if asked.'));
+                    custom = true; render({ custom: 1, cert: d.cert, expiring: 0 });
+                    if (d.warn && d.warn.indexOf('NOT_YET_VALID') >= 0) { warn.textContent = T('Warning: the certificate is not valid yet.'); warn.style.display = ''; }
+                    else if (d.warn && d.warn.indexOf('CLOCK_UNSET') >= 0) { warn.textContent = T('The camera clock is not set: the validity dates were not checked.'); warn.style.display = ''; }
+                }).catch(function (err) { say(err.message === 'read' ? T('Error:') + ' ' + T('file unreadable') : err.message); })
+                    .then(done);
+            });
+            br.addEventListener('click', function () {
+                if (!window.confirm(T("Revert to the camera's own certificate? Browsers will warn about it again."))) return;
+                say(T('Saving…'));
+                send('cgi-bin/httpscert_admin.cgi?action=revert', '').then(function (d) {
+                    if (!d || !d.ok) throw new Error(T('Error:') + ' ' + ((d && d.error) || ''));
+                    say(T("Back to the camera's own certificate. The HTTPS server restarts: reload this page in a few seconds."));
+                    custom = false; render({ custom: 0, cert: null });
+                    if (d.warn) say(T('Error:') + ' ' + T('the settings could not be saved to the flash; the change may be lost at the next restart.'));
+                }).catch(function (err) { say(err.message); }).then(done);
+            });
+            load();
+        })();
+
+        (function initFactoryReset() {
+            var form = document.getElementById('factoryResetForm');
+            var conf = document.getElementById('fr_confirm');
+            var keepWifi = document.getElementById('fr_keep_wifi');
+            var btn = document.getElementById('btnFactoryReset');
+            var msg = document.getElementById('frMsg');
+            if (!form || !conf || !btn) return;
+            var T = window.tc100T || function (s) { return s; };
+            var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var val = (conf.value || '').trim();
+                if (val !== 'RESET') {
+                    if (msg) msg.textContent = T('Type RESET to confirm factory reset.');
+                    conf.focus();
+                    return;
+                }
+                btn.disabled = true;
+                btn.classList.add('is-loading');
+                if (msg) msg.textContent = T('Resetting settings and rebooting…');
+                var kw = keepWifi && keepWifi.checked ? '1' : '0';
+                cf('cgi-bin/action.cgi?cmd=factory_reset&format=json', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'confirm=RESET&keep_wifi=' + kw
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d || !d.ok) throw new Error((d && (d.message || d.error)) || 'refused');
+                        if (msg) msg.textContent = T('Factory reset applied. The camera is rebooting…');
+                    })
+                    .catch(function (err) {
+                        if (msg) msg.textContent = T('Error:') + ' ' + err.message;
+                        btn.disabled = false;
+                        btn.classList.remove('is-loading');
+                    });
+            });
+        })();
+
+        (function initWifiRescueInfo() {
+            var el = document.getElementById('wifiRescueInfo');
+            if (!el) return;
+            fetch('cgi-bin/action.cgi?cmd=wifi_rescue_info&format=json&_=' + Date.now(), { cache: 'no-store' })
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    if (!d || d.status !== 'success') throw new Error('no answer');
+                    el.textContent = (d.enabled ? 'On at boot. ' : 'Off at boot. ') + (d.ap ? 'Open now. ' : '') +
+                        'Network name: ' + (d.ssid || '?') + ' · password: ' + (d.psk_set ? '••••••' : '?') + ' ';
+                    // the password on request only (audit W6: reveal=1 with the CSRF token)
+                    if (d.psk_set) {
+                        var b = document.createElement('button');
+                        b.type = 'button'; b.className = 'button is-small is-light'; b.textContent = 'Show';
+                        b.addEventListener('click', function() {
+                            (window.csrfFetch || fetch)('cgi-bin/action.cgi?cmd=wifi_rescue_info&format=json&reveal=1&_=' + Date.now(), { cache: 'no-store' })
+                                .then(function(r) { return r.json(); })
+                                .then(function(x) { if (x && x.psk) { el.textContent = el.textContent.replace('••••••', x.psk); } });
+                        });
+                        el.appendChild(b);
+                    }
+                })
+                .catch(function() { el.textContent = 'The rescue Wi-Fi state could not be read.'; });
+        })();
+
+        // Country of the Wi-Fi rules (boot.conf WIFI_COUNTRY, scripts/wifi-country.sh). Names in their own language,
+        // so the list needs no translation; a code set another way (JSON import) is added to the list.
+        (function initWifiCountry() {
+            var sel = document.getElementById('wifi_country_select');
+            var btn = document.getElementById('btnWifiCountry');
+            var info = document.getElementById('wifiCountryInfo');
+            if (!sel || !btn || !info) return;
+            [['FR', 'France'], ['BE', 'Belgique / België'], ['CH', 'Suisse / Schweiz'], ['LU', 'Luxembourg'],
+             ['MC', 'Monaco'], ['DE', 'Deutschland'], ['AT', 'Österreich'], ['NL', 'Nederland'], ['ES', 'España'],
+             ['PT', 'Portugal'], ['IT', 'Italia'], ['GB', 'United Kingdom'], ['IE', 'Ireland'], ['DK', 'Danmark'],
+             ['SE', 'Sverige'], ['NO', 'Norge'], ['FI', 'Suomi'], ['PL', 'Polska'], ['CZ', 'Česko'], ['GR', 'Ελλάδα'],
+             ['RO', 'România'], ['HU', 'Magyarország'], ['CA', 'Canada'], ['US', 'United States'], ['MA', 'Maroc'],
+             ['DZ', 'Algérie'], ['TN', 'Tunisie'], ['SN', 'Sénégal'], ['CI', "Côte d'Ivoire"], ['RE', 'La Réunion'],
+             ['GP', 'Guadeloupe'], ['MQ', 'Martinique'], ['GF', 'Guyane'], ['NC', 'Nouvelle-Calédonie'],
+             ['PF', 'Polynésie française'], ['AU', 'Australia'], ['NZ', 'New Zealand'], ['JP', '日本']
+            ].forEach(function (c) { addOption(c[0], c[0] + ' · ' + c[1]); });
+            function addOption(code, text) {
+                var o = document.createElement('option'); o.value = code; o.textContent = text; sel.appendChild(o);
+            }
+            function load() {
+                fetch('cgi-bin/action.cgi?cmd=wifi_country_info&format=json&_=' + Date.now(), { cache: 'no-store' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d || d.status !== 'success') throw new Error('no answer');
+                        if (d.country && !sel.querySelector('option[value="' + d.country + '"]')) addOption(d.country, d.country);
+                        sel.value = d.country || '';
+                        if (!d.regdb) info.textContent = 'This firmware has no Wi-Fi rules database: the world rules stay in force.';
+                        else info.textContent = 'In force now: ' + (d.effective === '00' ? 'world rules' : (d.effective || '?')) + '.';
+                    })
+                    .catch(function () { info.textContent = 'The Wi-Fi country could not be read.'; });
+            }
+            btn.addEventListener('click', function () {
+                btn.classList.add('is-loading');
+                var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+                cf('cgi-bin/action.cgi?cmd=wifi_set_country&format=json', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'country=' + encodeURIComponent(sel.value)
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (!d || !d.ok) throw new Error((d && d.error) || 'Unexpected response');
+                        info.textContent = 'Saved. Applying…';
+                        setTimeout(load, 2500);	// applied in the background
+                    })
+                    .catch(function (e) { info.textContent = 'Error: ' + e.message; })
+                    .finally(function () { btn.classList.remove('is-loading'); });
+            });
+            load();
+        })();
+
+        (function initPasswordForm() {
+            var a = document.getElementById('all_password'), b = document.getElementById('all_password2');
+            if (!a || !b) return;
+            function check() {
+                var bad = /["'\\$`%\s]/.test(a.value);
+                a.setCustomValidity(bad ? 'No spaces, quotes, %, $, ` or \\.' : '');
+                b.setCustomValidity(b.value && b.value !== a.value ? 'The two passwords differ.' : '');
+            }
+            a.addEventListener('input', check); b.addEventListener('input', check);
+        })();
+
+        (function initFlashInstall() {
+            var box = document.getElementById('flashInstallCard');
+            var st = document.getElementById('fiState');
+            var log = document.getElementById('fiLog');
+            var inst = document.getElementById('btnFiInstall');
+            if (!box) return;
+            var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+            function show(el, on) { el.style.display = on ? '' : 'none'; }
+            var text = {
+                installed: 'Installed. If the page showed the FLASH badge after the test boot: power off, take the card out, power on.',
+                ready66: 'Ready: the firmware on this card can be written into the flash memory.',
+                blocked: 'Not possible yet:',
+                running: 'Writing the flash memory (about 10 minutes); the camera then restarts from its flash. Do not unplug it.'
+            };
+            function refresh() {
+                return fetch('cgi-bin/flashinstall.cgi?cmd=status', { cache: 'no-store' })
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) {
+                        if (!d || !d.ok || d.state === 'flash') { show(box, false); return; }
+                        show(box, true);
+                        st.textContent = text[d.state] || d.state;
+                        log.textContent = d.log || ''; show(log, !!d.log);
+                        show(inst, !d.running && d.state === 'ready66');
+                        if (d.running && document.body.contains(box)) setTimeout(refresh, 4000);
+                    }).catch(function() { show(box, false); });
+            }
+            function post(cmd) {
+                inst.disabled = true;
+                return cf('cgi-bin/flashinstall.cgi?cmd=' + cmd, { method: 'POST' })
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) {
+                        inst.disabled = false;
+                        if (!d || !d.ok) throw new Error((d && (d.message || d.error)) || 'refused');
+                        return d;
+                    })
+                    .catch(function(e) { inst.disabled = false; st.textContent = 'Error:' + ' ' + e.message; throw e; });
+            }
+            inst.addEventListener('click', function() {
+                if (!confirm('Install the firmware into the flash memory of the camera?\n\nDo not unplug it during the next 10 minutes.')) return;
+                post('install').then(function() {
+                    st.textContent = 'Installing. The camera writes its flash memory, then restarts from it.';
+                    show(inst, false);
+                    setTimeout(refresh, 4000);
+                }, function() {});
+            });
+            refresh();
+        })();
+
