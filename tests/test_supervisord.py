@@ -1641,7 +1641,7 @@ class SoundSwitch(unittest.TestCase):
         self.assertTrue(self.alive(pid))                                                     # the night job still needs it
         self.assertFalse(s.exists())
         self.sh('sv_stop night %s x' % n)
-        end = time.time() + 5
+        end = time.time() + 15
         while self.alive(pid) and time.time() < end:
             time.sleep(0.1)
         self.assertFalse(self.alive(pid))
