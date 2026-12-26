@@ -43,6 +43,19 @@ class FlashBudget(unittest.TestCase):
             self.assertEqual(run('--stack', self.mk(d, 's', 0x393000)).returncode, 0)
             self.assertEqual(run('--stack', self.mk(d, 's2', 0x393001)).returncode, 1)
 
+    def test_f7_layout_groundwork(self):
+        """Proposed F7 layout: mtd0..mtd4 unchanged, symmetric stack_a/stack_b, 28 KiB vendor, 64 KiB cfga/cfgb"""
+        self.assertTrue(flash_budget.layout_ok(flash_budget.REGIONS_F7))
+        self.assertEqual(flash_budget.REGIONS_F7[:5], flash_budget.REGIONS[:5])
+        r = {n: (o, s) for n, o, s, _ in flash_budget.REGIONS_F7}
+        self.assertEqual(r['stack_a'][1], r['stack_b'][1])
+        self.assertEqual(r['stack_a'], (0x43b000, 0x1cf000))
+        self.assertEqual(r['cfga'][1], 0x10000)
+        self.assertEqual(r['cfgb'][1], 0x10000)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(run('--layout', 'f7', '--stack', self.mk(d, 's', 0x1cf000)).returncode, 0)
+            self.assertEqual(run('--layout', 'f7', '--stack', self.mk(d, 's2', 0x1cf001)).returncode, 1)
+
     def test_f6_layout(self):
         """F6: stack 0x43b000 + 0x393000, vendor 0x7ce000 + 128 KiB; stack + vendor cover 0x43b000-0x7ee000 as before
         (isp-from-stock.sh and restore-stock.sh rely on it); U-Boot's two regions (kernel, initrd) unchanged"""
