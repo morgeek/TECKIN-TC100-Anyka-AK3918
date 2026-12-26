@@ -67,25 +67,48 @@ rs_on() {
   [ $RSON = 1 ]
 }
 if [ $FM = 1 ]; then
-  SM=; BAD=; SDUS=1
+  SM=; BAD=; SDUS=1; SNAME=stack; AB_ALT=
   for d in /sys/class/mtd/mtd[0-9]*; do
     case $d in *ro) continue;; esac
-    [ "$(cat $d/name)" = stack ] && { SM=${d##*/}; break; }
+    case "$(cat $d/name)" in
+      stack) SM=${d##*/}; SNAME=stack; break ;;
+      stack_a) [ -z "$SM" ] && { SM=${d##*/}; SNAME=stack_a; } ;;
+      stack_b) AB_ALT=${d##*/} ;;
+    esac
   done
+  # F7 A/B layout: if both stack_a and stack_b exist, remember which slot booted (and keep the other as fallback)
+  if [ "$SNAME" = stack_a ] && [ -n "$AB_ALT" ]; then
+    echo a > /tmp/ab-slot
+    log "F7 A/B layout detected: trying $SNAME ($SM), fallback stack_b ($AB_ALT)"
+  fi
   mkdir -p /rom
   if [ -f /mnt/sd/tc100test/stackbad ]; then
     BAD="test file tc100test/stackbad on the card"
     grep -q rescue /mnt/sd/tc100test/stackbad 2>/dev/null && SDUS=0
   elif [ -z "$SM" ]; then BAD="no stack partition"
-  elif [ -x $RS ] && ! r=$($RS check stack 2>/dev/null) && rs_on; then BAD=${r:-check failed}
-  elif ! mount -t squashfs -o ro /dev/mtdblock${SM#mtd} /rom 2>/dev/null; then BAD="the stack partition does not mount"
-  elif [ ! -f /rom/v3/linux66-sd/flashmode-prep.sh ]; then BAD="no flashmode-prep.sh in the stack"; umount /rom 2>/dev/null
+  elif [ -x $RS ] && ! r=$($RS check "$SNAME" 2>/dev/null) && rs_on; then BAD=${r:-check failed}
+  elif ! mount -t squashfs -o ro /dev/mtdblock${SM#mtd} /rom 2>/dev/null; then BAD="the $SNAME partition does not mount"
+  elif [ ! -f /rom/v3/linux66-sd/flashmode-prep.sh ]; then BAD="no flashmode-prep.sh in $SNAME"; umount /rom 2>/dev/null
   elif [ -x $RS ] && ! r=$($RS files /rom 2>/dev/null) && rs_on; then BAD=${r:-files check failed}; umount /rom 2>/dev/null
   elif /bin/sh /rom/v3/linux66-sd/flashmode-prep.sh; then CFGD=/mnt/config
   else
     BAD="flashmode-prep.sh failed"
     # it stops with the card parked at /tmp/cardmnt: back where the rest of this script expects it
     mountpoint -q /mnt/sd || { mountpoint -q /tmp/cardmnt && mount --move /tmp/cardmnt /mnt/sd; }
+  fi
+  # F7 A/B automatic fallback: if stack_a failed and stack_b exists, try stack_b before SD/rescue
+  if [ -n "$BAD" ] && [ "$SNAME" = stack_a ] && [ -n "$AB_ALT" ]; then
+    log "F7 A/B: $SNAME failed ($BAD); trying fallback stack_b ($AB_ALT)"
+    BAD=; SM=$AB_ALT; SNAME=stack_b; echo b > /tmp/ab-slot
+    if [ -x $RS ] && ! r=$($RS check stack_b 2>/dev/null) && rs_on; then BAD=${r:-check failed}
+    elif ! mount -t squashfs -o ro /dev/mtdblock${SM#mtd} /rom 2>/dev/null; then BAD="the stack_b partition does not mount"
+    elif [ ! -f /rom/v3/linux66-sd/flashmode-prep.sh ]; then BAD="no flashmode-prep.sh in stack_b"; umount /rom 2>/dev/null
+    elif [ -x $RS ] && ! r=$($RS files /rom 2>/dev/null) && rs_on; then BAD=${r:-files check failed}; umount /rom 2>/dev/null
+    elif /bin/sh /rom/v3/linux66-sd/flashmode-prep.sh; then CFGD=/mnt/config
+    else
+      BAD="flashmode-prep.sh failed (stack_b)"
+      mountpoint -q /mnt/sd || { mountpoint -q /tmp/cardmnt && mount --move /tmp/cardmnt /mnt/sd; }
+    fi
   fi
   if [ -n "$BAD" ]; then
     FM=0

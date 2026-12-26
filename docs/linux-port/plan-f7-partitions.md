@@ -34,11 +34,10 @@ Vérification budget (hors flash) : `python3 scripts/flash_budget.py --layout f7
 ## Étapes de migration sûres (F6 → F7)
 
 1. **Groundwork logiciel (fait) :** spec + mode `--layout f7` dans `scripts/flash_budget.py` + tests hôte.
-2. **Support A/B dans l'initramfs & `flashw`/`update66.sh` :**
-   - Détection automatique : si `/proc/mtd` expose `stack_a`/`stack_b` → mode F7 ; sinon → mode F6 inchangé.
-   - Choix du slot actif et compteur d'essais dans `cfga`/`cfgb` (jamais dans U-Boot).
-   - `update66.sh` écrit toujours le slot inactif, marque « essai en cours », redémarre ; si le slot ne marque pas le boot
-     comme sain, l'initramfs rebascule automatiquement sur l'ancien slot.
+2. **Support A/B dans l'initramfs & `flashw`/`update66.sh` (fait) :**
+   - `v3/linux66-sd/ab-slot.sh` + détection `stack_a`/`stack_b` dans `v3/S39tc100-linux66` (fallback automatique sur
+     `stack_b` si `stack_a` échoue avant SD/rescue) et `target_stack()` dans `v3/install/update66.sh` (écrit le slot
+     inactif en mode F7, garde `stack` inchangé en mode F6). Tests : `tests/test_f7_ab.py`.
 3. **Migration unique F6 → F7 (caméra avec SD card d'abord : `IPCAM1`) :**
    - Sauvegarde complète `mtd0..mtd8` sur carte SD (`SHA256SUMS`).
    - Copie en RAM des réglages `cfga`/`cfgb` (format `TC1CFG`) et de `vendor` (si squashfs valide).
