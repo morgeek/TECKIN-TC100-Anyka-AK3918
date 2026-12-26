@@ -149,7 +149,7 @@ class UpdateStopsWhatRestarts(unittest.TestCase):
 
     def test_order_and_lists(self):
         s = text('v3/install/update66.sh')
-        body = s[s.index('stopping the services'):s.rindex('for p in stack:stack.sqfs')]
+        body = s[s.index('stopping the services'):s.rindex('for p in "$_tstack:stack.sqfs"')]
         order = ['housekeeper.sh stop', 'web-guard\\.sh run',
                  'for s in recording motion-detection auto-night-detection; do sh /mnt/controlscripts/$s halt',
                  'for s in rtsp-h26x mqtt-bridge onvif;',

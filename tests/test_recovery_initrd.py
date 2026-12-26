@@ -579,7 +579,7 @@ class Wiring(unittest.TestCase):
 
     def test_boot_script_order(self):
         s = text('v3/S39tc100-linux66')
-        i = [s.index(x) for x in ('$RS check stack', 'mount -t squashfs -o ro', '$RS files /rom', 'flashmode-prep.sh; then CFGD=/mnt/config',
+        i = [s.index(x) for x in ('$RS check "$SNAME"', 'mount -t squashfs -o ro', '$RS files /rom', 'flashmode-prep.sh; then CFGD=/mnt/config',
                                   'if rs_on; then RESCUE=$BAD', 'chpasswd', 'wpa_supplicant -B', '$RS start "$RESCUE"',
                                   '$RS watch $CFGD/boot.conf', 'log "starting $a"')]
         self.assertEqual(i, sorted(i))
