@@ -21,7 +21,7 @@ diff --git a/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts b/arch/arm/boot/dts/a
 index 6af1fc4b8..56976faae 100644
 --- a/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts
 +++ b/arch/arm/boot/dts/anyka/ak3918ev300-tc100.dts
-@@ -90,6 +90,66 @@ l2: l2@20140000 {
+@@ -90,6 +90,70 @@ l2: l2@20140000 {
  		interrupts = <12>;
  	};
  
@@ -66,20 +66,24 @@ index 6af1fc4b8..56976faae 100644
 +					reg = <0x23b000 0x200000>;
 +				};
 +				partition@43b000 {
-+					label = "stack";	/* squashfs (xz) of the free user space, 3.57 MiB (F6; 0x2b3000 before) */
-+					reg = <0x43b000 0x393000>;
++					label = "stack_a";	/* F7 A/B slot A (1,852 KiB) */
++					reg = <0x43b000 0x1cf000>;
 +				};
-+				partition@7ce000 {
-+					label = "vendor";	/* squashfs of the camera's sensor tuning, 128 KiB (F6; 1 MiB at 0x6ee000 before) */
-+					reg = <0x7ce000 0x020000>;
++				partition@60a000 {
++					label = "stack_b";	/* F7 A/B slot B (1,852 KiB) */
++					reg = <0x60a000 0x1cf000>;
 +				};
-+				partition@7ee000 {
-+					label = "cfga";		/* settings, slot A (36 KiB), erased (0xFF) in the stock image */
-+					reg = <0x7ee000 0x009000>;
++				partition@7d9000 {
++					label = "vendor";	/* squashfs of the camera's sensor tuning, 28 KiB (F7; 128 KiB at 0x7ce000 before) */
++					reg = <0x7d9000 0x007000>;
 +				};
-+				partition@7f7000 {
-+					label = "cfgb";		/* settings, slot B (36 KiB) */
-+					reg = <0x7f7000 0x009000>;
++				partition@7e0000 {
++					label = "cfga";		/* settings, slot A (64 KiB, F7) */
++					reg = <0x7e0000 0x010000>;
++				};
++				partition@7f0000 {
++					label = "cfgb";		/* settings, slot B (64 KiB, F7) */
++					reg = <0x7f0000 0x010000>;
 +				};
 +			};
 +		};
