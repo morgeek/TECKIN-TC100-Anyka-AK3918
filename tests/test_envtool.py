@@ -85,17 +85,20 @@ class EnvtoolHost(unittest.TestCase):
 
     def test_set_keeps_the_anyka8_header(self):
         dev = self.image(anyka8(STOCK))
-        before = open(dev, 'rb').read()
+        with open(dev, 'rb') as f:
+            before = f.read()
         r = self.run_tool('set', dev, dev + '.bak', 'sdload=mmc dev 0; mmc rescan; fatload mmc 0:1 0x82000000 tc100test/c66.img',
                           'bootcmd=run sdload sdboot; run boot_normal')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('format anyka8', r.stdout)
-        d = open(dev, 'rb').read()
+        with open(dev, 'rb') as f:
+            d = f.read()
         self.assertEqual(len(d), 4096)
         self.assertEqual(d[:4], b'\xff' * 4)
         self.assertEqual(int.from_bytes(d[4:8], 'little'), crc32_bzip2(d[8:]))
         self.assertNotEqual(int.from_bytes(d[:4], 'little'), zlib.crc32(d[4:]) & 0xffffffff)   # not rewritten as std4
-        self.assertEqual(open(dev + '.bak', 'rb').read(), before)                                # backup = original
+        with open(dev + '.bak', 'rb') as f:
+            self.assertEqual(f.read(), before)                                                # backup = original
         out = self.run_tool('show', dev).stdout
         self.assertIn('bootcmd=run sdload sdboot; run boot_normal', out)
         self.assertIn('bootdelay=1', out)                                                         # the rest is kept
@@ -105,7 +108,8 @@ class EnvtoolHost(unittest.TestCase):
         self.assertIn('format std4', self.run_tool('show', dev).stdout)
         r = self.run_tool('set', dev, dev + '.bak', 'sdboot=bootm 0x82000000')
         self.assertEqual(r.returncode, 0, r.stderr)
-        d = open(dev, 'rb').read()
+        with open(dev, 'rb') as f:
+            d = f.read()
         self.assertEqual(int.from_bytes(d[:4], 'little'), zlib.crc32(d[4:]) & 0xffffffff)
 
     def test_damaged_anyka8_is_refused_and_untouched(self):
@@ -114,7 +118,8 @@ class EnvtoolHost(unittest.TestCase):
         dev = self.image(bytes(img))
         r = self.run_tool('set', dev, dev + '.bak', 'sdboot=bootm 0x82000000')
         self.assertEqual(r.returncode, 2)
-        self.assertEqual(open(dev, 'rb').read(), bytes(img))
+        with open(dev, 'rb') as f:
+            self.assertEqual(f.read(), bytes(img))
         self.assertFalse(os.path.exists(dev + '.bak'))
 
 

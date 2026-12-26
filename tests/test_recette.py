@@ -361,7 +361,8 @@ venc_irq() { _vn=$(cat "$VF"); echo $((_vn + 10)) > "$VF"; echo $((_vn + 10)); }
         with open(paths['PIDF'], 'w', encoding='utf-8', newline='\n') as f:
             f.write('4242\n')   # each start of the fake server gives it a new pid (the stub sh)
         for k in ('RESFILE', 'LOGF', 'SHLOG', 'KLOG'):
-            open(paths[k], 'w', encoding='utf-8').close()
+            with open(paths[k], 'w', encoding='utf-8'):
+                pass
         with open(paths['LOG'], 'w', encoding='utf-8', newline='\n') as f:
             f.write('STAT cap 1 enc 1 pp_ms 1\n' if stat_line else '')
         src = text(BENCH)

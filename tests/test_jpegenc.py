@@ -27,8 +27,9 @@ class Tables(unittest.TestCase):
             shutil.copy(os.path.join(SRC, 'gen_tables_h.py'), d)
             shutil.copy(os.path.join(SRC, 'jpeg_hw_tables.py'), d)
             subprocess.run([sys.executable, os.path.join(d, 'gen_tables_h.py')], check=True)
-            self.assertEqual(open(os.path.join(d, 'jpeg_std_tables.h'), encoding='utf-8').read(),
-                             open(os.path.join(SRC, 'jpeg_std_tables.h'), encoding='utf-8').read())
+            with open(os.path.join(d, 'jpeg_std_tables.h'), encoding='utf-8') as fg, \
+                    open(os.path.join(SRC, 'jpeg_std_tables.h'), encoding='utf-8') as fs:
+                self.assertEqual(fg.read(), fs.read())
 
 
 @unittest.skipUnless(shutil.which('gcc'), 'gcc needed')
@@ -38,7 +39,8 @@ class DryRun(unittest.TestCase):
             exe = os.path.join(d, 'jpegenc')
             subprocess.run(['gcc', '-O2', '-DJPEGENC_NO_DEVICE', os.path.join(SRC, 'jpegenc.c'), '-o', exe], check=True)
             w, h = 1920, 1080
-            open(os.path.join(d, 'in.nv12'), 'wb').write(bytes(w * h * 3 // 2))
+            with open(os.path.join(d, 'in.nv12'), 'wb') as f:
+                f.write(bytes(w * h * 3 // 2))
             out = subprocess.run([exe, '--dry', '-q', '35', os.path.join(d, 'in.nv12'), str(w), str(h),
                                   os.path.join(d, 'o.jpg')], check=True, capture_output=True, text=True).stdout
             words = out.split('):')[1].split('\n')[0].split()
@@ -47,7 +49,8 @@ class DryRun(unittest.TestCase):
             self.assertEqual(words[8:], ['0007e700', '00000800', '0007df00'])
             subprocess.run([sys.executable, os.path.join(SRC, 'check_tables_block.py'),
                             os.path.join(d, 'o.jpg.tables'), '35'], check=True, capture_output=True)
-            hdr = open(os.path.join(d, 'o.jpg.header'), 'rb').read()
+            with open(os.path.join(d, 'o.jpg.header'), 'rb') as f:
+                hdr = f.read()
             self.assertEqual(hdr[:2], b'\xff\xd8')
             self.assertEqual(hdr[-14:-12], b'\xff\xda')
 

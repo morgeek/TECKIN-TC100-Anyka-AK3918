@@ -1,22 +1,22 @@
 # Liste de l'implémenteur
 
-**État au 2026-12-25.** Ce fichier dit où en est le projet et quoi faire ensuite, rien d'autre. Le détail des cycles passés est dans
+**État au 2026-12-26.** Ce fichier dit où en est le projet et quoi faire ensuite, rien d'autre. Le détail des cycles passés est dans
 [archive/](archive/README.md).
 
 | | |
 |---|---|
 | `main` | `v3.5.0` (+ correctifs CI) |
-| `DEV` | `3.6.0` en recette : pile `REF-01`..`REF-06` + `boot.conf` fusionnée (`ea2670ea`) ; CI verte, build `6.18` en cours |
-| IPCAM1 | `3.5.1-rc8` en flash, carte SDXC 64 Go montée (`/tmp/sdtest`), sauvegarde `mtd0..mtd8` dans `backup-351-rc8/` |
+| `DEV` | `3.6.0-rc1` : pile `REF-01`..`REF-06` + `boot.conf` fusionnée (`PR #26`, `PR #27`) ; `VERSION` passée à `3.6.0-rc1` |
+| IPCAM1 | `3.6.0` (`stack` `mtd5`, build `DEV` `ea2670ea`) en flash sur Linux `6.18.67+` (`smoke-check.sh --full` 20/20 PASS, UI validée) ; SDXC 64 Go avec sauvegardes `backup-351-rc8/` |
 | IPCAM2 | `3.5.1-rc8` en flash, `tc100_rtsp-musl` (`3.6.0`) validé en soak RAM (`dropped 0`), pas de carte SD |
 | CI locale | LXC `111` (`tc100-ci`) sur Proxmox, runner privé `tc100-lxc-111` en ligne (`build-userspace.yml` `2m10s`) |
 
 ## À faire maintenant
 
-1. **Recette complète `3.6.0` sur la carte SD d'IPCAM1** dès la fin de `Build Linux 6.18` sur `DEV` : tester `smoke-check.sh --full`, migration `boot.conf`, Web UI, CGI (`action.d/` + `state.d/`), MQTT (`mqtt.d/`), ONVIF, RTSP/audio/nuit.
-2. **Marche longue (soak)** : vérifier la stabilité mémoire (`MemAvailable`), `dropped 0`, `pic_fail 0`, `dq_err 0`, `qbuf_err 0` et le basculement jour/nuit.
-3. **Fusion `DEV` → `main` & release `v3.6.0`** (après accord explicite du propriétaire) : notes de version, tag `v3.6.0` signé (`sh scripts/sign-release.sh v3.6.0`).
-4. **Nettoyage post-fusion** : supprimer les 7 branches `3.6.0-*` et `ci-optimize` ; traiter les 5 PR Dependabot (actions GitHub).
+1. **Marche longue (soak) sur IPCAM1 (`3.6.0-rc1`)** : vérifier la stabilité mémoire (`MemAvailable`), `dropped 0`, `pic_fail 0`, `dq_err 0`, `qbuf_err 0` et le basculement jour/nuit.
+2. **Flash `IPCAMERA2` (optionnel avant fusion)** : dump complet `mtd0..mtd8` vers le Mac d'abord (pas de SD), accord explicite, puis écriture `mtd5` (`stack`) avec `sync && /sbin/reboot` dans la même commande.
+3. **Fusion `DEV` → `main` & release `v3.6.0`** (après accord explicite du propriétaire) : passage `VERSION` à `3.6.0`, notes de version, tag `v3.6.0` signé (`sh scripts/sign-release.sh v3.6.0`).
+4. **PR ouvertes** : trier la PR externe #24 (contrastes CSS clair/sombre) et les 5 PR Dependabot (#19..#23, actions GitHub).
 
 Ce qui attend une caméra ou le propriétaire : [test-queue.md](test-queue.md).
 
@@ -42,6 +42,6 @@ Ordre, options retirées et critères : [plan-3.6.0.md](plan-3.6.0.md) (PR #26 e
 ## Plus tard
 
 - Image GHCR `tc100-ci` pour éviter les `apt-get install` répétés sur les shards CI.
-- Découper `tests/test_tc100rtsp.py` (~3 148 lignes) par domaine et nettoyer les `ResourceWarning` Python.
+- Découper `tests/test_tc100rtsp.py` (~3 148 lignes) par domaine (`ResourceWarning` des tests hôte déjà nettoyés en `3.6.0-rc1`).
 - Buildroot 2027.02 LTS au printemps 2027 ([lts-maintenance.md](lts-maintenance.md)).
 - Carte d'IPCAM1 : retirer les anciens essais `recette-351rc*` quand ils ne sont plus utiles.

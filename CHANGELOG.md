@@ -9,6 +9,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [3.6.0-rc1] - 2026-12-26
+
+### Changed
+- **Modular codebase (`REF-01`..`REF-05`):**
+  - `src/tc100rtsp/`: split `tc100_rtsp.c` (5,605 -> 1,750 lines) into `rtsp_internal.h`, `rtsp_isp.c`, `rtsp_proto.c`, `rtsp_auth.c`, `rtsp_audio.c`, `rtsp_night.c`, and `rtsp_motion.c` (zero compiler warnings).
+  - `src/onvifd/`: split `onvifd.c` (2,362 -> 213 lines) into `onvifd.h` and five `onvif_*.c` modules.
+  - `scripts/mqtt-bridge.sh`: split (3,357 -> 913 lines) into lazy-loaded `scripts/mqtt.d/` modules (`manifest.sh`, `discovery.sh`, `telemetry.sh`, `health.sh`, `commands.sh`, `daemon.sh`).
+  - `www/cgi-bin/state.cgi` and `action.cgi`: modularized into `scripts/state.d/` (7 modules) and `scripts/action.d/` (18 modules).
+  - `www/settings.html` and `95-settings-page.js`: split per tab under `src/webui/settings/` (`src/webui/build-settings.sh`).
+- **Linux 6.18 sole kernel (`REF-06`):** retired the Linux 6.6 patch series (archived at tag `archive/kernel-6.6`).
+- **`boot.conf` cleanup:** retired 27 legacy/unused keys (`migrate-360-unused-keys.sh` comments them out once and logs to `/mnt/config/migrations.log`).
+- **CI & tooling:** added workflow concurrency cancellation, faster PR fuzzing, standalone `build-userspace.yml`, and `v3/dev/smoke-check.sh --full`.
+
+### Fixed
+- **Docs links:** fixed relative links left behind when archiving `plan-3.5.1.md`.
+- **Host tests:** closed bare `open()` handles and temp files that emitted Python `ResourceWarning`.
+
+---
+
 ## [3.5.1-rc8] - 2026-12-24
 
 ### Fixed

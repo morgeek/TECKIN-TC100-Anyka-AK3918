@@ -3,7 +3,7 @@
 Demande du propriétaire du 24/12 (17 h 15) : préparer ces huit points pour la 3.5.1. **Départ donné le 24/12 à 17 h 30 ; rc5 (points 1, 2, 3) écrite le jour même.**
 Déjà dans la 3.5.1 (`3.5.1-rc4`, en flash sur IPCAM1) : `NETGUARD-PEERS`, `MULTI-WIFI`, limites de couleur éteintes.
 
-Règles de chaque point : un réglage pour revenir en arrière, des tests hôte, une entrée dans [test-queue.md](test-queue.md), un essai
+Règles de chaque point : un réglage pour revenir en arrière, des tests hôte, une entrée dans [test-queue.md](../test-queue.md), un essai
 sur carte SD puis en flash, **toujours sans son** (`BOOT_SOUND=0`) et avec le moins de redémarrages possible.
 
 ## Ordre proposé
@@ -50,7 +50,7 @@ défaut des fausses coupures : elle ne doit pas attendre l'interface.
 ## 4. Trier les essais en attente
 
 - **Fait le 24/12 :** la file est coupée en trois. Restent 32 entrées ouvertes et 82 « en service, jamais testées formellement »
-  ([test-queue-in-service.md](test-queue-in-service.md)).
+  ([test-queue-in-service.md](../test-queue-in-service.md)).
 - **À faire :** pour chacune des 82 : une preuve dans les journaux, un contrôle dans `tests/camera/recette.sh`, ou une clôture motivée.
   Commencer par ce qui protège la caméra : `AUDIT-1116-UPDATE`, `AUDIT-1116-INSTALL`, `INSTALL-LOCK`, `TAR-HARDEN`, `HARDEN`.
 - **Réussi si :** moins de 20 entrées sans preuve à la sortie de la 3.5.1.
@@ -83,7 +83,7 @@ défaut des fausses coupures : elle ne doit pas attendre l'interface.
   aucun gain visible : trop de risque pour une version de corrections.
 - **Prévu au départ :** seulement `REF-03` : sortir les scripts de `www/settings.html` vers `src/webui/index/`, un onglet à la fois, sans
   changer le comportement.
-- **Plus tard :** `REF-01`, `02`, `04`, `05` ([a-faire-implementeur.md](a-faire-implementeur.md)) : trop risqués dans une version de corrections.
+- **Plus tard :** `REF-01`, `02`, `04`, `05` ([a-faire-implementeur.md](../a-faire-implementeur.md)) : trop risqués dans une version de corrections.
 - **Réussi si :** captures d'écran identiques avant et après, tests de l'interface verts.
 
 ## À décider par le propriétaire
