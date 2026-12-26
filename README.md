@@ -20,6 +20,8 @@ the camera.
 **Current release:** [3.5.0](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.5.0) (2026-12-12), validated on both test cameras. A camera
 on 3.4.0, 3.3.0, 3.2.x or 3.0.x updates from its web page (*Check for update*, or the signed `tc100-3.5.0-update.tar`)
 and keeps all its settings. What changed: [release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
+
+**Next release on `DEV` (`3.6.0-rc1`, in soak on both cameras):** modular architecture across RTSP, ONVIF, MQTT, CGI, and Web UI (`REF-01`..`REF-05`), Linux `6.18.67` LTS as sole kernel (`REF-06`), 27 legacy `boot.conf` keys retired (`migrate-360-unused-keys.sh`), light/dark Web UI contrast fixes (PR #24), CI caching & split test suites, and backward-compatible **F7 A/B** `stack_a`/`stack_b` partition groundwork ([plan-3.6.0.md](docs/linux-port/plan-3.6.0.md) · [plan-f7-partitions.md](docs/linux-port/plan-f7-partitions.md)).
 What 3.5.0 brings:
 
 - **Short video clips** (4 s) in the motion alerts to Telegram and the webhook (off by default).

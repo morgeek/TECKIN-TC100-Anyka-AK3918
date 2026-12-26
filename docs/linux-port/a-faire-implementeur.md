@@ -6,17 +6,16 @@
 | | |
 |---|---|
 | `main` | `v3.5.0` (+ correctifs CI) |
-| `DEV` | `3.6.0-rc1` : pile `REF-01`..`REF-06` + `boot.conf` fusionnée (`PR #26`, `PR #27`) ; `VERSION` passée à `3.6.0-rc1` |
+| `DEV` | `3.6.0-rc1` : pile `REF-01`..`REF-06` + `boot.conf` + PR #24 + Dependabot #19–#23 + split tests + base **F7 A/B** (`ab-slot.sh`, `flash_budget.py --layout f7`) |
 | IPCAM1 | `3.6.0` (`stack` `mtd5`, build `DEV` `ea2670ea`) en flash sur Linux `6.18.67+` (`smoke-check.sh --full` 20/20 PASS, UI validée) ; SDXC 64 Go avec sauvegardes `backup-351-rc8/` |
 | IPCAM2 | `3.6.0-rc1` (`stack` `mtd5`, build `DEV` `816dd2b4`) en flash sur Linux `6.18.67+` (`smoke-check.sh --full` 20/20 PASS, backup `mtd0..mtd8` sur Mac), pas de carte SD |
 | CI locale | LXC `111` (`tc100-ci`) sur Proxmox, runner privé `tc100-lxc-111` en ligne (`build-userspace.yml` `2m10s`) |
 
 ## À faire maintenant
 
-1. **Marche longue (soak) sur IPCAM1 (`3.6.0-rc1`)** : vérifier la stabilité mémoire (`MemAvailable`), `dropped 0`, `pic_fail 0`, `dq_err 0`, `qbuf_err 0` et le basculement jour/nuit.
-2. **Flash `IPCAMERA2` (optionnel avant fusion)** : dump complet `mtd0..mtd8` vers le Mac d'abord (pas de SD), accord explicite, puis écriture `mtd5` (`stack`) avec `sync && /sbin/reboot` dans la même commande.
-3. **Fusion `DEV` → `main` & release `v3.6.0`** (après accord explicite du propriétaire) : passage `VERSION` à `3.6.0`, notes de version, tag `v3.6.0` signé (`sh scripts/sign-release.sh v3.6.0`).
-4. **PR ouvertes** : trier la PR externe #24 (contrastes CSS clair/sombre) et les 5 PR Dependabot (#19..#23, actions GitHub).
+1. **Marche longue (soak) sur IPCAM1 (`3.6.0`) et IPCAM2 (`3.6.0-rc1`)** : vérifier `MemAvailable`, `dropped 0`, `pic_fail 0`, `dq_err 0`, `qbuf_err 0` et le basculement jour/nuit.
+2. **Fusion `DEV` → `main` & release `v3.6.0`** (après accord explicite du propriétaire) : passage `VERSION` à `3.6.0`, notes de version, fermeture des PR #19–#24 déjà intégrées sur `DEV`, tag `v3.6.0` signé (`sh scripts/sign-release.sh v3.6.0`).
+3. **Suite F7 A/B ([plan-f7-partitions.md](plan-f7-partitions.md))** : patch noyau DT `stack_a`/`stack_b` + `cfga`/`cfgb` 64 Ko, essai RAM depuis la carte SD sur `IPCAM1` avant toute écriture flash.
 
 Ce qui attend une caméra ou le propriétaire : [test-queue.md](test-queue.md).
 

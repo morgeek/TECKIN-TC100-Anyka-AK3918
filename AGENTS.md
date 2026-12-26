@@ -77,7 +77,7 @@ hardware facts, test loop), then `docs/known-issues.md`.
 - Two active branches:
   - `main` = the last published version (`v3.5.0`) plus fixes and docs. Releases are cut from `v3*` tags only (a push to `main`
     builds artifacts, it publishes nothing); the owner pushes the tags and signs.
-  - `DEV` = the next version (3.5.1 release candidates). GitHub CI and the kernel builds run on it (artifacts only). Its changes are
+  - `DEV` = the next version (`3.6.0-rc1`, release candidates). GitHub CI and the kernel builds run on it (artifacts only). Its changes are
     tried from the SD card first (owner, 2026-12-01); a partition write needs the owner's agreement.
   - Where a change goes: a fix that an installed camera needs, or that does not depend on DEV, goes on `main`, then
     `main` is merged into `DEV` (subject `[dev-merge] Merge main into DEV (...)`, never a rebase: both are pushed). Do not
@@ -99,6 +99,8 @@ hardware facts, test loop), then `docs/known-issues.md`.
   - `www/cgi-bin/action.cgi` loads `scripts/action.d/*.sh`; `www/cgi-bin/state.cgi` loads `scripts/state.d/*.sh`.
   - `src/webui/settings/` = per-tab source parts for `www/settings.html` (rebuilt via `src/webui/build-settings.sh`).
   - `v3/dev/smoke-check.sh --full` = read-only on-camera verification (`busybox ash`, checks RAM, daemons, RTSP, ONVIF, HTTP, CGI, MQTT, `dmesg`).
+  - `v3/linux66-sd/ab-slot.sh` = F7 A/B `stack_a`/`stack_b` slot helper (backward-compatible with F6; design: `docs/linux-port/plan-f7-partitions.md`).
+  - Split host tests: `tests/test_tc100rtsp*.py` (+ `_rtsp_helpers.py`) and `tests/test_regressions*.py` (+ `_regressions_helpers.py`).
   - Other free programs: `src/httpfront`, `src/whep`, `src/mqttd`, `src/supervisord`, `src/mdnsd`, `src/logfwd`, `src/netacl`, `src/rwconf`, `src/ispflip`, `src/jpegenc`, `src/h265enc`, `src/libakuio`, `src/qrscan`, `src/wgctl`, `src/mdnsbrowse`. Full list: `docs/linux-port/internals.md` "Repository structure".
 - Project notes (status, test results, traps) live in the claude.ai Project "Teckin Camera Alternative Firmware" as `claude/*.md`
   docs; start with the newest (`status-*`, `clock-480mhz-*`, `audio-mqtt-memoire-*`).
