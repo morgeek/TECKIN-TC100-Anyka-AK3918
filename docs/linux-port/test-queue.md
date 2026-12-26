@@ -12,8 +12,7 @@ Status values: `to test`, `testing`, `passed`, `failed`, `blocked`.
 | [test-queue-in-service.md](test-queue-in-service.md) | changes of 3.0 to 3.5.0 in service for weeks, test never written down |
 | [archive/test-queue-archive.md](archive/test-queue-archive.md) | passed, replaced or abandoned |
 
-**State on 2026-12-24, 21:20:** both cameras run `3.5.1-rc8` from flash (signed, settings identical, 0 kernel error). Recette on the card,
-IPCAM1: rc5 45/0/49, rc6 45/0/49; rc7 (web pages) and rc8 (HTTPS lockout), same kernel: short card trials. **3.5.1 is frozen: fixes only.**
+**State on 2026-12-26:** `IPCAM1` runs `3.6.0` (`mtd5` `stack`, build `ea2670ea`) and `IPCAM2` runs `3.6.0-rc1` (`mtd5` `stack`, build `816dd2b4`) on Linux `6.18.67+` (`smoke-check.sh --full` 20/20 PASS on both, 0 kernel error). Earlier `3.5.1` recette on `IPCAM1`: rc5 45/0/49, rc6 45/0/49; rc7 (web pages) and rc8 (HTTPS lockout), same kernel.
 `v3.5.0` is published without its signed package, so no camera is offered it; 3.5.1 is to replace it.
 The work planned for 3.5.1: [archive/plan-3.5.1.md](archive/plan-3.5.1.md). Current plan: [plan-3.6.0.md](plan-3.6.0.md).
 

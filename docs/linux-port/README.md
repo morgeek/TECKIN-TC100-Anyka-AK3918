@@ -13,9 +13,8 @@ Contents: [Status](#status) · [Hardware facts](#hardware-facts-verified-on-the-
 
 ## Status
 
-**Field status (2026-12-24):** `v3.5.0` is published (Linux 6.18.67 LTS with WireGuard, Mbed TLS 4.1.2 LTS with TLS 1.3) but without its
-signed package, so cameras are not offered it: **3.5.1** is to replace it (false network outages fixed, several Wi-Fi networks). `DEV`
-is at `3.5.1-rc8`, in flash on both cameras. The TECKIN TS100 of issue #18 runs in trial mode
+**Field status (2026-12-26):** `v3.5.0` is published (Linux 6.18.67 LTS with WireGuard, Mbed TLS 4.1.2 LTS with TLS 1.3). `DEV`
+is at **`3.6.0-rc1`** (`IPCAM1` runs `3.6.0` `ea2670ea` and `IPCAM2` runs `3.6.0-rc1` `816dd2b4` from flash, both `smoke-check.sh --full` 20/20 PASS). The TECKIN TS100 of issue #18 runs in trial mode
 ([compatibility.md](../compatibility.md)). What comes next: [a-faire-implementeur.md](a-faire-implementeur.md); what waits for a camera:
 [test-queue.md](test-queue.md).
 
