@@ -1,0 +1,18 @@
+        <div data-more class="tab-content is-hidden" id="tab-memory" data-title="Memory">
+            <!-- item 45: memory measured per program (action.cgi mem_budget) and a forecast for the options below -->
+            <div class="card status_card" id="mem_card">
+                <header class="card-header"><p class="card-header-title">Memory</p></header>
+                <div class="card-content">
+                    <progress id="mem_bar" class="progress is-success" value="0" max="100" style="height:0.7rem;margin-bottom:0.3rem"></progress>
+                    <p class="is-size-7" id="mem_text">Measuring...</p>
+                    <p class="label is-small mt-3">Forecast: tick what should run</p>
+                    <div id="mem_options" class="is-size-7"></div>
+                    <p class="label is-small mt-3">Largest programs now (PSS)</p>
+                    <div id="mem_procs" class="is-size-7"></div>
+                    <p class="help">Measured on this camera; the values of stopped services are estimates. Below 10 MB free the camera becomes fragile; below 6 MB the memory guard (Hardening, off by default) stops services. The forecast changes nothing: switch the services in their own settings.</p>
+                    <button class="button is-small is-light mt-2" type="button" id="mem_refresh">Measure again</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Backup -->

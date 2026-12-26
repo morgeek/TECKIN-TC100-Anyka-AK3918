@@ -114,7 +114,7 @@ class UpdateWritePath(unittest.TestCase):
     def test_safety_checks_kept(self):
         s = text('v3/install/update66.sh') + text('v3/install/imgcheck.sh')   # the kernel / initrd checks are shared
         for kept in ('md5sum -c MD5SUMS', 'does not fit the', '-eq 2012654', '27 05 19 56', 'hsqs',
-                     'FLASHW_ALLOW="stack kernel initrd vendor"', 'is cut short'):   # vendor: the F6 move only
+                     'FLASHW_ALLOW="stack stack_a stack_b kernel initrd vendor"', 'is cut short'):   # vendor: the F6 move only
             self.assertIn(kept, s)
         f = text('v3/linux66-sd/flashw')
         self.assertIn('[ "$MD5" = "$want" ]', f)                              # flashw refuses a file with another md5

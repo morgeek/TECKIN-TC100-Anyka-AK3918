@@ -579,7 +579,7 @@ class Wiring(unittest.TestCase):
 
     def test_boot_script_order(self):
         s = text('v3/S39tc100-linux66')
-        i = [s.index(x) for x in ('$RS check stack', 'mount -t squashfs -o ro', '$RS files /rom', 'flashmode-prep.sh; then CFGD=/mnt/config',
+        i = [s.index(x) for x in ('$RS check "$SNAME"', 'mount -t squashfs -o ro', '$RS files /rom', 'flashmode-prep.sh; then CFGD=/mnt/config',
                                   'if rs_on; then RESCUE=$BAD', 'chpasswd', 'wpa_supplicant -B', '$RS start "$RESCUE"',
                                   '$RS watch $CFGD/boot.conf', 'log "starting $a"')]
         self.assertEqual(i, sorted(i))
@@ -595,7 +595,7 @@ class Wiring(unittest.TestCase):
     def test_documented(self):
         # closed on 2026-11-27 and moved to the archive by the triage of 2026-11-30: the entry stays findable
         self.assertIn('### AUDIT-1116-RECOVERY', text('docs/linux-port/test-queue.md')
-                      + text('docs/linux-port/test-queue-archive.md'))
+                      + text('docs/linux-port/archive/test-queue-archive.md'))
         self.assertIn('INITRD_RESCUE', text('docs/linux-port/internals.md'))
         self.assertIn('initrd-rescue', text('AGENTS.md'))
 

@@ -49,9 +49,14 @@ DYNAMIC = {
     ('settings.html', 'update', '?cmd='): ('run(cmd) of the update box: install or discard', ['install', 'discard']),
     ('settings.html', 'flashinstall', '?cmd='): ('post(cmd): install only (the 2.x prepare step was removed)',
                                                  ['install']),
-    ('95-settings-page.js', 'action', '?cmd='): ('post(command) of the presence card: the two callers pass a literal name',
-                                                 ['presence_profiles_save', 'presence_apply']),
-    ('index.bundle.min.js', 'action', '?cmd='): ('minified copy of 95-settings-page.js', ['presence_profiles_save', 'presence_apply']),
+    ('96-settings-presence-schedules.js', 'action', '?cmd='): ('post(command) of the presence card: the two callers pass a literal name',
+                                                               ['presence_profiles_save', 'presence_apply']),
+    ('97-settings-wireguard-fleet.js', 'action', '?cmd='): ('post(command) of WireGuard / Fleet cards: literal names',
+                                                            ['wireguard_del_peer', 'wireguard_save', 'wireguard_newkey',
+                                                             'wireguard_add_phone', 'fleet_save', 'fleet_apply']),
+    ('98-settings-backup-presets.js', 'action', '?cmd='): ('post(cmd) of auto-backup card: literal names',
+                                                           ['backup_save', 'backup_run']),
+    ('index.bundle.min.js', 'action', '?cmd='): ('minified copy of 96..98-settings-*.js', ['presence_profiles_save', 'presence_apply']),
     ('settings.html', 'sounds', '?'): ('post(q) of the Sounds card builds the query: play, delete, boot, upload',
                                        ['play', 'delete', 'boot', 'upload']),
 }
@@ -149,7 +154,15 @@ def mutating_cmds(cgi):
 def handler_text(cgi):
     t = read(CGI / (cgi + '.cgi'))
     if cgi == 'action':
+        for h in ('scripts/action-stream.sh', 'scripts/action-cron.sh'):
+            p = ROOT / h
+            if p.exists():
+                t += '\n' + read(p)
         t += ''.join(read(p) for p in ACTION_D.glob('*.sh'))
+    elif cgi == 'state':
+        sd = ROOT / 'scripts/state.d'
+        if sd.is_dir():
+            t += ''.join(read(p) for p in sd.glob('*.sh'))
     return t
 
 
@@ -205,7 +218,7 @@ class WiringE2E(unittest.TestCase):
         # dead-code guard: a CGI no page / script / daemon calls must at least be a documented interface (docs/api.md,
         # docs/linux-port/*.md: curl-able debug endpoints)
         called = {c['cgi'] for c in self.calls if c['name'] != c['cgi'] + '.cgi'}
-        docs = read(ROOT / 'docs/api.md') + ''.join(read(p) for p in (ROOT / 'docs/linux-port').glob('*.md'))
+        docs = read(ROOT / 'docs/api.md') + ''.join(read(p) for p in (ROOT / 'docs/linux-port').rglob('*.md'))
         other = ''
         for d in ('scripts', 'controlscripts', 'v3', 'src'):
             for p in (ROOT / d).rglob('*'):
@@ -364,7 +377,7 @@ class WiringE2E(unittest.TestCase):
         # URLs held in data-target / data-checked / data-unchecked / form action= are sent by generic code
         need = [
             ('src/webui/index/90-startup.js', r'csrfFetch\(promptTarget\.dataset\.target'),
-            ('src/webui/index/95-settings-page.js', r"csrfFetch\(action, \{ method: 'POST'"),
+            ('src/webui/index/98-settings-backup-presets.js', r"csrfFetch\(action, \{ method: 'POST'"),
             ('www/scripts/scripts.bundle.min.js', r'EliteUI\.csrfFetch\(target, \{ method: .POST.'),
             ('www/scripts/scripts.bundle.min.js', r'EliteUI\.csrfFetch\(url, \{ method: .POST.'),
         ]

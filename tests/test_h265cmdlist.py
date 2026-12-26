@@ -97,10 +97,13 @@ class H265encDry(unittest.TestCase):
 
     def run_dry(self, template, qp):
         d = tempfile.mkdtemp(dir=self.tmp)
-        open(os.path.join(d, 'list.bin'), 'wb').write(struct.pack('<64I', *template[:64]))
-        open(os.path.join(d, 'tables.bin'), 'wb').write(b'\x11' * 0x4040)
+        with open(os.path.join(d, 'list.bin'), 'wb') as f:
+            f.write(struct.pack('<64I', *template[:64]))
+        with open(os.path.join(d, 'tables.bin'), 'wb') as f:
+            f.write(b'\x11' * 0x4040)
         nv12 = os.path.join(d, 'in.nv12')
-        open(nv12, 'wb').write(b'\x80' * (1920 * 1080 * 3 // 2))
+        with open(nv12, 'wb') as f:
+            f.write(b'\x80' * (1920 * 1080 * 3 // 2))
         r = subprocess.run([self.bin, '--dry', '-q', str(qp), d, nv12, os.path.join(d, 'o.h265')], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         hexw = r.stdout.split('list (input words):')[1].split('dry run')[0].split()
@@ -118,7 +121,8 @@ class H265encDry(unittest.TestCase):
     def test_refuses_a_p_list(self):
         p = c.build_list(False, 30, 2, 1, 2, 3, 4, 5, 6, 7, 8)
         d = tempfile.mkdtemp(dir=self.tmp)
-        open(os.path.join(d, 'list.bin'), 'wb').write(struct.pack('<64I', *p[:64]))
+        with open(os.path.join(d, 'list.bin'), 'wb') as f:
+            f.write(struct.pack('<64I', *p[:64]))
         r = subprocess.run([self.bin, '--dry', d, '/nonexistent', '/dev/null'], capture_output=True, text=True)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('not an IDR list', r.stderr)
@@ -137,9 +141,12 @@ class H265liveDry(unittest.TestCase):
                         '-o', cls.bin, os.path.join(ROOT, 'src/h265enc/h265live.c'), '-lm'], check=True)
         idr = c.build_list(True, 36, 0, 0x80100000, 0x802fa400, 0x80f395a0, 0, 0x815b95a0, 0x80f331a0, 0x815bd5e0, 0x80eae100)
         p = c.build_list(False, 36, 2, 0x80100000, 0x802fa400, 0x80f395a0, 0x812795a0, 0x815b95a0, 0x80f331a0, 0x815bd5e0, 0x80eae100)
-        open(os.path.join(cls.tmp, 'list.bin'), 'wb').write(struct.pack('<64I', *idr[:64]))
-        open(os.path.join(cls.tmp, 'plist.bin'), 'wb').write(struct.pack('<64I', *p[:64]))
-        open(os.path.join(cls.tmp, 'params.bin'), 'wb').write(b'\x00\x00\x00\x01\x40\x01')
+        with open(os.path.join(cls.tmp, 'list.bin'), 'wb') as f:
+            f.write(struct.pack('<64I', *idr[:64]))
+        with open(os.path.join(cls.tmp, 'plist.bin'), 'wb') as f:
+            f.write(struct.pack('<64I', *p[:64]))
+        with open(os.path.join(cls.tmp, 'params.bin'), 'wb') as f:
+            f.write(b'\x00\x00\x00\x01\x40\x01')
 
     @classmethod
     def tearDownClass(cls):
@@ -294,7 +301,8 @@ class ParamSets(unittest.TestCase):
             b = self.build(d)
             for w, h, fps in ((640, 360, 25), (1280, 720, 15)):
                 f = os.path.join(d, 'p.h265')
-                open(f, 'wb').write(subprocess.run([b, str(w), str(h), str(fps)], capture_output=True, check=True).stdout)
+                with open(f, 'wb') as fh:
+                    fh.write(subprocess.run([b, str(w), str(h), str(fps)], capture_output=True, check=True).stdout)
                 # no picture: the bitstream filter that prints every syntax element reads the parameter sets alone
                 r = subprocess.run(['ffmpeg', '-hide_banner', '-i', f, '-c', 'copy', '-bsf:v', 'trace_headers', '-f', 'null', '-'],
                                    capture_output=True, text=True)
@@ -310,7 +318,9 @@ class ListGen(unittest.TestCase):
     def test_up_to_date(self):
         out = subprocess.run([sys.executable, os.path.join(ROOT, 'src/h265enc/gen_listgen.py')], capture_output=True,
                              text=True, check=True).stdout
-        self.assertEqual(out, open(os.path.join(ROOT, 'src/h265enc/listgen.h'), encoding='utf-8').read(),
+        with open(os.path.join(ROOT, 'src/h265enc/listgen.h'), encoding='utf-8') as f:
+            listgen = f.read()
+        self.assertEqual(out, listgen,
                          'run: python3 src/h265enc/gen_listgen.py > src/h265enc/listgen.h')
 
     @unittest.skipUnless(shutil.which('gcc'), 'gcc')
@@ -723,8 +733,13 @@ class FreeEncEnc02Wiring(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.src = open(os.path.join(ROOT, 'src/tc100rtsp/tc100_rtsp.c'), encoding='utf-8').read()
-        cls.fe = open(os.path.join(ROOT, 'src/h265enc/freeenc.h'), encoding='utf-8').read()
+        parts = []
+        for f in ('tc100_rtsp.c', 'rtsp_isp.c'):
+            with open(os.path.join(ROOT, 'src/tc100rtsp', f), encoding='utf-8') as fh:
+                parts.append(fh.read())
+        cls.src = '\n'.join(parts)
+        with open(os.path.join(ROOT, 'src/h265enc/freeenc.h'), encoding='utf-8') as fh:
+            cls.fe = fh.read()
 
     def test_capture_rate_and_clock_reach_every_free_encoder(self):
         self.assertIn('enc_rate = fr < cap_fps_now() ? fr : cap_fps_now();', self.src)
@@ -735,7 +750,7 @@ class FreeEncEnc02Wiring(unittest.TestCase):
         self.assertNotIn('RTSP_FE_FPS', self.src)                                          # AU-41: the switch is gone
         self.assertNotIn('RTSP_OSD_NIBBLE', self.src)
         # cap_fps_now knows the night set and the low-light rate; fr the idle rate
-        f = self.src[self.src.index('static int cap_fps_now(void)'):]
+        f = self.src[self.src.index('int cap_fps_now(void)'):]
         f = f[:f.index('\n}\n')]
         self.assertIn('night_style == 1', f)
         self.assertIn('lowlight_on', f)
@@ -769,12 +784,17 @@ class FreeEncSmartWiring(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.src = open(os.path.join(ROOT, 'src/tc100rtsp/tc100_rtsp.c'), encoding='utf-8').read()
+        parts = []
+        for f in ('tc100_rtsp.c', 'rtsp_internal.h', 'rtsp_proto.c'):
+            with open(os.path.join(ROOT, 'src/tc100rtsp', f), encoding='utf-8') as fh:
+                parts.append(fh.read())
+        cls.src = '\n'.join(parts)
 
     def test_vbr_reaches_the_free_encoder(self):
         self.assertIn('fe_set_vbr(e, (int)pa->rc_vbr);', self.src)
         self.assertIn('pa->rc_vbr = k ? (vs && *vs ? vs[0] == \'1\' : vm) : vm;', self.src)
-        launch = open(os.path.join(ROOT, 'v3/linux66-sd/rtsp-launch.sh'), encoding='utf-8').read()
+        with open(os.path.join(ROOT, 'v3/linux66-sd/rtsp-launch.sh'), encoding='utf-8') as fh:
+            launch = fh.read()
         self.assertIn('export RTSP_VBR="$RTSP_VBR_CONFIG" RTSP_SMART="$RTSP_SMART_CONFIG"', launch)
         # the new tuning names are not touched by the launcher
         self.assertNotIn('RTSP_FE_SMART', launch)
@@ -822,12 +842,14 @@ class FreeEncSmartWiring(unittest.TestCase):
         self.assertIn('int moving = md_motion || t_frame - last <= 8.0;', self.src)
         self.assertIn('fe_set_still(fe, !fixed && md_on && !moving);', self.src)
         self.assertIn('if (was && !fe->still && !k && !moving) md_enc_restart();', self.src)
-        fe = open(os.path.join(ROOT, 'src/h265enc/freeenc.h'), encoding='utf-8').read()
+        with open(os.path.join(ROOT, 'src/h265enc/freeenc.h'), encoding='utf-8') as fh:
+            fe = fh.read()
         self.assertIn('#define FE_SMART_QP_MAX 5', fe)
         self.assertIn('qp_extra > FE_SMART_QP_MAX ? FE_SMART_QP_MAX : qp_extra', fe)
 
     def test_the_rule_in_the_encoder(self):
-        fe = open(os.path.join(ROOT, 'src/h265enc/freeenc.h'), encoding='utf-8').read()
+        with open(os.path.join(ROOT, 'src/h265enc/freeenc.h'), encoding='utf-8') as fh:
+            fe = fh.read()
         self.assertIn('idr = fe_next_idr(e);', fe)
         self.assertIn('(!(e->smart && e->still) || e->idr_want || (uint32_t)(e->now_ms - e->idr_ms) >= e->max_ms)', fe)
         self.assertIn('#define FE_SMART_GOP_MAX 300', fe)

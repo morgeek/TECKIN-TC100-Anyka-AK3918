@@ -47,6 +47,14 @@ IMPORTANT="$FASTDIR/important.log"
 IMPORTANT_MAX_BYTES=65536
 IMPORTANT_KEEP=400
 IMPORTANT_MARK="${REBOOT_TRACKER_MARK:-/tmp/log/important.last}"
+# The events of the camera itself (tc100-event: network outages with their length, changes of Wi-Fi network, repairs,
+# services restarted), kept over a restart in log/events-last.log, EVENTS_KEEP lines. Written in RAM, copied next to the
+# reboot history at each start, before a deliberate reboot, and at most once an hour when something was added.
+# boot.conf EVENT_LOG=0: none.
+EV_RAM="${IMPORTANT_MARK%/*}/events.log"
+EVENTS="$LOGDIR/events-last.log"
+EVENTS_KEEP=40
+EVENTS_SKIP='gateway unreachable, reboot in|Wi-Fi settings applied$|wifi-recover: (gateway unreachable|wlan0 back: )|log-cap:|wifi-aim:|web interface back'
 SYSLOG_FILES="${REBOOT_TRACKER_SYSLOG:-/var/log/messages.0 /var/log/messages}"
 # What deserves to survive a reboot: storage, memory and kernel failures, and
 # our own tc100_log_event lines. Everything else stays in the RAM syslog.
@@ -60,6 +68,7 @@ rt_intent()
 {
   rt_flush_important
   mkdir -p "$LOGDIR" 2>/dev/null
+  rt_events_save now
   printf '%s|%s\n' "$(_rt_ts)" "${1:-unspecified}" > "$INTENT" 2>/dev/null
   sync
   # a restart asked by a person is not one of the short runs that lead to the safe mode (v3/linux66-sd/boot-guard);
@@ -68,11 +77,11 @@ rt_intent()
     "web UI"*|"reset button"*) sh "${BOOT_GUARD_SH:-/mnt/v3/linux66-sd/boot-guard}" clear >/dev/null 2>&1 ;;
   esac
   # the day / night log lives in RAM (/tmp/logs): its last lines go next to the reboot history, so a night is not lost
-  # to an update reboot on a camera without SD card (flash mode: saved to the flash slot just below, ~200 lines of
-  # ~110 bytes, a few KB packed; read it in /mnt/config/log/daynight-last.log). Before the flush on purpose.
+  # to an update reboot on a camera without SD card (flash mode: saved to the flash slot just below, 60 lines of
+  # ~130 bytes, 2 KB packed (200 took 6.5-8 KB of the 36 KB slot); read it in /mnt/config/log/daynight-last.log). Before the flush on purpose.
   _dn="${DAYNIGHT_LOG:-/tmp/logs/daynight.log}"
   if [ -s "$_dn" ]; then
-    tail -n "${DAYNIGHT_KEEP_LINES:-200}" "$_dn" > "$LOGDIR/.daynight-last.tmp" 2>/dev/null &&
+    tail -n "${DAYNIGHT_KEEP_LINES:-60}" "$_dn" > "$LOGDIR/.daynight-last.tmp" 2>/dev/null &&
       mv -f "$LOGDIR/.daynight-last.tmp" "$LOGDIR/daynight-last.log" 2>/dev/null
   fi
   # settings changed in the last minute are saved to the flash first (cfg-persist saves a change once it has been
@@ -156,10 +165,35 @@ rt_flush_important()
   mkdir -p "$FASTDIR" 2>/dev/null
   printf '%s\n' "$_fi_new" >> "$IMPORTANT" 2>/dev/null || return 0
   printf '%s\n' "$_fi_new" | tail -n 1 > "$IMPORTANT_MARK" 2>/dev/null
+  rt_events_add "$_fi_new"
   _fi_size="$(wc -c < "$IMPORTANT" 2>/dev/null)"
   if [ "${_fi_size:-0}" -gt "$IMPORTANT_MAX_BYTES" ] 2>/dev/null; then
     tail -n "$IMPORTANT_KEEP" "$IMPORTANT" > "$IMPORTANT.tmp" 2>/dev/null && mv -f "$IMPORTANT.tmp" "$IMPORTANT"
   fi
+}
+
+_rt_up() { _up=; read -r _up _ < /proc/uptime 2>/dev/null; _up=${REBOOT_TRACKER_UPTIME:-${_up%%.*}}; }
+rt_events_on() { ! grep -q '^EVENT_LOG="\{0,1\}0' "${REBOOT_TRACKER_BOOTCONF:-/mnt/config/boot.conf}" 2>/dev/null; }
+# the syslog lines $1, without the host name and the tag, at the end of the list in RAM
+rt_events_add()
+{
+  rt_events_on || return 0
+  _ea="$(printf '%s\n' "$1" | grep 'tc100-event: ' | grep -vE "$EVENTS_SKIP" |
+    sed 's/ [^ ]* [a-z0-9]*\.[a-z]* tc100-event: / /' | cut -c1-170)"
+  [ -n "$_ea" ] || return 0
+  [ -f "$EV_RAM" ] || cp "$EVENTS" "$EV_RAM" 2>/dev/null
+  printf '%s\n' "$_ea" >> "$EV_RAM" 2>/dev/null
+  tail -n "$EVENTS_KEEP" "$EV_RAM" > "$EV_RAM.tmp" 2>/dev/null && mv -f "$EV_RAM.tmp" "$EV_RAM"
+}
+# rt_events_save [now]: the list next to the reboot history; without "now" at most once an hour
+rt_events_save()
+{
+  [ -s "$EV_RAM" ] || return 0
+  cmp -s "$EV_RAM" "$EVENTS" && return 0
+  _rt_up; _es=; [ -r "$EV_RAM.at" ] && read -r _es < "$EV_RAM.at"
+  if [ "$1" != now ] && [ -n "$_es" ] && [ $((_up - _es)) -lt 3600 ]; then return 0; fi
+  echo "$_up" > "$EV_RAM.at"
+  cp "$EV_RAM" "$LOGDIR/.events.tmp" 2>/dev/null && mv -f "$LOGDIR/.events.tmp" "$EVENTS"
 }
 
 rt_tick()
@@ -167,7 +201,7 @@ rt_tick()
   rt_flush_important
   # every 15 minutes (fewer writes; 3.0 from the flash keeps it in RAM or on the card, see FASTDIR)
   case "$(date +%M 2>/dev/null)" in
-    00|15|30|45) rt_heartbeat ;;
+    00|15|30|45) rt_heartbeat; rt_events_save ;;
   esac
 }
 
@@ -194,13 +228,24 @@ rt_boot()
              esac ;;
     esac
   else
-    _bt_line="unknown (no heartbeat recorded yet)"
+    _bt_line="unknown (power cut, crash, or a restart from a shell)"
   fi
   echo "$_bt_line" > "$LAST" 2>/dev/null
   # Clock may not be set yet (NTP runs later): the line is dated by its content.
   echo "boot after: $_bt_line" >> "$HISTORY" 2>/dev/null
   if [ "$(wc -l < "$HISTORY" 2>/dev/null)" -gt "$KEEP" ] 2>/dev/null; then
     tail -n "$KEEP" "$HISTORY" > "$HISTORY.tmp" 2>/dev/null && mv -f "$HISTORY.tmp" "$HISTORY"
+  fi
+  # a longer copy left by an older version, or by a start too short to write a new one
+  _dl="$LOGDIR/daynight-last.log"
+  if [ -f "$_dl" ] && [ "$(wc -l < "$_dl")" -gt "${DAYNIGHT_KEEP_LINES:-60}" ]; then
+    tail -n "${DAYNIGHT_KEEP_LINES:-60}" "$_dl" > "$LOGDIR/.daynight-last.tmp" 2>/dev/null && mv -f "$LOGDIR/.daynight-last.tmp" "$_dl"
+  fi
+  if rt_events_on; then
+    mkdir -p "${EV_RAM%/*}" 2>/dev/null
+    [ -f "$EVENTS" ] && tail -n $((EVENTS_KEEP - 1)) "$EVENTS" > "$EV_RAM" 2>/dev/null
+    echo "== started, previous run: $_bt_line" | cut -c1-170 >> "$EV_RAM"
+    rt_events_save now
   fi
   rm -f "$INTENT" "$HEARTBEAT" 2>/dev/null
   sync
@@ -212,7 +257,7 @@ case "${0##*/}" in
       intent) shift; rt_intent "$*" ;;
       heartbeat) rt_heartbeat ;;
       tick) rt_tick ;;
-      hk) rt_flush_important; rt_heartbeat ;;
+      hk) rt_flush_important; rt_heartbeat; rt_events_save ;;
       flush) rt_flush_important ;;
       boot) rt_boot ;;
       *) echo "usage: $0 intent <reason> | tick | hk | heartbeat | flush | boot" >&2; exit 2 ;;

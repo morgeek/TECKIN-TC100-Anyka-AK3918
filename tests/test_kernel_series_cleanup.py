@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SERIES = sorted(glob.glob(str(ROOT / 'patches/kernel-6.6/series/00*.patch')))
+SERIES = sorted(glob.glob(str(ROOT / 'patches/kernel-6.18/series/00*.patch')))
 
 
 def added_lines(path_in_tree):
@@ -49,7 +49,7 @@ class GuardsRemoved(unittest.TestCase):
                 self.assertNotIn('ak39_venc.guard', s, f)
 
     def test_test_queue_entry(self):
-        q = (ROOT / 'docs/linux-port/test-queue.md').read_text(encoding='utf-8')
+        q = ''.join(p.read_text(encoding='utf-8') for p in (ROOT / 'docs/linux-port').rglob('test-queue*.md'))
         self.assertIn('### GUARDS-OFF ', q)
 
 
@@ -78,7 +78,7 @@ class Patch0013Dropped(unittest.TestCase):
             for line in s.splitlines():
                 if 'fifo32' in line:
                     self.assertIn('dropped', line, f)
-        readme = (ROOT / 'patches/kernel-6.6/series/README.md').read_text(encoding='utf-8')
+        readme = (ROOT / 'patches/kernel-6.18/series/README.md').read_text(encoding='utf-8')
         self.assertIn('32 patches', readme)   # 0033 (3D-NR UV, 2026-12-09)
         self.assertIn('`0013` is a gap', readme)
 

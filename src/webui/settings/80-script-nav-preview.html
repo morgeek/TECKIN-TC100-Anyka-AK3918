@@ -1,0 +1,369 @@
+<script>
+    (function() {
+        if (!window.EliteUI) return;
+        EliteUI.initDashboard();
+        EliteUI.initPresets();
+
+        // Time zone: the list (scripts/tzlist.js) and the TZ string stay one value, the string (timezone.conf). The list
+        // has no name, so it is never posted; an existing value that is not in it shows as "Other" and is kept.
+        (function () {
+            var sel = document.getElementById('timezone_preset'), inp = document.getElementById('timezone');
+            var box = document.getElementById('timezone_preset_field');
+            if (!sel || !inp || !window.TC100_TZ) return;
+            box.hidden = false;
+            window.tcTzSync = function () { TC100_TZ.fill(sel, inp.value.trim(), 'Other (TZ string below)'); };
+            sel.addEventListener('change', function () {
+                var z = TC100_TZ.find(sel.value);
+                if (z) inp.value = z[1];
+            });
+            inp.addEventListener('input', function () { var z = TC100_TZ.byPosix(inp.value.trim()); sel.value = z ? z[0] : ''; });
+            window.tcTzSync();
+        })();
+
+        // Sections: the sidebar (data-tab) shows one section at a time; the
+        // search box shows every card whose text matches, in all sections.
+        var navLinks = document.querySelectorAll('#settings_nav [data-tab]');
+        var linkFor = {};
+        navLinks.forEach(function (t) { linkFor[t.dataset.tab] = t; });
+        var currentTab = 'tab-image';
+        // Sections that were merged or renamed: old ids (bookmarks, menu links, docs) land on the new one.
+        var TAB_ALIAS = { 'tab-audio': 'tab-video' };
+        // Essential / Show all: "Essential" hides what carries data-more (whole sections and cards), nothing is moved or
+        // switched off. Kept per browser; "Show all" at first. The search always finds everything, and a link to a
+        // hidden section or field shows all for this visit.
+        var modeBox = document.getElementById('settings_mode'), settingsRoot = document.getElementById('settings_container');
+        function setSettingsMode(simple, keep) {
+            settingsRoot.classList.toggle('is-simple', simple);
+            modeBox.querySelectorAll('button').forEach(function (b) {
+                b.setAttribute('aria-pressed', (b.dataset.mode === 'simple') === simple ? 'true' : 'false');
+            });
+            if (keep) try { localStorage.setItem('tc100_settings_mode', simple ? 'simple' : 'all'); } catch (e) {}
+        }
+        function revealSetting(el) {
+            if (el && el.closest('[data-more]') && settingsRoot.classList.contains('is-simple')) setSettingsMode(false, false);
+        }
+        modeBox.addEventListener('click', function (ev) {
+            var b = ev.target.closest('button[data-mode]');
+            if (!b) return;
+            var simple = b.dataset.mode === 'simple';
+            setSettingsMode(simple, true);
+            if (simple && document.getElementById(currentTab).hasAttribute('data-more')) showTab('tab-image');
+        });
+        try { if (localStorage.getItem('tc100_settings_mode') === 'simple') setSettingsMode(true, false); } catch (e) {}
+
+        function showTab(targetId) {
+            targetId = TAB_ALIAS[targetId] || targetId;
+            if (!document.getElementById(targetId)) return;
+            revealSetting(document.getElementById(targetId));
+            currentTab = targetId;
+            var search = document.getElementById('settings_search');
+            if (search && search.value) { search.value = ''; applySearch(''); }
+            navLinks.forEach(function (t) {
+                var on = t.dataset.tab === targetId;
+                t.classList.toggle('is-active', on);
+                t.setAttribute('aria-selected', on ? 'true' : 'false');
+                if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+            });
+            try { if (window.location.hash !== '#' + targetId) history.replaceState(null, '', '#' + targetId); } catch (e) {}
+            var title = document.getElementById('settings_title');
+            if (title && linkFor[targetId]) title.textContent = linkFor[targetId].querySelector('span').textContent;
+            else if (title && document.getElementById(targetId).dataset.title) title.textContent = (window.tc100T || String)(document.getElementById(targetId).dataset.title);
+            document.querySelectorAll('#tab-contents > .tab-content').forEach(function(content) {
+                content.classList.toggle('is-hidden', content.id !== targetId);
+            });
+            if (targetId === 'tab-integrations') { initHAStatus(); }
+            if (targetId === 'tab-network') { loadWifiSsid(); loadWifiNetworks(); loadSlot('network_settings_slot'); }
+            if (targetId === 'tab-security') { if (window.tcSecLoad) window.tcSecLoad(); }
+            if (targetId === 'tab-backup') { loadSlot('backup_slot'); if (window.tcSecLoad) window.tcSecLoad(); }
+            if (targetId === 'tab-memory' && window.tcMemLoad) { window.tcMemLoad(); }
+            if (targetId === 'tab-daynight' && EliteUI.initDayNight) { EliteUI.initDayNight(); }
+            if ((targetId === 'tab-detect' || targetId === 'tab-record') && EliteUI.initServiceToggles) {
+                EliteUI.initServiceToggles(document.getElementById(targetId));
+            }
+            if (targetId === 'tab-record') { loadLocalRec(); loadTimelapseInfo(); }
+            if (targetId === 'tab-detect' || targetId === 'tab-notify') { loadEventsInfo(); }
+            imagePreview(targetId === 'tab-image' || targetId === 'tab-daynight');
+        }
+
+        // Live picture above Picture and Day/night: a new snapshot every 2 s while the section is open and the page
+        // visible (the camera keeps it ready: no extra encoding), never two requests at once.
+        var previewTimer = null;
+        var previewStream = null;
+
+        function imagePreview(on) {
+            var box = document.getElementById('image_preview');
+            var img = document.getElementById('image_preview_img');
+            var video = document.getElementById('image_preview_video');
+            if (!box || !img) return;
+            box.hidden = !on;
+            if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
+            if (previewStream) {
+                try { previewStream.reader.cancel(); } catch(e) {}
+                try { previewStream.ctl.abort(); } catch(e) {}
+                if (video) {
+                    try { video.pause(); } catch(e) {}
+                    video.removeAttribute('src');
+                    try { video.load(); } catch(e) {}
+                    video.style.display = 'none';
+                }
+                previewStream = null;
+            }
+            if (!on) {
+                if (img) img.style.display = 'none';
+                return;
+            }
+
+            // Prefer smooth H.264 fMP4 live video via MediaSource
+            if (window.MediaSource && window.fetch && video) {
+                var ctl = new AbortController();
+                var ms = new MediaSource();
+                previewStream = { ctl: ctl, ms: ms, reader: null };
+                fetch('cgi-bin/live.cgi?info=1', { cache: 'no-store', signal: ctl.signal })
+                    .then(function (r) { return r.json(); })
+                    .then(function (info) {
+                        if (!info || !info.ok || !info.codec) throw new Error('no h264');
+                        var mime = 'video/mp4; codecs="' + info.codec + '"';
+                        if (!MediaSource.isTypeSupported(mime)) throw new Error('unsupported');
+                        ms.addEventListener('sourceopen', function () {
+                            var sb = ms.addSourceBuffer(mime);
+                            var queue = [];
+                            var pumping = false;
+                            function trimBuffer() {
+                                if (!sb || sb.updating || !sb.buffered || sb.buffered.length === 0) return false;
+                                var start = sb.buffered.start(0);
+                                var end = sb.buffered.end(sb.buffered.length - 1);
+                                if (video && !video.paused && end - video.currentTime > 2.5) {
+                                    try { video.currentTime = end - 0.3; } catch(e) {}
+                                }
+                                if (end - start > 10) {
+                                    try { sb.remove(start, end - 4); return true; } catch(e) {}
+                                }
+                                return false;
+                            }
+                            function pump() {
+                                if (pumping || !sb || sb.updating) return;
+                                if (trimBuffer()) { pumping = true; return; }
+                                if (queue.length === 0) return;
+                                pumping = true;
+                                try { sb.appendBuffer(queue.shift()); } catch(e) {
+                                    pumping = false;
+                                    if (e && e.name === 'QuotaExceededError') { queue.length = 0; trimBuffer(); }
+                                }
+                            }
+                            sb.addEventListener('updateend', function () { pumping = false; pump(); });
+                            fetch('cgi-bin/live.cgi', { cache: 'no-store', signal: ctl.signal })
+                                .then(function (res) {
+                                    if (!res.ok) throw new Error('http ' + res.status);
+                                    var reader = res.body.getReader();
+                                    if (previewStream) previewStream.reader = reader;
+                                    function readChunk() {
+                                        reader.read().then(function (result) {
+                                            if (result.done) return;
+                                            queue.push(result.value);
+                                            pump();
+                                            readChunk();
+                                        }).catch(function () {});
+                                    }
+                                    readChunk();
+                                })
+                                .catch(function () { fallbackSnapshot(); });
+                        });
+                        video.src = URL.createObjectURL(ms);
+                        video.style.display = 'block';
+                        img.style.display = 'none';
+                        video.play().catch(function () {});
+                    })
+                    .catch(function () { fallbackSnapshot(); });
+                return;
+            }
+
+            fallbackSnapshot();
+
+            function fallbackSnapshot() {
+                if (video) video.style.display = 'none';
+                if (img) img.style.display = 'block';
+                function next() {
+                    previewTimer = null;
+                    if (box.hidden || !document.body.contains(box)) return;
+                    if (document.hidden) { previewTimer = setTimeout(next, 2000); return; }
+                    img.onload = img.onerror = function () { if (!box.hidden) previewTimer = setTimeout(next, 2000); };
+                    img.src = 'cgi-bin/currentpic.cgi?_=' + Date.now();
+                }
+                next();
+            }
+        }
+
+        // Settings -> Detection (sound options, tamper) and Alerts: their files have no other page (events_info)
+        function loadEventsInfo() {
+            fetch('cgi-bin/action.cgi?cmd=events_info&format=json&_=' + Date.now(), { cache: 'no-store' })
+                .then(function (r) { if (!r.ok) throw new Error('events_info'); return r.json(); })
+                .then(function (d) {
+                    if (!d || !d.ok) return;
+                    function put(id, v) {
+                        var el = document.getElementById(id);
+                        if (!el || el.form && el.form.getAttribute('data-dirty') === 'true') return;
+                        if (el.type === 'checkbox') el.checked = v === 1 || v === true; else el.value = (v === undefined || v === null) ? '' : v;
+                    }
+                    var n = d.notify || {}, t = d.tamper || {}, s = d.sound || {};
+                    var ev = ' ' + (n.events || '') + ' ';
+                    put('notify_event_motion', ev.indexOf(' motion ') >= 0); put('notify_event_sound', ev.indexOf(' sound ') >= 0);
+                    put('notify_event_tamper', ev.indexOf(' tamper ') >= 0);
+                    put('notify_cooldown', n.cooldown); put('notify_attach_snapshot', n.attach);
+                    put('notify_clip', n.clip); put('notify_clip_min_s', n.clip_min_s); put('notify_security', n.security); put('notify_siren_away', n.siren_away);
+                    put('telegram_notify_enable', n.telegram_enable);
+                    put('ntfy_enable', n.ntfy_enable); put('ntfy_url', n.ntfy_url); put('ntfy_topic', n.ntfy_topic); put('ntfy_priority', n.ntfy_priority);
+                    put('webhook_enable', n.webhook_enable); put('webhook_url', n.webhook_url); put('webhook_method', n.webhook_method);
+                    put('notify_upload_url', n.upload_url || ''); put('notify_upload_sigv4', n.upload_sigv4 || '');
+                    var uh = document.getElementById('notify_upload_auth_help');
+                    if (uh) uh.textContent = (n.upload_auth_set ? (window.tc100T || String)('A login is saved. ') : '') + (window.tc100T || String)('Empty keeps the saved login; a single - removes it.');
+                    var tr = document.getElementById('telegram_notify_ready');
+                    if (tr) tr.textContent = n.telegram_ready ? '' : '(no bot token yet: Integrations, Telegram)';
+                    var ah = document.getElementById('ntfy_auth_help');
+                    if (ah) ah.textContent = (n.ntfy_auth_set ? (window.tc100T || String)('A token is saved. ') : '') + (window.tc100T || String)('Empty keeps the saved token; a single - removes it.');
+                    put('tamper_enable', t.enable); put('tamper_hold', t.hold); put('tamper_drop_pct', t.drop_pct); put('tamper_luma_min', t.luma_min);
+                    var ts = document.getElementById('tamper_state');
+                    if (ts) ts.textContent = t.enable ? (t.active ? '(lens covered now)' : '(watching)') : '';
+                    put('vox_mode', s.vox_mode); put('vox_hold', s.vox_hold); put('alarm_detect', s.alarm_detect);
+                    put('alarm_hold', s.alarm_hold); put('min_loud', s.min_loud);
+                })
+                .catch(function () {});
+        }
+        // Settings -> Detection, timelapse (timelapse_info): the file has no other page
+        function loadTimelapseInfo() {
+            var T = window.tc100T || function (s) { return s; };
+            fetch('cgi-bin/action.cgi?cmd=timelapse_info&format=json&_=' + Date.now(), { cache: 'no-store' })
+                .then(function (r) { if (!r.ok) throw new Error('timelapse_info'); return r.json(); })
+                .then(function (d) {
+                    var t = d && d.timelapse;
+                    if (!t) return;
+                    var form = document.getElementById('formTimelapse');
+                    if (!form || form.getAttribute('data-dirty') === 'true') return;
+                    function put(id, v) { var el = document.getElementById(id); if (el) el.value = v; }
+                    put('tl_interval', t.interval); put('tl_start', t.start); put('tl_end', t.end);
+                    put('tl_keep', t.keep); put('tl_max_mb', t.max_mb); put('tl_export_url', t.export_url || ''); put('tl_export_sigv4', t.export_sigv4 || '');
+                    var xh = document.getElementById('tl_export_auth_help');
+                    if (xh) xh.textContent = (t.export_auth_set ? T('A login is saved. ') : '') + T('Empty keeps the saved login; a single - removes it.');
+                    for (var i = 1; i <= 7; i++) { var c = document.getElementById('tl_day_' + i); if (c) c.checked = String(t.days).indexOf(i) >= 0; }
+                    var msg = { no_time: 'clock not set yet', no_card: 'no SD card (mounted read-write)', no_picture: 'no live picture yet', disk_full: 'SD card full',
+                                write_error: 'cannot write to the card' };
+                    var s = document.getElementById('tl_state');
+                    if (s) s.textContent = !t.running ? '' : t.state === 'ok' ? '(' + t.frames + ' ' + T('pictures today') + ')' :
+                        t.state === 'idle' ? '(' + T('outside the time window') + ')' : '(' + T(msg[t.state] || t.state) + ')';
+                })
+                .catch(function () {});
+        }
+        window.tc100SettingsTab = function (id) { showTab(id); window.scrollTo(0, 0); };
+        // Links between sections (data-goto-tab="tab-x", optional data-goto-focus="field id"): one control, a link at the
+        // other place (web UI audit R20: D6 Telegram, U9 default password)
+        document.getElementById('settings_container').addEventListener('click', function (ev) {
+            var a = ev.target.closest ? ev.target.closest('[data-goto-tab]') : null;
+            if (!a) return;
+            ev.preventDefault();
+            showTab(a.getAttribute('data-goto-tab'));
+            var f = document.getElementById(a.getAttribute('data-goto-focus') || '');
+            revealSetting(f);
+            if (f) { try { f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); } catch (e) {} }
+            else window.scrollTo(0, 0);
+        });
+        var navArr = Array.prototype.slice.call(navLinks);
+        function navNext(i, step) {
+            var n = i;
+            do { n = (n + step + navArr.length) % navArr.length; } while (n !== i && navArr[n].hasAttribute('data-more') && settingsRoot.classList.contains('is-simple'));
+            return navArr[n];
+        }
+        navLinks.forEach(function(tab, idx) {
+            tab.addEventListener('click', function(ev) { ev.preventDefault(); showTab(tab.dataset.tab); });
+            tab.addEventListener('keydown', function(ev) {
+                if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight') {
+                    ev.preventDefault();
+                    var nxt = navNext(idx, 1);
+                    nxt.focus(); showTab(nxt.dataset.tab);
+                } else if (ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') {
+                    ev.preventDefault();
+                    var prv = navNext(idx, -1);
+                    prv.focus(); showTab(prv.dataset.tab);
+                }
+            });
+        });
+        // Keyboard shortcut '/' focuses settings search; unsaved-changes guard tracks dirty forms
+        var settingsDirty = false;
+        var tabRoot = document.getElementById('tab-contents');
+        if (tabRoot) {
+            tabRoot.addEventListener('change', function(ev) {
+                if (ev.target && /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName) && ev.target.type !== 'search') settingsDirty = true;
+            });
+            tabRoot.addEventListener('submit', function() { settingsDirty = false; });
+        }
+        if (window.__tcSettingsKey) document.removeEventListener('keydown', window.__tcSettingsKey);
+        window.__tcSettingsKey = function(ev) {
+            if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+            var el = document.activeElement;
+            if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+            var s = document.getElementById('settings_search');
+            if (s && s.isConnected) { ev.preventDefault(); s.focus(); s.select(); }
+        };
+        document.addEventListener('keydown', window.__tcSettingsKey);
+        window.addEventListener('beforeunload', function(ev) {
+            if (settingsDirty && document.getElementById('settings_container')) { ev.preventDefault(); ev.returnValue = ''; }
+        });
+        var hashTab = (window.location.hash || '').replace(/^#/, '');
+        showTab(hashTab && document.getElementById(TAB_ALIAS[hashTab] || hashTab) ? hashTab : currentTab);
+
+        function applySearch(q) {
+            q = (q || '').trim().toLowerCase();
+            var container = document.getElementById('settings_container');
+            container.classList.toggle('is-searching', !!q);
+            var title = document.getElementById('settings_title');
+            if (title) title.textContent = q ? 'Search results' : (linkFor[currentTab] ? linkFor[currentTab].querySelector('span').textContent : '');
+            var any = false;
+            document.querySelectorAll('#tab-contents > .tab-content').forEach(function (tab) {
+                var hits = 0;
+                tab.querySelectorAll('.card').forEach(function (card) {
+                    if (card.parentNode.closest('.card')) return;   // nested cards follow their parent
+                    var hit = !q || card.textContent.toLowerCase().indexOf(q) >= 0;
+                    card.classList.toggle('search-miss', !hit);
+                    if (hit && q) hits++;
+                    card.querySelectorAll('details.settings-advanced').forEach(function (det) {
+                        if (!q) {
+                            if (det.dataset.searchOpened === '1') { det.open = false; delete det.dataset.searchOpened; }
+                        } else if (hit && det.textContent.toLowerCase().indexOf(q) >= 0) {
+                            if (!det.open) { det.open = true; det.dataset.searchOpened = '1'; }
+                        } else if (det.dataset.searchOpened === '1') {
+                            det.open = false; delete det.dataset.searchOpened;
+                        }
+                    });
+                });
+                if (q) tab.classList.toggle('is-hidden', hits === 0);
+                else tab.classList.toggle('is-hidden', tab.id !== currentTab);
+                var link = linkFor[tab.id];
+                if (link) {
+                    link.classList.toggle('has-hits', hits > 0);
+                    link.querySelector('.settings-hits').textContent = q && hits ? String(hits) : '';
+                }
+                if (hits) any = true;
+            });
+            var empty = document.getElementById('settings_search_empty');
+            if (empty) empty.hidden = !q || any;
+        }
+        var searchBox = document.getElementById('settings_search');
+        if (searchBox) {
+            var searchTimer = null;
+            var slotsAsked = false;
+            searchBox.addEventListener('input', function () {
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(function () { applySearch(searchBox.value); }, 120);
+                // Network and backup cards load on demand: fetch them on the
+                // first search so they can be found too.
+                if (!slotsAsked) {
+                    slotsAsked = true;
+                    Promise.all([loadSlot('network_settings_slot'), loadSlot('backup_slot')])
+                        .then(function () { if (searchBox.value) applySearch(searchBox.value); });
+                }
+            });
+            searchBox.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') { searchBox.value = ''; applySearch(''); }
+            });
+        }
+
+        // Settings → Recording: local backup recording (action.cgi
+        // local_rec_status / set_local_recording / local_rec_eject|resume).

@@ -1,0 +1,111 @@
+        <div data-more class="tab-content is-hidden" id="tab-integrations">
+            <div class='card status_card'>
+                <header class='card-header'><p class='card-header-title'>MQTT and Home Assistant</p></header>
+                <div class='card-content'>
+                    <form id="formMQTT" action="cgi-bin/action.cgi?cmd=set_mqtt_config" method="post">
+                        <div class="field"><input class="switch is-small" id="mqtt_enabled" name="mqtt_enable" type="checkbox" value="1"><label for="mqtt_enabled">Enable MQTT Bridge</label></div>
+                        <div class="level is-mobile mb-2">
+                            <div class="level-left">
+                                <div class="level-item">
+                                    <span class="is-size-7 has-text-weight-semibold">Bridge Status:</span>
+                                </div>
+                            </div>
+                            <div class="level-right">
+                                <div class="level-item">
+                                    <span class="tag is-small is-light" id="mqtt_bridge_badge">Disabled</span>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="help mb-3" id="mqtt_bridge_status_text">MQTT bridge is disabled.</p>
+                        <div class="columns is-multiline">
+                            <div class="column is-8"><label class="label is-small" for="mqtt_host">Host</label><input class="input is-small" name="mqtt_host" id="mqtt_host" type="text" placeholder="192.168.1.x"></div>
+                            <div class="column is-4"><label class="label is-small" for="mqtt_port">Port</label><input class="input is-small" name="mqtt_port" id="mqtt_port" type="number" min="1" max="65535" step="1" placeholder="1883"></div>
+                            <div class="column is-6"><label class="label is-small" for="mqtt_user">Username</label><input class="input is-small" name="mqtt_user" id="mqtt_user" type="text" autocomplete="username"></div>
+                            <div class="column is-6"><label class="label is-small" for="mqtt_password">Password</label><input class="input is-small" name="mqtt_password" id="mqtt_password" type="password" autocomplete="new-password" placeholder="leave empty to keep the saved password"></div>
+                            <div class="column is-12"><label class="label is-small" for="mqtt_topic_root">Root Topic</label><input class="input is-small" name="mqtt_topic_root" id="mqtt_topic_root" type="text"></div>
+                        </div>
+                        <div class="is-divider"></div>
+                        <div class="field"><input class="switch is-small" id="mqtt_discovery" name="mqtt_discovery" type="checkbox"><label for="mqtt_discovery">Enable Home Assistant Discovery</label></div>
+                        <div class="buttons is-right mt-3"><button class="button is-primary is-small" type="submit">Save MQTT</button></div>
+                    </form>
+                    <div class="is-divider" data-content="Home Assistant status"></div>
+                    <div id="ha_discovery_status_container">
+                        <div class="level is-mobile mb-2">
+                            <div class="level-left">
+                                <div class="level-item">
+                                    <span class="icon is-small mr-2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-home"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg></span>
+                                    <span class="is-size-7">Discovery Status:</span>
+                                </div>
+                            </div>
+                            <div class="level-right">
+                                <div class="level-item">
+                                    <span class="tag is-small" id="ha_discovery_badge">Checking...</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="field is-grouped is-grouped-multiline mb-4">
+                            <div class="control"><div class="tags has-addons"><span class="tag is-dark is-small">Prefix</span><span class="tag is-info is-small" id="ha_discovery_prefix">--</span></div></div>
+                            <div class="control"><div class="tags has-addons"><span class="tag is-dark is-small">Entities</span><span class="tag is-success is-small" id="ha_discovery_count" title="Entities announced to Home Assistant with the current settings">--</span></div></div>
+                        </div>
+                    </div>
+                    <div class="buttons">
+                        <button type="button" class="button is-link is-small is-fullwidth" id="btn_refresh_ha_discovery">
+                            <span class="icon is-small"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-refresh-cw"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg></span>
+                            <span>Refresh Home Assistant Entities</span>
+                        </button>
+                    </div>
+                    <p class="help">Use this if entities are missing or named incorrectly in Home Assistant.</p>
+                </div>
+            </div>
+
+            <form id="formFrigateLive" class="mt-4" action="cgi-bin/action.cgi?cmd=set_frigate_live" method="post">
+                <div class='card status_card'>
+                    <header class='card-header'><p class='card-header-title'>Frigate live view</p></header>
+                    <div class='card-content'>
+                        <div class="columns is-multiline">
+                            <div class="column is-8"><label class="label is-small" for="frigate_url">Frigate address</label><input class="input is-small" name="frigate_url" id="frigate_url" type="text" placeholder="http://192.168.1.20:5000" autocomplete="off"></div>
+                            <div class="column is-4"><label class="label is-small" for="frigate_camera">Camera name in Frigate</label><input class="input is-small" name="frigate_camera" id="frigate_camera" type="text" placeholder="found automatically" autocomplete="off"></div>
+                        </div>
+                        <p class="help">Adds a "Smooth live" button under the picture that opens this camera in Frigate's live view (full frame rate, sound). Frigate already receives the stream, so it costs the camera nothing. Leave the name empty to look it up in Frigate's configuration; clear the address to remove the button.</p>
+                        <div class="buttons is-right mt-3"><button class="button is-primary is-small" type="submit">Save</button></div>
+                    </div>
+                </div>
+            </form>
+
+            <div class="columns mt-4">
+                <div class="column is-half">
+                    <form id="formTelegram" action="cgi-bin/action.cgi?cmd=set_telegram_config" method="post">
+                        <div class='card status_card'>
+                            <header class='card-header'><p class='card-header-title'>Telegram</p></header>
+                            <div class='card-content'>
+                                <div class="field"><input class="switch is-small" id="telegram_enable" name="telegram_enable" type="checkbox"><label for="telegram_enable">Telegram bot: answer commands from your chat</label></div>
+                                <p class="help mb-2">Which events are sent to this chat (motion, sound, tamper) is chosen under Alerts. <a href="javascript: void(0)" data-goto-tab="tab-notify" data-goto-focus="telegram_notify_enable">Open Alerts, Telegram</a></p>
+                                <label class="label is-small" for="telegram_token">Bot Token</label>
+                                <input class="input is-small" name="telegram_token" id="telegram_token" type="password" placeholder="123456789:ABCDEF...">
+                                <label class="label is-small mt-2" for="telegram_chat_id">Chat ID</label>
+                                <input class="input is-small" name="telegram_chat_id" id="telegram_chat_id" type="text" placeholder="987654321">
+                                <div class="buttons is-right mt-4"><button class="button is-primary is-small" type="submit">Save Telegram</button></div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="column is-half">
+                    <form id="formSyslog" action="cgi-bin/action.cgi?cmd=set_syslog_config" method="post">
+                        <div class='card status_card'>
+                            <header class='card-header'><p class='card-header-title'>Remote logging (syslog)</p></header>
+                            <div class='card-content'>
+                                <div class="field"><input class="switch is-small" id="syslog_enable" name="syslog_enable" type="checkbox"><label for="syslog_enable">Enable Remote Syslog</label></div>
+                                <label class="label is-small" for="syslog_host">Remote Host</label>
+                                <input class="input is-small" name="syslog_host" id="syslog_host" type="text" placeholder="192.168.1.10">
+                                <label class="label is-small mt-2" for="syslog_port">Remote Port</label>
+                                <input class="input is-small" name="syslog_port" id="syslog_port" type="number" min="1" max="65535" placeholder="514">
+                                <p class="help">Sends the camera's important messages (notice level and above, logins) over UDP, still kept locally. On a Synology NAS: Log Center → Log Receiving → Create, format BSD, transfer protocol UDP, port 514; then enter the NAS address here.</p>
+                                <div class="buttons is-right mt-4"><button class="button is-primary is-small" type="submit">Save Syslog</button></div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Network -->

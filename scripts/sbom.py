@@ -6,8 +6,8 @@
 Inputs (nothing is hardcoded about a Buildroot or kernel version, they are read from here):
   --show-info FILE   `make show-info` JSON of the Buildroot base build (optional: without it the base system is
                      listed as "not available" in the notes and the rest is still written)
-  --pins FILE        .github/ci-pins.sh (LINUX_TAG, LINUX_COMMIT, firmware, standalone Mbed TLS, Buildroot tag)
-  --root DIR         repository root (VERSION, src/, patches/kernel-6.6/series, v3/musl/build-musl.sh)
+  --pins FILE        .github/ci-pins.sh (LINUX618_TAG, LINUX618_COMMIT, firmware, standalone Mbed TLS, Buildroot tag)
+  --root DIR         repository root (VERSION, src/, patches/kernel-6.18/series, v3/musl/build-musl.sh)
   --commit SHA       git commit of the build (default: git rev-parse HEAD, else "unknown")
   --out PREFIX       writes PREFIX.cdx.json and PREFIX.md (default ./sbom -> sbom.cdx.json, sbom.md)
 
@@ -189,13 +189,8 @@ def build_components(root, pins, info, commit, version):
     br = buildroot_components(info) if info else []
     br_names = {c['name'] for c in br}
 
-    # [kernel-series] the kernel of the packages: .github/kernel-series (6.18 or 6.6)
-    try:
-        with open(os.path.join(root, '.github', 'kernel-series'), encoding='utf-8') as f:
-            kser = f.readline().strip()
-    except OSError:
-        kser = '6.6'
-    pfx, kdir = ('LINUX618_', 'kernel-6.18') if kser == '6.18' else ('LINUX_', 'kernel-6.6')
+    # Linux 6.18 LTS (sole kernel series since 3.6.0)
+    pfx, kdir = 'LINUX618_', 'kernel-6.18'
     tag = pins.get(pfx + 'TAG', '')
     if tag:
         kv = kernel_version(tag)

@@ -23,13 +23,24 @@
 #     someone may be connected to it to fix the Wi-Fi settings; and while its
 #     watcher runs, not before two full rescue cycles (2 x (10 + 15) = 50 min).
 #   * soft repairs first (item 17, boot.conf NET_GUARD_SOFT=1), while wlan0 exists and the rescue access point is
-#     down, each once per outage: 2 min without the gateway -> Wi-Fi reassociation (wpa_cli reassociate); 5 min ->
+#     down, each once per outage: 2 min without the gateway -> Wi-Fi reassociation (wpa_cli reassociate), or another
+#     saved network when there are several (wifi-failover.sh next); 5 min ->
 #     the USB Wi-Fi chip probed again (wifi-recover.sh reprobe, which then applies the Wi-Fi settings: wpa_supplicant,
 #     DHCP). The reboot stays the last resort. NET_GUARD_REPROBE_MIN moves the probe (3-14 min, default 5): above 5 the
 #     settings are applied alone at 5 min first, then the chip probed at that minute (8 = the steps before 3.5.0-rc14).
 #     Why 5 (owner, 2026-12-12): after the rc13 flash of IPCAM1 the camera stayed associated with no gateway for 10 min;
 #     the reassociation did nothing and only the probe at 8 min brought it back.
-# boot.conf: NET_GUARD=1 (0 = off), NET_GUARD_MIN=15, NET_GUARD_SOFT=0, NET_GUARD_REPROBE_MIN=5.
+#   * a silent gateway is not enough (3.5.1): the machines connected to the camera, then its DNS servers, are pinged
+#     before the check fails (scripts/link-peers.sh; a router that ignores part of the pings caused false alarms).
+#     NET_GUARD_PEERS=0 = the gateway alone, as before; NET_GUARD_PING=<IPv4> = one more address, tried first.
+#   * one restart per outage, not one after another (3.5.1; owner, 2026-12-24: 9 restarts in the night of 12-21 for an
+#     access point that was out, each one cutting the recording). While wlan0 exists:
+#       - none of the saved networks is on the air and the chip hears others: no restart, it could not help. The networks
+#         are looked for again every 15 min; one that is seen again gets one more look before a restart;
+#       - a saved network is there without a way through, or the chip hears nothing: one restart, then one a day;
+#       - the soft repairs run again after 30 min, 1 h, then every 2 h.
+#     NET_GUARD_BLIND_REBOOT=1 = the doubling limits above, as before 3.5.1 (always used while wlan0 is missing).
+# boot.conf: NET_GUARD=1 (0 = off), NET_GUARD_MIN=15, NET_GUARD_SOFT=0, NET_GUARD_REPROBE_MIN=5, NET_GUARD_PEERS=1.
 #
 #   net-guard.sh once     one check
 #   net-guard.sh status   down_s=<seconds without network> limit_s=<...> reboots=<n>
@@ -87,12 +98,90 @@ _ng_ok()
     [ -n "$_gw" ] || return 1
     ${NG_PING:-ping} -c 1 -W 3 "$_gw" >/dev/null 2>&1 && return 0
     sleep "${NG_RETRY_S:-2}"
-    ${NG_PING:-ping} -c 1 -W 3 "$_gw" >/dev/null 2>&1
+    ${NG_PING:-ping} -c 1 -W 3 "$_gw" >/dev/null 2>&1 && return 0
+    # the gateway is silent: does anyone else answer? (never on the rescue access point: its own clients would)
+    _ng_kv NET_GUARD_PEERS; case "$_kv" in 0|no|off|false) return 1 ;; esac
+    _ng_rescue_ap && return 1
+    _lib="${NG_PEERS_LIB:-/mnt/scripts/link-peers.sh}"
+    [ -r "$_lib" ] && . "$_lib" || return 1
+    _ng_kv NET_GUARD_PING; LP_PING="${NG_PING:-ping}"
+    lp_alive "$_gw" "$_kv" || return 1
+    if [ ! -f "$STATE/gw_quiet" ]; then	# one line per boot: enough to explain it
+        : > "$STATE/gw_quiet"
+        logger -t tc100-event -p user.notice "net-guard: the gateway ignores pings but the network works (another machine answered)" 2>/dev/null
+    fi
+    return 0
 }
 
 _ng_rescue_ap() { _ng_first "$WR_RUN/hostapd.pid"; [ -n "$_f1" ] && kill -0 "$_f1" 2>/dev/null; }
 # the rescue access point watcher (controlscripts/wifi-rescue, WIFI_RESCUE=1) is running
 _ng_rescue_on() { _ng_first "${NG_WR_PID:-/var/run/wifi-rescue.pid}"; [ -n "$_f1" ] && kill -0 "$_f1" 2>/dev/null; }
+
+# 0 = the restarts of before 3.5.1: NET_GUARD_BLIND_REBOOT=1, or no wlan0
+_ng_blind()
+{
+    [ -e "${NG_SYS:-/sys}/class/net/wlan0" ] || return 0
+    _ng_kv NET_GUARD_BLIND_REBOOT
+    case "$_kv" in 1|yes|on|true) return 0 ;; esac
+    return 1
+}
+
+# 1 = the chip hears other networks but none of the saved ones; 0 = one is there, or no answer to rely on (nothing heard,
+# no wpa_cli, a name wpa_cli prints in another form than the settings file)
+_ng_seen()
+{
+    _wc="${NG_WPA_CONF:-/etc/wpa_supplicant.conf}"
+    [ -r "$_wc" ] || return 0
+    _names=
+    while read -r _sl || [ -n "$_sl" ]; do
+        case "$_sl" in ssid=*) ;; *) continue ;; esac
+        _sl=${_sl#ssid=}
+        case "$_sl" in *\\*|*[!\ -~]*) return 0 ;; '"'*'"') ;; *) return 0 ;; esac
+        _sl=${_sl#\"}; _names="$_names${_sl%\"}
+"
+    done < "$_wc"
+    [ -n "$_names" ] || return 0
+    PATH="$PATH:/mnt/ext/bin"; _heard=0
+    for _si in 1 2 3; do	# one scan alone often misses an access point that is there
+        ${NG_WPA_CLI:-wpa_cli} -i wlan0 scan >/dev/null 2>&1 || true
+        sleep "${NG_SCAN_S:-5}"
+        _sr=$(${NG_WPA_CLI:-wpa_cli} -i wlan0 scan_results 2>/dev/null | NG_NAMES="$_names" awk -F'\t' '
+            BEGIN { n = split(ENVIRON["NG_NAMES"], a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") want[a[i]] = 1 }
+            NF >= 4 && $1 ~ /:/ { h = 1; if ($5 in want) s = 1 }
+            END { print h + 0, s + 0 }')
+        case "$_sr" in "1 1") return 0 ;; "1 0") _heard=1 ;; esac
+    done
+    [ "$_heard" = 0 ]
+}
+
+# the limit is reached: 0 = hold the restart
+_ng_hold()
+{
+    _ng_blind && return 1
+    [ "$1" -lt 86400 ] || return 1
+    _ng_first "$STATE/look"
+    [ -n "$_f1" ] && [ $((_now - _f1)) -lt 900 ] && return 0
+    if _ng_seen; then
+        [ -f "$STATE/absent" ] || return 1
+        rm -f "$STATE/absent"; echo "$_now" > "$STATE/look"	# just back: time to join it
+        return 0
+    fi
+    echo "$_now" > "$STATE/look"
+    [ -f "$STATE/absent" ] || logger -t tc100-event -p user.warn "net-guard: no network for $1 s and no saved Wi-Fi network on the air: no restart, waiting for it" 2>/dev/null
+    : > "$STATE/absent"
+    return 0
+}
+
+# a long outage without restart: the soft repairs become due again 30 min after the start, then 1 h, 2 h, 2 h later...
+_ng_rearm()
+{
+    _ng_first "$STATE/rearm"; _ra=$_f1; _ng_first "$STATE/rearm_gap"; _rg=${_f1:-1800}
+    [ $((_now - ${_ra:-$_ds})) -ge "$_rg" ] || return 0
+    [ -f "$STATE/soft3" ] || return 0
+    _rg=$((_rg * 2)); [ "$_rg" -gt 7200 ] && _rg=7200
+    echo "$_now" > "$STATE/rearm"; echo "$_rg" > "$STATE/rearm_gap"
+    rm -f "$STATE/soft1" "$STATE/soft2" "$STATE/soft3"
+}
 
 _ng_count() { _ng_first "$PERSIST"; _c=$_f1; case "$_c" in ''|*[!0-9]*) _c=0 ;; esac; echo "$_c"; }
 
@@ -106,6 +195,8 @@ _ng_limit()
     # Doubling stops at 2 h (or at the base itself when it is set above 2 h).
     _cap=7200; [ "$_b" -gt "$_cap" ] && _cap=$_b
     [ "$_l" -gt "$_cap" ] && _l=$_cap
+    # already restarted once in this outage: the next one after a day
+    if [ "$(_ng_count)" -ge 1 ] && ! _ng_blind; then _l=86400; [ "$_b" -gt "$_l" ] && _l=$_b; fi
     # Rescue first (owner, 2026-11-03): while the rescue access point watcher runs, its cycle (station tries for
     # WIFI_RESCUE_AFTER_MIN, then the access point for WIFI_RESCUE_MANUAL_MIN) goes round twice before a reboot.
     if _ng_rescue_on; then
@@ -131,7 +222,10 @@ _ng_soft()
     if [ "$1" -ge 120 ] && [ ! -f "$STATE/soft1" ]; then
         : > "$STATE/soft1"
         logger -t tc100-event -p user.warn "net-guard: no gateway for $1 s: Wi-Fi reassociation" 2>/dev/null
-        ${NG_WPA_CLI:-wpa_cli} -i wlan0 reassociate >/dev/null 2>&1
+        # several saved networks: another one instead of the same again (scripts/wifi-failover.sh, up to 40 s)
+        _wf="${NG_FAILOVER:-/mnt/scripts/wifi-failover.sh}"
+        if [ -r "$_wf" ] && sh "$_wf" multi; then sh "$_wf" next </dev/null >/dev/null 2>&1 &
+        else ${NG_WPA_CLI:-wpa_cli} -i wlan0 reassociate >/dev/null 2>&1; fi
     elif [ "$_rp" -gt 300 ] && [ "$1" -ge 300 ] && [ ! -f "$STATE/soft2" ]; then
         # a probe later than 5 min: the settings alone first (the steps before rc14)
         : > "$STATE/soft2"
@@ -156,7 +250,7 @@ ng_once()
             _ng_first "$STATE/down_since"; _ds=$_f1; rm -f "$STATE/down_since"
             logger -t tc100-event -p user.notice "net-guard: network back after $((_now - _ds)) s" 2>/dev/null
         fi
-        rm -f "$STATE/soft1" "$STATE/soft2" "$STATE/soft3"
+        rm -f "$STATE/soft1" "$STATE/soft2" "$STATE/soft3" "$STATE/look" "$STATE/absent" "$STATE/rearm" "$STATE/rearm_gap"
         [ -f "$STATE/up_since" ] || echo "$_now" > "$STATE/up_since"
         if [ -f "$PERSIST" ]; then
             _ng_first "$STATE/up_since"
@@ -180,12 +274,14 @@ ng_once()
     # reboot did not (scripts/wifi-recover.sh: probe again, then a power cycle; it spaces its own tries by 5 min)
     [ -e "${NG_SYS:-/sys}/class/net/wlan0" ] || { sh "${NG_WIFI_RECOVER:-/mnt/scripts/wifi-recover.sh}" run </dev/null >/dev/null 2>&1 & }
     if [ -e "${NG_SYS:-/sys}/class/net/wlan0" ]; then
+        _ng_blind || _ng_rearm
         _ng_kv NET_GUARD_SOFT
         case "$_kv" in 1|yes|on|true) _ng_rescue_ap || _ng_soft $((_now - _ds)) ;; esac
     fi
     _lim=$(_ng_limit)
     [ $((_now - _ds)) -ge "$_lim" ] || return 0
     if _ng_rescue_ap; then return 0; fi
+    _ng_hold $((_now - _ds)) && return 0
     _n=$(( $(_ng_count) + 1 ))
     echo "$_n" > "$PERSIST"
     _msg="net-guard: no network for $((_now - _ds)) s, reboot (#$_n)"

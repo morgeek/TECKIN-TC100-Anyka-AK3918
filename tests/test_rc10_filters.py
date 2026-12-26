@@ -28,7 +28,7 @@ class Filters(unittest.TestCase):
         self.assertEqual(run_tr(f, HOSTILE + 'door:10,20,60,90_x-y'), b'aidxyzqdoor:10,20,60,90_x-y')
 
     def test_osd_note(self):
-        f = tr_line('scripts/mqtt-bridge.sh', '_on_txt=')
+        f = tr_line('scripts/mqtt.d/commands.sh', '_on_txt=')
         out = run_tr(f, HOSTILE + ' 21.5°C 50%-ok/1:2+3')
         self.assertEqual(out.decode('utf-8'), 'aidxyzq 21.5°C 50%-ok/1:2+3')
 

@@ -1,0 +1,81 @@
+name: Build Userspace ARM Binaries
+
+on:
+  push:
+    branches: [DEV, main]
+    paths:
+      - 'src/**'
+      - 'v3/musl/**'
+      - '.github/workflows/build-userspace.yml'
+  workflow_dispatch:
+    inputs:
+      use_self_hosted:
+        description: 'Run on private Proxmox LXC runner (label: tc100-lxc) instead of ubuntu-latest'
+        required: false
+        type: boolean
+        default: false
+      harden:
+        description: 'Enable stack protector and full RELRO'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: userspace-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-userspace:
+    name: Build ARM userspace daemons (~2 min)
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.use_self_hosted && fromJSON('["self-hosted","linux","x64","tc100-lxc"]') || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    env:
+      HARDEN: ${{ github.event_name == 'workflow_dispatch' && inputs.harden == false && '0' || '1' }}
+      TZ: UTC
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install ARM toolchain (ubuntu-latest only)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.use_self_hosted) }}
+        run: sudo apt-get update -qq -o Acquire::Retries=3 && sudo apt-get install -y -qq -o Acquire::Retries=3 gcc-arm-linux-gnueabi make gcc libc6-dev
+
+      - name: Cache musl sysroot
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: build/musl
+          key: musl-1.2.6-${{ hashFiles('v3/musl/build-musl.sh') }}
+
+      - name: Build musl sysroot and all ARM daemons
+        run: |
+          set -e
+          case "$HARDEN" in 0) FSSP=-fno-stack-protector ;; *) FSSP=-fstack-protector-strong ;; esac
+          mkdir -p out/bin out/lib
+          sh v3/musl/build-musl.sh
+          for f in httpfront:src/httpfront/httpfront.c tc100-mdnsd:src/mdnsd/mdnsd.c isp_flip:src/ispflip/isp_flip.c; do
+            name=${f%%:*}; src=${f#*:}
+            arm-linux-gnueabi-gcc -Os -Wall $FSSP -marm -march=armv5te -nostdlib -static -fno-builtin -fno-pic -no-pie -Wl,--build-id=none -s "$src" -o "out/bin/$name"
+          done
+          make -C src/tc100rtsp CROSS=arm-linux-gnueabi- HARDEN="$HARDEN" musl
+          cp src/tc100rtsp/tc100_rtsp-musl out/bin/tc100_rtsp
+          for d in mqttd supervisord onvifd rwconf pcm sigcheck logfwd qrscan wgctl mdnsbrowse; do
+            make -C "src/$d" CROSS=arm-linux-gnueabi- HARDEN="$HARDEN"
+          done
+          cp src/mqttd/tc100-mqttd src/supervisord/tc100-supervisord src/onvifd/tc100-onvifd \
+             src/rwconf/rwconf src/pcm/tc100-pcm src/sigcheck/tc100-sigcheck \
+             src/logfwd/tc100-logfwd src/qrscan/tc100-qrscan src/wgctl/wgctl \
+             src/mdnsbrowse/tc100-mdnsbrowse out/bin/
+          make -C src/libakuio CROSS=arm-linux-gnueabi- HARDEN="$HARDEN" musl
+          make -C src/netacl CROSS=arm-linux-gnueabi- HARDEN="$HARDEN" musl
+          cp src/libakuio/libakuio-musl.so src/netacl/libnetacl-musl.so out/lib/
+          (cd out && find bin lib -type f | sort | xargs sha256sum > SHA256SUMS && cat SHA256SUMS)
+
+      - name: Upload ARM userspace artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tc100-userspace-arm
+          path: out/
+          retention-days: 14

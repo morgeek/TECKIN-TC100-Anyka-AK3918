@@ -223,7 +223,7 @@ class NightFindings(unittest.TestCase):
         self.assertIn('mount -o remount,ro /mnt/sd', text('v3/install/update66.sh'))
 
     def test_frigate_yaml_never_holds_the_password(self):
-        s = text('www/cgi-bin/state.cgi')
+        s = text('scripts/state.d/streams-cfg.sh')
         block = s[s.index('  frigateyaml)'):s.index('    ;;', s.index('  frigateyaml)'))]
         self.assertIn('fy_auth="${fy_user}:{FRIGATE_RTSP_PASSWORD}@"', block)
         self.assertNotIn('USERPASSWORD', block)

@@ -1,6 +1,6 @@
 # `[up-base]`: base system off unmaintained branches (plan phase 3)
 
-Stream of the branch `upgrade-3.2` (see [README.md](README.md), [../plan-upgrade-3.1.md](../plan-upgrade-3.1.md) section 1).
+Stream of the branch `upgrade-3.2` (see [README.md](README.md), [../plan-upgrade-3.1.md](../archive/plan-upgrade-3.1.md) section 1).
 Nothing here touches the kernel, U-Boot or the flash layout. The way back is the same as for any user-space change: a
 web update with a 3.0 package, or the 3.0 SD card.
 

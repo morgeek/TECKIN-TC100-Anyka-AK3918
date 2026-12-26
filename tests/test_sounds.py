@@ -101,7 +101,7 @@ rewrite_config() { if grep -q "^$2=" "$1"; then sed -i.bak "s|^$2=.*|$2=$3|" "$1
 
     def test_callers_use_sound_path(self):
         self.assertIn('_snd_file="$(sound_path "$_snd_name")"', text('scripts/action.d/audio.sh'))
-        self.assertIn('_snd_path="$(sound_path "$_snd_to_play")"', text('scripts/mqtt-bridge.sh'))
+        self.assertIn('_snd_path="$(sound_path "$_snd_to_play")"', text('scripts/mqtt.d/commands.sh'))
         a = text('v3/autorun-linux66.sh')
         self.assertIn('"/mnt/sd/tc100-3/sounds/$BC_BOOT_SOUND_NAME.pcm" "/mnt/sounds/$BC_BOOT_SOUND_NAME.alaw" '
                       '"/mnt/sounds/$BC_BOOT_SOUND_NAME.pcm"', a)
@@ -167,7 +167,7 @@ class BuiltInClipsAlaw(unittest.TestCase):
     def test_readers_take_alaw(self):
         self.assertIn('*.alaw) aplay -q -D plughw:0,0 -t raw -f A_LAW -r 8000 -c 1 "$F" ;;', text('scripts/speaker-play.sh'))
         self.assertIn('"$SOUNDS_SD/$1.pcm" "/mnt/sounds/$1.alaw" "/mnt/sounds/$1.pcm"', text('scripts/common_functions.sh'))
-        self.assertIn('/mnt/sounds/startup.alaw', text('www/cgi-bin/action.cgi'))
+        self.assertIn('/mnt/sounds/startup.alaw', text('scripts/action.d/audio.sh'))
         self.assertIn('python3 scripts/pcm2alaw.py "$T/sounds"', text('v3/build-stack.sh'))
         self.assertIn('alsa', text('v3/buildroot/configs/tc100_defconfig').lower())
         self.assertRegex(text('v3/buildroot/configs/tc100_defconfig'), r'BR2_PACKAGE_ALSA_LIB_PCM_PLUGINS="[^"]*\balaw\b')

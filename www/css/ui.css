@@ -666,7 +666,7 @@ input.switch[type="checkbox"]:checked, .services-autorun-cell input.autostart:ch
   color: var(--v2-ink) !important; border-left: 2px solid transparent;
 }
 .settings-nav a:hover { background: var(--v2-hover); }
-.settings-nav a.is-active { background: var(--v2-accent-soft); color: var(--v2-accent) !important; font-weight: 650; border-left-color: var(--v2-accent-fill); }
+.settings-nav a.is-active { background: var(--v2-accent-soft); color: var(--v2-ink) !important; font-weight: 650; border-left-color: var(--v2-accent-fill); }
 .settings-hits { font-size: 0.7rem; color: var(--v2-accent); font-weight: 700; }
 .settings-empty { color: var(--v2-muted); font-size: 0.85rem; margin: 0 0 0.4rem 0.3rem; }
 #settings_container.is-searching .settings-nav a.is-active { background: transparent; border-left-color: transparent; color: var(--v2-ink) !important; font-weight: 500; }
@@ -674,6 +674,13 @@ input.switch[type="checkbox"]:checked, .services-autorun-cell input.autostart:ch
 #settings_container .search-miss { display: none !important; }
 #settings_container.is-searching .tab-content { margin-bottom: 1.5rem; }
 .settings-main { min-width: 0; }
+/* Essential / Show all: data-more = shown only with everything (or by the search) */
+#settings_container.is-simple:not(.is-searching) [data-more] { display: none !important; }
+#settings_mode { flex: none; width: auto; margin: 0 0 0 auto; }
+.settings-mode { display: inline-flex; border: 1px solid var(--v2-rule); border-radius: 6px; overflow: hidden; }
+.settings-mode button { all: unset; box-sizing: border-box; cursor: pointer; min-height: 2.2rem; padding: 0.3rem 0.8rem; font-size: 0.85rem; font-weight: 500; color: var(--v2-ink); }
+.settings-mode button[aria-pressed="true"] { background: var(--v2-accent-soft); color: var(--v2-accent); font-weight: 650; }
+.settings-mode button:focus-visible { outline: 2px solid var(--v2-accent-fill); outline-offset: -2px; }
 @media (max-width: 900px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
   .settings-nav {
@@ -696,7 +703,7 @@ input.switch[type="checkbox"]:checked, .services-autorun-cell input.autostart:ch
 .logs-tab-buttons .button + .button { margin-left: -1px !important; }
 .logs-tab-buttons .button:first-child { border-radius: 6px 0 0 6px !important; }
 .logs-tab-buttons .button:last-child { border-radius: 0 6px 6px 0 !important; }
-.logs-tab-buttons .button.is-active { background: var(--v2-accent-soft) !important; color: var(--v2-accent) !important; border-color: var(--v2-accent-fill) !important; position: relative; z-index: 1; }
+.logs-tab-buttons .button.is-active { background: var(--v2-accent-soft) !important; color: var(--v2-ink) !important; border-color: var(--v2-accent-fill) !important; position: relative; z-index: 1; }
 [data-theme="dark"] .logs-severity-tag, [data-theme="dark"] .logs-summary-chip { filter: saturate(0.7) brightness(0.85); }
 /* Recordings: the player frame follows the theme. */
 .records-video { background: var(--v2-panel) !important; border-color: var(--v2-rule) !important; border-radius: var(--v2-radius) !important; }

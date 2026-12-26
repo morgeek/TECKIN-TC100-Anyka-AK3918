@@ -10,10 +10,7 @@
 # Python packages (tests/docker/requirements-whep-interop.txt, `pip --require-hashes`), apt packages (signed by the
 # distribution) and the Docker base images (tags).
 
-LINUX_TAG=v6.6.164
-LINUX_COMMIT=5988c32aec6c8c13172e7cbec889a6f68e1baf6c
-# Linux 6.18 LTS (roadmap 3.5.0 R4, patches/kernel-6.18/): second CI kernel job, artifacts only; 6.6 stays shipped.
-# LINUX618_COMMIT = the peeled commit of the tag (git ls-remote ... refs/tags/v6.18.N^{})
+# Linux 6.18 LTS (patches/kernel-6.18/): LINUX618_COMMIT = the peeled commit of the tag (git ls-remote ... refs/tags/v6.18.N^{})
 LINUX618_TAG=v6.18.67
 LINUX618_COMMIT=18432203ad73e7a43af5a25973d8c8f0746a8121
 BUILDROOT_TAG=2025.02.20
@@ -24,7 +21,7 @@ MBEDTLS_SHA256=a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6
 # image moves (docs/linux-port/upgrade-3.5/mbedtls4.md); SHA-256 = the one of the GitHub release page
 MBEDTLS4_VERSION=4.1.2
 MBEDTLS4_SHA256=392215e5e4846df04e2f4c4516079303bd73edde837d8f3e68fb4d4d7ddf0126
-# RTL8188FU firmware (embedded in the kernel), linux-firmware tag and the file's checksum (patches/kernel-6.6/series/README.md)
+# RTL8188FU firmware (embedded in the kernel), linux-firmware tag and the file's checksum (patches/kernel-6.18/series/README.md)
 LINUX_FIRMWARE_TAG=20241017
 RTL8188FU_FW_SHA256=e6189d6d7032b83f0ed4284629c43db66262449a866f33fd329e611239f62e1f
 RTL8188FU_FW_URLS="https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/rtlwifi/rtl8188fufw.bin?h=$LINUX_FIRMWARE_TAG https://gitlab.com/kernel-firmware/linux-firmware/-/raw/$LINUX_FIRMWARE_TAG/rtlwifi/rtl8188fufw.bin"

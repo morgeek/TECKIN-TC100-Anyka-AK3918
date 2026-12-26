@@ -78,7 +78,7 @@ static inline void build_tables_cached(uint8_t *t, int q)
 }
 
 /* ---- the 11 control words (JpegParamToCtrlRegs + AL_EncCore_EncodeJpeg) ---- */
-static void ctrl_words(uint32_t *c, int w, int h, uint32_t y, uint32_t uv, uint32_t aux,
+static inline __attribute__((unused)) void ctrl_words(uint32_t *c, int w, int h, uint32_t y, uint32_t uv, uint32_t aux,
 		       uint32_t stream, uint32_t stream_size)
 {
 	c[0] = 0x130;			/* 4:2:0, taken from the vendor trace */
@@ -99,7 +99,7 @@ static volatile uint32_t *regs;
 #define RD(o)	(regs[(o) / 4])
 #define WR(o, v) (regs[(o) / 4] = (v))
 
-static void hw_init(void)	/* what the vendor encoder does once at start */
+static inline __attribute__((unused)) void hw_init(void)	/* what the vendor encoder does once at start */
 {
 	WR(R_IRQ_EN, 0xffffffff); WR(R_STAT_CLR, 0xffffff);
 	(void)RD(R_ACK); WR(R_ACK, 1); WR(0x822c, 0);
@@ -107,7 +107,7 @@ static void hw_init(void)	/* what the vendor encoder does once at start */
 	WR(0x8034, 0); WR(0x8054, 0x70);
 }
 
-static void hw_encode(const uint32_t *c)
+static inline __attribute__((unused)) void hw_encode(const uint32_t *c)
 {
 	int i;
 

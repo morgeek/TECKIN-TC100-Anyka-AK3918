@@ -104,13 +104,19 @@ _wr_gw()
     fi
 }
 
-# Link usable: associated and the gateway answers.
+# Link usable: associated and the gateway answers, or another machine when it is silent (link-peers.sh, see net-guard.sh).
 wr_link_ok()
 {
     _wr_carrier || return 1
     _g="$(_wr_gw)"
     [ -n "$_g" ] || return 1
-    ${WR_PING:-ping} -c 1 -W 3 "$_g" >/dev/null 2>&1
+    ${WR_PING:-ping} -c 1 -W 3 "$_g" >/dev/null 2>&1 && return 0
+    case "$(_wr_kv NET_GUARD_PEERS)" in 0|no|off|false) return 1 ;; esac
+    wr_ap_up && return 1	# the clients of the rescue access point prove nothing
+    _lib="${WR_PEERS_LIB:-/mnt/scripts/link-peers.sh}"
+    [ -r "$_lib" ] && . "$_lib" || return 1
+    LP_PING="${WR_PING:-ping}"
+    lp_alive "$_g" "$(_wr_kv NET_GUARD_PING)"
 }
 
 _wr_channel()
@@ -235,7 +241,7 @@ option subnet 255.255.255.0
 option lease 3600
 EOF
     : > "$RUN/udhcpd.leases"
-    if [ "$(_wr_kv WIFI_RESCUE_HOSTAPD)" = 1 ] || ! _wr_wpas_ap "$_ch" "$_psk"; then
+    if ! _wr_wpas_ap "$_ch" "$_psk"; then
         _wr_hostapd_ap "$_ch" "$_psk"
     fi
     if ! wr_ap_up; then

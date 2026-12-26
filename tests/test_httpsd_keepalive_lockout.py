@@ -174,6 +174,22 @@ class KeepAliveLockout(unittest.TestCase):
                     raise OSError('closed')
         self.assertEqual(len(self.secret_hits()), LOCK_FAILS)
 
+    def test_requests_without_a_login_never_lock(self):
+        # the 401 that asks for the login is not a wrong login (2026-12-24: a script without password locked its machine)
+        bare = b'GET /secret HTTP/1.1\r\nHost: camtest\r\n\r\n'
+        with self.connect() as s:
+            for i in range(3 * LOCK_FAILS):
+                s.sendall(bare)
+                self.assertEqual(read_http_response(s)[0], 401, 'request %d' % i)
+            for i in range(LOCK_FAILS - 1):                    # wrong logins still count, from zero
+                s.sendall(self.req())
+                self.assertEqual(read_http_response(s)[0], 401)
+            s.sendall(self.req(GOOD))
+            self.assertEqual(read_http_response(s)[0], 200)
+            s.sendall(self.req())
+            self.assertEqual(read_http_response(s)[0], 401)    # the 10th wrong one
+            self.assertTrue(self.dead(s))
+
     def test_pipelined_requests_after_the_lockout_are_dropped(self):
         n = LOCK_FAILS + 2
         with self.connect() as s:

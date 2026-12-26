@@ -1,6 +1,6 @@
 # Acceptance bench for the camera (recette)
 
-A test tool for the 3.0.2 final. It runs the scriptable checks of `docs/linux-port/readiness-3.0.2.md` (section 1)
+A test tool for the 3.0.2 final. It runs the scriptable checks of `docs/linux-port/archive/readiness-3.0.2.md` (section 1)
 on one camera, so a tester runs one command per camera instead of many hand commands. It is not part of any build:
 no squashfs, SD package, update tar or test pack takes this folder (`tests/test_recette.py` checks it).
 
@@ -35,6 +35,13 @@ RECETTE_PASS='...' sh tests/camera/recette-host.sh --camera 192.168.1.50 --disru
 Full run: about 45 minutes on the camera plus about 15 minutes on the host (the lockout check waits 5 minutes, the
 MQTT and open-time checks wait a minute each). Shorter runs: `RECETTE_KILLS=10 RECETTE_WIFI_CYCLES=3`
 (in `RECETTE_CAMERA_ARGS` for the host script, or in the environment of `recette.sh` run by hand).
+
+## Every night (`nightly.sh`)
+
+A silent check from another machine of the LAN, compared with the night before: version, restarts and their cause, video
+server starts, failed pictures, kernel errors, outages, memory, room for the settings, Wi-Fi network in use. It only reads;
+it speaks (console, and `NIGHTLY_URL`) only when something changed. `NIGHTLY_RECETTE=1` adds the harmless checks of
+`recette.sh`. For a NAS with Docker: `nightly-compose.yml`. Give it an ssh key of its own.
 
 ## Environment
 

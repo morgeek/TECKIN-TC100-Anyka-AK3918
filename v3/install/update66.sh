@@ -16,6 +16,15 @@ ST=/tmp/update66.status
 part_size() { for d in /sys/class/mtd/mtd[0-9]*; do case $d in *ro) continue;; esac; [ "$(cat $d/name)" = "$1" ] && { cat $d/size; return 0; }; done; return 1; }
 # BEGIN f6 (tests extract this block)
 mtd_of() { for d in /sys/class/mtd/mtd[0-9]*; do case $d in *ro) continue;; esac; [ "$(cat $d/name)" = "$1" ] && { echo "${d##*/mtd}"; return 0; }; done; return 1; }
+# F7 A/B support: when stack_a and stack_b exist, write the inactive slot; on F6 cameras return "stack" unchanged.
+target_stack() {
+	if mtd_of stack_a >/dev/null 2>&1 && mtd_of stack_b >/dev/null 2>&1; then
+		_cur=$(cat /tmp/ab-slot 2>/dev/null)
+		case "$_cur" in b|stack_b) echo stack_a ;; *) echo stack_b ;; esac
+	else
+		echo stack
+	fi
+}
 # Flash layout F6 (docs/linux-port/a-faire-implementeur.md): stack 0x2b3000 -> 0x393000 bytes, vendor 1 MiB at 0x6ee000
 # -> 128 KiB at 0x7ce000. The update to F6 is run by the previous update66.sh, which does not move the vendor image: on
 # a camera of the F6 layout it may still be at its old place, offset 0x2b3000 of the grown stack partition, read from
@@ -259,7 +268,8 @@ check() {
 		{ echo "MD5SUMS names other files: not a valid firmware update package"; return 1; }
 	( cd "$D" && md5sum -c MD5SUMS >/dev/null 2>&1 ) || { echo "the package is damaged (md5)"; return 1; }
 	for f in stack.sqfs c66.img c66rd.gz; do sum_of "$D" $f >/dev/null || { echo "MD5SUMS has no sum for $f"; return 1; }; done
-	for p in stack:stack.sqfs kernel:c66.img initrd:c66rd.gz; do
+	_tstack=$(target_stack)
+	for p in "$_tstack:stack.sqfs" kernel:c66.img initrd:c66rd.gz; do
 		s=$(part_size ${p%%:*}) || { echo "no ${p%%:*} partition"; return 1; }
 		[ "$(wc -c < "$D/${p#*:}")" -le "$s" ] || { echo "${p#*:} does not fit the ${p%%:*} partition"; return 1; }
 	done
@@ -419,7 +429,7 @@ write_part() {
 			[ "$1" = "$wp" ] && [ "$try" -le "${2:-99}" ] && am=00000000000000000000000000000000
 		fi
 		[ $try -gt 1 ] && say "retrying $wp (attempt $try of 3)"
-		FLASHW_ALLOW="stack kernel initrd vendor" sh $FLASHW -m "$am" $wbk $wp "$wf" > $FWLOG 2>&1 && rc=0 || rc=$?
+		FLASHW_ALLOW="stack stack_a stack_b kernel initrd vendor" sh $FLASHW -m "$am" $wbk $wp "$wf" > $FWLOG 2>&1 && rc=0 || rc=$?
 		[ -n "$LOG" ] && { echo "attempt $try on $wp: flashw exit $rc" >> "$LOG"; cat $FWLOG >> "$LOG"; }
 		case $rc in 0|5|6) wtouched=1 ;; esac	# 1-4, 7: refused or backup failed before any erase
 		# the backup is made once, by the first attempt that got as far as flashcp: a later attempt would "back up" the
@@ -498,7 +508,8 @@ if [ -n "$BK" ]; then
 		mount -o remount,ro "$ICARD_MNT" 2>/dev/null && LOG=
 	fi
 fi
-for p in stack:stack.sqfs kernel:c66.img initrd:c66rd.gz; do
+_tstack=$(target_stack)
+for p in "$_tstack:stack.sqfs" kernel:c66.img initrd:c66rd.gz; do
 	f=$D/${p#*:}
 	# B1: no automatic reboot after a failure. The web pages live in the stack partition, written first: once it is
 	# touched they are not usable any more, so the way back is the SD card. /tmp/update66.failed makes update.cgi refuse

@@ -19,7 +19,9 @@
 #include <sys/socket.h>
 #include <arpa/inet.h>
 #include "fz.h"
+#ifndef CONF
 #define CONF "/tmp/fuzz-conf/"
+#endif
 #define main tc100_rtsp_main
 #include "../../src/tc100rtsp/tc100_rtsp.c"
 #undef main
@@ -130,7 +132,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *d, size_t n)
 		}
 		drain(sv[1]);
 	}
-	if (c->fd >= 0) cli_close(c);
+	if (c->fd >= 0) { if (c->b_ok) talk_release((int)(c - cl)); close(c->fd); free(c->q); }
 	else if (c->q) { free(c->q); c->q = NULL; }
 	close(sv[1]);
 	memset(c, 0, sizeof *c); c->fd = -1;

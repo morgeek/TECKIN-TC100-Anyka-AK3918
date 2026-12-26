@@ -214,6 +214,7 @@ div.select.is-small select { padding-right: 2rem; }
   margin-bottom: var(--pico-spacing); overflow: hidden; }
 .message-header { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem var(--pico-spacing);
   font-weight: 600; background: var(--pico-secondary-background); color: var(--pico-secondary-inverse); }
+.message-header p { color: inherit; }
 .message-body { padding: var(--pico-spacing); border-left: 4px solid var(--pico-muted-border-color); }
 .message.is-info .message-body, .message.is-primary .message-body, .message.is-link .message-body { border-left-color: var(--pico-primary); }
 .message.is-success .message-body { border-left-color: var(--pico-ins-color); }

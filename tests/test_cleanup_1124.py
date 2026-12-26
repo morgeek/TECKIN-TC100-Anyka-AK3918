@@ -37,7 +37,7 @@ class RemovedSwitches(unittest.TestCase):
         self.assertNotIn('V4L2_MEMORY_USERPTR', s)
         self.assertNotIn('pool_guard_check', s)
         self.assertIn('AK39_VI_G_PHYS', s)
-        patch = next((ROOT / 'patches' / 'kernel-6.6' / 'series').glob('0006-*.patch')).read_text(encoding='utf-8')
+        patch = next((ROOT / 'patches' / 'kernel-6.18' / 'series').glob('0006-*.patch')).read_text(encoding='utf-8')
         self.assertIn('if (cmd != AK39_VI_G_PHYS)', patch, 'the capture driver of patch 0006 answers AK39_VI_G_PHYS')
 
     def test_no_shipped_file_sets_a_removed_switch(self):

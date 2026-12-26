@@ -544,8 +544,6 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" RTSP_MIC_OFF_WHEN_NO_AUDIO bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" VENDOR_PRINT_LEVEL print_level "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" ISP_TUNE bool "$_tc_rel" || return 1
-      tc_check_flat "$_tc_file" SUPERVISOR_IMPL supervisor_impl "$_tc_rel" || return 1
-      tc_check_flat "$_tc_file" HTTPFRONT_NATIVE bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" ONVIF_STREAM_POLICY onvif_policy "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" REC_LOCAL bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" REC_WHEN rec_when "$_tc_rel" || return 1
@@ -571,6 +569,7 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" WHEP_MAX u:1:2 "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" WHEP_AUDIO bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" WIFI_ROAM bool "$_tc_rel" || return 1
+      tc_check_flat "$_tc_file" WIFI_FAILBACK bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" BOOT_SOUND bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" BOOT_SOUND_NAME identifier "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" BOOT_STEALTH bool "$_tc_rel" || return 1
@@ -582,7 +581,6 @@ _tc_validate_candidate_body()
       tc_check_flat "$_tc_file" WIFI_RESCUE_PSK rescue_psk_optional "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" BOOT_GUARD bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" SERIAL_CONSOLE serial_console "$_tc_rel" || return 1
-      tc_check_flat "$_tc_file" VM_TUNE bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" LOG_PERSIST bool "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" LOG_PERSIST_MIN persist_min "$_tc_rel" || return 1
       tc_check_flat "$_tc_file" WIFI_QUALITY bool "$_tc_rel" || return 1

@@ -1,6 +1,6 @@
 # History of the port
 
-History of the port, kept for reference; not the current state. Current docs: [README.md](README.md), [internals.md](internals.md), [audit-2026-11-06.md](audit-2026-11-06.md), [a-faire-implementeur.md](a-faire-implementeur.md). Statements below such as "not yet run on the camera" are as of their date and are mostly outdated.
+History of the port, kept for reference; not the current state. Current docs: [README.md](README.md), [internals.md](internals.md), [audit-2026-11-06.md](archive/audit-2026-11-06.md), [a-faire-implementeur.md](a-faire-implementeur.md). Statements below such as "not yet run on the camera" are as of their date and are mostly outdated.
 
 ## Linux 4.4: what was needed for frames
 

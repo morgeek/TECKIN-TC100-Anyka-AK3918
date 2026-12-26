@@ -1,6 +1,6 @@
 # `[up-fuzz]`: libFuzzer on the network parsers (plan phase 1, audit SEC-5)
 
-Stream of the [3.2 upgrade](README.md). The audit of 2026-11-27 ([SEC-5](../audit-2026-11-27-security.md)) found no fuzzing of
+Stream of the [3.2 upgrade](README.md). The audit of 2026-11-27 ([SEC-5](../archive/audit-2026-11-27-security.md)) found no fuzzing of
 the C code that reads the network. This stream adds one libFuzzer harness per input path of the six daemons, a seed corpus of
 real client traffic, a CI job that runs every harness at each push, and a local entry. It is **host only** (x86, clang with
 AddressSanitizer and UBSan): nothing of it is built into the camera image, and the camera sees no difference except two

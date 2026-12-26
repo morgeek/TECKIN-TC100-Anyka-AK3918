@@ -1,6 +1,6 @@
 # Instructions for AI agents working on this repository
 
-Free firmware for the TECKIN TC100 camera (Anyka AK3918EV300, JX-F23 sensor, RTL8188FU Wi-Fi): Linux 6.6, the V3 web UI,
+Free firmware for the TECKIN TC100 camera (Anyka AK3918EV300, JX-F23 sensor, RTL8188FU Wi-Fi): Linux 6.18, the V3 web UI,
 free H.264/H.265 encoding and RTSP, to behave like the original firmware. Read `docs/linux-port/README.md` first (status,
 hardware facts, test loop), then `docs/known-issues.md`.
 
@@ -36,7 +36,7 @@ hardware facts, test loop), then `docs/known-issues.md`.
   start 3.0 from its flash. No other code, script or agent writes the environment, and this hook must not grow.
 - **Bypass U-Boot limitations entirely from Linux:**
   1. **Compiled-in kernel defaults:** Validated parameters (`ak39_vi.sub_channel=1`, `ak39_vi.slots=3`,
-     `ak39_venc.pool=9600K`) must be the C defaults in `patches/kernel-6.6/series/00NN-*.patch` so they work regardless
+     `ak39_venc.pool=9600K`) must be the C defaults in `patches/kernel-6.18/series/00NN-*.patch` so they work regardless
      of `/proc/cmdline`.
   2. **Runtime-writable sysfs parameters (`0644`):** Expose driver switches that are re-read at device open or streaming
      start (e.g. `ak_isp.awb_live`, `0644` since 2026-11-12, read at every frame) as `0644` `module_param` /
@@ -74,13 +74,11 @@ hardware facts, test loop), then `docs/known-issues.md`.
   the old history back. The `v3*` tags are moved by the owner (`push-tags.sh`, the proxy refuses tag pushes) and the
   pull-request refs are purged by GitHub Support at the owner's request. Never write a real address, MAC, SSID, user
   name or key into the repository: use `IPCAM1` / `IPCAM2`, `<NAS address>`, `192.168.77.x`.
-- Two active branches since 2026-12-01. On 2026-12-08 the owner had `DEV` merged into `main` (fast-forward, 3.5.0-rc4):
-  - `main` = the 3.5.0 line (release candidates; the last published release is 3.4.0, from its `v3.4.0` tag). It takes
-    fixes for the installed cameras, test notes, docs and issue replies. Releases are cut from `v3*` tags only (a push
-    to `main` builds artifacts, it publishes nothing).
-  - `DEV` = the next step (from 2026-12-08: the Linux 6.18 LTS kernel for 3.5.0-rc5), and anything that changes the
-    flash table, the kernel or the update path. GitHub CI and the kernel builds run on it (artifacts only, no release). Its changes are tried from the SD card first (owner, 2026-12-01); a partition write
-    still needs the owner's agreement for each one. Its test-queue entries say "branch `DEV`".
+- Two active branches:
+  - `main` = the last published version (`v3.6.0`) plus fixes and docs. Releases are cut from `v3*` tags only (a push to `main`
+    builds artifacts, it publishes nothing); the owner pushes the tags and signs.
+  - `DEV` = the next version (`3.6.0-rc1`, release candidates). GitHub CI and the kernel builds run on it (artifacts only). Its changes are
+    tried from the SD card first (owner, 2026-12-01); a partition write needs the owner's agreement.
   - Where a change goes: a fix that an installed camera needs, or that does not depend on DEV, goes on `main`, then
     `main` is merged into `DEV` (subject `[dev-merge] Merge main into DEV (...)`, never a rebase: both are pushed). Do not
     cherry-pick DEV work onto `main` and do not merge `DEV` into `main`: the owner decides when it goes, after its
@@ -89,19 +87,21 @@ hardware facts, test loop), then `docs/known-issues.md`.
   remain accessible via tags. Do not bring removed 2.x files (vendor kernel 3.4, lighttpd, `libtc100fix`, `src/flash`,
   `autorun.sh`) back. Shared scripts still carry `[ -f /tmp/linux66 ]` branches from the time both lived here: the 3.0 side
   is the one that matters.
-- `patches/kernel-6.6/series/00NN-*.patch` are the source of truth for the kernel (applied on the 6.6.y tag pinned in `.github/ci-pins.sh`: `v6.6.164` on `main` and `DEV`; the 6.18 series in `patches/kernel-6.18/`, `LINUX618_TAG`). `patches/kernel-6.6/audio/`
-  and `defconfig_cma` are reference copies. Editing a patch that adds a whole file: recompute the `@@ -0,0 +1,N @@` count
-  (`git apply --stat` must pass).
-- CI `.github/workflows/build-kernel-linux66.yml` (~12-19 min per push) builds the kernel: artifact `tc100-linux66-cma16-kernel`
-  (`oipc.img` = uImage, `tc100test/*`) and `tc100-linux66-symbols` (System.map, vmlinux). Decode oopses with the symbols of
-  the same run, not with a local build (addresses differ).
-- `src/tc100rtsp` = free RTSP server (H.264/H.265 over RTP, TCP and UDP, optional G.711 A-law audio track, `-a 1`); built as
-  a native `musl`-linked binary with the free encoder (`src/h265enc/freeenc.h`) since `3.0.1-rc34`. `src/libakuio` = userspace
-  access to the encoder kernel driver / vendor encoder libraries. `v3/` = boot script and initramfs for 6.6; `controlscripts/`, `www/` = V3 user space.
-  The other free programs, all built by CI: `src/httpfront` (web front), `src/whep` (WebRTC gateway, built by Buildroot),
-  `src/onvifd`, `src/mqttd`, `src/supervisord`, `src/mdnsd`, `src/logfwd`, `src/netacl`, `src/rwconf`, `src/ispflip`,
-  `src/jpegenc`; research tools: `src/h265enc`; `src/webui` = build steps of the web UI (CSS
-  bundles, index bundle, minification, screenshots). Full list: `docs/linux-port/internals.md` "Repository structure".
+- `patches/kernel-6.18/series/00NN-*.patch` are the sole source of truth for the kernel (`LINUX618_TAG=v6.18.67` pinned in `.github/ci-pins.sh`; the retired 6.6 series is kept at tag `archive/kernel-6.6`). `patches/kernel-6.18/defconfig` is the kernel config. Editing a patch that adds a whole file: recompute the `@@ -0,0 +1,N @@` count (`git apply --stat` must pass).
+- CI workflows:
+  - `.github/workflows/ci.yml` (4 Python shards, `host-tests-extra`, `shell-syntax`, `whep-interop`, `fuzz` — 15 s on PRs, 60 s on push/manual; `concurrency:` cancels obsolete runs).
+  - `.github/workflows/build-firmware.yml` (~15–20 min per push) builds Linux 6.18 + Buildroot + `stack`: artifacts `tc100-linux66-cma16-kernel` (`oipc.img`, `tc100test/*`) and `tc100-linux66-symbols` (`System.map`, `vmlinux`). Decode oopses with the symbols of the same run.
+  - `.github/workflows/build-userspace.yml` (~42 s with cached `musl`) builds all standalone ARM `musl` daemons (`tc100-userspace-arm`). Supports `use_self_hosted=true` on `workflow_dispatch` only (private Proxmox runner `tc100-lxc-111`, label `tc100-lxc`).
+- Modular 3.6.0 code map (read the right module instead of grepping everything):
+  - `src/tc100rtsp/` = free RTSP server (`musl` binary, **0 warnings**, free encoder `src/h265enc/freeenc.h`): `rtsp_internal.h` (shared types/decls), `tc100_rtsp.c` (main/capture/enc/cfg, 1,750 l.), `rtsp_isp.c` (LUTs/AWB/hue/NR/privacy/OSD), `rtsp_proto.c` (NAL/GOP/RTP/RTSP), `rtsp_auth.c` (Basic/Digest/ACL), `rtsp_audio.c` (ALSA/ADSP/AEC/meter), `rtsp_night.c` (ABR/nightceil/night sync), `rtsp_motion.c` (motion grid/tracking).
+  - `src/onvifd/` = ONVIF daemon (`musl`): `onvifd.h`, `onvifd.c`, `onvif_config.c`, `onvif_services.c`, `onvif_events.c`, `onvif_net.c`, `onvif_xml.c`.
+  - `scripts/mqtt-bridge.sh` (core) lazily loads `scripts/mqtt.d/` (`manifest.sh`, `discovery.sh`, `telemetry.sh`, `health.sh`, `commands.sh`, `daemon.sh`).
+  - `www/cgi-bin/action.cgi` loads `scripts/action.d/*.sh`; `www/cgi-bin/state.cgi` loads `scripts/state.d/*.sh`.
+  - `src/webui/settings/` = per-tab source parts for `www/settings.html` (rebuilt via `src/webui/build-settings.sh`).
+  - `v3/dev/smoke-check.sh --full` = read-only on-camera verification (`busybox ash`, checks RAM, daemons, RTSP, ONVIF, HTTP, CGI, MQTT, `dmesg`).
+  - `v3/linux66-sd/ab-slot.sh` = F7 A/B `stack_a`/`stack_b` slot helper (backward-compatible with F6; design: `docs/linux-port/plan-f7-partitions.md`).
+  - Split host tests: `tests/test_tc100rtsp*.py` (+ `_rtsp_helpers.py`) and `tests/test_regressions*.py` (+ `_regressions_helpers.py`).
+  - Other free programs: `src/httpfront`, `src/whep`, `src/mqttd`, `src/supervisord`, `src/mdnsd`, `src/logfwd`, `src/netacl`, `src/rwconf`, `src/ispflip`, `src/jpegenc`, `src/h265enc`, `src/libakuio`, `src/qrscan`, `src/wgctl`, `src/mdnsbrowse`. Full list: `docs/linux-port/internals.md` "Repository structure".
 - Project notes (status, test results, traps) live in the claude.ai Project "Teckin Camera Alternative Firmware" as `claude/*.md`
   docs; start with the newest (`status-*`, `clock-480mhz-*`, `audio-mqtt-memoire-*`).
 
@@ -138,10 +138,11 @@ hardware facts, test loop), then `docs/known-issues.md`.
 - Killing `tc100_rtsp` is safe again (audio fix), but restart it with the same arguments as `v3/autorun-linux66.sh`.
 
 ## Open items
-- The ranked list of what is left: `docs/linux-port/a-faire-implementeur.md` (French; its top sections are the current
-  priorities), with the measured audit `docs/linux-port/audit-2026-11-06.md` (flash size, Wi-Fi losses, features,
-  hardware headroom). What waits for the cameras: `docs/linux-port/test-queue.md` (closed entries are in
-  `test-queue-archive.md`). Older audits live in `docs/linux-port/archive/` (`feature-audit-2026-10-26.md`, `audit-2026-11-03/04.md`, etc.).
+- Where the project stands and what comes next: `docs/linux-port/a-faire-implementeur.md` (French, one page; keep it that way:
+  replace what is out of date instead of adding a hand-off on top). The current release plan: `docs/linux-port/plan-3.6.0.md` (3.5.1 is archived in `docs/linux-port/archive/plan-3.5.1.md`).
+- What waits for the cameras: `docs/linux-port/test-queue.md` (a table, then the entries). In service but never formally tested:
+  `test-queue-in-service.md`. Finished entries, old audits and old work lists (items AU-xx, DA-xx, R1-R5, P36): `docs/linux-port/archive/`.
+- Index of all documents: `docs/README.md`.
 - Done for the rc32 (owner, 2026-11-06): the Classic look (Bulma, `ui-modern.min.css`, the Appearance choice) and
   `bin/monvifd` are removed; Pico and `tc100-onvifd` are the only ones.
 - The project notes of the claude.ai Project (`claude/status-*`) complement this; the repository is the reference.

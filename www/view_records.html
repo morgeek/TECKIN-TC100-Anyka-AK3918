@@ -26,9 +26,11 @@
   flex-shrink: 0;
 }
 .motion-timeline-info { flex: 1; min-width: 0; }
-.motion-timeline-time { color: #555; }
+.motion-timeline-time { color: var(--ui-muted); }
 .motion-timeline-type-on  { color: #e04040; font-weight: 600; }
-.motion-timeline-type-off { color: #555; }
+.motion-timeline-type-off { color: var(--ui-muted); }
+.motion-timeline-item.is-selected .motion-timeline-time,
+.motion-timeline-item.is-selected .motion-timeline-type-off { color: var(--ui-text); }
 .records-layout {
   display: grid;
   grid-template-columns: 1fr;

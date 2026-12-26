@@ -24,10 +24,12 @@ def sh(code, env=None, timeout=20):
 
 
 def state_text(path):
-    """A CGI's text; state.cgi's helpers shared with statusline.cgi live in statelib.cgi."""
+    """A CGI's text; state.cgi's helpers live in statelib.cgi and scripts/state.d/*.sh."""
     t = (ROOT / path).read_text(encoding="utf-8")
     if path.endswith('cgi-bin/state.cgi'):
         t += '\n' + (ROOT / 'www/cgi-bin/statelib.cgi').read_text(encoding="utf-8")
+        for f in sorted((ROOT / 'scripts/state.d').glob('*.sh')):
+            t += '\n' + f.read_text(encoding="utf-8")
     return t
 
 
@@ -232,19 +234,17 @@ class DayNightFromExposure(unittest.TestCase):
         self.assertEqual(r.stdout.split(), ['0', '1'])
 
     def test_state_cgi_reading(self):
-        src = (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8")
-        a = src.index('  daynight)')
-        b = src.index('  lumawb)', a)
+        body = (ROOT / 'scripts/state.d/daynight.sh').read_text(encoding="utf-8")
         (self.d / 'ae').write_text('60 1000 512 256 256 1\n')
         (self.d / 'luma').write_text('77\n')
         (self.d / 'daynight.conf').write_text('DAYNIGHT_SOURCE=isp\nAE_NIGHT_ABOVE=5000\n')
         (self.d / 'rtspserver.conf').write_text('daynight=2\n')
-        body = src[a:b].replace('/mnt/config/daynight.conf', str(self.d / 'daynight.conf')) \
-                       .replace('/mnt/config/rtspserver.conf', str(self.d / 'rtspserver.conf')) \
-                       .replace('/tmp/cam_ae', str(self.d / 'ae')).replace('/tmp/cam_luma', str(self.d / 'luma')) \
-                       .replace('/var/run/ircut', str(self.d / 'ircut'))
+        body = body.replace('/mnt/config/daynight.conf', str(self.d / 'daynight.conf')) \
+                   .replace('/mnt/config/rtspserver.conf', str(self.d / 'rtspserver.conf')) \
+                   .replace('/tmp/cam_ae', str(self.d / 'ae')).replace('/tmp/cam_luma', str(self.d / 'luma')) \
+                   .replace('/var/run/ircut', str(self.d / 'ircut'))
         helpers = '\n'.join(function('www/cgi-bin/state.cgi', n) for n in ('load_conf_file', 'get_cfg', 'sanitize_int', 'cfg_int'))
-        r = sh(helpers + '\ncase daynight in\n' + body + '\nesac')
+        r = sh(helpers + '\n' + body)
         self.assertEqual(r.returncode, 0, r.stderr)
         j = json.loads(r.stdout)
         self.assertEqual((j['source'], j['index'], j['dark_flag'], j['luma'], j['ae_available'], j['ae_night_above'],
@@ -546,7 +546,7 @@ class MemoryGuardDefaults(unittest.TestCase):
         self.assertIn('MEM_GUARD_WARN_KB:-6144', mg)
         self.assertIn('MEM_GUARD_CRITICAL_KB:-3072', mg)
         self.assertNotIn('_auto_warn', mg)
-        self.assertIn('6144', (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8"))
+        self.assertIn('6144', (ROOT / 'scripts/state.d/fullconfig.sh').read_text(encoding="utf-8"))
         self.assertIn('6144', (ROOT / 'scripts/action.d/video.sh').read_text(encoding="utf-8"))
 
 
@@ -605,9 +605,9 @@ class Rc9SocWiring(unittest.TestCase):
     """3.0.1-rc9 (test queue R9-00 to R9-03): pool default, 3D-NR switch, anti-flicker field and its use."""
 
     def test_pool_default_and_nr3d_off_by_default(self):
-        p15 = (ROOT / 'patches/kernel-6.6/series/0015-misc-ak39_venc-encoder-pool-from-a-reusable-CMA-area.patch').read_text(encoding='utf-8')
+        p15 = (ROOT / 'patches/kernel-6.18/series/0015-misc-ak39_venc-encoder-pool-from-a-reusable-CMA-area.patch').read_text(encoding='utf-8')
         self.assertIn('+static char *pool = "9600K";', p15)
-        p6 = (ROOT / 'patches/kernel-6.6/series/0006-media-anyka-isp-add-ISP-video-input-and-sensor-drive.patch').read_text(encoding='utf-8', errors='replace')
+        p6 = (ROOT / 'patches/kernel-6.18/series/0006-media-anyka-isp-add-ISP-video-input-and-sensor-drive.patch').read_text(encoding='utf-8', errors='replace')
         self.assertIn('+static int nr3d;\n', p6)
         self.assertIn('module_param_cb(nr3d, &nr3d_ops, &nr3d, 0644);', p6)   # writable since [nr3d], default 0
         # reserved at probe only when asked, never at stream start any more
@@ -621,7 +621,7 @@ class Rc9SocWiring(unittest.TestCase):
         m = re.search(r'<select name="isp_power_hz" id="isp_power_hz">(.*?)</select>', html)
         self.assertIsNotNone(m)
         self.assertEqual(re.findall(r'value="(\d*)"', m.group(1)), ['', '50', '60'])
-        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
+        src = '\n'.join((ROOT / 'src/tc100rtsp' / f).read_text(encoding='utf-8') for f in ('tc100_rtsp.c', 'rtsp_isp.c'))
         self.assertIn('"POWER_HZ"', src)
         self.assertIn('a[8] = (unsigned int)((rate + p_hz) / (2 * p_hz))', src)
         # 28125 sensor lines a second: one lamp pulse is 281 lines at 50 Hz, 234 at 60 Hz
@@ -632,7 +632,7 @@ class Rc9SocWiring(unittest.TestCase):
         html = (ROOT / 'www/settings.html').read_text(encoding='utf-8')
         self.assertIn('<option value="">Camera default</option>', html)
         self.assertIn('id="isp_power_hz_base"', html)
-        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
+        src = (ROOT / 'src/tc100rtsp/rtsp_isp.c').read_text(encoding='utf-8')
         self.assertIn('POWER_HZ_BASE=%d', src)
         self.assertIn('POWER_HZ_BASE', (ROOT / 'scripts/isp-tune.sh').read_text(encoding="utf-8"))
         self.assertIn('"Camera default: " + hb + " Hz."', (ROOT / 'www/scripts/index.bundle.min.js').read_text(encoding='utf-8'))
@@ -698,7 +698,7 @@ class Rc9SocWiring(unittest.TestCase):
         for k in ('F_vbr0', 'F_smart0', 'F_dn_vendor_night', 'F_dn_vendor_day', 'F_dn_ir_max_h', 'F_dn_nightstyle', 'F_dn_lowlight',
                   'VENDOR_NIGHT_LUM=%s', 'IR_LED_MAX_ON=%s', 'NIGHT_STYLE=%s', 'LOWLIGHT_FPS=%s'):
             self.assertIn(k, video)
-        state = (ROOT / 'www/cgi-bin/state.cgi').read_text(encoding="utf-8")
+        state = state_text('www/cgi-bin/state.cgi')
         for k in ('"vbr":%s', '"smart":%s', '"vendor_lum":%s', '"night_style":%s', '"lowlight_fps":%s', 'ae|isp|vendor'):
             self.assertIn(k, state)
         bundle = (ROOT / 'www/scripts/index.bundle.min.js').read_text(encoding='utf-8')
@@ -707,17 +707,18 @@ class Rc9SocWiring(unittest.TestCase):
         launch = (ROOT / 'v3/linux66-sd/rtsp-launch.sh').read_text(encoding="utf-8")
         for k in ('RTSP_VBR_CONFIG=1', 'RTSP_SMART_CONFIG=$2', 'export RTSP_NIGHTSTYLE=0', 'export RTSP_LOWLIGHT_FPS=0'):
             self.assertIn(k, launch)
-        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
-        for k in ('getenv("RTSP_NIGHTSTYLE")', 'getenv("RTSP_LOWLIGHT_FPS")', 'ISP_SET_TUNING_STYLE', 'style_switch(bw)'):
+        src = (ROOT / 'src/tc100rtsp/rtsp_isp.c').read_text(encoding='utf-8')
+        for k in ('getenv("RTSP_NIGHTSTYLE")', 'getenv("RTSP_LOWLIGHT_FPS")', 'ISP_SET_TUNING_STYLE'):
             self.assertIn(k, src)
+        self.assertIn('style_switch(bw)', (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8'))
         daemon = (ROOT / 'scripts/auto-night-daemon.sh').read_text(encoding="utf-8")
         self.assertIn('VENDOR_NIGHT_LUM|VENDOR_DAY_LUM|AWB_DAY_CNT|AWB_NIGHT_CNT|VENDOR_LOCK|IR_LED_MAX_ON|IR_LED_REST)', daemon)
 
     def test_speaker_amplifier_active_low(self):
         """R12-04: the stock kernel plays with GPIO 14 low; the amplifier is off at rest"""
-        dts = (ROOT / 'patches/kernel-6.6/series/0009-ARM-dts-anyka-add-TECKIN-TC100-board.patch').read_text(encoding='utf-8')
+        dts = (ROOT / 'patches/kernel-6.18/series/0009-ARM-dts-anyka-add-TECKIN-TC100-board.patch').read_text(encoding='utf-8')
         self.assertIn('+		speak-gpios-en = <0>;', dts)
-        codec = (ROOT / 'patches/kernel-6.6/series/0007-ASoC-arm-add-AK39-codec-and-PCM-driver.patch').read_text(encoding='utf-8', errors='replace')
+        codec = (ROOT / 'patches/kernel-6.18/series/0007-ASoC-arm-add-AK39-codec-and-PCM-driver.patch').read_text(encoding='utf-8', errors='replace')
         self.assertIn('+module_param(spk_active, int, 0444);', codec)
         self.assertNotIn('ak39_codec_speak_on(codec, !plug_in)', codec)
 
@@ -832,8 +833,8 @@ class FirstBatchEnhancements(unittest.TestCase):
             shutil.rmtree(d)
 
     def test_global_awb_clamp_and_state_in_rtsp(self):
-        src = (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8')
-        for token in ('awb_max = 1536', 'RTSP_AWB_MAX', 'RTSP_AWB_GREY', 'RTSP_AWB_STATE', 'RTSP_AWB_NIGHT',
+        src = (ROOT / 'src/tc100rtsp/rtsp_isp.c').read_text(encoding='utf-8')
+        for token in ('awb_max = 1536', 'RTSP_AWB_MAX', 'RTSP_AWB_RATIO', 'RTSP_AWB_GREY', 'RTSP_AWB_STATE', 'RTSP_AWB_NIGHT',
                       '/mnt/config/awb.state', 'rex=%d bex=%d u=%d v=%d'):
             self.assertIn(token, src)
 
@@ -864,7 +865,7 @@ class Lot1B(unittest.TestCase):
         cs = (ROOT / 'controlscripts/mdns').read_text(encoding="utf-8")
         self.assertIn('/mnt/tc100test/tc100-mdnsd', cs)
         self.assertEqual(sh('sh -n %s' % (ROOT / 'controlscripts/mdns')).returncode, 0)
-        self.assertIn('src/mdnsd/mdnsd.c -o $P/tc100-mdnsd', (ROOT / '.github/workflows/build-kernel-linux66.yml').read_text(encoding="utf-8"))
+        self.assertIn('src/mdnsd/mdnsd.c -o $P/tc100-mdnsd', (ROOT / '.github/workflows/build-firmware.yml').read_text(encoding="utf-8"))
         self.assertIn('"$PACK/tc100-mdnsd"', (ROOT / 'v3/build-stack.sh').read_text(encoding="utf-8"))
         self.assertIn(' mdns"', (ROOT / 'www/cgi-bin/scripts.cgi').read_text(encoding="utf-8"))
         self.assertIn('mdns)            _pf_file="/var/run/mdns.pid"', (ROOT / 'scripts/health-probe.sh').read_text(encoding="utf-8"))
@@ -907,7 +908,7 @@ class Lot1B(unittest.TestCase):
         ar = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8")
         self.assertIn('on "$BC_WIFI_QUALITY"', ar)
         self.assertIn('job add wifi-quality bg 60 30', ar)
-        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
+        mq = (ROOT / 'scripts/mqtt.d/health.sh').read_text(encoding="utf-8") + (ROOT / 'scripts/mqtt.d/discovery.sh').read_text(encoding="utf-8")
         for k in ('\\"wifi_loss_pct\\":${_dg_wloss}', '\\"wifi_tx_retries\\":${_dg_wretry}', '\\"wifi_rssi_min\\":${_dg_wmin}', 'value_json.diag.wifi_loss_pct'):
             self.assertIn(k, mq)
 
@@ -945,7 +946,7 @@ class Lot2BabyphoneAndTamper(unittest.TestCase):
         self.assertIn('job add tamper-detect bg 2 5', (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8"))
 
     def test_mqtt_discovery_for_babyphone_and_tamper(self):
-        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
+        mq = (ROOT / 'scripts/mqtt.d/discovery.sh').read_text(encoding="utf-8")
         self.assertIn('binary_sensor/${node_id}/babyphone/config', mq)
         self.assertIn('binary_sensor/${node_id}/tamper/config', mq)
         self.assertIn('"dev_cla":"sound"', mq)
@@ -1051,14 +1052,15 @@ class Lot3AudioAndSounds(unittest.TestCase):
         self.assertEqual(sh('sh -n %s' % (ROOT / 'scripts/action.d/audio.sh')).returncode, 0)
 
     def test_mqtt_bridge_audio_commands_and_buttons(self):
-        mq = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding="utf-8")
+        mq = (ROOT / 'scripts/mqtt.d/commands.sh').read_text(encoding="utf-8") + (ROOT / 'scripts/mqtt.d/discovery.sh').read_text(encoding="utf-8")
         self.assertIn('play_sound|chime|siren|alarm)', mq)
         self.assertIn('publish_discovery_config "${discovery_prefix}/button/${node_id}/chime/config" ""', mq)   # removed
         for gone in ('chime', 'alert', 'startup_2', 'startup_complete'):
             self.assertFalse((ROOT / 'sounds' / (gone + '.pcm')).exists(), gone)
         self.assertIn('button/${node_id}/siren/config', mq)
         self.assertIn('binary_sensor/${node_id}/alarm/config', mq)
-        self.assertEqual(sh('sh -n %s' % (ROOT / 'scripts/mqtt-bridge.sh')).returncode, 0)
+        for f in (ROOT / 'scripts/mqtt.d/commands.sh', ROOT / 'scripts/mqtt.d/discovery.sh'):
+            self.assertEqual(sh('sh -n %s' % f).returncode, 0)
 
     def test_alarm_detection_logic_and_config(self):
         conf = (ROOT / 'config/sound_detection.conf.dist').read_text(encoding="utf-8")

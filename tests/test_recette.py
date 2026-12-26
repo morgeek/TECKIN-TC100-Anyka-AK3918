@@ -220,7 +220,7 @@ class BuildIsolation(unittest.TestCase):
     def test_docs_point_at_the_entry(self):
         queue = (ROOT / 'docs' / 'linux-port' / 'test-queue.md').read_text(encoding='utf-8')
         self.assertIn('### RECETTE-BENCH', queue)
-        ready = (ROOT / 'docs' / 'linux-port' / 'readiness-3.0.2.md').read_text(encoding='utf-8')
+        ready = (ROOT / 'docs' / 'linux-port' / 'archive' / 'readiness-3.0.2.md').read_text(encoding='utf-8')
         self.assertIn('recette-host.sh', ready)
 
 class SafetyGuards(unittest.TestCase):
@@ -361,7 +361,8 @@ venc_irq() { _vn=$(cat "$VF"); echo $((_vn + 10)) > "$VF"; echo $((_vn + 10)); }
         with open(paths['PIDF'], 'w', encoding='utf-8', newline='\n') as f:
             f.write('4242\n')   # each start of the fake server gives it a new pid (the stub sh)
         for k in ('RESFILE', 'LOGF', 'SHLOG', 'KLOG'):
-            open(paths[k], 'w', encoding='utf-8').close()
+            with open(paths[k], 'w', encoding='utf-8'):
+                pass
         with open(paths['LOG'], 'w', encoding='utf-8', newline='\n') as f:
             f.write('STAT cap 1 enc 1 pp_ms 1\n' if stat_line else '')
         src = text(BENCH)

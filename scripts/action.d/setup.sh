@@ -4,6 +4,23 @@
 # audit log) and helpers; F_* are the request fields. Only the file of the
 # requested command is read, so a request parses this file, not all of them.
 
+credentials_default_active() {
+  rtsp_username="$(read_config rtspserver.conf USERNAME)"
+  rtsp_password="$(read_config rtspserver.conf USERPASSWORD)"
+  if [ "$rtsp_username" = "root" ] && [ "$rtsp_password" = "pass" ]; then
+    return 0
+  fi
+
+  # the web login is root + config/user.pwd (v3/linux66-sd/web-auth); lighttpd.user was the 2.x file (audit D9)
+  if [ -r /mnt/config/user.pwd ]; then
+    read -r all_services_password < /mnt/config/user.pwd
+    if [ "$all_services_password" = "pass" ]; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
   case "$F_cmd" in
 
     complete_setup_wizard)

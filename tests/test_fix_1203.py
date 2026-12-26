@@ -111,7 +111,8 @@ class MqttPublishNoBrokerSearchWhenOff(unittest.TestCase):
 
     def test_every_mode_that_leaves_when_off_asks_first(self):
         s = text(self.MB)
-        for mode in ('run_loop', 'publish_mode', 'discovery_mode', 'snapshot_event_mode', 'startup_mode', 'health_cycle_mode'):
+        self.assertIn('load_config enabled', shfunc('scripts/mqtt.d/daemon.sh', 'run_loop'), 'run_loop')
+        for mode in ('publish_mode', 'discovery_mode', 'snapshot_event_mode', 'startup_mode', 'health_cycle_mode'):
             self.assertIn('load_config enabled', shfunc(self.MB, mode), mode)
         # the command and print-config modes still read the whole configuration
         for mode in ('command_mode', 'print_config_mode'):

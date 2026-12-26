@@ -17,10 +17,16 @@ the camera.
 **Guides:** [Installation guide](docs/install.md) · [Guide d'installation (français)](docs/install.fr.md) ·
 [Known issues](docs/known-issues.md) · [Changelog](CHANGELOG.md) · [Contributing & UART](CONTRIBUTING.md)
 
-**Current release:** [3.5.0](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.5.0) (2026-12-12), validated on both test cameras. A camera
-on 3.4.0, 3.3.0, 3.2.x or 3.0.x updates from its web page (*Check for update*, or the signed `tc100-3.5.0-update.tar`)
-and keeps all its settings. What changed: [release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
-What 3.5.0 brings:
+**Current release:** [3.6.0](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.6.0) (2026-12-26), validated on both test cameras (`IPCAM1` on native **F7 A/B** flash, `IPCAM2` on **F6** flash; 12 h soak, zero drops, zero kernel errors). A camera on 3.5.x, 3.4.0, 3.3.0, 3.2.x or 3.0.x updates from its web page (*Check for update*, or the signed `tc100-3.6.0-update.tar`) and keeps all its settings. What changed: [release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
+
+What 3.6.0 brings on top of 3.5.0:
+- **Modular architecture (`REF-01`..`REF-05`)**: RTSP (`src/tc100rtsp/`, zero warnings), ONVIF (`src/onvifd/`), MQTT (`scripts/mqtt.d/`), CGI (`scripts/state.d/`, `scripts/action.d/`), and Web UI (`src/webui/settings/`).
+- **Linux 6.18.67 LTS sole kernel (`REF-06`)**: retired Linux 6.6 (archived at `archive/kernel-6.6`).
+- **Light/dark Web UI contrast fixes (PR #24)** and 27 retired legacy `boot.conf` keys (`migrate-360-unused-keys.sh`).
+- **F7 A/B flash partition support** (backward-compatible with F6, zero U-Boot change): `stack_a`/`stack_b` 1,852 KiB each + 64 KiB `cfga`/`cfgb` ([plan-f7-partitions.md](docs/linux-port/plan-f7-partitions.md)).
+- **CI & tests**: `build/musl` cache (< 2 min builds), GitHub Actions SHA bumps (#19–#23), `smoke-check.sh --full`, split `test_tc100rtsp*` & `test_regressions*` suites.
+
+Previous major release ([3.5.0](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.5.0), 2026-12-12) highlights:
 
 - **Short video clips** (4 s) in the motion alerts to Telegram and the webhook (off by default).
 - **Wi-Fi by QR code:** show your phone's *Share Wi-Fi* code to the camera, no typing.
@@ -84,7 +90,7 @@ More screenshots: [gallery](docs/linux-port/internals.md#screenshots).
 
 ### Vendor firmware or this firmware
 
-| | Vendor firmware (TECKIN V1.1.41) | This firmware (3.5.0) |
+| | Vendor firmware (TECKIN V1.1.41) | This firmware (3.6.0) |
 |---|---|---|
 | **Operating system** | Linux 3.4.35 (2012, no longer maintained since 2016), uClibc 0.9.33.2 | Linux 6.18 LTS, musl, current BusyBox, Mbed TLS 4.1 LTS, built-in WireGuard VPN |
 | **Video encoding** | closed vendor libraries | free code on the hardware encoder: H.265, H.264 and JPEG, no vendor library |
@@ -126,7 +132,7 @@ each step, in the **[installation guide](docs/install.md)** ([en français](docs
 6. **Install into the camera** (without `ESSAI.txt` the card does it by itself; in trial mode use Settings → Update &
    backup → *Install to flash*). From then on the camera runs without the card and updates from the web page.
 
-**Already on 3.0.x, 3.2.x, 3.3.0 or 3.4.0?** Settings → Update & backup → Firmware update with `tc100-3.5.0-update.tar`: about 2
+**Already on 3.0.x, 3.2.x, 3.3.0, 3.4.0 or 3.5.x?** Settings → Update & backup → Firmware update with `tc100-3.6.0-update.tar`: about 2
 minutes, all settings kept. Use only the file named `tc100-<version>-update.tar` (the signed package); a file ending in
 `-update-unsigned.tar` is the same build before signing and a camera refuses it. On a trial card (`ESSAI.txt`) the web login is `root` / `pass`.
 

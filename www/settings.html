@@ -1,5 +1,9 @@
 <div id="settings_container">
-    <header class="page-head"><h1 class="page-title" id="settings_title">Picture</h1><small class="page-meta">Settings</small></header>
+    <header class="page-head"><h1 class="page-title" id="settings_title">Picture</h1><small class="page-meta">Settings</small>
+        <div class="settings-mode" id="settings_mode" role="group" aria-label="Settings shown">
+            <button type="button" data-mode="simple" aria-pressed="false">Essential</button><button type="button" data-mode="all" aria-pressed="true">Show all</button>
+        </div>
+    </header>
     <p id="settings_load_status" class="help mb-3" role="status">Loading current settings…</p>
     <div id="settings_warnings">
             <div id="sd_readonly_warning" style="display:none">
@@ -19,19 +23,19 @@
         <p class="settings-empty" id="settings_search_empty" hidden>No setting matches.</p>
         <p class="settings-nav-group">Camera</p>
         <a href="#tab-image" role="tab" aria-selected="true" data-tab="tab-image" class="is-active" aria-current="page"><span>Picture</span><b class="settings-hits"></b></a>
-        <a href="#tab-overlay" role="tab" aria-selected="false" data-tab="tab-overlay"><span>Privacy &amp; overlay</span><b class="settings-hits"></b></a>
+        <a data-more href="#tab-overlay" role="tab" aria-selected="false" data-tab="tab-overlay"><span>Privacy &amp; overlay</span><b class="settings-hits"></b></a>
         <a href="#tab-daynight" role="tab" aria-selected="false" data-tab="tab-daynight"><span>Day/night</span><b class="settings-hits"></b></a>
         <a href="#tab-video" role="tab" aria-selected="false" data-tab="tab-video"><span>Streams, audio &amp; sounds</span><b class="settings-hits"></b></a>
         <p class="settings-nav-group">Automation</p>
         <a href="#tab-detect" role="tab" aria-selected="false" data-tab="tab-detect"><span>Detection</span><b class="settings-hits"></b></a>
         <a href="#tab-record" role="tab" aria-selected="false" data-tab="tab-record"><span>Recording</span><b class="settings-hits"></b></a>
         <a href="#tab-notify" role="tab" aria-selected="false" data-tab="tab-notify"><span>Alerts</span><b class="settings-hits"></b></a>
-        <a href="#tab-integrations" role="tab" aria-selected="false" data-tab="tab-integrations"><span>Integrations</span><b class="settings-hits"></b></a>
+        <a data-more href="#tab-integrations" role="tab" aria-selected="false" data-tab="tab-integrations"><span>Integrations</span><b class="settings-hits"></b></a>
         <p class="settings-nav-group">System</p>
-        <a href="#tab-system" role="tab" aria-selected="false" data-tab="tab-system"><span>System</span><b class="settings-hits"></b></a>
+        <a data-more href="#tab-system" role="tab" aria-selected="false" data-tab="tab-system"><span>System</span><b class="settings-hits"></b></a>
         <a href="#tab-network" role="tab" aria-selected="false" data-tab="tab-network"><span>Network</span><b class="settings-hits"></b></a>
         <a href="#tab-security" role="tab" aria-selected="false" data-tab="tab-security"><span>Security</span><b class="settings-hits"></b></a>
-        <a href="#tab-memory" role="tab" aria-selected="false" data-tab="tab-memory"><span>Memory</span><b class="settings-hits"></b></a>
+        <a data-more href="#tab-memory" role="tab" aria-selected="false" data-tab="tab-memory"><span>Memory</span><b class="settings-hits"></b></a>
         <a href="#tab-backup" role="tab" aria-selected="false" data-tab="tab-backup"><span>Update &amp; backup</span><b class="settings-hits"></b></a>
     </aside>
     <div class="settings-main">
@@ -78,7 +82,7 @@
         </div>
 
         <!-- Privacy & overlay -->
-        <div class="tab-content is-hidden" id="tab-overlay">
+        <div data-more class="tab-content is-hidden" id="tab-overlay">
             <form id="formMasks" action="cgi-bin/action.cgi?cmd=isp_tune" method="post">
                 <div class='card status_card'>
                     <header class='card-header'><p class='card-header-title'>Privacy masks</p></header>
@@ -139,7 +143,7 @@
                     <p class="help"><a href="#live" data-home-view="live">Open the controls under the live picture</a></p>
                 </div>
             </div>
-            <form id="formDayNight" action="cgi-bin/action.cgi?cmd=isp_pro" method="post" class="mt-4">
+            <form data-more id="formDayNight" action="cgi-bin/action.cgi?cmd=isp_pro" method="post" class="mt-4">
                 <div class='card status_card'>
                     <header class='card-header'><p class='card-header-title'>Automatic switching thresholds</p></header>
                     <div class='card-content'>
@@ -200,7 +204,7 @@
         <!-- Streams & audio -->
         <div class="tab-content is-hidden" id="tab-video">
             <p class="help mb-3">This firmware encodes the main stream in 1920x1080 and the secondary stream in 640x360, at 15 frames per second unless you choose another rate in the main stream card (one rate for both streams). Set the bit rate below, and the codec under Advanced encoding.</p>
-            <form id="formRtspServer" action="cgi-bin/action.cgi?cmd=set_rtsp_server" method="post">
+            <form data-more id="formRtspServer" action="cgi-bin/action.cgi?cmd=set_rtsp_server" method="post">
                 <div class='card status_card mb-4'>
                     <header class='card-header'><p class='card-header-title'>RTSP server</p></header>
                     <div class='card-content'>
@@ -230,7 +234,7 @@
                 </div>
             </form>
 
-            <form id="formVideoAdvanced" action="cgi-bin/action.cgi?cmd=set_video_params" method="post" class="mt-4">
+            <form data-more id="formVideoAdvanced" action="cgi-bin/action.cgi?cmd=set_video_params" method="post" class="mt-4">
                 <input type="hidden" name="stream" value="0">
                 <div class="card status_card">
                     <header class="card-header"><p class="card-header-title">Main stream</p></header>
@@ -250,7 +254,7 @@
                 </div>
             </form>
 
-            <form id="formVideoSub" action="cgi-bin/action.cgi?cmd=set_video_params" method="post" class="mt-4">
+            <form data-more id="formVideoSub" action="cgi-bin/action.cgi?cmd=set_video_params" method="post" class="mt-4">
                 <input type="hidden" name="stream" value="1">
                 <div class="card status_card">
                     <header class="card-header"><p class="card-header-title">Secondary stream</p></header>
@@ -279,7 +283,7 @@
             </form>
 
             <!-- item 48: the speaker's sounds (cgi-bin/sounds.cgi); the script below converts uploads in the browser -->
-            <div class="card status_card mt-4" id="sounds_card">
+            <div data-more class="card status_card mt-4" id="sounds_card">
                 <header class="card-header"><p class="card-header-title">Speaker sounds</p></header>
                 <div class="card-content">
                     <div class="field"><label class="label" for="sounds_boot">Startup sound</label><div class="select is-small"><select id="sounds_boot"></select></div></div>
@@ -362,10 +366,10 @@
                     <div class="is-divider" data-content="24h Activity Heatmap"></div>
                     <p class="help mb-2">Hourly motion triggers distribution over the last 24 hours.</p>
                     <div id="motion_heatmap_bar" style="display:flex;height:24px;gap:2px;background:#1e293b;padding:3px;border-radius:4px;align-items:flex-end;"></div>
-                    <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:2px;"><span>00h</span><span>06h</span><span>12h</span><span>18h</span><span>23h</span></div>
+                    <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--ui-muted);margin-top:2px;"><span>00h</span><span>06h</span><span>12h</span><span>18h</span><span>23h</span></div>
                 </div>
             </div>
-            <form id="formSoundOptions" action="cgi-bin/action.cgi?cmd=set_sound_options" method="post" class="mt-4">
+            <form data-more id="formSoundOptions" action="cgi-bin/action.cgi?cmd=set_sound_options" method="post" class="mt-4">
                 <div class='card status_card'>
                     <header class='card-header'><p class='card-header-title'>Babyphone and alarm sound</p></header>
                     <div class='card-content'>
@@ -382,7 +386,7 @@
                     </div>
                 </div>
             </form>
-            <form id="formTamper" action="cgi-bin/action.cgi?cmd=set_tamper_config" method="post" class="mt-4">
+            <form data-more id="formTamper" action="cgi-bin/action.cgi?cmd=set_tamper_config" method="post" class="mt-4">
                 <div class='card status_card'>
                     <header class='card-header'><p class='card-header-title'>Tamper detection</p></header>
                     <div class='card-content'>
@@ -452,7 +456,7 @@
                     </div>
                 </div>
             </form>
-            <form id="formTimelapse" action="cgi-bin/action.cgi?cmd=set_timelapse_config" method="post" class="mt-4">
+            <form data-more id="formTimelapse" action="cgi-bin/action.cgi?cmd=set_timelapse_config" method="post" class="mt-4">
                 <div class='card status_card'>
                     <header class='card-header'><p class='card-header-title'>Timelapse</p></header>
                     <div class='card-content'>
@@ -533,7 +537,7 @@
         </div>
 
         <!-- Integrations -->
-        <div class="tab-content is-hidden" id="tab-integrations">
+        <div data-more class="tab-content is-hidden" id="tab-integrations">
             <div class='card status_card'>
                 <header class='card-header'><p class='card-header-title'>MQTT and Home Assistant</p></header>
                 <div class='card-content'>
@@ -652,6 +656,11 @@
                         <div class="level-left"><div class="level-item"><span class="is-size-7">Current network:</span></div></div>
                         <div class="level-right"><div class="level-item"><span class="tag is-info is-light is-size-7" id="current_ssid_tag">Loading…</span></div></div>
                     </div>
+                    <p class="mb-2"><strong>Saved networks</strong></p>
+                    <p class="is-size-7 mb-2">The camera joins the first network of the list. When it disappears, the camera moves to the next one by itself, and comes back later. For real redundancy, the second Wi-Fi must come from another device on the same local network.</p>
+                    <div id="wifi_networks" class="mb-3" role="list" aria-label="Saved networks"></div>
+                    <p class="help" id="wifi_networks_msg" role="status"></p>
+                    <p class="mt-4 mb-2"><strong>Add a network</strong></p>
                     <article class="message is-warning is-small mb-3">
                         <div class="message-body">The connection will be interrupted while changing networks. Reconnect to this page after a few seconds.</div>
                     </article>
@@ -665,6 +674,7 @@
                         <p class="help">8 to 63 characters. Open networks (no password) cannot be set from here.</p>
                     </div>
                     <div class="buttons is-right mt-3">
+                        <button class="button is-link is-light is-small" type="button" id="btnWifiAdd">Add as fallback</button>
                         <button class="button is-warning is-small" type="button" id="btnWifiApply">Connect to this network</button>
                     </div>
                     <div class="is-divider" data-content="Nearby networks"></div>
@@ -687,11 +697,11 @@
                     <p class="help" id="wifiCountryInfo" role="status"></p>
                 </div>
             </div>
-            <div id="network_settings_slot" class="mt-4" data-src="cgi-bin/network.cgi?part=settings">
+            <div data-more id="network_settings_slot" class="mt-4" data-src="cgi-bin/network.cgi?part=settings">
                 <p class="help">Loading…</p>
             </div>
 
-            <div class="card status_card mt-4" id="wireguard_card">
+            <div data-more class="card status_card mt-4" id="wireguard_card">
                 <header class="card-header"><p class="card-header-title">VPN (WireGuard)</p></header>
                 <div class="card-content">
                     <p class="is-size-7 mb-3">Reach the camera from outside the home through an encrypted WireGuard tunnel. The camera dials your WireGuard server (a router, a NAS or a server) and keeps the tunnel open, so no port has to be opened on the router. Off by default. The camera's private key is made on the camera and never leaves it.</p>
@@ -740,7 +750,7 @@
                 </div>
             </div>
 
-             <div class='card status_card mt-4'>
+             <div data-more class='card status_card mt-4'>
                 <header class='card-header'><p class='card-header-title'>Name and network services</p></header>
                 <div class='card-content'>
                     <form id="formNetwork" action="cgi-bin/action.cgi?cmd=set_network" method="post">
@@ -767,7 +777,7 @@
         </div>
 
         <!-- System -->
-        <div class="tab-content is-hidden" id="tab-system">
+        <div data-more class="tab-content is-hidden" id="tab-system">
             <div class="card status_card mb-4" id="presence_modes">
                 <header class="card-header"><p class="card-header-title">Presence modes</p></header>
                 <div class="card-content">
@@ -941,7 +951,7 @@
                     </form>
                 </div>
             </div>
-            <div class='card status_card mb-4' id="secPolicyCard">
+            <div data-more class='card status_card mb-4' id="secPolicyCard">
                 <header class='card-header'><p class='card-header-title' id="sec32_card_title">Security &amp; update policy</p></header>
                 <div class='card-content'>
                     <p class="is-size-7 mb-2" id="sec32Summary">Loading security status…</p>
@@ -987,7 +997,7 @@
                     </div>
                 </div>
             </div>
-            <div class='card status_card mb-4' id="httpsCertCard">
+            <div data-more class='card status_card mb-4' id="httpsCertCard">
                 <header class='card-header'><p class='card-header-title' id="https_cert_title">HTTPS certificate</p></header>
                 <div class='card-content'>
                     <p class="is-size-7 mb-2">The camera uses its own self-signed certificate, so browsers warn about it. To remove the warning, import a certificate for this camera's name or address (from your own certificate authority or Let's Encrypt): the PEM certificate chain and its PEM private key. Nothing changes until you import one.</p>
@@ -1018,7 +1028,7 @@
                     <p id="httpsCertMsg" class="help" role="status" aria-live="polite"></p>
                 </div>
             </div>
-            <div class='card status_card'>
+            <div data-more class='card status_card'>
                 <header class='card-header'><p class='card-header-title'>Performance and security</p></header>
                 <div class='card-content'>
                     <form id="formTuning" action="cgi-bin/action.cgi?cmd=set_advanced_tuning" method="post">
@@ -1039,7 +1049,7 @@
         </div>
 
         <!-- Memory (owner 2026-11-06: a tool, not a setting; Tools -> Memory, no entry in this sidebar) -->
-        <div class="tab-content is-hidden" id="tab-memory" data-title="Memory">
+        <div data-more class="tab-content is-hidden" id="tab-memory" data-title="Memory">
             <!-- item 45: memory measured per program (action.cgi mem_budget) and a forecast for the options below -->
             <div class="card status_card" id="mem_card">
                 <header class="card-header"><p class="card-header-title">Memory</p></header>
@@ -1085,7 +1095,7 @@
                     </div>
                 </div>
             </div>
-            <div class='card status_card mb-4' id="auto_backup_card">
+            <div data-more class='card status_card mb-4' id="auto_backup_card">
                 <header class='card-header'><p class='card-header-title'>Scheduled off-site config backup</p></header>
                 <div class='card-content'>
                     <p class="is-size-7 mb-2">Upload a configuration archive to WebDAV or an S3 / MinIO bucket. Secret files are excluded by default.</p>
@@ -1104,7 +1114,7 @@
                     <p class="help mt-2" id="bk_feedback" role="status" aria-live="polite"></p>
                 </div>
             </div>
-            <div class='card status_card mb-4' id="factoryResetCard">
+            <div data-more class='card status_card mb-4' id="factoryResetCard">
                 <header class='card-header'><p class='card-header-title' id="fr_card_title">Factory reset &amp; data erase</p></header>
                 <div class='card-content'>
                     <p class="is-size-7 mb-2">Erases all camera settings, passwords, logs, presets and TLS certificates on flash, and reboots into the first-boot wizard. Update signing keys and policy are preserved.</p>
@@ -1126,7 +1136,7 @@
                     </form>
                 </div>
             </div>
-            <div class='card status_card mb-4' id="flashInstallCard" style="display:none">
+            <div data-more class='card status_card mb-4' id="flashInstallCard" style="display:none">
                 <header class='card-header'><p class='card-header-title'>Install to flash (run without the SD card)</p></header>
                 <div class='card-content'>
                     <p class="is-size-7 mb-2" id="fiIntro">Writes the firmware of this card into the camera's own memory: the free system, and a copy of the camera's own libraries (taken from this camera, never published). Each partition is saved to tc100-3/backup on the card first and read back after writing. At the end the camera restarts from its flash; the card is then only used for recordings. Way back: rename tc100test/c66.img.installed to c66.img on the card.</p>
@@ -1137,7 +1147,7 @@
                     </div>
                 </div>
             </div>
-            <article class="message is-info is-small">
+            <article data-more class="message is-info is-small">
                 <div class="message-body">
                     <p><strong>Which one to use?</strong> Four ways to keep settings, from the whole camera to one setting page:</p>
                     <ul class="backup-guide">
@@ -1148,7 +1158,7 @@
                     </ul>
                 </div>
             </article>
-            <div class='card status_card'>
+            <div data-more class='card status_card'>
                 <header class='card-header'><p class='card-header-title'>Presets and restore point</p></header>
                 <div class='card-content'>
                     <div class="is-divider" data-content="Restore point"></div>
@@ -1254,9 +1264,33 @@
         var currentTab = 'tab-image';
         // Sections that were merged or renamed: old ids (bookmarks, menu links, docs) land on the new one.
         var TAB_ALIAS = { 'tab-audio': 'tab-video' };
+        // Essential / Show all: "Essential" hides what carries data-more (whole sections and cards), nothing is moved or
+        // switched off. Kept per browser; "Show all" at first. The search always finds everything, and a link to a
+        // hidden section or field shows all for this visit.
+        var modeBox = document.getElementById('settings_mode'), settingsRoot = document.getElementById('settings_container');
+        function setSettingsMode(simple, keep) {
+            settingsRoot.classList.toggle('is-simple', simple);
+            modeBox.querySelectorAll('button').forEach(function (b) {
+                b.setAttribute('aria-pressed', (b.dataset.mode === 'simple') === simple ? 'true' : 'false');
+            });
+            if (keep) try { localStorage.setItem('tc100_settings_mode', simple ? 'simple' : 'all'); } catch (e) {}
+        }
+        function revealSetting(el) {
+            if (el && el.closest('[data-more]') && settingsRoot.classList.contains('is-simple')) setSettingsMode(false, false);
+        }
+        modeBox.addEventListener('click', function (ev) {
+            var b = ev.target.closest('button[data-mode]');
+            if (!b) return;
+            var simple = b.dataset.mode === 'simple';
+            setSettingsMode(simple, true);
+            if (simple && document.getElementById(currentTab).hasAttribute('data-more')) showTab('tab-image');
+        });
+        try { if (localStorage.getItem('tc100_settings_mode') === 'simple') setSettingsMode(true, false); } catch (e) {}
+
         function showTab(targetId) {
             targetId = TAB_ALIAS[targetId] || targetId;
             if (!document.getElementById(targetId)) return;
+            revealSetting(document.getElementById(targetId));
             currentTab = targetId;
             var search = document.getElementById('settings_search');
             if (search && search.value) { search.value = ''; applySearch(''); }
@@ -1274,7 +1308,7 @@
                 content.classList.toggle('is-hidden', content.id !== targetId);
             });
             if (targetId === 'tab-integrations') { initHAStatus(); }
-            if (targetId === 'tab-network') { loadWifiSsid(); loadSlot('network_settings_slot'); }
+            if (targetId === 'tab-network') { loadWifiSsid(); loadWifiNetworks(); loadSlot('network_settings_slot'); }
             if (targetId === 'tab-security') { if (window.tcSecLoad) window.tcSecLoad(); }
             if (targetId === 'tab-backup') { loadSlot('backup_slot'); if (window.tcSecLoad) window.tcSecLoad(); }
             if (targetId === 'tab-memory' && window.tcMemLoad) { window.tcMemLoad(); }
@@ -1463,20 +1497,26 @@
             ev.preventDefault();
             showTab(a.getAttribute('data-goto-tab'));
             var f = document.getElementById(a.getAttribute('data-goto-focus') || '');
+            revealSetting(f);
             if (f) { try { f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); } catch (e) {} }
             else window.scrollTo(0, 0);
         });
         var navArr = Array.prototype.slice.call(navLinks);
+        function navNext(i, step) {
+            var n = i;
+            do { n = (n + step + navArr.length) % navArr.length; } while (n !== i && navArr[n].hasAttribute('data-more') && settingsRoot.classList.contains('is-simple'));
+            return navArr[n];
+        }
         navLinks.forEach(function(tab, idx) {
             tab.addEventListener('click', function(ev) { ev.preventDefault(); showTab(tab.dataset.tab); });
             tab.addEventListener('keydown', function(ev) {
                 if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight') {
                     ev.preventDefault();
-                    var nxt = navArr[(idx + 1) % navArr.length];
+                    var nxt = navNext(idx, 1);
                     nxt.focus(); showTab(nxt.dataset.tab);
                 } else if (ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') {
                     ev.preventDefault();
-                    var prv = navArr[(idx - 1 + navArr.length) % navArr.length];
+                    var prv = navNext(idx, -1);
                     prv.focus(); showTab(prv.dataset.tab);
                 }
             });
@@ -1747,6 +1787,96 @@
                 });
         }
 
+        // Saved networks (scripts/wifi-networks.sh): names come from the user, so textContent only, never innerHTML.
+        function wifiNetSend(cmd, data, btn) {
+            var msg = document.getElementById('wifi_networks_msg');
+            var cf = window.EliteUI && window.EliteUI.csrfFetch ? window.EliteUI.csrfFetch : fetch;
+            var body = Object.keys(data).map(function (k) { return k + '=' + encodeURIComponent(data[k]); }).join('&');
+            if (btn) btn.classList.add('is-loading');
+            return cf('cgi-bin/action.cgi?cmd=' + cmd + '&format=json', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body
+            })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    var ok = !!(d && (d.ok === true || d.status === 'success'));
+                    if (msg) msg.textContent = ok ? 'Wi-Fi networks saved. The camera is reconnecting…' : ((d && d.error) || 'Unexpected response');
+                    // the camera leaves the Wi-Fi for some seconds: read the list again once it is back
+                    if (ok) setTimeout(function () { loadWifiNetworks(); }, 15000);
+                    loadWifiNetworks();
+                    return ok;
+                })
+                .catch(function () { if (msg) msg.textContent = 'Read error'; return false; })
+                .finally(function () { if (btn) btn.classList.remove('is-loading'); });
+        }
+
+        function loadWifiNetworks() {
+            var box = document.getElementById('wifi_networks');
+            if (!box) return;
+            fetch('cgi-bin/action.cgi?cmd=wifi_networks_info&format=json&_=' + Date.now(), { cache: 'no-store' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    var list = (d && d.networks) || [];
+                    box.textContent = '';
+                    list.forEach(function (w, i) {
+                        var row = document.createElement('div');
+                        row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;padding:.6rem 0;border-top:1px solid rgba(128,128,128,.25)';
+                        row.setAttribute('role', 'listitem');
+                        var name = document.createElement('strong');
+                        name.className = 'is-size-7 notranslate';
+                        name.style.cssText = 'flex:1 1 100%;overflow-wrap:anywhere';
+                        name.textContent = w.ssid;
+                        row.appendChild(name);
+                        var tag = function (text, cls) {
+                            var t = document.createElement('span');
+                            t.className = 'tag is-light ' + cls;
+                            t.textContent = text;
+                            row.appendChild(t);
+                        };
+                        if (w.connected) tag('Connected', 'is-success');
+                        tag(i === 0 ? 'Main' : 'Fallback', i === 0 ? 'is-info' : '');
+                        var gap = document.createElement('span');
+                        gap.style.flex = '1 1 0';
+                        row.appendChild(gap);
+                        var add = function (text, cmd, cls, question) {
+                            var b = document.createElement('button');
+                            b.type = 'button';
+                            b.className = 'button is-small ' + cls;
+                            b.style.cssText = 'width:auto;margin:0';
+                            b.textContent = text;
+                            b.addEventListener('click', function () {
+                                if (question && !confirm((window.tc100T || String)(question) + '\n' + w.ssid)) return;
+                                wifiNetSend(cmd, { n: w.n, ssid: w.ssid }, b);
+                            });
+                            row.appendChild(b);
+                        };
+                        if (i > 1) add('Move up', 'wifi_network_up', 'is-light');
+                        if (i > 0) add('Make main', 'wifi_network_first', 'is-light');
+                        if (list.length > 1) add('Delete', 'wifi_network_del', 'is-danger is-light', 'Delete this Wi-Fi network?');
+                        box.appendChild(row);
+                    });
+                    if (!list.length) box.textContent = 'Not configured';
+                })
+                .catch(function () { if (!box.childNodes.length) box.textContent = 'Read error'; });
+        }
+
+        (function initWifiAdd() {
+            var btn = document.getElementById('btnWifiAdd');
+            if (!btn) return;
+            btn.addEventListener('click', function () {
+                var name = document.getElementById('wifi_ssid_input');
+                var pass = document.getElementById('wifi_psk_input');
+                var ssid = (name.value || '').trim(), psk = pass.value || '';
+                if (!ssid) { alert('The network name (SSID) is required.'); return; }
+                if (psk.length < 8 || psk.length > 63) { alert('The password must be 8 to 63 characters.'); return; }
+                if (/["\\]/.test(ssid + psk)) { alert('Quotes and backslashes cannot be used in the network name or the password.'); return; }
+                wifiNetSend('wifi_network_add', { ssid: ssid, psk: psk }, btn).then(function (ok) {
+                    if (ok) { name.value = ''; pass.value = ''; }
+                });
+            });
+        })();
+
         (function initWifiApply() {
             var btn = document.getElementById('btnWifiApply');
             if (!btn) return;
@@ -1775,6 +1905,7 @@
                         document.getElementById('wifi_ssid_input').value = '';
                         document.getElementById('wifi_psk_input').value = '';
                         alert('Wi-Fi configuration updated. The camera is reconnecting…');
+                        setTimeout(loadWifiNetworks, 15000);
                     } else {
                         alert('Error: ' + ((d && d.error) || 'Unexpected response'));
                     }

@@ -30,7 +30,10 @@ DN = '/cgi-bin/state.cgi?cmd=daynight&format=json'
 HW = '/cgi-bin/action.cgi?cmd=hw_state&format=json'
 RW = re.compile(r'/(mnt|tmp|proc|var/run|sys)/')        # test_statusline.PATHS plus /sys (the LEDs, the button)
 FILES = {'www/cgi-bin': ['state.cgi', 'action.cgi', 'func.cgi', 'statelib.cgi'],
-         'scripts': ['common_functions.sh', 'event-logger.sh', 'isp-tune.sh', 'action.d/hardware.sh']}
+         'scripts': ['common_functions.sh', 'event-logger.sh', 'isp-tune.sh', 'action.d/hardware.sh',
+                     'state.d/dashinfo.sh', 'state.d/daynight.sh', 'state.d/fullconfig.sh',
+                     'state.d/healthsnapshot.sh', 'state.d/integrationmanifest.sh',
+                     'state.d/integrationtest.sh', 'state.d/streams-cfg.sh']}
 
 
 def build(base, over):

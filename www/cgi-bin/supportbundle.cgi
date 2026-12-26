@@ -66,6 +66,8 @@ for _sb_log in \
   "$SB_TMP_DIR/log/nightmode.log" \
   "$SB_TMP_DIR/log/stability.pending" \
   "$SB_CONFIG_DIR/log/reboot-history.log" \
+  "$SB_TMP_DIR/log/events.log" \
+  "$SB_CONFIG_DIR/log/events-last.log" \
   "$SB_MNT_LOG_DIR/reboot-history.log" \
   "$SB_TMP_DIR/reboot-history.log" \
   "$SB_TMP_DIR/boot-milestones.txt" \

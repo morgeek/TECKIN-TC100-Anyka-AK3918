@@ -78,15 +78,11 @@ echo 0 > /proc/sys/vm/watermark_boost_factor 2>/dev/null
 echo 1024 > /proc/sys/vm/min_free_kbytes 2>/dev/null
 
 bt step_0b
-# 0b. item 56.4: VM tuning, on unless boot.conf VM_TUNE=0 (a recipe for a 64 MB camera: dentries and inodes are given back
-#     sooner and the card's writes start earlier in the background, so that they do not block the video allocations)
-case "$(sed -n 's/^VM_TUNE="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /mnt/config/boot.conf 2>/dev/null | tail -n 1)" in
-  0|no|off|false) ;;
-  *)
-    echo 150 > /proc/sys/vm/vfs_cache_pressure 2>/dev/null
-    echo 5 > /proc/sys/vm/dirty_background_ratio 2>/dev/null
-    echo 10 > /proc/sys/vm/dirty_ratio 2>/dev/null ;;
-esac
+# 0b. item 56.4: VM tuning for a 64 MB camera (dentries and inodes are given back sooner and the card's writes start
+#     earlier in the background, so that they do not block the video allocations; always on since 3.6.0)
+echo 150 > /proc/sys/vm/vfs_cache_pressure 2>/dev/null
+echo 5 > /proc/sys/vm/dirty_background_ratio 2>/dev/null
+echo 10 > /proc/sys/vm/dirty_ratio 2>/dev/null
 
 bt step_0c
 # 0c. [audit 3.2] with PRIVDROP=1 the network daemons no longer run as root: /tmp and /dev/shm become root-only and the
@@ -154,6 +150,8 @@ sh /mnt/scripts/migrate-switches.sh </dev/null >/dev/null 2>&1
 # keys of boot.conf that nothing reads on 3.0 (2.x leftovers, web UI audit R20-U4): commented out once, never deleted, logged in
 # config/migrations.log (scripts/migrate-rc32-unused-keys.sh); before boot.conf is read below
 [ -f /mnt/scripts/migrate-rc32-unused-keys.sh ] && sh /mnt/scripts/migrate-rc32-unused-keys.sh </dev/null >/dev/null 2>&1
+# keys of boot.conf retired in 3.6.0 (plan-3.6.0.md Lists A+B) and leftover 2.x keys: commented out once, logged
+[ -f /mnt/scripts/migrate-360-unused-keys.sh ] && sh /mnt/scripts/migrate-360-unused-keys.sh </dev/null >/dev/null 2>&1
 # saved crontab naming the card's uClibc busybox (cannot run on 3.x): run-parts lines rewritten to /bin/busybox, idempotent,
 # logged in config/migrations.log (SD-BUSYBOX; scripts/migrate-sd-busybox-crontab.sh); flash and SD mode
 [ -f /mnt/scripts/migrate-sd-busybox-crontab.sh ] && sh /mnt/scripts/migrate-sd-busybox-crontab.sh </dev/null >/dev/null 2>&1
@@ -200,10 +198,8 @@ on() { case "$1" in 1|true|yes|on|enabled) return 0 ;; esac; return 1; }
 # F3: /mnt/bin/curl runs tc100-fetch only since 3.5.0 (curl and boot.conf FETCH_CURL removed, roadmap R2); the flag
 # file of the old switch is cleared so nothing reads a stale one
 rm -f /tmp/fetch_curl
-# [flash-f4] PCM_ALSA_UTILS=1: aplay / arecord / amixer run the real alsa-utils (ext/bin/alsa/) instead of tc100-pcm. Applied
-# here, once, through the flag file the three programs look at (boot.conf is not read at each call); absent or 0 = tc100-pcm.
-# Test queue FLASH-F4. Live: `touch /tmp/pcm-alsa-utils` (real tools) or `rm /tmp/pcm-alsa-utils` (tc100-pcm).
-if on "$BC_PCM_ALSA_UTILS"; then : > /tmp/pcm-alsa-utils; else rm -f /tmp/pcm-alsa-utils; fi
+# [flash-f4] aplay / arecord / amixer run tc100-pcm (PCM_ALSA_UTILS removed in 3.6.0); clear any stale flag file
+rm -f /tmp/pcm-alsa-utils
 # item 42: BOOT_STEALTH=1 (a baby's room, a bedroom): no startup chime, no LED aiming blinks, LEDs off while booting;
 # FRONT_LED / RED_LED apply at the end of the boot as usual
 if on "$BC_BOOT_STEALTH"; then
@@ -380,7 +376,7 @@ sh /mnt/v3/linux66-sd/web-auth
 # the busybox httpd of the base image answers 404 for "/" (no directory index): httpfront redirects it to /index.html
 # boot.conf NET_LAN_ONLY: httpfront closes connections from outside the allowed networks itself (no packet filter)
 if [ -x /mnt/tc100test/httpfront ]; then
-  TC100_NET_ALLOW="$(sh -c '. /mnt/scripts/common_functions.sh; netacl_allow_list' 2>/dev/null)" TC100_WEB_LOCKOUT="$BC_WEB_LOCKOUT" TC100_NATIVE_STATUS="$BC_HTTPFRONT_NATIVE" \
+  TC100_NET_ALLOW="$(sh -c '. /mnt/scripts/common_functions.sh; netacl_allow_list' 2>/dev/null)" TC100_WEB_LOCKOUT="$BC_WEB_LOCKOUT" TC100_NATIVE_STATUS=1 \
     HTTPSD_HOST_CHECK="${BC_HTTPSD_HOST_CHECK:-1}" HTTPSD_ALLOWED_HOSTS="$BC_HTTPSD_ALLOWED_HOSTS" \
     /mnt/tc100test/httpfront -p 80 -h /tmp/www &
 else
@@ -398,12 +394,11 @@ bt step_8
 #    them with sh.
 CS=/mnt/controlscripts
 # One resident loop for the slow periodic jobs (scripts/housekeeper.sh: web guard, network guard, SD panel, and the jobs
-# the control scripts register: RTSP/MQTT watchdogs, health snapshot, log persistence) instead of one shell process each.
-# HOUSEKEEPER=0 in boot.conf (or no script, or a loop that did not start): the separate daemons of before, started below.
-if [ "$BC_HOUSEKEEPER" != 0 ] && [ -f /mnt/scripts/housekeeper.sh ]; then
+# the control scripts register: RTSP/MQTT watchdogs, health snapshot, log persistence; always on since 3.6.0).
+if [ -f /mnt/scripts/housekeeper.sh ]; then
   sh /mnt/scripts/housekeeper.sh start </dev/null >/dev/null 2>&1
   # its restarter: a service-watchdog.sh process that checks the pid file every 60 s and runs "housekeeper.sh start" when
-  # the loop is gone (never a reboot). Only here, with HOUSEKEEPER on.
+  # the loop is gone (never a reboot).
   sh /mnt/scripts/housekeeper.sh supervise </dev/null >/dev/null 2>&1
 fi
 # RTSP restarter (scripts/service-watchdog.sh through the rtsp-h26x shim): tc100_rtsp was started above
@@ -573,6 +568,9 @@ sh /mnt/scripts/housekeeper.sh job add reboot-tracker bg 900 300 - sh /mnt/scrip
 on "$BC_WIFI_AIM" && ( exec sh /mnt/scripts/wifi-aim.sh run ) </dev/null >/dev/null 2>&1 &
 # item 40: WIFI_ROAM=1: leave a weak access point for a much better one of the same SSID (repeaters, mesh)
 on "$BC_WIFI_ROAM" && sh /mnt/scripts/housekeeper.sh job add wifi-roam bg 60 120 - sh /mnt/scripts/wifi-roam.sh once </dev/null >/dev/null 2>&1
+# several saved Wi-Fi networks: back to the main one, address after a change (does nothing with one network)
+sh /mnt/scripts/housekeeper.sh job add health-facts bg 300 100 - sh /mnt/scripts/health-facts.sh </dev/null >/dev/null 2>&1	# Health page, MQTT
+sh /mnt/scripts/housekeeper.sh job add wifi-failover bg 60 150 - sh /mnt/scripts/wifi-failover.sh once </dev/null >/dev/null 2>&1
 # IR-cut re-assert (2026-11-14): the latching filter coil gets its current position pulsed again every IRCUT_REASSERT_MIN
 # minutes (boot.conf, default 30, 0 = off): the .11's filter was found out of the day position with the state file at day
 _ira=$BC_IRCUT_REASSERT_MIN

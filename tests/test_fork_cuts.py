@@ -43,6 +43,9 @@ def code_only(f):
 
 def shfunc(path, name):
     s = (ROOT / path).read_text(encoding="utf-8")
+    if path == "scripts/mqtt-bridge.sh":
+        for f in sorted((ROOT / "scripts/mqtt.d").glob("*.sh")):
+            s += "\n" + f.read_text(encoding="utf-8")
     return re.search(r"^" + re.escape(name) + r"\(\)\s*\{.*?^}", s, re.M | re.S).group(0)
 
 
@@ -212,7 +215,7 @@ class ForkCuts(unittest.TestCase):
     def test_mqtt_bridge_skip_exec_and_manifest_fast_path(self):
         mb = ROOT / "scripts/mqtt-bridge.sh"
         ssri_fn = shfunc(mb, "service_script_running_int")
-        pim_fn = shfunc(mb, "publish_integration_manifest")
+        pim_fn = shfunc(ROOT / "scripts/mqtt.d/manifest.sh", "publish_integration_manifest")
         self.assertIn("-nt", pim_fn)
         self.assertIn("_MANIFEST_LAST_HOST", pim_fn)
         with tempfile.TemporaryDirectory() as d:
@@ -450,11 +453,11 @@ class WebActionForkCuts(unittest.TestCase):
             self.assertEqual(_json.loads(r3.stdout), {"status": "success", "ssid": "Cafe*WiFi"})
 
     def test_state_and_stream_and_config_exchange_fork_cuts(self):
-        state = (ROOT / "www/cgi-bin/state.cgi").read_text(encoding="utf-8")
-        im = state[state.index("  integrationmanifest)"):state.index("  healthsnapshot)")]
+        im = (ROOT / "scripts/state.d/integrationmanifest.sh").read_text(encoding="utf-8")
         self.assertNotIn("$(json_escape", im)
         self.assertNotIn("$(read_conf_value", im)
-        fy = state[state.index("  frigateyaml)"):state.index("    ;;", state.index("  frigateyaml)"))]
+        sc = (ROOT / "scripts/state.d/streams-cfg.sh").read_text(encoding="utf-8")
+        fy = sc[sc.index("  frigateyaml)"):sc.index("    ;;", sc.index("  frigateyaml)"))]
         self.assertNotIn("$(read_conf_value", fy)
 
         stream = (ROOT / "scripts/action.d/stream.sh").read_text(encoding="utf-8")
@@ -478,6 +481,8 @@ class WebActionForkCuts(unittest.TestCase):
         pub = shfunc("scripts/mqtt-bridge.sh", "publish_health")
         ev = shfunc("scripts/mqtt-bridge.sh", "publish_event_simple")
         cmdres = shfunc("scripts/mqtt-bridge.sh", "publish_command_result")
+        mqtt = (ROOT / "scripts/mqtt-bridge.sh").read_text(encoding="utf-8") + "\n" + \
+               (ROOT / "scripts/mqtt.d/health.sh").read_text(encoding="utf-8")
 
         self.assertNotIn("$(printf", diag)
         self.assertNotIn("$(get_current_cpu_usage", health)

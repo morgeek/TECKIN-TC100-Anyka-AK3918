@@ -47,10 +47,10 @@ rm -f "$T/config/autostart/ftp-server"
 # camera's own libc, src/musl.mk); busybox (bin/) is the stock firmware's uClibc helper of the SD hook
 mkdir -p "$T/bin" "$T/lib" "$T/tc100test"
 for b in busybox isp_flip rwconf setconf tc100-logfwd tc100-mdnsbrowse tc100-qrscan tc100-sigcheck telegram wgctl; do
-	[ -f "bin/$b" ] || { echo "build-stack: bin/$b missing (rwconf, tc100-sigcheck and isp_flip are built from src/ by the release build: make -C src/rwconf, see build-kernel-linux66.yml)"; exit 1; }
+	[ -f "bin/$b" ] || { echo "build-stack: bin/$b missing (rwconf, tc100-sigcheck and isp_flip are built from src/ by the release build: make -C src/rwconf, see build-firmware.yml)"; exit 1; }
 	cp "bin/$b" "$T/bin/"
 done
-[ -f "lib/libnetacl-musl.so" ] || { echo "build-stack: lib/libnetacl-musl.so missing (built from src/netacl by the release build, see build-kernel-linux66.yml)"; exit 1; }
+[ -f "lib/libnetacl-musl.so" ] || { echo "build-stack: lib/libnetacl-musl.so missing (built from src/netacl by the release build, see build-firmware.yml)"; exit 1; }
 cp lib/libnetacl-musl.so "$T/lib/"	# the filter for the musl programs (busybox telnetd/ftpd; netacl_exec preloads it)
 # what CI compiles
 cp "$PACK/tc100_rtsp" "$PACK/httpfront" "$PACK/tc100-mdnsd" "$PACK/tc100-mqttd" "$PACK/tc100-onvifd" "$T/tc100test/"
@@ -157,7 +157,7 @@ done
 # alsa-utils moved to ext/bin/alsa/ and run when boot.conf has PCM_ALSA_UTILS=1 (autorun-linux66.sh makes
 # /tmp/pcm-alsa-utils) or for an option tc100-pcm does not do. The release after the camera test drops ext/bin/alsa,
 # ext/lib/libasound.so.2 and ext/share/alsa.
-[ -s "$REPO/bin/tc100-pcm" ] || { echo "build-stack: bin/tc100-pcm missing (make -C src/pcm, see build-kernel-linux66.yml)" >&2; exit 1; }
+[ -s "$REPO/bin/tc100-pcm" ] || { echo "build-stack: bin/tc100-pcm missing (make -C src/pcm, see build-firmware.yml)" >&2; exit 1; }
 grep -q 'ld-musl-arm' "$REPO/bin/tc100-pcm" || { echo "build-stack: bin/tc100-pcm is not a musl program" >&2; exit 1; }
 mkdir -p "$T/ext/bin/alsa"
 for b in aplay arecord amixer; do

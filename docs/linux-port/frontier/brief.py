@@ -20,7 +20,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 MAX_CHARS = 60000          # about 15 k tokens of input: the whole brief, guardrails included
 MAX_DATA_CHARS = 8000      # a --data file (measurement summary), never raw logs
-KERNEL = "patches/kernel-6.6/series/0006-media-anyka-isp-add-ISP-video-input-and-sensor-drive.patch"
+KERNEL = "patches/kernel-6.18/series/0006-media-anyka-isp-add-ISP-video-input-and-sensor-drive.patch"
 
 GUARDRAILS = """## Rules for this task (read first)
 
@@ -28,7 +28,7 @@ GUARDRAILS = """## Rules for this task (read first)
   is not shown: when something you need is missing, say exactly what (file, function) and continue with what you have.
 - Analysis in writing only. No full rewrite of a file. A change you propose is a minimal unified diff on the excerpts
   shown, at most about 60 lines in all, or a short pseudo-code when the design is the point.
-- Hardware facts: the camera is an Anyka AK3918 (ARM926EJ-S, ARMv5, 64 MB RAM, about 20 MB free), Linux 6.6, musl,
+- Hardware facts: the camera is an Anyka AK3918 (ARM926EJ-S, ARMv5, 64 MB RAM, about 20 MB free), Linux 6.18, musl,
   busybox ash, no compiler on the camera. Every change must stay small in RAM and CPU.
 - Never propose: touching U-Boot or the boot environment, flashing, changing a default value that reaches an installed
   camera without a one-time migration, removing a test, or disabling a security check.
@@ -101,8 +101,8 @@ Questions:
         "parts": [
             ("file", "src/tc100rtsp/talk.c"),
             ("file", "scripts/speaker-play.sh"),
-            ("lines", "tests/test_tc100rtsp.py", 612, 700),
-            ("lines", "tests/test_tc100rtsp.py", 883, 1000),
+            ("lines", "tests/_rtsp_helpers.py", 300, 399),
+            ("lines", "tests/test_tc100rtsp_audio.py", 52, 181),
         ],
         "needs_data": False,
     },
@@ -123,10 +123,10 @@ Questions:
    the sets by itself, tc100_rtsp restart while DENOISE != 0?
 4. Bugs in nr_stretch / nr_apply (rounding, monotonicity, index 16, f = 0).""",
         "parts": [
-            ("grep", "src/tc100rtsp/tc100_rtsp.c", r"struct isp_nr|ISP_GET_NR|ISP_SET_NR|nr_base = -1|p_dnr != nr_asked|nr_log\(fd\)|p_dnr = p_dnr|\"DENOISE\""),
-            ("cfunc", "src/tc100rtsp/tc100_rtsp.c", "nr_stretch"),
-            ("cfunc", "src/tc100rtsp/tc100_rtsp.c", "nr_apply"),
-            ("cfunc", "src/tc100rtsp/tc100_rtsp.c", "nr_log"),
+            ("grep", "src/tc100rtsp/rtsp_isp.c", r"struct isp_nr|ISP_GET_NR|ISP_SET_NR|nr_base = -1|p_dnr != nr_asked|nr_log\(fd\)|p_dnr = p_dnr|\"DENOISE\""),
+            ("cfunc", "src/tc100rtsp/rtsp_isp.c", "nr_stretch"),
+            ("cfunc", "src/tc100rtsp/rtsp_isp.c", "nr_apply"),
+            ("cfunc", "src/tc100rtsp/rtsp_isp.c", "nr_log"),
             ("lines", KERNEL, 16658, 16710),
             ("lines", KERNEL, 2249, 2266),
             ("lines", KERNEL, 7488, 7560),
@@ -181,20 +181,20 @@ Questions:
 4. For the top two causes, a minimal change and the measurement that proves the gain (the program's own STAT /
    PROF lines, /proc/<pid>/task/*/stat).""",
         "parts": [
-            ("lines", "src/tc100rtsp/tc100_rtsp.c", 3709, 3760),
-            ("lines", "src/tc100rtsp/tc100_rtsp.c", 3858, 3900),
-            ("cfunc", "src/tc100rtsp/tc100_rtsp.c", "aud_pump"),
+            ("lines", "src/tc100rtsp/tc100_rtsp.c", 1340, 1410),
+            ("lines", "src/tc100rtsp/tc100_rtsp.c", 1435, 1480),
+            ("cfunc", "src/tc100rtsp/rtsp_audio.c", "aud_pump"),
             ("lines", "src/tc100rtsp/util.h", 40, 100),
-            ("cfunc", "src/tc100rtsp/tc100_rtsp.c", "snd_window"),
+            ("cfunc", "src/tc100rtsp/rtsp_audio.c", "snd_window"),
             ("file", "src/tc100rtsp/adsp.c"),
             ("lines", "src/tc100rtsp/acap.c", 40, 102),
             ("cfunc", "src/tc100rtsp/alisten.c", "lis_write"),
-            ("cfunc", "src/tc100rtsp/tc100_rtsp.c", "snd_main"),
-            ("cfunc", "src/tc100rtsp/tc100_rtsp.c", "emit_frame"),
-            ("cfunc", "src/tc100rtsp/tc100_rtsp.c", "bcast_x"),
-            ("cfunc", "src/tc100rtsp/tc100_rtsp.c", "rtp_out"),
-            ("cfunc", "src/tc100rtsp/tc100_rtsp.c", "send_nal"),
-            ("lines", "src/tc100rtsp/tc100_rtsp.c", 2214, 2289),
+            ("cfunc", "src/tc100rtsp/rtsp_proto.c", "snd_main"),
+            ("cfunc", "src/tc100rtsp/rtsp_proto.c", "emit_frame"),
+            ("cfunc", "src/tc100rtsp/rtsp_proto.c", "bcast_x"),
+            ("cfunc", "src/tc100rtsp/rtsp_proto.c", "rtp_out"),
+            ("cfunc", "src/tc100rtsp/rtsp_proto.c", "send_nal"),
+            ("lines", "src/tc100rtsp/rtsp_proto.c", 220, 310),
         ],
         "needs_data": True,
     },
@@ -223,7 +223,7 @@ Questions:
             ("file", "scripts/wifi-roam.sh"),
             ("file", "scripts/health-snapshot.sh"),
             ("shfunc", "scripts/mqtt-bridge.sh", "service_script_running_int"),
-            ("shfunc", "scripts/mqtt-bridge.sh", "collect_slow_health_metrics"),
+            ("shfunc", "scripts/mqtt.d/telemetry.sh", "collect_slow_health_metrics"),
         ],
         "needs_data": True,
     },

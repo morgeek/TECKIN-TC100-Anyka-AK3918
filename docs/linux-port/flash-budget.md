@@ -1,10 +1,12 @@
-# Flash budget of the Linux 6.6 firmware
+# Flash budget of the Linux 6.18 firmware
 
-Checked against the code on 2026-11-16; the F6 layout and the line numbers below on 2026-12-04. The 2026-10-22 layout (one root partition A+B+C, a `--rootfs` option) and its
+Checked against the code on 2026-11-16; F6 layout on 2026-12-04; paths and `--layout f7` updated on 2026-12-26. The 2026-10-22 layout (one root partition A+B+C, a `--rootfs` option) and its
 measurements are gone: the figures of that day are in [history.md](history.md).
 
-Flash: 8 MiB SPI NOR (XM25QH64A, 4 KiB sectors). The partitions are those of the device tree
-(`patches/kernel-6.6/series/0010-spi-*.patch`); `tests/test_flash_budget.py` checks that the script and the patch agree.
+Flash: 8 MiB SPI NOR (XM25QH64A, 4 KiB sectors). The default F6 partitions are those of the device tree
+(`patches/kernel-6.18/series/0010-spi-*.patch`); `tests/test_flash_budget.py` checks that the script and the patch agree.
+The proposed A/B layout (**F7**: `stack_a`/`stack_b` 1,852 KiB each + 28 KiB `vendor` + 64 KiB `cfga`/`cfgb`, checked with
+`scripts/flash_budget.py --layout f7`) is documented in [plan-f7-partitions.md](plan-f7-partitions.md).
 The layout is described in [internals.md](internals.md) ("Flash layout of 3.0") and [install-3.0.md](install-3.0.md).
 
 | Partition | Offset | Size | Written by |
@@ -55,7 +57,7 @@ no size check of its own, so the check runs before any image goes on a card or i
 
 The gates that run it or repeat its limits:
 
-- **Kernel, in CI:** `.github/workflows/build-kernel-linux66.yml` (about lines 151-155) runs
+- **Kernel, in CI:** `.github/workflows/build-firmware.yml` runs
   `python3 scripts/flash_budget.py --kernel output/oipc.img`, which fails the build above 2 MiB; the next step of the
   workflow also fails it above 1,892,352 bytes (0x1ce000), the length that the first hand-made flashload of 2026-10-24
   reads (a hard limit since 3.2, kept for every kernel by the owner's decision of 2026-12-07; `local-ci.sh kernel` checks
@@ -134,7 +136,7 @@ What each flag gives here:
   self-relocating `_start`. Left for a later decision.
 
 **Switch:** `HARDEN=0` (make argument or environment; `src/musl.mk`, the freestanding builds of
-`.github/workflows/build-kernel-linux66.yml` and `tests/docker/local-ci.sh`, the CI input `harden`) builds as before.
+`.github/workflows/build-firmware.yml` and `tests/docker/local-ci.sh`, the CI input `harden`) builds as before.
 Tests: `tests/test_harden.py` (wiring, and the canary and RELRO checked in ARM builds under qemu),
 `tests/test_musl_programs_qemu.py` (every shipped musl program imports `__stack_chk_fail` and is `BIND_NOW`).
 Camera entry: `HARDEN` in [test-queue.md](test-queue.md).

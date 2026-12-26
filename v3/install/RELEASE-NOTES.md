@@ -1,3 +1,34 @@
+# 3.6.0
+
+Free firmware for the **TECKIN TC100** camera: Linux 6.18.67 LTS, RTSP H.264 / H.265 for Frigate or any NVR, MQTT 5 /
+Home Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
+[README](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918#is-it-safe) first.
+
+## What is new in 3.6.0
+**Updating from 3.5.x, 3.4.0 or 3.3.0 keeps all settings.** Retired `boot.conf` keys are commented out automatically
+and logged once in `/mnt/config/migrations.log`.
+
+- **Modular architecture (`REF-01`..`REF-05`):**
+  - `src/tc100rtsp/` split into focused modules (ISP, protocol, auth, audio, night, motion) with zero compiler warnings.
+  - `src/onvifd/` split into 5 domain modules; `scripts/mqtt-bridge.sh` lazy-loads `scripts/mqtt.d/` (6 modules).
+  - `state.cgi` / `action.cgi` split into `scripts/state.d/` (7) and `scripts/action.d/` (18).
+  - `www/settings.html` split per tab under `src/webui/settings/`.
+- **Linux 6.18.67 LTS sole kernel (`REF-06`):** retired the legacy 6.6 patch series (archived at tag `archive/kernel-6.6`).
+- **Light/dark Web UI contrast fixes (PR #24 by linuxrrze):** improved readability across Multi-View, error headers,
+  recordings timeline, active Settings/Logs items, motion heatmap labels, and update badge.
+- **27 legacy `boot.conf` keys retired:** automatically commented out once by `migrate-360-unused-keys.sh`.
+- **F7 A/B partition support (backward-compatible with F6, zero U-Boot change):** `ab-slot.sh`, `S39tc100-linux66`
+  auto-fallback (`stack_a` -> `stack_b`), `update66.sh` inactive-slot target, `migrate-f6-to-f7.sh --check`, and
+  `flash_budget.py --layout f7`. Validated live in SPI flash on `IPCAM1`; `IPCAM2` verified ready.
+- **CI & tests:** `build/musl` cache (< 2 min firmware builds), GitHub Actions SHA bumps (#19-#23), `smoke-check.sh --full`,
+  split `test_tc100rtsp*` & `test_regressions*` suites, and `ResourceWarning` cleanup.
+
+## Upgrade
+- **From 3.5.x / 3.4.0 / 3.3.0:** *Settings -> Update & backup -> Firmware update* with the signed
+  `tc100-3.6.0-update.tar` (keeps all settings and stays F6-compatible automatically).
+
+---
+
 # 3.5.0
 
 Free firmware for the **TECKIN TC100** camera: Linux 6.18 LTS, RTSP H.264 / H.265 for Frigate or any NVR, MQTT 5 /

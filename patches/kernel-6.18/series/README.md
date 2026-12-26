@@ -1,11 +1,9 @@
-# Linux 6.18 series for the TECKIN TC100 (AK3918EV300), roadmap 3.5.0 R4
+# Linux 6.18 series for the TECKIN TC100 (AK3918EV300)
 
-The 32 patches of `../../kernel-6.6/series/` (31 ported, plus 0033 written for both on 2026-12-09) ported to the stable tag `LINUX618_TAG` of `.github/ci-pins.sh`
-(`v6.18.67`), same numbers and file names (`0013` stays a gap, new patches take the next free number at the end). Study
-and plan: `docs/linux-port/upgrade-3.5/kernel-lts.md`; owner's decisions of 2026-12-07 in
-`docs/linux-port/a-faire-implementeur.md` (R4). **6.6 stays the shipped kernel**: this series is built by its own CI job
-(`.github/workflows/build-kernel-linux618.yml`, artifact `tc100-linux618-kernel`) and by `tests/docker/local-ci.sh
-kernel618`, and tried from the SD card only (test-queue `KERNEL-6.18-A`, then `KERNEL-6.18-DCE`).
+The 32 patches ported to the stable tag `LINUX618_TAG` of `.github/ci-pins.sh`
+(`v6.18.67`), keeping the original numbering (`0013` is a gap, new patches take the next free number at the end).
+Linux 6.18 is the sole kernel series since `3.6.0` (REF-06; the former 6.6 series is archived at tag `archive/kernel-6.6`).
+Built by `.github/workflows/build-firmware.yml` and by `tests/docker/local-ci.sh kernel` (or `kernel618`).
 
     git clone --depth 1 -b v6.18.67 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
     cd linux && git am ../patches/kernel-6.18/series/*.patch

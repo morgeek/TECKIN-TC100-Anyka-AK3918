@@ -1,0 +1,82 @@
+        <div class="tab-content is-hidden" id="tab-record">
+            <div class='card status_card mb-4' id="sd_card_box">
+                <header class='card-header'><p class='card-header-title'>SD card and recorder</p></header>
+                <div class='card-content'>
+                    <span id="sd_free_word" hidden>free</span>
+                    <p class="is-size-7 sd-summary" id="sd_card_summary" data-kind="">
+                        <span data-kind="sdmode">The camera runs from the SD card: the card is managed by the SD-card firmware.</span>
+                        <span data-kind="none">No card in the camera.</span>
+                        <span data-kind="kit">Firmware or install kit card: not used, the camera would start from it after a power cut.</span>
+                        <span data-kind="data">Card with files.</span>
+                        <span data-kind="empty">Empty card.</span>
+                        <span data-kind="blank">Card without a readable file system: format it to use it.</span>
+                        <span data-kind="interrupted">Formatting did not finish (the camera restarted during it): format the card again.</span>
+                        <span data-kind="errors">The card reports errors: replace it.</span>
+                        <span data-mounted="1">Mounted on /mnt/sd.</span>
+                        <span id="sd_card_size"></span>
+                    </p>
+                    <div class="buttons mt-2">
+                        <button class="button is-small" type="button" id="btnSdMount">Mount the card</button>
+                        <button class="button is-small is-info is-light" type="button" id="btnSdCheck">Check health</button>
+                        <button class="button is-small is-warning is-light" type="button" id="btnSdRepair">Auto-repair</button>
+                        <button class="button is-small is-danger is-light" type="button" id="btnSdFormat">Format (FAT32)</button>
+                    </div>
+                    <p class="help" id="sd_diag_msg"></p>
+                    <span id="sd_dirty_word" hidden>The card was not checked after a power cut (not enough memory for the check): it is used as it is. Check it on a computer.</span>
+                    <p class="help">A card put in while the camera runs: "Mount the card". Format it on a computer (FAT32, or exFAT for cards over 32 GB).</p>
+                    <div class="is-divider" data-content="Recorder"></div>
+                    <p class="is-size-7" id="rec_status_text">Loading…</p>
+                    <div class="buttons mt-2">
+                        <button class="button is-small" type="button" id="btnRecEject">Stop and eject the card</button>
+                        <button class="button is-small" type="button" id="btnRecResume">Resume</button>
+                    </div>
+                    <p class="help">Eject before taking the card out: recording pauses, the files are closed and the card is released.</p>
+                </div>
+            </div>
+            <form id="formLocalRec" action="cgi-bin/action.cgi?cmd=set_local_recording" method="post">
+                <div class='card status_card'>
+                    <header class='card-header'><p class='card-header-title'>Local backup recording</p></header>
+                    <div class='card-content'>
+                        <p class="help mb-3">MP4 files on the SD card, copied from the video the camera already encodes (no re-encoding). Oldest files are deleted when the card is full.</p>
+                        <div class="field"><input class="switch is-small" id="rec_local" name="rec_local" type="checkbox"><label for="rec_local">Record to the SD card</label></div>
+                        <div class="columns is-multiline">
+                            <div class="column is-half"><label class="label is-small" for="rec_when">When</label><div class="select is-small is-fullwidth"><select name="rec_when" id="rec_when"><option value="offline">Only while Frigate does not receive the video</option><option value="always">All the time</option><option value="motion">On motion (3.0)</option></select></div><p class="help">"On motion" records only while Motion detection is on (Settings, Detection).</p></div>
+                            <div class="column is-half"><label class="label is-small" for="rec_stream">Stream</label><div class="select is-small is-fullwidth"><select name="rec_stream" id="rec_stream"><option value="main">Main stream (best quality, ~4.5 % CPU while recording)</option><option value="sub">Secondary stream (under 1 % CPU)</option></select></div></div>
+                            <div class="column is-half"><label class="label is-small" for="rec_segment_min">File length (minutes)</label><input class="input is-small" name="rec_segment_min" id="rec_segment_min" type="number" min="1" max="60" step="1"></div>
+                            <div class="column is-half"><label class="label is-small" for="rec_reserve_mb">Keep free on the card (MB)</label><input class="input is-small" name="rec_reserve_mb" id="rec_reserve_mb" type="number" min="32" max="8192" step="1"></div>
+                        </div>
+                        <p class="help">Applied within a few seconds, without restarting the video stream. From the flash memory the card must not carry the firmware (no <code>wifitest</code> folder).</p>
+                        <div class="buttons is-right mt-3"><button class="button is-primary is-small" type="submit">Save recording</button></div>
+                    </div>
+                </div>
+            </form>
+            <form data-more id="formTimelapse" action="cgi-bin/action.cgi?cmd=set_timelapse_config" method="post" class="mt-4">
+                <div class='card status_card'>
+                    <header class='card-header'><p class='card-header-title'>Timelapse</p></header>
+                    <div class='card-content'>
+                        <p class="help mb-3">Saves a picture of the live view to the SD card at a fixed interval, inside a time window, one folder per day. Watch it sped up from the Recordings page. Needs an SD card; nothing is written to the camera's own memory.</p>
+                        <div class="field svc-toggle-field"><input class="switch is-small svc-toggle" id="svc_timelapse" type="checkbox" data-service="timelapse" disabled><label for="svc_timelapse">Timelapse</label> <small class="svc-toggle-state"></small> <small id="tl_state"></small></div>
+                        <div class="columns is-multiline">
+                            <div class="column"><label class="label is-small" for="tl_interval">Seconds between pictures</label><input class="input is-small" name="tl_interval" id="tl_interval" type="number" min="2" max="3600" step="1"></div>
+                            <div class="column"><label class="label is-small" for="tl_start">From hour (0-23)</label><input class="input is-small" name="tl_start" id="tl_start" type="number" min="0" max="23" step="1"></div>
+                            <div class="column"><label class="label is-small" for="tl_end">To hour (0-24)</label><input class="input is-small" name="tl_end" id="tl_end" type="number" min="0" max="24" step="1"></div>
+                        </div>
+                        <div class="field"><label class="checkbox mr-2"><input type="checkbox" name="tl_day_1" id="tl_day_1" value="1"> Mon</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_2" id="tl_day_2" value="1"> Tue</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_3" id="tl_day_3" value="1"> Wed</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_4" id="tl_day_4" value="1"> Thu</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_5" id="tl_day_5" value="1"> Fri</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_6" id="tl_day_6" value="1"> Sat</label><label class="checkbox mr-2"><input type="checkbox" name="tl_day_7" id="tl_day_7" value="1"> Sun</label></div>
+                        <div class="columns is-multiline">
+                            <div class="column"><label class="label is-small" for="tl_keep">Days kept</label><input class="input is-small" name="tl_keep" id="tl_keep" type="number" min="1" max="365" step="1"></div>
+                            <div class="column"><label class="label is-small" for="tl_max_mb">Size limit (MB)</label><input class="input is-small" name="tl_max_mb" id="tl_max_mb" type="number" min="16" max="65535" step="1"></div>
+                        </div>
+                        <div class="columns is-multiline">
+                            <div class="column is-half"><label class="label is-small" for="tl_export_url">Daily export address (optional)</label><input class="input is-small" name="tl_export_url" id="tl_export_url" type="url" maxlength="200" autocomplete="off" placeholder="https://cloud.example.org/remote.php/dav/files/USER/timelapse"></div>
+                            <div class="column is-half"><label class="label is-small" for="tl_export_auth">Export login (user:password, optional)</label><input class="input is-small" name="tl_export_auth" id="tl_export_auth" type="password" maxlength="200" autocomplete="off" placeholder="user:password"><p class="help" id="tl_export_auth_help">Empty keeps the saved login; a single - removes it.</p></div>
+                            <div class="column is-half"><label class="label is-small" for="tl_export_sigv4">S3 / MinIO SigV4 (optional)</label><input class="input is-small" name="tl_export_sigv4" id="tl_export_sigv4" type="text" maxlength="64" autocomplete="off" placeholder="aws:amz:us-east-1:s3"><p class="help">Empty uses WebDAV (MKCOL + PUT); set for an S3 / MinIO bucket (login = ACCESS_KEY:SECRET_KEY).</p></div>
+                        </div>
+                        <p class="help">With an export address, each finished day is sent there after midnight (WebDAV or HTTP PUT, one file per picture, in a folder named after the camera and the day), slowly and at low priority, and the pictures stay on the card.</p>
+                        <p class="help">A start hour after the end hour runs over midnight; the same hour twice means the whole day. The oldest days are deleted first when a limit is reached. A new interval applies when the timelapse is next started: the save restarts it if it runs.</p>
+                        <div class="buttons is-right mt-2"><button class="button is-primary is-small" type="submit">Save timelapse</button></div>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Alerts -->

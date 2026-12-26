@@ -1,0 +1,50 @@
+<div id="settings_container">
+    <header class="page-head"><h1 class="page-title" id="settings_title">Picture</h1><small class="page-meta">Settings</small>
+        <div class="settings-mode" id="settings_mode" role="group" aria-label="Settings shown">
+            <button type="button" data-mode="simple" aria-pressed="false">Essential</button><button type="button" data-mode="all" aria-pressed="true">Show all</button>
+        </div>
+    </header>
+    <p id="settings_load_status" class="help mb-3" role="status">Loading current settings…</p>
+    <div id="settings_warnings">
+            <div id="sd_readonly_warning" style="display:none">
+                <article class="message is-warning">
+                    <div class="message-body">Your sdcard is mounted read-only. Settings can't be saved.</div>
+                </article>
+            </div>
+            <div id="security_warning" style="display:none">
+                <article class="message is-danger">
+                    <div class="message-body">Security warning: Default credentials active. <a href="javascript: void(0)" data-goto-tab="tab-security" data-goto-focus="all_password">Change the password</a></div>
+                </article>
+            </div>
+    </div>
+    <div class="settings-layout">
+    <aside class="settings-nav" id="settings_nav" role="tablist" aria-label="Settings sections">
+        <input class="input settings-search" type="search" id="settings_search" placeholder="Search settings…" title="Search settings (/)" aria-label="Search settings" autocomplete="off">
+        <p class="settings-empty" id="settings_search_empty" hidden>No setting matches.</p>
+        <p class="settings-nav-group">Camera</p>
+        <a href="#tab-image" role="tab" aria-selected="true" data-tab="tab-image" class="is-active" aria-current="page"><span>Picture</span><b class="settings-hits"></b></a>
+        <a data-more href="#tab-overlay" role="tab" aria-selected="false" data-tab="tab-overlay"><span>Privacy &amp; overlay</span><b class="settings-hits"></b></a>
+        <a href="#tab-daynight" role="tab" aria-selected="false" data-tab="tab-daynight"><span>Day/night</span><b class="settings-hits"></b></a>
+        <a href="#tab-video" role="tab" aria-selected="false" data-tab="tab-video"><span>Streams, audio &amp; sounds</span><b class="settings-hits"></b></a>
+        <p class="settings-nav-group">Automation</p>
+        <a href="#tab-detect" role="tab" aria-selected="false" data-tab="tab-detect"><span>Detection</span><b class="settings-hits"></b></a>
+        <a href="#tab-record" role="tab" aria-selected="false" data-tab="tab-record"><span>Recording</span><b class="settings-hits"></b></a>
+        <a href="#tab-notify" role="tab" aria-selected="false" data-tab="tab-notify"><span>Alerts</span><b class="settings-hits"></b></a>
+        <a data-more href="#tab-integrations" role="tab" aria-selected="false" data-tab="tab-integrations"><span>Integrations</span><b class="settings-hits"></b></a>
+        <p class="settings-nav-group">System</p>
+        <a data-more href="#tab-system" role="tab" aria-selected="false" data-tab="tab-system"><span>System</span><b class="settings-hits"></b></a>
+        <a href="#tab-network" role="tab" aria-selected="false" data-tab="tab-network"><span>Network</span><b class="settings-hits"></b></a>
+        <a href="#tab-security" role="tab" aria-selected="false" data-tab="tab-security"><span>Security</span><b class="settings-hits"></b></a>
+        <a data-more href="#tab-memory" role="tab" aria-selected="false" data-tab="tab-memory"><span>Memory</span><b class="settings-hits"></b></a>
+        <a href="#tab-backup" role="tab" aria-selected="false" data-tab="tab-backup"><span>Update &amp; backup</span><b class="settings-hits"></b></a>
+    </aside>
+    <div class="settings-main">
+    <!-- Live picture for the Image sections (Picture, Day/night): every change is seen at once -->
+    <div class="image-preview" id="image_preview" hidden style="position:sticky;top:3.25rem;z-index:4;padding:.5rem 0;background:inherit">
+        <video id="image_preview_video" autoplay muted playsinline style="display:none;width:100%;max-height:42vh;object-fit:contain;background:#000;border-radius:6px"></video>
+        <img id="image_preview_img" alt="Live camera picture" decoding="async" style="display:block;width:100%;max-height:42vh;object-fit:contain;background:#000;border-radius:6px">
+        <p class="help" id="image_preview_note">Live picture (Smooth H.264 video), refreshed in real time while this section is open.</p>
+    </div>
+    <!-- Tab Contents -->
+    <div id="tab-contents">
+        <!-- Image -->

@@ -22,10 +22,7 @@ tests/fuzz/corpus/** binary
 AGENTS.md export-ignore
 tests/ export-ignore
 docs/linux-port/test-queue.md export-ignore
-docs/linux-port/test-queue-archive.md export-ignore
+docs/linux-port/test-queue-in-service.md export-ignore
 docs/linux-port/a-faire-implementeur.md export-ignore
-docs/linux-port/a-faire-implementeur-archive-3.4.md export-ignore
-docs/linux-port/audit-*.md export-ignore
-docs/linux-port/recette-*.md export-ignore
-docs/linux-port/watch-*.md export-ignore
-docs/linux-port/issue-*-reply-*.md export-ignore
+docs/linux-port/plan-*.md export-ignore
+docs/linux-port/archive/ export-ignore

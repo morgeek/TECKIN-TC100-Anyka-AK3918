@@ -6,7 +6,7 @@ import os
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PATCH = os.path.join(ROOT, 'patches/kernel-6.6/series/0027-media-anyka-isp-pause-the-ISP-at-once-when-its-inter.patch')
+PATCH = os.path.join(ROOT, 'patches/kernel-6.18/series/0027-media-anyka-isp-pause-the-ISP-at-once-when-its-inter.patch')
 
 
 def text():
@@ -43,7 +43,7 @@ class IspPauseAtStop(unittest.TestCase):
 
 class I2cResetOnTimeout(unittest.TestCase):
     """patch 0028 (audit 2026-11-16, patch 0005): after -ETIMEDOUT the controller is put back as probe leaves it"""
-    P = os.path.join(ROOT, 'patches/kernel-6.6/series/0028-i2c-ak39-re-initialise-the-controller-after-a-transf.patch')
+    P = os.path.join(ROOT, 'patches/kernel-6.18/series/0028-i2c-ak39-re-initialise-the-controller-after-a-transf.patch')
 
     def test_reset_after_timeout_with_a_switch(self):
         with open(self.P, encoding='utf-8') as f:

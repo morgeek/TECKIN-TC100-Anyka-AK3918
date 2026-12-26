@@ -17,9 +17,6 @@ def body(series):
 
 
 class NoFallbackIntoCapture(unittest.TestCase):
-    def test_same_change_in_both_series(self):
-        self.assertEqual(body('kernel-6.6'), body('kernel-6.18'))
-
     def test_fallback_only_with_the_parameter(self):
         b = '\n'.join(body('kernel-6.18'))
         self.assertIn('+static bool nr3d_uv_fallback;', b)
@@ -34,7 +31,7 @@ class NoFallbackIntoCapture(unittest.TestCase):
         a = (ROOT / 'v3/autorun-linux66.sh').read_text(encoding='utf-8')
         self.assertIn('but the kernel refused the reference frame (no CMA room or already streaming): left off', a)
         self.assertIn('LOG("3D-NR auto: disabled (%s)\\n", strerror(errno));',
-                      (ROOT / 'src/tc100rtsp/tc100_rtsp.c').read_text(encoding='utf-8'))
+                      (ROOT / 'src/tc100rtsp/rtsp_isp.c').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

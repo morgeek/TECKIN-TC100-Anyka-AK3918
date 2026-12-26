@@ -16,8 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
 
@@ -37,7 +37,7 @@ jobs:
           fi
 
           # Latest release of the SAME series for each pin of .github/ci-pins.sh (git ls-remote, read-only): Linux 6.18.y
-          # and 6.6.y (.github/kernel-series says which one the images use), Buildroot 2025.02.x, Mbed TLS 4.1.x (the
+          # Linux 6.18.y, Buildroot 2025.02.x, Mbed TLS 4.1.x (the
           # image) and 3.6.x (host tests); see scripts/lts-watch.py (tests/test_lts_watch.py)
           python3 scripts/lts-watch.py --out /tmp/lts-watch --cve-file /tmp/lts-watch/cve-out.txt >/tmp/lts-watch/alert.txt
 

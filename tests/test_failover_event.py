@@ -38,7 +38,7 @@ class FailoverEvent(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
 
     def test_shell_discovery_declares_the_entities(self):
-        s = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding='utf-8')
+        s = (ROOT / 'scripts/mqtt.d/discovery.sh').read_text(encoding='utf-8')
         block = s[s.index('  fo_state_topic_json='):s.index('  # Switches (Interactive Toggles)')]
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / 'o'
@@ -55,8 +55,9 @@ class FailoverEvent(unittest.TestCase):
 
     def test_bridge_start_publishes_the_current_state(self):
         s = (ROOT / 'scripts/mqtt-bridge.sh').read_text(encoding='utf-8')
+        d = (ROOT / 'scripts/mqtt.d/daemon.sh').read_text(encoding='utf-8')
         fn = s[s.index('publish_failover_current()'):s.index('# Publish a binary file')]
-        self.assertEqual(s.count('  publish_failover_current\n'), 2)
+        self.assertEqual((s + '\n' + d).count('  publish_failover_current\n'), 2)
         self.assertNotIn('"rec_failover/state" "OFF" 1 >/dev/null 2>&1 || true\n  mqtt_publish_topic_suffix "update', s)
         with tempfile.TemporaryDirectory() as t:
             st = Path(t) / 'st'

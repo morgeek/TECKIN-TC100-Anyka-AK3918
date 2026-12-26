@@ -53,7 +53,7 @@ class NoReflectedValues(unittest.TestCase):
                 self.assertEqual(Path(d, 'audit.log').exists(), logged, cmd)
 
     def test_showlog_escapes_the_logs(self):
-        src = text('www/cgi-bin/action.cgi')
+        src = text('scripts/action.d/logs.sh')
         body = src[src.index('emit_log_tail_dir() {'):src.index('\n}\n', src.index('emit_log_tail_dir() {'))]
         self.assertIn("sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g'", body)
         r = subprocess.run(SHELL + ['-c', "printf '%s\\n' '<b>&' | sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g'"],
@@ -94,8 +94,8 @@ class NoControlCharacters(unittest.TestCase):
 class RtspInterleavedFrame(unittest.TestCase):
 
     def test_buffer_ended_after_a_consumed_frame(self):
-        src = text('src/tc100rtsp/tc100_rtsp.c')
-        body = src[src.index('static void cli_read(struct cli *c)'):src.index('/* ---- motion detection')]
+        src = text('src/tc100rtsp/rtsp_proto.c')
+        body = src[src.index('void cli_read(struct cli *c)'):src.index('#ifdef TC100_HOST_TEST')]
         start = body.index('if (c->blen < len) return;', body.index("== '$'"))   # a whole frame (AU-26 f: a larger one is skipped above)
         frame = body[start:body.index('continue;', start)]
         self.assertIn('c->buf[c->blen] = 0;', frame)
@@ -149,7 +149,7 @@ class UpdateStopsWhatRestarts(unittest.TestCase):
 
     def test_order_and_lists(self):
         s = text('v3/install/update66.sh')
-        body = s[s.index('stopping the services'):s.rindex('for p in stack:stack.sqfs')]
+        body = s[s.index('stopping the services'):s.rindex('for p in "$_tstack:stack.sqfs"')]
         order = ['housekeeper.sh stop', 'web-guard\\.sh run',
                  'for s in recording motion-detection auto-night-detection; do sh /mnt/controlscripts/$s halt',
                  'for s in rtsp-h26x mqtt-bridge onvif;',

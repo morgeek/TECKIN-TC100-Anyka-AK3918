@@ -182,7 +182,8 @@ class HttpFront(unittest.TestCase):
         self.ask(root, me)                                                     # the parent reads the failures here
         self.assertEqual(self.ask(root, me), b'')                              # locked out
         self.assertIn(b'302 Found', self.ask(root))                            # loopback still served
-        self.assertEqual(len(open(os.path.join(lock, 'ok'), encoding='utf-8').read()), 32)        # the right login is remembered
+        with open(os.path.join(lock, 'ok'), encoding='utf-8') as f:
+            self.assertEqual(len(f.read()), 32)                                # the right login is remembered
 
     def test_lockout_filler_headers_and_second_authorization_refused(self):
         """audit 2026-11-16: headers that do not end inside the peeked bytes would let httpd check a guess uncounted"""

@@ -1,0 +1,129 @@
+        <div class="tab-content is-hidden" id="tab-network">
+            <div class='card status_card mb-4'>
+                <header class='card-header'><p class='card-header-title'>Wi-Fi network</p></header>
+                <div class='card-content'>
+                    <div class="level is-mobile mb-3">
+                        <div class="level-left"><div class="level-item"><span class="is-size-7">Current network:</span></div></div>
+                        <div class="level-right"><div class="level-item"><span class="tag is-info is-light is-size-7" id="current_ssid_tag">Loading…</span></div></div>
+                    </div>
+                    <p class="mb-2"><strong>Saved networks</strong></p>
+                    <p class="is-size-7 mb-2">The camera joins the first network of the list. When it disappears, the camera moves to the next one by itself, and comes back later. For real redundancy, the second Wi-Fi must come from another device on the same local network.</p>
+                    <div id="wifi_networks" class="mb-3" role="list" aria-label="Saved networks"></div>
+                    <p class="help" id="wifi_networks_msg" role="status"></p>
+                    <p class="mt-4 mb-2"><strong>Add a network</strong></p>
+                    <article class="message is-warning is-small mb-3">
+                        <div class="message-body">The connection will be interrupted while changing networks. Reconnect to this page after a few seconds.</div>
+                    </article>
+                    <div class="field">
+                        <label class="label is-small" for="wifi_ssid_input">Network name (SSID)</label>
+                        <input class="input is-small" id="wifi_ssid_input" type="text" placeholder="NetworkName" maxlength="32" autocomplete="off" spellcheck="false">
+                    </div>
+                    <div class="field">
+                        <label class="label is-small" for="wifi_psk_input">Password</label>
+                        <input class="input is-small" id="wifi_psk_input" type="password" maxlength="63" placeholder="●●●●●●●●" autocomplete="new-password">
+                        <p class="help">8 to 63 characters. Open networks (no password) cannot be set from here.</p>
+                    </div>
+                    <div class="buttons is-right mt-3">
+                        <button class="button is-link is-light is-small" type="button" id="btnWifiAdd">Add as fallback</button>
+                        <button class="button is-warning is-small" type="button" id="btnWifiApply">Connect to this network</button>
+                    </div>
+                    <div class="is-divider" data-content="Nearby networks"></div>
+                    <div class="buttons mb-2">
+                        <button class="button is-light is-small" type="button" id="wifi_scan_btn">Scan</button>
+                        <span class="help">Takes 3-5 seconds. Choose a network to fill in its name.</span>
+                    </div>
+                    <div id="wifi_scan_results"></div>
+                    <div id="wifiRescueCard">
+                        <div class="is-divider" data-content="Rescue Wi-Fi"></div>
+                    <p class="is-size-7 mb-2">When the camera cannot join its Wi-Fi for 10 minutes, it opens its own Wi-Fi network for 15 minutes: join it with a phone and open http://10.42.0.1/ to fix the settings. Switch it on or off in Services (wifi-rescue, Boot).</p>
+                    <p class="is-size-7" id="wifiRescueInfo">…</p>
+                    </div>
+                    <div class="is-divider" data-content="Country (Wi-Fi rules)"></div>
+                    <p class="is-size-7 mb-2">The channels and the transmit power the law allows depend on the country. Choose the country where the camera works; without one, the camera keeps the world rules (the most restrictive). Applied at once, without reconnecting.</p>
+                    <div class="field has-addons">
+                        <div class="control"><div class="select is-small"><select id="wifi_country_select" aria-label="Country (Wi-Fi rules)"><option value="">World rules (no country)</option></select></div></div>
+                        <div class="control"><button class="button is-light is-small" type="button" id="btnWifiCountry">Save the country</button></div>
+                    </div>
+                    <p class="help" id="wifiCountryInfo" role="status"></p>
+                </div>
+            </div>
+            <div data-more id="network_settings_slot" class="mt-4" data-src="cgi-bin/network.cgi?part=settings">
+                <p class="help">Loading…</p>
+            </div>
+
+            <div data-more class="card status_card mt-4" id="wireguard_card">
+                <header class="card-header"><p class="card-header-title">VPN (WireGuard)</p></header>
+                <div class="card-content">
+                    <p class="is-size-7 mb-3">Reach the camera from outside the home through an encrypted WireGuard tunnel. The camera dials your WireGuard server (a router, a NAS or a server) and keeps the tunnel open, so no port has to be opened on the router. Off by default. The camera's private key is made on the camera and never leaves it.</p>
+                    <p class="help mb-3" id="wg_kernel" hidden>This kernel has no WireGuard: it needs the 6.18 kernel.</p>
+                    <div class="field"><input class="switch is-small" id="wg_enable" type="checkbox"><label for="wg_enable">Enable the VPN</label></div>
+                    <p class="is-size-7 mb-2">State: <strong id="wg_state">Loading…</strong></p>
+                    <div class="field">
+                        <label class="label is-small" for="wg_pubkey">Public key of the camera</label>
+                        <div class="field has-addons mb-0">
+                            <div class="control is-expanded"><input class="input is-small is-family-monospace" id="wg_pubkey" type="text" readonly></div>
+                            <div class="control"><button class="button is-light is-small" type="button" id="wg_newkey">New key</button></div>
+                        </div>
+                        <p class="help">Give this key to your WireGuard server. A new key cuts every peer until they learn it.</p>
+                    </div>
+                    <div class="columns mb-0">
+                        <div class="column"><label class="label is-small" for="wg_address">Address in the tunnel</label><input class="input is-small" id="wg_address" type="text" placeholder="10.99.0.2/24" autocomplete="off" spellcheck="false"></div>
+                        <div class="column"><label class="label is-small" for="wg_port">Listen port</label><input class="input is-small" id="wg_port" type="number" min="0" max="65535"></div>
+                        <div class="column"><label class="label is-small" for="wg_mtu">MTU</label><input class="input is-small" id="wg_mtu" type="number" min="1280" max="1420"></div>
+                    </div>
+                    <div class="is-divider" data-content="Server the camera dials"></div>
+                    <div class="columns mb-0">
+                        <div class="column"><label class="label is-small" for="wg_peer_name">Name</label><input class="input is-small" id="wg_peer_name" type="text" maxlength="32" autocomplete="off"></div>
+                        <div class="column"><label class="label is-small" for="wg_peer_endpoint">Server address (host:port)</label><input class="input is-small" id="wg_peer_endpoint" type="text" placeholder="vpn.example.org:51820" autocomplete="off" spellcheck="false"></div>
+                    </div>
+                    <div class="field"><label class="label is-small" for="wg_peer_pubkey">Public key of the server</label><input class="input is-small is-family-monospace" id="wg_peer_pubkey" type="text" autocomplete="off" spellcheck="false"></div>
+                    <div class="columns mb-0">
+                        <div class="column"><label class="label is-small" for="wg_peer_allowed">Allowed addresses</label><input class="input is-small" id="wg_peer_allowed" type="text" placeholder="10.99.0.0/24" autocomplete="off" spellcheck="false"></div>
+                        <div class="column"><label class="label is-small" for="wg_peer_keepalive">Keep-alive (seconds)</label><input class="input is-small" id="wg_peer_keepalive" type="number" min="0" max="65535"></div>
+                    </div>
+                    <div class="field"><label class="label is-small" for="wg_peer_psk">Preshared key (optional)</label><input class="input is-small is-family-monospace" id="wg_peer_psk" type="password" autocomplete="new-password" placeholder="unchanged"><p class="help">Empty keeps the saved one; type - to remove it.</p></div>
+                    <div class="buttons is-right mt-2"><button class="button is-primary is-small" type="button" id="wg_save">Save the VPN</button></div>
+                    <div class="is-divider" data-content="Phones that dial the camera"></div>
+                    <p class="is-size-7 mb-2">For a phone on the home network or with the camera's port open on the router. The phone's settings are shown once: import them in the WireGuard app now.</p>
+                    <div id="wg_peers"></div>
+                    <div class="field has-addons mt-2">
+                        <div class="control"><input class="input is-small" id="wg_phone_name" type="text" maxlength="32" placeholder="phone" aria-label="Phone name" autocomplete="off"></div>
+                        <div class="control"><button class="button is-light is-small" type="button" id="wg_add_phone">Add a phone</button></div>
+                    </div>
+                    <div id="wg_phone_qr" class="my-2" hidden></div>
+                    <div id="wg_phone_actions" class="buttons are-small my-2" hidden>
+                        <button class="button is-light" type="button" id="wg_phone_copy">Copy config</button>
+                        <button class="button is-light" type="button" id="wg_phone_dl">Download .conf</button>
+                    </div>
+                    <pre class="is-size-7" id="wg_phone_conf" hidden></pre>
+                    <p class="help mt-2" id="wg_feedback" role="status" aria-live="polite"></p>
+                </div>
+            </div>
+
+             <div data-more class='card status_card mt-4'>
+                <header class='card-header'><p class='card-header-title'>Name and network services</p></header>
+                <div class='card-content'>
+                    <form id="formNetwork" action="cgi-bin/action.cgi?cmd=set_network" method="post">
+                        <div class="field"><label class="label is-small" for="hostname">Hostname</label><input class="input is-small" name="hostname" id="hostname" type="text"></div>
+                        <div class="columns">
+                            <div class="column"><label class="label is-small" for="rtsp_port">RTSP Port</label><input class="input is-small" name="rtsp_port" id="rtsp_port" type="number" min="1" max="65535" step="1" placeholder="554"></div>
+                            <div class="column"><label class="label is-small" for="telnet_port">Telnet Port</label><input class="input is-small" name="telnet_port" id="telnet_port" type="number" min="1" max="65535" step="1" placeholder="23"></div>
+                        </div>
+                        <div class="buttons is-right mt-2"><button class="button is-primary is-small" type="submit">Update Network</button></div>
+                    </form>
+                </div>
+            </div>
+            <div class='card status_card mt-4'>
+                <header class='card-header'><p class='card-header-title'>Time zone and clock</p></header>
+                <div class='card-content'>
+                    <form id="formTime" action="cgi-bin/action.cgi?cmd=settz" method="post">
+                        <div class="field" id="timezone_preset_field" hidden><label class="label is-small" for="timezone_preset">Time zone</label><div class="select is-small is-fullwidth"><select id="timezone_preset"></select></div><p class="help">Pick the city nearest to the camera: summer time is included. Any other zone: type its TZ string below.</p></div>
+                        <div class="field"><label class="label is-small" for="timezone">Timezone (TZ string)</label><input class="input is-small" name="tz" id="timezone" type="text" placeholder="UTC0"><p class="help">POSIX format, e.g. CET-1CEST,M3.5.0,M10.5.0/3 for Paris with summer time (east of Greenwich is negative). Logs and scheduled tasks use it after the next restart.</p></div>
+                        <div class="field"><label class="label is-small" for="ntp_server">NTP Server</label><input class="input is-small" name="ntp_srv" id="ntp_server" type="text" placeholder="pool.ntp.org"></div>
+                        <div class="buttons is-right mt-2"><button class="button is-primary is-small" type="submit">Apply Time</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- System -->

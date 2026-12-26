@@ -41,7 +41,7 @@ CLONE = re.compile(r'\bgit\s+clone\b')
 
 class ActionsPinned(unittest.TestCase):
     def test_workflows_found(self):
-        self.assertEqual(len(WORKFLOWS), 5, WORKFLOWS)   # [kernel-6.18] + build-kernel-linux618.yml
+        self.assertEqual(len(WORKFLOWS), 5, WORKFLOWS)   # [ref-06] build-firmware.yml + build-userspace.yml
 
     def test_every_uses_is_a_full_sha(self):
         n = 0
@@ -63,22 +63,20 @@ class ActionsPinned(unittest.TestCase):
 class DownloadsChecked(unittest.TestCase):
     def test_pin_values(self):
         s = text('.github/ci-pins.sh')
-        for k in ('LINUX_COMMIT', 'LINUX618_COMMIT', 'BUILDROOT_COMMIT'):
+        for k in ('LINUX618_COMMIT', 'BUILDROOT_COMMIT'):
             self.assertRegex(s, r'(?m)^%s=[0-9a-f]{40}$' % k)
         for k in ('MBEDTLS_SHA256', 'MBEDTLS4_SHA256', 'RTL8188FU_FW_SHA256'):
             self.assertRegex(s, r'(?m)^%s=[0-9a-f]{64}$' % k)
         # the firmware checksum of the kernel series README is the same one (a single value to keep)
         m = re.search(r'(?m)^RTL8188FU_FW_SHA256=(\w+)$', s)
-        readme = text('patches/kernel-6.6/series/README.md')
+        readme = text('patches/kernel-6.18/series/README.md')
         self.assertTrue('ci-pins.sh' in readme or m.group(1) in readme)
         self.assertRegex(text('v3/musl/build-musl.sh'), r'(?m)^SHA=[0-9a-f]{64}$')
 
     def test_kernel_base_is_a_stable_release(self):
-        # the series is applied on a 6.6.y stable tag (not the bare v6.6); the torvalds mirror has no stable tags,
+        # the series is applied on a 6.18.y stable tag; the torvalds mirror has no stable tags,
         # so a stable mirror must be among the sources, and no script may hardcode a base tag of its own
         s = text('.github/ci-pins.sh')
-        self.assertRegex(s, r'(?m)^LINUX_TAG=v6\.6\.\d+$')
-        # [kernel-6.18] the 6.18 series (roadmap R4) is pinned the same way, on a 6.18.y stable tag
         self.assertRegex(s, r'(?m)^LINUX618_TAG=v6\.18\.\d+$')
         self.assertRegex(s, r'(?m)^LINUX_URLS=.*(stable/linux\.git|gregkh/linux\.git)')
         local = text('tests/docker/local-ci.sh')
@@ -103,17 +101,14 @@ class DownloadsChecked(unittest.TestCase):
                     self.fail('%s clones without git_clone_pinned (tag and commit): %s' % (f, l.strip()))
 
     def test_downloads_go_through_the_helpers(self):
-        for f in ('.github/workflows/build-kernel-linux66.yml', '.github/workflows/build-base-rootfs.yml',
+        for f in ('.github/workflows/build-firmware.yml', '.github/workflows/build-base-rootfs.yml',
                   'scripts/build-kernel-docker.sh', 'tests/docker/whep-interop.sh', 'tests/docker/whep-musl.sh',
                   'tests/docker/build-mbedtls.sh', 'tests/docker/local-ci.sh'):
             self.assertIn('ci-pins.sh', text(f), f)
-        self.assertIn('git_clone_pinned "$LINUX_TAG" "$LINUX_COMMIT"', text('.github/workflows/build-kernel-linux66.yml'))
-        # [kernel-6.18] the second kernel job and its local-ci stage clone the pinned 6.18 tag the same way
-        self.assertIn('git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT"', text('.github/workflows/build-kernel-linux618.yml'))
+        self.assertIn('git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT"', text('.github/workflows/build-firmware.yml'))
         self.assertIn('git_clone_pinned "$LINUX618_TAG" "$LINUX618_COMMIT"', text('tests/docker/local-ci.sh'))
-        self.assertIn('fetch_sha256 "$RTL8188FU_FW_SHA256"', text('.github/workflows/build-kernel-linux618.yml'))
         self.assertIn('git_clone_pinned "$BUILDROOT_TAG" "$BUILDROOT_COMMIT"', text('.github/workflows/build-base-rootfs.yml'))
-        self.assertIn('fetch_sha256 "$RTL8188FU_FW_SHA256"', text('.github/workflows/build-kernel-linux66.yml'))
+        self.assertIn('fetch_sha256 "$RTL8188FU_FW_SHA256"', text('.github/workflows/build-firmware.yml'))
         # [mbedtls4] both Mbed TLS lines (3.6 and 4.1) come through one script, which checks the pinned SHA-256 of each
         b = text('tests/docker/build-mbedtls.sh')
         self.assertIn('fetch_sha256 "$SHA"', b)
@@ -139,7 +134,7 @@ class DownloadsChecked(unittest.TestCase):
         for f in WORKFLOWS + BUILD_SCRIPTS:
             for l in code_lines(f):
                 self.assertNotRegex(l, r'\bnpm\s+(install|i)\b(?!.*--package-lock-only)', '%s: %s' % (f, l.strip()))
-        self.assertIn('npm ci --prefix src/webui', text('.github/workflows/build-kernel-linux66.yml'))
+        self.assertIn('npm ci --prefix src/webui', text('.github/workflows/build-firmware.yml'))
         lock = text('src/webui/package-lock.json')
         self.assertEqual(lock.count('"resolved"'), lock.count('"integrity"'))
         self.assertIn('"node_modules/esbuild"', lock)
@@ -183,7 +178,7 @@ class DownloadsChecked(unittest.TestCase):
 
 class Reproducible(unittest.TestCase):
     def test_build_jobs_set_source_date_epoch(self):
-        k = text('.github/workflows/build-kernel-linux66.yml')
+        k = text('.github/workflows/build-firmware.yml')
         self.assertIn('SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)', k)
         self.assertIn('>> "$GITHUB_ENV"', k)
         for v in ('KBUILD_BUILD_USER', 'KBUILD_BUILD_HOST', 'KBUILD_BUILD_TIMESTAMP', 'TZ: UTC'):
@@ -194,7 +189,7 @@ class Reproducible(unittest.TestCase):
         self.assertIn('export SOURCE_DATE_EPOCH=', b)
         # BR2_REPRODUCIBLE is left off (review of CI-PIN: it changes the build flags of every base binary)
         self.assertNotRegex(text('v3/buildroot/configs/tc100_defconfig'), r'(?m)^BR2_REPRODUCIBLE=y$')
-        self.assertIn('sudo env SOURCE_DATE_EPOCH=', text('.github/workflows/build-kernel-linux66.yml'))
+        self.assertIn('sudo env SOURCE_DATE_EPOCH=', text('.github/workflows/build-firmware.yml'))
         self.assertNotIn('-mem 8M', text('tests/ci-vendor-budget.sh'))
 
     def test_image_tools_get_the_time(self):
@@ -221,7 +216,7 @@ class Reproducible(unittest.TestCase):
 
 class VendorBudget(unittest.TestCase):
     def test_ci_runs_the_vendor_budget(self):
-        k = text('.github/workflows/build-kernel-linux66.yml')
+        k = text('.github/workflows/build-firmware.yml')
         self.assertIn('sh tests/ci-vendor-budget.sh', k)
         self.assertIn('scripts/flash_budget.py --kernel output/oipc.img --initrd', k)
         s = text('tests/ci-vendor-budget.sh')
@@ -247,11 +242,11 @@ class KernelJobTime(unittest.TestCase):
     """[ci-1204] AU-28: the kernel is only rebuilt when a kernel input changed, and gives the same bytes when it is"""
 
     def setUp(self):
-        self.k = text('.github/workflows/build-kernel-linux66.yml')
+        self.k = text('.github/workflows/build-firmware.yml')
 
     def test_kernel_time_from_the_kernel_inputs(self):
         s = step(self.k, 'Build time of this commit (SOURCE_DATE_EPOCH)')
-        self.assertIn('git log -1 --format=%ct -- "$KDIR" .github/kernel-series .github/ci-pins.sh', s)   # [kernel-series]
+        self.assertIn('git log -1 --format=%ct -- "$KDIR" .github/ci-pins.sh', s)
         self.assertIn('KBUILD_BUILD_TIMESTAMP=$(date -u -d "@$KT"', s)
         self.assertIn('--is-shallow-repository', s)          # a shallow clone would give HEAD for every path
         self.assertIn('fetch-depth: 0', step(self.k, 'Checkout Repository'))
@@ -259,14 +254,13 @@ class KernelJobTime(unittest.TestCase):
 
     def test_kernel_cache(self):
         c = step(self.k, 'Kernel cache')
-        for f in ("'patches/kernel-6.6/series/**'", "'patches/kernel-6.6/defconfig_cma'", "'.github/ci-pins.sh'",
-                  "'.github/kernel-series'", "'patches/kernel-6.18/series/**'", "'patches/kernel-6.18/defconfig'",
-                  "'.github/workflows/build-kernel-linux66.yml'", 'steps.kkey.outputs.tools'):
+        for f in ("'patches/kernel-6.18/series/**'", "'patches/kernel-6.18/defconfig'", "'.github/ci-pins.sh'",
+                  "'.github/workflows/build-firmware.yml'", 'steps.kkey.outputs.tools'):
             self.assertIn(f, c)
         # a test kernel (another pool, other timers) is never read from nor written to the cache
         self.assertIn('!github.event.inputs.venc_pool', c)
         self.assertIn("github.event.inputs.test_hrtimers != 'true'", c)
-        for name in ('Clone the Linux stable tree of the series (tag pinned in .github/ci-pins.sh)',
+        for name in ('Clone the Linux 6.18 stable tree (tag pinned in .github/ci-pins.sh)',
                      'Apply Anyka AK3918 Hardware, CMA 16MB & ALSA Audio Patches', 'Configure Kernel with CMA and ALSA',
                      'Compile zImage and Device Tree', 'Append DTB & Generate uImage (oipc.img)'):
             self.assertIn("if: steps.kcache.outputs.cache-hit != 'true'", step(self.k, name), name)
@@ -318,10 +312,10 @@ class CiMatchesLocalCi(unittest.TestCase):
 
     def test_local_kernel_has_the_flash_gate(self):
         lc = text('tests/docker/local-ci.sh')
-        k = lc[lc.index('run_kernel() {'):lc.index('\n}', lc.index('run_kernel() {'))]
+        k = lc[lc.index('run_kernel618() {'):lc.index('\n}', lc.index('run_kernel618() {'))]
         self.assertIn('python3 /src/scripts/flash_budget.py --kernel /tmp/oipc.img', k)
         self.assertIn('[ "$n" -le 1892352 ]', k)
-        self.assertIn('[ "$n" -le 1892352 ]', text('.github/workflows/build-kernel-linux66.yml'))
+        self.assertIn('[ "$n" -le 1892352 ]', text('.github/workflows/build-firmware.yml'))
 
 
 if __name__ == '__main__':

@@ -37,8 +37,8 @@ SHOW_INFO = {
     'virtual-thing': {'name': 'virtual-thing', 'type': 'target', 'virtual': True, 'version': None},
     'tc100-whep': {'name': 'tc100-whep', 'type': 'target', 'version': '1.0', 'licenses': 'GPL-2.0'},
 }
-PINS = """LINUX_TAG=v6.6
-LINUX_COMMIT=ffc253263a1375a65fa6c9f62a893e9767fbebfa
+PINS = """LINUX618_TAG=v6.18
+LINUX618_COMMIT=ffc253263a1375a65fa6c9f62a893e9767fbebfa
 BUILDROOT_TAG=2099.02.1
 BUILDROOT_COMMIT=d37527ba498c34508b9f3fede34135686c94581e
 MBEDTLS_VERSION=3.6.9
@@ -59,8 +59,8 @@ def make_tree(d):
     w('VERSION', '7.7.7-rc1\n')
     w('.github/ci-pins.sh', PINS)
     w('v3/musl/build-musl.sh', 'VER=1.2.9\nURL=${MUSL_URL:-https://musl.libc.org/releases/musl-$VER.tar.gz}\n')
-    w('patches/kernel-6.6/series/0001-first.patch', '')
-    w('patches/kernel-6.6/series/0002-second.patch', '')
+    w('patches/kernel-6.18/series/0001-first.patch', '')
+    w('patches/kernel-6.18/series/0002-second.patch', '')
     for s in ('tc100rtsp', 'mqttd', 'whep', 'webui'):
         os.makedirs(os.path.join(d, 'src', s))
     w('src/webui/package-lock.json', json.dumps({'packages': {'node_modules/esbuild': {'version': '0.99.1'}}}))
@@ -110,8 +110,8 @@ class Sbom(unittest.TestCase):
 
     def test_kernel_and_free_programs(self):
         k = self.by['linux']
-        self.assertEqual(k['version'], '6.6.0')
-        self.assertIn('cpe:2.3:o:linux:linux_kernel:6.6.0', k['cpe'])
+        self.assertEqual(k['version'], '6.18.0')
+        self.assertIn('cpe:2.3:o:linux:linux_kernel:6.18.0', k['cpe'])
         pn = [p['value'] for p in k['properties'] if p['name'] == 'tc100:patch']
         self.assertEqual(pn, ['0001-first.patch', '0002-second.patch'])
         for n in ('tc100_rtsp', 'tc100-mqttd', 'tc100-webui'):
@@ -150,7 +150,7 @@ class Sbom(unittest.TestCase):
 
     def test_markdown_table(self):
         self.assertIn('| Component | Version | Licence | Source | Where |', self.md)
-        self.assertIn('| linux | 6.6.0 |', self.md)
+        self.assertIn('| linux | 6.18.0 |', self.md)
         self.assertIn('0001-first.patch', self.md)
         self.assertNotIn('\r', self.md)
 
@@ -171,9 +171,7 @@ class Sbom(unittest.TestCase):
         names = {c['name'] for c in b['components']}
         self.assertTrue({'linux', 'tc100_rtsp', 'tc100-mqttd', 'musl', 'esbuild'} <= names, names)
         pins = text('.github/ci-pins.sh')
-        _ks = os.path.join(ROOT, '.github', 'kernel-series')
-        kser = open(_ks).read().strip() if os.path.exists(_ks) else '6.6'
-        tag = re.search(r'(?m)^%s=v?(\S+)$' % ('LINUX618_TAG' if kser == '6.18' else 'LINUX_TAG'), pins).group(1)
+        tag = re.search(r'(?m)^LINUX618_TAG=v?(\S+)$', pins).group(1)
         self.assertTrue(next(c for c in b['components'] if c['name'] == 'linux')['version'].startswith(tag))
         self.assertEqual(len({c['bom-ref'] for c in b['components']}), len(b['components']))
 
@@ -198,11 +196,11 @@ class CveReport(unittest.TestCase):
         def rel(d):
             p = os.path.join(d, 'r.json')
             with open(p, 'w') as f:
-                json.dump({'releases': [{'version': '6.6.163'}, {'version': '6.12.9'}, {'version': '6.6.162'}, {'version': '7.0'}]}, f)
+                json.dump({'releases': [{'version': '6.18.67'}, {'version': '6.12.9'}, {'version': '6.18.66'}, {'version': '7.0'}]}, f)
             return p
         j, md = self.run_report(releases=rel)
-        self.assertEqual(j['kernel']['behind'], 163)
-        self.assertIn('kernel 6.6.0, latest 6.6.y is 6.6.163 (163 stable releases behind)', md)
+        self.assertEqual(j['kernel']['behind'], 67)
+        self.assertIn('kernel 6.18.0, latest 6.18.y is 6.18.67 (67 stable releases behind)', md)
 
     def test_nothing_fetched_says_so_and_does_not_fail(self):
         j, md = self.run_report()
@@ -240,7 +238,7 @@ class Workflows(unittest.TestCase):
         self.assertIn('br-out/show-info.json', w)
 
     def test_kernel_workflow_makes_and_ships_the_sbom(self):
-        w = text('.github/workflows/build-kernel-linux66.yml')
+        w = text('.github/workflows/build-firmware.yml')
         self.assertIn('scripts/sbom.py --show-info base-rootfs/show-info.json --out output/release/sbom', w)
         for f in ('sbom.cdx.json', 'sbom.md', 'cve-report.md', 'cve-report.json'):
             self.assertIn('output/release/' + f, w)
@@ -248,7 +246,7 @@ class Workflows(unittest.TestCase):
         self.assertIn('$EXTRA', w.split('gh release create')[1])
 
     def test_cve_step_is_non_blocking(self):
-        w = text('.github/workflows/build-kernel-linux66.yml')
+        w = text('.github/workflows/build-firmware.yml')
         i = w.index('- name: CVE report (non-blocking)')
         step = w[i:w.index('\n      - name:', i + 10)]
         self.assertIn('continue-on-error: true', step)

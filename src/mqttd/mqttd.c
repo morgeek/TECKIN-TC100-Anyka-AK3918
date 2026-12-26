@@ -682,6 +682,9 @@ static void discovery_publish(void)
 		DG("wifi_loss", "Wi-Fi Packet Loss (1 h)", "wifi_loss_pct", "\"unit_of_meas\":\"%\",\"stat_cla\":\"measurement\",\"ent_cat\":\"diagnostic\",\"ic\":\"mdi:wifi-alert\"")
 		DG("wifi_retries", "Wi-Fi Transmit Retries (1 h)", "wifi_tx_retries", "\"stat_cla\":\"measurement\",\"ent_cat\":\"diagnostic\",\"ic\":\"mdi:wifi-sync\"")
 		DG("wifi_signal_min", "Wi-Fi Weakest Signal (1 h)", "wifi_rssi_min", "\"unit_of_meas\":\"dBm\",\"dev_cla\":\"signal_strength\",\"stat_cla\":\"measurement\",\"ent_cat\":\"diagnostic\",\"ic\":\"mdi:wifi-strength-1\"")
+		DG("wifi_network", "Wi-Fi Network", "wifi_ssid", "\"ent_cat\":\"diagnostic\",\"ic\":\"mdi:wifi-settings\"")
+		DG("last_outage", "Last Network Outage", "last_outage_s", "\"unit_of_meas\":\"s\",\"dev_cla\":\"duration\",\"ent_cat\":\"diagnostic\",\"ic\":\"mdi:lan-disconnect\"")
+		DG("settings_used", "Settings Memory Used", "settings_used_pct", "\"unit_of_meas\":\"%\",\"stat_cla\":\"measurement\",\"ent_cat\":\"diagnostic\",\"ic\":\"mdi:content-save-cog\"")
 #undef DG
 	};
 	static const struct { const char *cmd, *name, *ic, *field; } sw_tab[] = {

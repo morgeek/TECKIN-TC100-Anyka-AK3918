@@ -1,7 +1,7 @@
 # `[up-sign]`: authenticated update packages (Ed25519)
 
-Plan phase 2 ([../plan-upgrade-3.1.md](../plan-upgrade-3.1.md)), finding SEC-4 of
-[../audit-2026-11-27-security.md](../audit-2026-11-27-security.md): until now the web update checked the package
+Plan phase 2 ([../plan-upgrade-3.1.md](../archive/plan-upgrade-3.1.md)), finding SEC-4 of
+[../audit-2026-11-27-security.md](../archive/audit-2026-11-27-security.md): until now the web update checked the package
 with `MD5SUMS`, which catches damage, not forgery. This stream adds an Ed25519 signature that the owner makes on his own
 machine. The CI never holds a private key and signs nothing: an unsigned package is the normal CI output.
 

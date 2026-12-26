@@ -274,7 +274,10 @@
     var cs = byId("cfgsave_badge");
     if (cs) {
       cs.hidden = !st.cfg_save || st.cfg_save === "ok";
-      if (!cs.hidden) cs.title = "The settings could not be saved to the flash: " + (st.cfg_save_msg || st.cfg_save) + ". They are lost at the next restart.";
+      var csFull = st.cfg_save === "almost_full";   // saved, little room left
+      if (!cs.hidden) cs.textContent = csFull ? tr("Settings memory almost full") : tr("Settings not saved");
+      if (csFull) cs.title = st.cfg_save_msg || "";
+      else if (!cs.hidden) cs.title = "The settings could not be saved to the flash: " + (st.cfg_save_msg || st.cfg_save) + ". They are lost at the next restart.";
     }
     // SD card problems first (sdinfo-sd.sh): a card that garbles
     // writes keeps working for reads, so this is the only early warning.

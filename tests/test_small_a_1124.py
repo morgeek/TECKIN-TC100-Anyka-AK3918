@@ -129,13 +129,12 @@ class LogCapDaynight(unittest.TestCase):
             t = Path(t)
             d = t / 'log'
             d.mkdir()
-            (t / 'boot.conf').write_text('LOG_CAP_KB=8\n')
-            (d / 'daynight.log').write_text(''.join('line %05d\n' % i for i in range(3000)))
-            (d / 'other.log').write_text(''.join('line %05d\n' % i for i in range(3000)))
-            r = subprocess.run(SH + [str(ROOT / 'scripts/log-cap.sh'), str(d)], env=dict(os.environ, LC_CONF=str(t / 'boot.conf')),
+            (d / 'daynight.log').write_text(''.join('line %05d\n' % i for i in range(7000)))
+            (d / 'other.log').write_text(''.join('line %05d\n' % i for i in range(7000)))
+            r = subprocess.run(SH + [str(ROOT / 'scripts/log-cap.sh'), str(d)],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(len((d / 'daynight.log').read_text(encoding="utf-8").splitlines()), 3000)
+            self.assertEqual(len((d / 'daynight.log').read_text(encoding="utf-8").splitlines()), 7000)
             self.assertEqual(len((d / 'other.log').read_text(encoding="utf-8").splitlines()), 200)
 
 

@@ -8,12 +8,17 @@ export COPYFILE_DISABLE=1
 #   config/.cfg-deleted, stored with the settings and removed again after a restore.
 #   Saves only when something changed (checked every 30 s), so the flash is written rarely. config/awb.state is saved with
 #   the slot but a change of it alone is not a change (flash wear): it goes out with the next real save.
-#   /tmp/cfg-persist.status (state=ok|too_big|error, msg=..., ts=...) tells the web page how the last save went.
+#   /tmp/cfg-persist.status (state=ok|almost_full|too_big|error, msg=..., ts=...) tells the web page how the last save went.
 CFG=${CFG:-/mnt/sd/config}
 [ -d "$CFG" ] || [ ! -d /mnt/config ] || CFG=/mnt/config
 DEFAULTS=${DEFAULTS:-/rom/config}      # the shipped config/ (read-only squashfs) that flashmode-prep.sh copies at boot
 STATUS=${CFG_STATUS:-/tmp/cfg-persist.status}
 SLOT_MAX=36000
+SLOT_WARN=85	# percent: above, the page warns before a save is refused
+# copies made by hand or by a test (*.bak*, backup-parity-*) are not stored in the slot: they stay in RAM until the next
+# restart. boot.conf CFG_KEEP_BACKUPS=1 stores them again. The full backup of the Backup page (archive) always has them.
+KEEP_BAK=0; grep -q '^CFG_KEEP_BACKUPS="\{0,1\}1' "$CFG/boot.conf" 2>/dev/null && KEEP_BAK=1
+is_backup() { [ "$KEEP_BAK" = 0 ] || return 1; case "$1" in */presets/*) return 1 ;; *.bak|*.bak[-.]*|*/backup-parity-*) return 0 ;; esac; return 1; }
 # secret files of the settings folder at mode 600 after a restore [secmode]; without the library nothing is changed
 _secret_lib="$(dirname "$0")/../../scripts/secret-modes.sh"
 if [ -r "$_secret_lib" ]; then . "$_secret_lib"; else secret_modes_fix() { return 0; }; fi
@@ -37,6 +42,7 @@ list() {
   cd "$(dirname $CFG)" || return 1; b=$(basename $CFG)
   find $b -type f | sort | while read f; do
     case "$f" in *.dist|*.pid|*.tmp|*.lock|*/._*|*/.DS_Store|*/ssl/cacert/*|*/ssl/*.sh|*/openssl.cnf|*/swap_header*|*/isp_f23_*|*/isp.conf|*/autostart/0*|*/presets/*.json.dist) continue;; esac   # shipped static files live in the read-only stack
+    is_backup "$f" && continue
     [ -f "$f.dist" ] && cmp -s "$f" "$f.dist" && continue
     [ -f "$DEFAULTS/${f#*/}" ] && cmp -s "$f" "$DEFAULTS/${f#*/}" && continue   # unchanged shipped default
     echo "$f"
@@ -78,6 +84,7 @@ refresh_deleted() {
 _sig_files() {
   find "$1" -type f | sort | while read f; do
     case "$f" in *.dist|*.pid|*.tmp|*.lock|*/._*|*/.DS_Store|*/ssl/cacert/*|*/ssl/*.sh|*/openssl.cnf|*/swap_header*|*/isp_f23_*|*/isp.conf|*/autostart/0*|*/presets/*.json.dist|*/awb.state) continue;; esac
+    is_backup "$f" && continue
     echo "$f"
   done
 }
@@ -139,7 +146,7 @@ case "$1" in
 archive)
   # the same files as a save (every setting changed from the shipped defaults, secrets and ssh keys included), as a
   # .tar.gz on standard output: the full backup of the Backup page (www/cgi-bin/config_exchange.cgi cmd=archive)
-  sync_ssh; T=/tmp/cfgarch.$$; cd "$(dirname $CFG)" || exit 1
+  KEEP_BAK=1; sync_ssh; T=/tmp/cfgarch.$$; cd "$(dirname $CFG)" || exit 1
   list > $T.list
   [ -s $T.list ] || { rm -f $T.list; exit 3; }
   # through a file, not a pipe: a failing tar must fail the archive instead of giving an empty one
@@ -177,7 +184,9 @@ save)
   # settings, untouched) stays the valid one.
   if PATH=$PATH:/usr/sbin flashcp $T.slot /dev/$m && slot_valid $tgt && [ "$(slot_info $tgt | cut -d' ' -f1)" = "$new" ]; then
     log "settings saved to slot $tgt (seq $new, $sz bytes)"
-    set_status ok "saved to $tgt (seq $new, $sz bytes)"
+    if [ $((sz * 100)) -gt $((SLOT_MAX * SLOT_WARN)) ]; then
+      set_status almost_full "saved, but the settings take $sz of the $SLOT_MAX bytes of the flash slot"
+    else set_status ok "saved to $tgt (seq $new, $sz bytes)"; fi
   else
     log "writing slot $tgt failed"; rm -f $T.*
     set_status error "writing the flash partition $tgt failed"

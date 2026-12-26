@@ -1,5 +1,5 @@
-"""[lts-watch] scripts/lts-watch.py and .github/workflows/lts-watch.yml: the monthly check follows the 3.5.0 stack
-(Linux 6.18.y / 6.6.y by .github/kernel-series, Buildroot 2025.02.x, Mbed TLS 4.1.x and 3.6.x). Fake upstream data: no network.
+"""[lts-watch] scripts/lts-watch.py and .github/workflows/lts-watch.yml: the monthly check follows the 3.6.0 stack
+(Linux 6.18.y, Buildroot 2025.02.x, Mbed TLS 4.1.x and 3.6.x). Fake upstream data: no network.
 """
 import importlib.util
 import os
@@ -12,15 +12,13 @@ spec = importlib.util.spec_from_file_location('tc100_lts_watch', os.path.join(RO
 lw = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(lw)
 
-PINS = """LINUX_TAG=v6.6.164
-LINUX618_TAG=v6.18.67
+PINS = """LINUX618_TAG=v6.18.67
 BUILDROOT_TAG=2025.02.20
 MBEDTLS_VERSION=3.6.7
 MBEDTLS4_VERSION=4.1.2
 """
 CURRENT = {
     'linux618': ['v6.18.67', 'v6.18.9', 'v6.19.1', 'v6.18-rc3'],
-    'linux66': ['v6.6.164', 'v6.6.9', 'v6.7.1'],
     'buildroot': ['2025.02.20', '2025.02.3', '2025.02-rc1'],
     'mbedtls4': ['mbedtls-4.1.2', 'mbedtls-4.1.0'],
     'mbedtls36': ['mbedtls-3.6.7', 'mbedtls-3.6.2'],
@@ -41,7 +39,6 @@ class Case(unittest.TestCase):
         self.fake = os.path.join(self.td.name, 'fake')
         os.makedirs(self.fake)
         self.write('.github/ci-pins.sh', PINS)
-        self.write('.github/kernel-series', '6.18\n')
         self.tags(CURRENT)
 
     def write(self, rel, s):
@@ -72,18 +69,12 @@ class Check(Case):
         alert, rows, reasons, ser = self.run_check()
         self.assertFalse(alert)
         self.assertEqual(reasons, [])
+        self.assertEqual(ser, '6.18')
         labels = [r[0] for r in rows]
         self.assertIn('Linux 6.18 LTS (images)', labels)
-        self.assertIn('Linux 6.6 LTS (way back)', labels)
-        self.assertEqual(len(rows), 5)
+        self.assertEqual(len(rows), 4)
 
-    def test_series_66_swaps_roles(self):
-        self.write('.github/kernel-series', '6.6\n')
-        labels = [r[0] for r in self.run_check()[1]]
-        self.assertIn('Linux 6.18 LTS (way back)', labels)
-        self.assertIn('Linux 6.6 LTS (images)', labels)
-
-    def test_618_lag_uses_618_not_66(self):
+    def test_618_lag_alerts_at_threshold(self):
         t = dict(CURRENT, linux618=['v6.18.67', 'v6.18.72'])
         self.tags(t)
         alert, _rows, reasons, _ = self.run_check()
@@ -95,12 +86,6 @@ class Check(Case):
     def test_618_lag_under_threshold(self):
         self.tags(dict(CURRENT, linux618=['v6.18.67', 'v6.18.71']))
         self.assertFalse(self.run_check()[0])
-
-    def test_66_way_back_still_watched(self):
-        self.tags(dict(CURRENT, linux66=['v6.6.164', 'v6.6.170']))
-        alert, _rows, reasons, _ = self.run_check()
-        self.assertTrue(alert)
-        self.assertIn('Linux 6.6 LTS (way back)', reasons[0])
 
     def test_mbedtls4_new_point_release(self):
         self.tags(dict(CURRENT, mbedtls4=['mbedtls-4.1.2', 'mbedtls-4.1.3', 'mbedtls-4.2.0']))
@@ -128,9 +113,8 @@ class Check(Case):
         self.assertTrue(self.run_check('summary: 2 Buildroot CVE(s)')[0])
         self.assertFalse(self.run_check('summary: 0 Buildroot CVE(s)')[0])
 
-    def test_missing_series_file_defaults_to_66(self):
-        os.remove(os.path.join(self.root, '.github', 'kernel-series'))
-        self.assertEqual(lw.kernel_series(self.root), '6.6')
+    def test_kernel_series_is_618(self):
+        self.assertEqual(lw.kernel_series(self.root), '6.18')
 
     def test_main_writes_body_and_alert(self):
         out = os.path.join(self.td.name, 'out')
@@ -141,7 +125,7 @@ class Check(Case):
             lw.main(['--root', self.root, '--out', out, '--fake-tags', self.fake])
         self.assertEqual(buf.getvalue().strip(), 'alert=0')
         b = text_of(os.path.join(out, 'body.md'))
-        self.assertIn('Kernel series of the images (`.github/kernel-series`): `6.18`', b)
+        self.assertIn('Kernel series of the images: `6.18`', b)
         self.assertIn('| Mbed TLS 4.1 LTS (the image) | `4.1.2` | `4.1.2` |', b)
         self.assertIn('| Linux 6.18 LTS (images) | `v6.18.67` | `v6.18.67` |', b)
         self.assertIn('None - all pins', b)

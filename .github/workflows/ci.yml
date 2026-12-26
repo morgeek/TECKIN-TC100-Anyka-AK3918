@@ -4,7 +4,7 @@ on:
   # [ci-1204] AU-28: a push or pull request that changes only docs (Markdown files, docs/) does not run this workflow.
   # Some host tests read the docs (test-queue entries, README facts): tests/docker/local-ci.sh tests still runs them
   # before every push (AGENTS.md). A v3* tag always runs it (path filters do not apply to tags): the release step of
-  # build-kernel-linux66.yml waits for a passed CI run of the tagged commit, which may be a docs-only commit
+  # build-firmware.yml waits for a passed CI run of the tagged commit, which may be a docs-only commit
   # (v3/install/RELEASE-NOTES.md).
   push:
     branches: [main, DEV]
@@ -21,13 +21,17 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v3') }}
+
 jobs:
   shell-syntax:
     timeout-minutes: 10
     name: Shell syntax (busybox ash)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install busybox
         run: sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y -o Acquire::Retries=3 busybox-static
       - name: Parse every camera-side shell script with busybox ash
@@ -50,7 +54,7 @@ jobs:
   # split into SHARDS shards that run at the same time; tests/ci_shard.py gives each module to exactly one of them (greedy
   # packing on tests/ci-durations.json) and fails a shard if the shards do not cover tests/test_*.py exactly once.
   # fail-fast is off: every shard reports, and the workflow concludes "failure" if any job fails (the release step of
-  # build-kernel-linux66.yml waits for the conclusion of the ci.yml run). To change the count, change the matrix AND the
+  # build-firmware.yml waits for the conclusion of the ci.yml run). To change the count, change the matrix AND the
   # `--of` value of both steps (tests/test_ci_shards.py checks that they agree).
   host-tests-shard:
     name: Python regressions (shard ${{ matrix.shard }}/4)
@@ -62,11 +66,11 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - name: Shards cover every test module exactly once
@@ -98,11 +102,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - name: Freestanding ARM programs with this runner's compiler (no libgcc helper may be pulled in)
@@ -170,8 +174,8 @@ jobs:
     name: WebRTC gateway against aiortc (item 35)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       # [mbedtls4] for Mbed TLS 3.6 (base image) and 4.1 (roadmap 3.5.0 R2), both pinned in ci-pins.sh: builds the
@@ -194,14 +198,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install clang (libFuzzer, AddressSanitizer)
         run: sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y -qq -o Acquire::Retries=3 clang
-      - name: Build every harness and run it for 60 s
-        run: sh tests/fuzz/run.sh -t 60 -j 4 -o fuzz-out
+      - name: Build every harness and run it
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            sh tests/fuzz/run.sh -t 15 -j 4 -o fuzz-out
+          else
+            sh tests/fuzz/run.sh -t 60 -j 4 -o fuzz-out
+          fi
       - name: Crash inputs and logs
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fuzz-findings
           path: |
