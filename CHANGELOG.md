@@ -9,7 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [3.6.0-rc1] - 2026-12-26
+## [3.6.0] - 2026-12-26
 
 ### Added
 - **F7 A/B flash partition support (backward-compatible with F6, zero U-Boot change):**

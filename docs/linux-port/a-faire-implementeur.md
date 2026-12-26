@@ -5,17 +5,16 @@
 
 | | |
 |---|---|
-| `main` | `v3.5.0` (+ correctifs CI) |
-| `DEV` | `3.6.0-rc1` **100 % vert** (`CI` + `Build Linux 6.18` sur `1e1c5d9a`) : `REF-01`..`REF-06`, `boot.conf`, PR #24, Dependabot #19–#23, split tests, base **F7 A/B** |
+| `main` | `v3.6.0` (en attente de signature/tag par le propriétaire) |
+| `DEV` | aligné sur `v3.6.0` (`REF-01`..`REF-06`, `boot.conf`, PR #24, Dependabot #19–#23, split tests, base **F7 A/B**) |
 | IPCAM1 | `3.6.0-rc1` en flash native **F7 A/B** (`f7-trial` `3763fde3`, `active=a`, `target=stack_b`, `cfga`/`cfgb` **64 Ko**, `smoke-check.sh --full` 20/20 PASS) |
 | IPCAM2 | `3.6.0-rc1` (`stack` `mtd5`, build `DEV` `816dd2b4`, **F6**) sur Linux `6.18.67+` (`8 h+` soak, `dropped 0`, backup `mtd0..mtd8` sur Mac, `READY FOR F7`) |
 | CI locale | LXC `111` (`tc100-ci`) sur Proxmox, runner privé `tc100-lxc-111` en ligne (`build-userspace.yml` `2m10s`) |
 
-## À faire maintenant (release `v3.6.0` prévue sous 24 h)
+## À faire maintenant (release `v3.6.0`)
 
-1. **Valider le soak 24 h** sur `IPCAM1` (**F7 A/B** `f7-trial`) et `IPCAM2` (**F6** `3.6.0-rc1`) : `MemAvailable`, `dropped 0`, `pic_fail 0`, `dq_err 0`, `qbuf_err 0`.
-2. **Couper la release `v3.6.0`** (sur feu vert du propriétaire) : passer `VERSION` à `3.6.0`, finaliser `v3/install/RELEASE-NOTES.md` (brouillon prêt), fusionner `DEV` → `main`, fermer les PR #19–#24 déjà intégrées, puis `sh scripts/sign-release.sh v3.6.0` par le propriétaire.
-3. **Après `v3.6.0` (optionnel)** : promouvoir `f7-trial` sur `DEV` et migrer `IPCAM2` en F7.
+1. **Tag & signature propriétaire :** lancer `sh scripts/sign-release.sh v3.6.0` et pousser le tag `v3.6.0`.
+2. **Après `v3.6.0` (optionnel) :** promouvoir `f7-trial` sur `DEV` et migrer `IPCAM2` en F7.
 
 Ce qui attend une caméra ou le propriétaire : [test-queue.md](test-queue.md).
 

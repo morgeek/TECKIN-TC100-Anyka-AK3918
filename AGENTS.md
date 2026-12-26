@@ -75,7 +75,7 @@ hardware facts, test loop), then `docs/known-issues.md`.
   pull-request refs are purged by GitHub Support at the owner's request. Never write a real address, MAC, SSID, user
   name or key into the repository: use `IPCAM1` / `IPCAM2`, `<NAS address>`, `192.168.77.x`.
 - Two active branches:
-  - `main` = the last published version (`v3.5.0`) plus fixes and docs. Releases are cut from `v3*` tags only (a push to `main`
+  - `main` = the last published version (`v3.6.0`) plus fixes and docs. Releases are cut from `v3*` tags only (a push to `main`
     builds artifacts, it publishes nothing); the owner pushes the tags and signs.
   - `DEV` = the next version (`3.6.0-rc1`, release candidates). GitHub CI and the kernel builds run on it (artifacts only). Its changes are
     tried from the SD card first (owner, 2026-12-01); a partition write needs the owner's agreement.

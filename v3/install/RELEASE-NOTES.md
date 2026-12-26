@@ -1,4 +1,4 @@
-# 3.6.0 (draft for release)
+# 3.6.0
 
 Free firmware for the **TECKIN TC100** camera: Linux 6.18.67 LTS, RTSP H.264 / H.265 for Frigate or any NVR, MQTT 5 /
 Home Assistant, local web interface, no cloud. Read **"Is it safe?"** in the
