@@ -260,7 +260,7 @@ class VendorMove(Base):
         fw = [c for c in self.calls() if c.startswith('flashw')]
         self.assertEqual(len(fw), 1)
         self.assertIn(' vendor ', fw[0])
-        self.assertIn('allow=stack kernel initrd vendor', fw[0])
+        self.assertIn('allow=stack stack_a stack_b kernel initrd vendor', fw[0])
         self.assertTrue(any(c.startswith('losetup -r /dev/loop0') for c in self.calls()), 'the RAM copy is test-mounted')
 
     def test_half_written_copy_is_not_moved(self):
@@ -423,7 +423,7 @@ class Places(unittest.TestCase):
         s = text('v3/install/update66.sh')
         self.assertIn("grep -q -a 'partition@7ce000' \"$D/c66.img\"", s)
         # the move comes before the write loop
-        self.assertLess(s.index('if f6_layout && ! vendor_moved; then'), s.index('for p in stack:stack.sqfs kernel:c66.img'
+        self.assertLess(s.index('if f6_layout && ! vendor_moved; then'), s.index('for p in "$_tstack:stack.sqfs" kernel:c66.img'
                                                                                    ' initrd:c66rd.gz; do\n\tf=$D'))
 
     def test_the_vendor_mounts_use_the_helper(self):
