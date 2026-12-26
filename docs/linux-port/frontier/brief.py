@@ -101,8 +101,8 @@ Questions:
         "parts": [
             ("file", "src/tc100rtsp/talk.c"),
             ("file", "scripts/speaker-play.sh"),
-            ("lines", "tests/test_tc100rtsp.py", 612, 700),
-            ("lines", "tests/test_tc100rtsp.py", 883, 1000),
+            ("lines", "tests/_rtsp_helpers.py", 300, 399),
+            ("lines", "tests/test_tc100rtsp_audio.py", 52, 181),
         ],
         "needs_data": False,
     },
