@@ -6,16 +6,16 @@
 | | |
 |---|---|
 | `main` | `v3.5.0` (+ correctifs CI) |
-| `DEV` | `3.6.0-rc1` : pile `REF-01`..`REF-06` + `boot.conf` + PR #24 + Dependabot #19–#23 + split tests + base **F7 A/B** (`ab-slot.sh`, `flash_budget.py --layout f7`) |
-| IPCAM1 | `3.6.0` (`stack` `mtd5`, build `DEV` `ea2670ea`) en flash sur Linux `6.18.67+` (`smoke-check.sh --full` 20/20 PASS, UI validée) ; SDXC 64 Go avec sauvegardes `backup-351-rc8/` |
-| IPCAM2 | `3.6.0-rc1` (`stack` `mtd5`, build `DEV` `816dd2b4`) en flash sur Linux `6.18.67+` (`smoke-check.sh --full` 20/20 PASS, backup `mtd0..mtd8` sur Mac), pas de carte SD |
+| `DEV` | `3.6.0-rc1` **100 % vert** (`CI` + `Build Linux 6.18` sur `1e1c5d9a`) : `REF-01`..`REF-06`, `boot.conf`, PR #24, Dependabot #19–#23, split tests, base **F7 A/B** |
+| IPCAM1 | `3.6.0-rc1` en flash native **F7 A/B** (`f7-trial` `3763fde3`, `active=a`, `target=stack_b`, `cfga`/`cfgb` **64 Ko**, `smoke-check.sh --full` 20/20 PASS) |
+| IPCAM2 | `3.6.0-rc1` (`stack` `mtd5`, build `DEV` `816dd2b4`, **F6**) sur Linux `6.18.67+` (`8 h+` soak, `dropped 0`, backup `mtd0..mtd8` sur Mac, `READY FOR F7`) |
 | CI locale | LXC `111` (`tc100-ci`) sur Proxmox, runner privé `tc100-lxc-111` en ligne (`build-userspace.yml` `2m10s`) |
 
-## À faire maintenant
+## À faire maintenant (release `v3.6.0` prévue sous 24 h)
 
-1. **Marche longue (soak) sur IPCAM1 (`3.6.0`) et IPCAM2 (`3.6.0-rc1`)** : vérifier `MemAvailable`, `dropped 0`, `pic_fail 0`, `dq_err 0`, `qbuf_err 0` et le basculement jour/nuit.
-2. **Fusion `DEV` → `main` & release `v3.6.0`** (après accord explicite du propriétaire) : passage `VERSION` à `3.6.0`, notes de version, fermeture des PR #19–#24 déjà intégrées sur `DEV`, tag `v3.6.0` signé (`sh scripts/sign-release.sh v3.6.0`).
-3. **Suite F7 A/B ([plan-f7-partitions.md](plan-f7-partitions.md))** : patch noyau DT `stack_a`/`stack_b` + `cfga`/`cfgb` 64 Ko, essai RAM depuis la carte SD sur `IPCAM1` avant toute écriture flash.
+1. **Valider le soak 24 h** sur `IPCAM1` (**F7 A/B** `f7-trial`) et `IPCAM2` (**F6** `3.6.0-rc1`) : `MemAvailable`, `dropped 0`, `pic_fail 0`, `dq_err 0`, `qbuf_err 0`.
+2. **Couper la release `v3.6.0`** (sur feu vert du propriétaire) : passer `VERSION` à `3.6.0`, finaliser `v3/install/RELEASE-NOTES.md` (brouillon prêt), fusionner `DEV` → `main`, fermer les PR #19–#24 déjà intégrées, puis `sh scripts/sign-release.sh v3.6.0` par le propriétaire.
+3. **Après `v3.6.0` (optionnel)** : promouvoir `f7-trial` sur `DEV` et migrer `IPCAM2` en F7.
 
 Ce qui attend une caméra ou le propriétaire : [test-queue.md](test-queue.md).
 
