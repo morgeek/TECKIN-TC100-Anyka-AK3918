@@ -12,7 +12,7 @@ jobs:
     # [audit 3.2] bounded: a cold Buildroot build takes about 20-40 min on GitHub
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The finished image, keyed on everything that makes it (the external tree: configs, busybox fragment,
       # post-build script, package tweaks; and this workflow: Buildroot version and the fixes applied to it).
@@ -82,7 +82,7 @@ jobs:
           # a cache entry from before [up-sbom] has no package list: the SBOM then says so, the build goes on
           cp br-out/show-info.json base-out/ || echo "::warning::no show-info.json in the cached base image"
 
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tc100-base-rootfs
           path: base-out/*
