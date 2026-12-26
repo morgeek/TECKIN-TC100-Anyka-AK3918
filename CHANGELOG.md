@@ -11,6 +11,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [3.6.0-rc1] - 2026-12-26
 
+### Added
+- **F7 A/B flash partition support (backward-compatible with F6, zero U-Boot change):**
+  - Exact 8 MiB layout keeping `mtd0..mtd4` unchanged: symmetric `stack_a` / `stack_b` (1,852 KiB each, +64 KiB headroom), `vendor` (28 KiB), and `cfga` / `cfgb` (64 KiB each, up from 36 KiB). See `docs/linux-port/plan-f7-partitions.md`.
+  - `v3/linux66-sd/ab-slot.sh`: slot helper with automatic rollback state machine.
+  - `v3/S39tc100-linux66`: auto-detects `stack_a`/`stack_b` and falls back to `stack_b` before SD/rescue if `stack_a` fails.
+  - `v3/install/update66.sh`: `target_stack()` writes the inactive slot on F7 while keeping `stack` unchanged on F6.
+  - `v3/install/migrate-f6-to-f7.sh --check`: read-only pre-flight validator working with or without an SD card (verified on both `IPCAM1` and `IPCAM2`).
+  - `scripts/flash_budget.py --layout f6|f7` and tests (`tests/test_f7_ab.py`, `tests/test_f7_migrate.py`, `tests/test_flash_budget.py`).
+  - Verified live in SPI flash on `IPCAM1` (`f7-trial`, `active=a`, `target=stack_b`, `smoke-check.sh --full` 20/20 PASS).
+
 ### Changed
 - **Modular codebase (`REF-01`..`REF-05`):**
   - `src/tc100rtsp/`: split `tc100_rtsp.c` (5,605 -> 1,750 lines) into `rtsp_internal.h`, `rtsp_isp.c`, `rtsp_proto.c`, `rtsp_auth.c`, `rtsp_audio.c`, `rtsp_night.c`, and `rtsp_motion.c` (zero compiler warnings).
@@ -20,9 +30,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `www/settings.html` and `95-settings-page.js`: split per tab under `src/webui/settings/` (`src/webui/build-settings.sh`).
 - **Linux 6.18 sole kernel (`REF-06`):** retired the Linux 6.6 patch series (archived at tag `archive/kernel-6.6`).
 - **`boot.conf` cleanup:** retired 27 legacy/unused keys (`migrate-360-unused-keys.sh` comments them out once and logs to `/mnt/config/migrations.log`).
-- **CI & tooling:** added workflow concurrency cancellation, faster PR fuzzing, standalone `build-userspace.yml`, and `v3/dev/smoke-check.sh --full`.
+- **CI & test suite:** added workflow concurrency cancellation, faster PR fuzzing, standalone `build-userspace.yml`, `build/musl` cache in `build-firmware.yml` (< 2 min builds), GitHub Actions SHA bumps (PRs #19-#23), `v3/dev/smoke-check.sh --full`, and split `test_tc100rtsp.py` (5 modules) and `test_regressions.py` (3 modules).
+- **Documentation:** refreshed `README.md`, `AGENTS.md`, `lts-maintenance.md`, `flash-budget.md`, `plan-3.6.0.md`, `plan-f7-partitions.md`, `a-faire-implementeur.md`, and `test-queue.md`.
 
 ### Fixed
+- **Web UI contrast (PR #24 by linuxrrze):** improved light/dark theme contrast ratios across Multi-View, error headers, recordings timeline, active Settings/Logs items, motion heatmap labels, and update badge.
+- **CI stability:** widened `test_supervisord.py` `SoundSwitch` stop wait (5 s -> 15 s) and updated F7 A/B assertions in `test_recovery_initrd.py`, `test_audit_20261104.py`, `test_flash_f6.py`, and `test_b1_w4.py`.
 - **Docs links:** fixed relative links left behind when archiving `plan-3.5.1.md`.
 - **Host tests:** closed bare `open()` handles and temp files that emitted Python `ResourceWarning`.
 
