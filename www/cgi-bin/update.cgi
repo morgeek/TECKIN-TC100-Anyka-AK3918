@@ -322,7 +322,7 @@ status_json() {
 		[ -x "$_ab_cmd" ] || _ab_cmd=/mnt/v3/linux66-sd/ab-slot.sh
 		if [ -r "$_ab_cmd" ]; then
 			_ab_st=$(sh "$_ab_cmd" read-state 2>/dev/null)
-			case "$_ab_st" in *" 0") _ab_ok=false ;; *" 0 "*) _ab_ok=false ;; esac
+			case "$_ab_st" in *" 0") _ab_ok=false ;; esac
 		fi
 		lj=",\"flash_layout\":\"f7\",\"ab_slot\":\"$_ab_s\",\"ab_confirmed\":$_ab_ok,\"cfg_cap_kb\":64"
 	else
