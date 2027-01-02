@@ -28,7 +28,7 @@ jobs:
         run: |
           set -eu
           mkdir -p /tmp/lts-watch
-          python3 scripts/sbom.py --out /tmp/lts-watch >/tmp/lts-watch/sbom.log 2>&1 || true
+          python3 scripts/sbom.py --out /tmp/lts-watch/sbom >/tmp/lts-watch/sbom.log 2>&1 || true
 
           # Run existing CVE & kernel staleness reporter (best-effort)
           : > /tmp/lts-watch/cve-out.txt

@@ -288,14 +288,14 @@ def cmd_release(a):
                 sys.exit('downloading %s failed: no file' % name)
             return into / name
 
-        def publish_sums(digest):
+        def publish_sums(asset_name, signed_path, digest):
             """SHA256SUMS.txt (and MD5SUMS.txt) of the release list the signed package; True when one was changed"""
             changed = False
             for lst, algo, val in (('SHA256SUMS.txt', 'sha256', digest), ('MD5SUMS.txt', 'md5', None)):
                 if lst not in names:
                     continue
                 old = fetch(lst).read_text()
-                new = set_sum(old, canon, val or file_sum(signed, algo))
+                new = set_sum(old, asset_name, val or file_sum(signed_path, algo))
                 if new != old:
                     up = Path(w) / 'sums'
                     up.mkdir(exist_ok=True)
@@ -304,60 +304,67 @@ def cmd_release(a):
                     changed = True
             return changed
 
+        def sign_one(asset_canon, asset_unsigned):
+            src = None
+            if asset_canon in names:
+                cur_signed = fetch(asset_canon)
+                try:
+                    pkg = read_package(cur_signed)
+                    got, why = verify_pkg(tool, pkg, keys, w)
+                except SystemExit:	# a damaged canonical asset: replaced from the unsigned one below
+                    pkg, got, why = {SIG: None}, None, 'not a valid package'
+                if got == kid:	# idempotent: only the checksum lists may still need the signed package (an interrupted run)
+                    more = publish_sums(asset_canon, cur_signed, file_sum(cur_signed, 'sha256'))
+                    return 'already signed, key %s, ready%s' % (kid, ' (checksum lists updated)' if more else '')
+                if got and not a.force:	# a valid signature of another key of the repository (rotation): never replaced silently
+                    sys.exit('%s is already signed by key %s, not by key %s: --force signs it again with this key' % (asset_canon, got, kid))
+                if asset_unsigned not in names:
+                    if SIG in pkg and not a.force:
+                        sys.exit('%s is signed but does not verify (%s): --force signs it again with key %s' % (asset_canon, why, kid))
+                    src = asset_canon	# a release published before R4c: the CI package under the canonical name
+            if src is None:
+                if asset_unsigned not in names:
+                    sys.exit('the release %s has no %s (has the CI finished publishing it?)' % (tag, asset_unsigned))
+                src = asset_unsigned
+            path = fetch(src) if src == asset_unsigned else cur_signed
+            want_sum = parse_sums(fetch('SHA256SUMS.txt').read_text()).get(src)
+            if not want_sum:
+                sys.exit('SHA256SUMS.txt of the release has no line for %s: nothing signed' % src)
+            if file_sum(path, 'sha256') != want_sum:
+                sys.exit('checksum mismatch: the downloaded %s does not match SHA256SUMS.txt of the release: nothing signed' % src)
+            pkg = read_package(path)
+            pkg.pop(SIG, None)
+            problems = check_sums(pkg)
+            if problems:
+                sys.exit('not signing, the package is not consistent:\n  ' + '\n  '.join(problems))
+            pv = pkg['VERSION'][1].decode('ascii', 'replace').strip()
+            if pv != ver:
+                sys.exit('the package carries version %s, not %s: nothing signed' % (pv, ver))
+            out = Path(w) / ('out-' + asset_canon)
+            out.mkdir(exist_ok=True)
+            signed_path = out / asset_canon
+            write_signed(tool, key, pkg, str(signed_path), pubs=[keys])
+            got, why = verify_pkg(tool, read_package(str(signed_path)), keys, w)
+            if got != kid:
+                sys.exit('the signed package does not verify as on the camera (%s): nothing uploaded' % why)
+            digest = file_sum(signed_path, 'sha256')
+            gh(['release', 'upload', tag, str(signed_path), '--repo', repo, '--clobber'], 'uploading %s' % asset_canon)
+            chk = Path(w) / ('chk-' + asset_canon)
+            chk.mkdir(exist_ok=True)
+            if file_sum(fetch(asset_canon, chk), 'sha256') != digest:
+                sys.exit('the uploaded %s is not the signed one: run the command again' % asset_canon)
+            names.add(asset_canon)
+            publish_sums(asset_canon, signed_path, digest)
+            return 'signed, key %s, ready' % kid
+
         if 'SHA256SUMS.txt' not in names:
             sys.exit('the release %s has no SHA256SUMS.txt: the package cannot be checked before signing' % tag)
-        src = None
-        if canon in names:
-            signed = fetch(canon)
-            try:
-                pkg = read_package(signed)
-                got, why = verify_pkg(tool, pkg, keys, w)
-            except SystemExit:	# a damaged canonical asset: replaced from the unsigned one below
-                pkg, got, why = {SIG: None}, None, 'not a valid package'
-            if got == kid:	# idempotent: only the checksum lists may still need the signed package (an interrupted run)
-                more = publish_sums(file_sum(signed, 'sha256'))
-                print('already signed, key %s, ready%s' % (kid, ' (checksum lists updated)' if more else ''))
-                return
-            if got and not a.force:	# a valid signature of another key of the repository (rotation): never replaced silently
-                sys.exit('%s is already signed by key %s, not by key %s: --force signs it again with this key' % (canon, got, kid))
-            if unsigned not in names:
-                if SIG in pkg and not a.force:
-                    sys.exit('%s is signed but does not verify (%s): --force signs it again with key %s' % (canon, why, kid))
-                src = canon	# a release published before R4c: the CI package under the canonical name
-        if src is None:
-            if unsigned not in names:
-                sys.exit('the release %s has no %s (has the CI finished publishing it?)' % (tag, unsigned))
-            src = unsigned
-        path = fetch(src) if src == unsigned else signed
-        want_sum = parse_sums(fetch('SHA256SUMS.txt').read_text()).get(src)
-        if not want_sum:
-            sys.exit('SHA256SUMS.txt of the release has no line for %s: nothing signed' % src)
-        if file_sum(path, 'sha256') != want_sum:
-            sys.exit('checksum mismatch: the downloaded %s does not match SHA256SUMS.txt of the release: nothing signed' % src)
-        pkg = read_package(path)
-        pkg.pop(SIG, None)
-        problems = check_sums(pkg)
-        if problems:
-            sys.exit('not signing, the package is not consistent:\n  ' + '\n  '.join(problems))
-        pv = pkg['VERSION'][1].decode('ascii', 'replace').strip()
-        if pv != ver:
-            sys.exit('the package carries version %s, not %s: nothing signed' % (pv, ver))
-        out = Path(w) / 'out'
-        out.mkdir()
-        signed = out / canon
-        write_signed(tool, key, pkg, str(signed), pubs=[keys])
-        got, why = verify_pkg(tool, read_package(str(signed)), keys, w)
-        if got != kid:
-            sys.exit('the signed package does not verify as on the camera (%s): nothing uploaded' % why)
-        digest = file_sum(signed, 'sha256')
-        gh(['release', 'upload', tag, str(signed), '--repo', repo, '--clobber'], 'uploading %s' % canon)
-        chk = Path(w) / 'chk'
-        chk.mkdir()
-        if file_sum(fetch(canon, chk), 'sha256') != digest:
-            sys.exit('the uploaded %s is not the signed one: run the command again' % canon)
-        names.add(canon)
-        publish_sums(digest)
-    print('signed, key %s, ready' % kid)
+        msg = sign_one(canon, unsigned)
+        # Also sign the F7 A/B update package when published by CI alongside F6
+        f7_canon, f7_unsigned = 'tc100-%s-f7-update.tar' % ver, 'tc100-%s-f7-update-unsigned.tar' % ver
+        if f7_unsigned in names or f7_canon in names:
+            sign_one(f7_canon, f7_unsigned)
+    print(msg)
 
 
 def main():

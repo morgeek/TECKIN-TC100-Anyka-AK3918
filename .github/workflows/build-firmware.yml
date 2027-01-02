@@ -489,6 +489,7 @@ jobs:
           # name tc100-<version>-update.tar, the only one the cameras offer and download, is added by the owner's
           # signing step on his own machine (scripts/sign-release.sh <tag>): the CI never holds the private key
           mv "tc100-$V-update.tar" "tc100-$V-update-unsigned.tar"
+          [ -f "tc100-$V-f7-update.tar" ] && mv "tc100-$V-f7-update.tar" "tc100-$V-f7-update-unsigned.tar"
           md5sum *.zip *.tar > MD5SUMS.txt
           sha256sum *.zip *.tar > SHA256SUMS.txt
           # [up-sbom] the SBOM and the CVE report go with the release (the CVE ones may be missing: the step is non-blocking)

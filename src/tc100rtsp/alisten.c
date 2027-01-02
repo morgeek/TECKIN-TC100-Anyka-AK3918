@@ -110,9 +110,9 @@ void lis_scan(uint64_t now_ms)
 		if (n < 6 || n > 40 || strcmp(e->d_name + n - 5, ".fifo")) continue;
 		snprintf(path, sizeof path, "%.80s/%.40s", dir, e->d_name);
 		if (known(path)) continue;
-		if (lstat(path, &sb) != 0 || !S_ISFIFO(sb.st_mode)) continue;
-		fd = open(path, O_RDWR | O_NONBLOCK);
+		fd = open(path, O_RDWR | O_NONBLOCK | O_NOFOLLOW);
 		if (fd < 0) continue;
+		if (fstat(fd, &sb) != 0 || !S_ISFIFO(sb.st_mode)) { close(fd); continue; }
 		for (i = 0; i < LIS_MAX && L[i].fd >= 0; i++) ;
 		if (i == LIS_MAX) { close(fd); unlink(path); continue; }	/* full: the reader sees end of file */
 		L[i].fd = fd; L[i].since = now_ms;

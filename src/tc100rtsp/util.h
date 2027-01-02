@@ -328,7 +328,7 @@ static inline int log_rotate(const char *path, long max)
 	size_t n;
 	int f;
 
-	if (!path || !*path || max < 1 || (n = strlen(path)) > sizeof old - 3 || stat(path, &sb) || sb.st_size <= max) return 0;
+	if (!path || !*path || max < 1 || (n = strlen(path)) > sizeof old - 3 || fstat(2, &sb) || sb.st_size <= max) return 0;
 	memcpy(old, path, n); memcpy(old + n, ".1", 3);
 	if (rename(path, old)) return 0;
 	f = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0644);

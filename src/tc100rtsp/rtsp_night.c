@@ -102,10 +102,11 @@ static void nc_trim(const char *path, int cap)
 	long i, rows = 0, skip;
 	int fd;
 
-	if (stat(path, &st) || st.st_size < (off_t)(cap + 26) * 40 || st.st_size > (4 << 20)) return;	/* a row is > 40 bytes */
-	if (!(b = malloc((size_t)st.st_size))) return;
-	fd = open(path, O_RDONLY);
-	if (fd < 0 || read(fd, b, (size_t)st.st_size) != (ssize_t)st.st_size) { if (fd >= 0) close(fd); free(b); return; }
+	fd = open(path, O_RDONLY | O_NOFOLLOW);
+	if (fd < 0) return;
+	if (fstat(fd, &st) || st.st_size < (off_t)(cap + 26) * 40 || st.st_size > (4 << 20)) { close(fd); return; }	/* a row is > 40 bytes */
+	if (!(b = malloc((size_t)st.st_size))) { close(fd); return; }
+	if (read(fd, b, (size_t)st.st_size) != (ssize_t)st.st_size) { close(fd); free(b); return; }
 	close(fd);
 	for (i = 0; i < (long)st.st_size; i++) rows += b[i] == '\n';
 	rows--;	/* the header */

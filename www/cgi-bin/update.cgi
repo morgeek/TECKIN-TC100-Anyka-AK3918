@@ -255,8 +255,11 @@ ota_check() {
 	# Since R4c update-check.sh writes no asset_url (and latest = current) when the signed asset is missing, so this is
 	# normally unreachable; kept as a guard: a status file of another format or a planted one must not fall through.
 	[ -n "$_u" ] || { OTA_ERR=noasset; OTA_MSG="The latest release has no web update package (tc100-<version>-update.tar): update by hand."; return 1; }
-	# the exact asset of the fixed repository, nothing else (a stale or planted status file cannot redirect the download)
-	[ "$_u" = "$OTA_PREFIX$_t/tc100-${_t#v}-update.tar" ] || { OTA_ERR=url; OTA_MSG="The download address is not the one of the firmware's own GitHub releases: refused."; return 1; }
+	# the exact asset of the fixed repository, matching F7 A/B vs F6 flash layout (a stale or planted status file cannot redirect)
+	_f7_has() { for _d in "${MTD_SYS:-/sys/class/mtd}"/mtd[0-9]*; do case "$_d" in *ro) continue ;; esac; [ -r "$_d/name" ] && [ "$(cat "$_d/name" 2>/dev/null)" = "$1" ] && return 0; done; return 1; }
+	_pkg_sfx="-update.tar"
+	_f7_has stack_a && _f7_has stack_b && _pkg_sfx="-f7-update.tar"
+	[ "$_u" = "$OTA_PREFIX$_t/tc100-${_t#v}$_pkg_sfx" ] || { OTA_ERR=url; OTA_MSG="The download address is not the one of the firmware's own GitHub releases: refused."; return 1; }
 	case "$_z" in ''|*[!0-9]*) _z=0 ;; esac
 	[ "$_z" -gt 0 ] && [ "$_z" -le $MAX_BYTES ] || { OTA_ERR=size; OTA_MSG="Not a valid firmware update package (size)."; return 1; }
 	# certificates are checked against the clock: before the build of this firmware it is surely wrong
