@@ -571,7 +571,7 @@ static void st_wifi(void)
 
 	m_wq[0] = 0; m_wif[0] = 0;
 	cur[0] = 0; q[0] = 0;
-	if (st_wifi_avg(q, NULL)) {
+	if (st_wifi_avg(q, 0)) {
 		if (q[0] && slen_eq(q, "0")) {
 			for (n = 0; (m_wq[n] = q[n]); n++) ;
 			for (n = 0; (m_wif[n] = "wlan0"[n]); n++) ;
