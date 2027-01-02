@@ -41,7 +41,7 @@ CLONE = re.compile(r'\bgit\s+clone\b')
 
 class ActionsPinned(unittest.TestCase):
     def test_workflows_found(self):
-        self.assertEqual(len(WORKFLOWS), 5, WORKFLOWS)   # [ref-06] build-firmware.yml + build-userspace.yml
+        self.assertEqual(len(WORKFLOWS), 6, WORKFLOWS)   # [ref-06] + ci-image.yml
 
     def test_every_uses_is_a_full_sha(self):
         n = 0

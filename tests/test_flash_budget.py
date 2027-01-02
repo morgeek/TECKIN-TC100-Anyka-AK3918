@@ -79,7 +79,8 @@ class FlashBudget(unittest.TestCase):
         """the size limits of the build scripts are the partitions (and one INITRD_SIZE everywhere, audit D6)"""
         size = {n: s for n, _, s, _ in flash_budget.REGIONS}
         # F6 migration release: the stack image must still fit the old partition (0x2b3000), the new one is larger
-        self.assertIn('STACK_MAX=${STACK_MAX:-%d}' % 0x2b3000, text('v3/build-stack.sh'))
+        self.assertIn('f6) _layout_max=%d' % 0x2b3000, text('v3/build-stack.sh'))
+        self.assertIn('f7) _layout_max=%d' % 0x1cf000, text('v3/build-stack.sh'))
         self.assertLessEqual(0x2b3000, size['stack'])
         self.assertIn('KERNEL_MAX=%d' % size['kernel'], text('v3/build-release.sh'))
         # the install's own check (item CI-PIN) reads the size of the running kernel's vendor partition
