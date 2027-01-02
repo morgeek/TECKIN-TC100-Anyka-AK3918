@@ -231,7 +231,8 @@ stage_tail() {
 }
 
 # f7_layout: 0 when the kernel MTD table exposes symmetric stack_a and stack_b slots
-f7_has() { for _d in "${MTD_SYS:-/sys/class/mtd}"/mtd[0-9]*; do case "$_d" in *ro) continue ;; esac; [ -r "$_d/name" ] && [ "$(cat "$_d/name" 2>/dev/null)" = "$1" ] && return 0; done; return 1; }
+f7_mtd() { for _d in "${MTD_SYS:-/sys/class/mtd}"/mtd[0-9]*; do case "$_d" in *ro) continue ;; esac; [ -r "$_d/name" ] && [ "$(cat "$_d/name" 2>/dev/null)" = "$1" ] && { echo "${_d##*/}"; return 0; }; done; return 1; }
+f7_has() { f7_mtd "$1" >/dev/null 2>&1; }
 f7_layout() { f7_has stack_a && f7_has stack_b; }
 
 # upst KEY: a member of the one-line /tmp/update_status.json of update-check.sh (string or number), or nothing
@@ -436,7 +437,28 @@ POST:discard)
 	# services stopped to make room for the package: back to normal with a restart
 	if restart_stopped "web UI update discarded, services restarted"; then echo '{"ok":true,"restarting":true}'; else echo '{"ok":true}'; fi ;;
 POST:rollback)
-	echo '{"ok":false,"error":"unsupported","message":"No rollback on 3.0: install the previous package."}' ;;
+	busy_or_failed
+	if ! f7_layout; then
+		echo '{"ok":false,"error":"unsupported","message":"No rollback on 3.0: install the previous package."}'
+		exit 0
+	fi
+	_ab_cmd="${AB_SLOT_CMD:-/usr/sbin/ab-slot}"
+	[ -x "$_ab_cmd" ] || _ab_cmd=/mnt/v3/linux66-sd/ab-slot.sh
+	[ -r "$_ab_cmd" ] || { echo '{"ok":false,"error":"missing_helper","message":"ab-slot helper not found."}'; exit 0; }
+	_cur=; [ -r "${AB_ACTIVE_FILE:-/tmp/ab-slot}" ] && read -r _cur < "${AB_ACTIVE_FILE:-/tmp/ab-slot}"
+	case "$_cur" in a|b) ;; *) _cur=$(AB_SYS="${MTD_SYS:-/sys/class/mtd}" sh "$_ab_cmd" active 2>/dev/null) ;; esac
+	case "$_cur" in a) _oth=b ;; b) _oth=a ;; *) echo '{"ok":false,"error":"bad_slot","message":"Cannot determine active A/B slot."}'; exit 0 ;; esac
+	_omtd=$(f7_mtd "stack_$_oth")
+	_odev="${AB_DEV_DIR:-/dev}/$_omtd"
+	[ -r "$_odev" ] || { echo '{"ok":false,"error":"missing_dev","message":"Inactive slot device is not readable."}'; exit 0; }
+	_magic=$(dd if="$_odev" bs=4 count=1 2>/dev/null)
+	[ "$_magic" = "hsqs" ] || { printf '{"ok":false,"error":"invalid_slot","message":"Inactive slot %s does not contain a valid SquashFS image."}\n' "$_oth"; exit 0; }
+	AB_SYS="${MTD_SYS:-/sys/class/mtd}" sh "$_ab_cmd" set-pending "$_oth" 2 "${AB_STATE:-/mnt/config/ab-slot.state}" \
+		|| { echo '{"ok":false,"error":"state_write","message":"Could not update A/B boot state."}'; exit 0; }
+	if [ "${AB_NO_REBOOT:-0}" != 1 ]; then
+		( trap '' HUP; sleep 2; ${AB_REBOOT_CMD:-reboot} ) </dev/null >/dev/null 2>&1 &
+	fi
+	printf '{"ok":true,"slot":"%s","rebooting":true}\n' "$_oth" ;;
 *)
 	echo '{"ok":false,"error":"unknown_command"}' ;;
 esac

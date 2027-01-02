@@ -25,6 +25,8 @@ The work planned for 3.5.1: [archive/plan-3.5.1.md](archive/plan-3.5.1.md). Curr
 | `LAN-IP` | IPCAM1, with WireGuard on |
 | `RTP-JITTER-01` | 3.6.3 `RTSP_HW_TS=1`, `RTSP_DSCP=0x88`, `rtp_jit_us` telemetry (and opt-in `RTSP_PACE_US` with `test_hrtimers`) |
 | `WEXT-TRIM-01` | 3.6.3 WEXT-free signal readers + `defconfig` WEXT/coredump trim + Linux `v6.18.71` / Buildroot `2025.02.21` (SD trial first) |
+| `USB-OVF-01` | 3.6.3 `ak39_otg_hs` `USB_PID_IN(OverFlow)` FIFO flush + ratelimit (patch `0003`): confirm no `mac80211/rx.c:5438` WARN on `IPCAM1` |
+| `F7-ROLLBACK-UI` | 3.6.3 1-click F7 A/B slot rollback button in Web UI (`Settings → Update`), check slot switch + auto-fallback safety |
 | `HRTIMER-SD-01` | `test_hrtimers=true` (`HIGH_RES_TIMERS` + `NO_HZ_IDLE`) SD RAM 2 h H.265 soak |
 | `ONE-RESTART` | a real outage of 45 min |
 | `EVENTS` | number of saves over a quiet night (IPCAM1 slot 669, IPCAM2 slot 506 on 24/12 at 21:20) |

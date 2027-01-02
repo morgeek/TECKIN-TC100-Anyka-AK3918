@@ -117,6 +117,53 @@ class AbWiring(unittest.TestCase):
             r = subprocess.run(SH + ['-c', block + '\nprintf "%s\\n" "$firmware_text"'], capture_output=True, text=True)
             self.assertIn('F7 A/B slot b, confirmed', r.stdout)
 
+    def test_update_cgi_rollback_f6_and_f7(self):
+        csrf = '0123456789abcdef0123456789abcdef'
+        cgi_src = (ROOT / 'www' / 'cgi-bin' / 'update.cgi').read_text(encoding='utf-8')
+        with tempfile.TemporaryDirectory() as d:
+            t = Path(d)
+            (t / 'tmp').mkdir()
+            (t / 'tmp' / 'csrf_token').write_text(csrf + '\n', encoding='utf-8')
+            cgi = t / 'update.cgi'
+            cgi.write_text(cgi_src.replace('/tmp/csrf_token', str(t / 'tmp' / 'csrf_token')), encoding='utf-8')
+            sysdir = t / 'sys'
+            devdir = t / 'dev'
+            devdir.mkdir()
+            state = t / 'ab.state'
+            active = t / 'active'
+            active.write_text('b\n', encoding='utf-8')
+            base_env = dict(
+                os.environ,
+                REQUEST_METHOD='POST',
+                QUERY_STRING='cmd=rollback',
+                HTTP_X_CSRF_TOKEN=csrf,
+                MTD_SYS=str(sysdir),
+                AB_DEV_DIR=str(devdir),
+                AB_SLOT_CMD=str(AB),
+                AB_STATE=str(state),
+                AB_ACTIVE_FILE=str(active),
+                AB_NO_REBOOT='1',
+            )
+            # F6 -> refused as unsupported
+            mk_mtd(sysdir, ['boot', 'kernel', 'mac', 'env', 'initrd', 'stack', 'vendor', 'cfga', 'cfgb'])
+            r = subprocess.run(SH + [str(cgi)], capture_output=True, text=True, env=base_env)
+            self.assertIn('"error":"unsupported"', r.stdout)
+
+            # F7 with invalid inactive slot -> refused
+            shutil.rmtree(sysdir)
+            mk_mtd(sysdir, ['boot', 'kernel', 'mac', 'env', 'initrd', 'stack_a', 'stack_b', 'vendor', 'cfga', 'cfgb'])
+            (devdir / 'mtd5').write_bytes(b'XXXX' + b'\x00' * 12)
+            r = subprocess.run(SH + [str(cgi)], capture_output=True, text=True, env=base_env)
+            self.assertIn('"error":"invalid_slot"', r.stdout)
+            self.assertFalse(state.exists())
+
+            # F7 with valid SquashFS magic -> switches to slot a pending with 2 tries
+            (devdir / 'mtd5').write_bytes(b'hsqs' + b'\x00' * 12)
+            r = subprocess.run(SH + [str(cgi)], capture_output=True, text=True, env=base_env)
+            self.assertIn('"ok":true,"slot":"a","rebooting":true', r.stdout)
+            self.assertEqual(state.read_text(encoding='utf-8').strip(), 'a 2 0')
+
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1090,6 +1090,7 @@
                         <button class="button is-small is-light" type="button" id="btnFwuCheck">Check for update</button>
                         <button class="button is-info is-small" type="button" id="btnFwuFetch" style="display:none" disabled>Download and verify</button>
                         <button class="button is-warning is-small" type="button" id="btnFwuInstall" style="display:none">Install &amp; reboot</button>
+                        <button class="button is-danger is-outlined is-small" type="button" id="btnFwuRollback" style="display:none">Rollback slot</button>
                         <a class="button is-small is-light" href="cgi-bin/supportbundle.cgi" download>Support Bundle</a>
                         <a class="button is-small is-light" href="cgi-bin/httpscert.cgi" download>HTTPS Cert (.pem)</a>
                     </div>
@@ -1946,6 +1947,7 @@
             var name = document.getElementById('fwuFileName');
             var up = document.getElementById('btnFwuUpload');
             var inst = document.getElementById('btnFwuInstall');
+            var rb = document.getElementById('btnFwuRollback');
             var bar = document.getElementById('fwuProgress');
             var cur = document.getElementById('fwuCurrent');
             var status = document.getElementById('fwuStatus');
@@ -1991,6 +1993,12 @@
                             fl.textContent = d.flash_layout === 'f7'
                                 ? ' · F7 A/B (slot ' + String(d.ab_slot || 'a').toUpperCase() + ', ' + (d.ab_confirmed === false ? 'trial' : 'confirmed') + ') · tc100-<version>-f7-update.tar'
                                 : d.flash_layout === 'f6' ? ' · F6' : '';
+                        }
+                        if (rb) {
+                            var isF7 = d.flash_layout === 'f7';
+                            var otherSlot = d.ab_slot === 'b' ? 'A' : 'B';
+                            rb.textContent = 'Rollback to slot ' + otherSlot;
+                            show(rb, isF7 && d.state !== 'installing');
                         }
                         show(inst, d.state === 'staged');
                         stagedKind = d.kind || '';
@@ -2194,6 +2202,11 @@
                         show(bar, true); bar.value = 0;
                         fetchPoll();
                     }).catch(function(e) { busy(false); fet.disabled = true; say('Error: ' + e.message); });
+                });
+            }
+            if (rb) {
+                rb.addEventListener('click', function() {
+                    run('rollback', T('Switch to the previous F7 A/B slot and reboot the camera? If the other slot fails to boot healthy, it automatically falls back.'), T('Switching A/B slot.'));
                 });
             }
             refresh().then(function(d) {

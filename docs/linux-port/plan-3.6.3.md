@@ -118,6 +118,23 @@ Aujourd'hui, les caméras passées en **F7 A/B** (`IPCAM1`, `IPCAM2`) présenten
 | `stack.sqfs` (slot F7 `1 896 448 B`) | `1 843 200 B` | **`1 765 376 B`** | **−90 112 B (−88,0 KiB)** · **`131 072 B` libres** |
 | `oipcrd66.gz` (initramfs) | `1 086 340 B` xz | **`1 085 532 B` xz** | paddé `2 012 654 B` · **`81 920 B` libres** |
 | RAM noyau statique (`System.map`) | `4 876 036 B` (V2) | **`4 707 588 B`** | **−168 448 B (−164,5 KiB)** |
+
+---
+
+## 8. Lot 6 (Vague 4) — Correctif USB RX overflow, Mbed TLS `-O2`, rollback F7 Web UI & CI
+
+1. **[x] Débordement FIFO USB RX (`patches/kernel-6.18/series/0003-usb-host-anyka-add-the-USB-OTG-host-controller-drive.patch`)**
+   - Sur `USB_PID_IN` avec `len > ep->length` : `printk_ratelimited(KERN_WARNING ...)` pour éviter la saturation de `dmesg`, **abandon du paquet tronqué** (`urbstat = -EOVERFLOW` sans avancer `urb->actual_length`), et purge immédiate de la FIFO matérielle (`USB_RXCSR1_FLUSHFIFO` / `USB_CSR02_FLUSHFIFO`) pour empêcher la désynchronisation vers `rtl8xxxu`/`mac80211`.
+
+2. **[x] Activation effective de `-O2` sur `mbedtls4`** (`v3/buildroot/package/mbedtls4/mbedtls4.mk`)
+   - Ajout explicite de `-DCMAKE_BUILD_TYPE=Release` afin que CMake applique réellement `-DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG"` après `CMAKE_C_FLAGS` de Buildroot.
+
+3. **[x] Rollback F7 A/B en 1 clic dans l'UI Web** (`www/cgi-bin/update.cgi`, `src/webui/settings/{70-tab-backup,84-script-update}.html`, `www/settings.html`, `tests/test_f7_ab.py`)
+   - `POST:rollback` vérifie `f7_layout`, contrôle la signature SquashFS (`hsqs`) du slot inactif, bascule via `ab-slot.sh set-pending <slot> 2` (retour automatique garanti en cas d'échec de boot) et redémarre. Les caméras F6 conservent le refus `unsupported`.
+
+4. **[x] Alignement `build-stack.sh` & image Docker CI GHCR**
+   - `v3/build-stack.sh` accepte désormais `--layout f6|f7` (ou `FLASH_LAYOUT=f6|f7`) pour fixer `STACK_MAX` (`2 830 336` / `1 896 448`).
+   - Ajout de `tests/docker/Dockerfile.ci` et `.github/workflows/ci-image.yml` pour pré-construire `ghcr.io/<owner>/tc100-ci:latest` (hebdomadaire + manuel).
 | Mbed TLS `4.1.2` (`.so` partagés) | `695 800 B` | **`486 724 B`** | **−209 076 B (−30,0 %)** (`libmbedtls` −50,6 %) |
 
 ### Terrain flash native F7 A/B (`IPCAM1` & `IPCAM2`)
