@@ -794,6 +794,7 @@ window.tc100I18nZh = {
     "Infrared-cut filter in front of the sensor (in for daylight colours)": "传感器前的 IR-CUT 滤光片（白天色彩时切入）",
     "Initial setup": "初始设置",
     "Install & reboot": "安装并重启",
+    "Rollback slot": "回滚到上一分区",
     "Install the system package and reboot the camera?\n\nThe camera stops its programs, Wi-Fi included, writes its flash memory and restarts: it is unreachable for about 3 minutes. Do not unplug it.": "要安装系统包并重启摄像头吗？\n\n摄像头会停止其程序（包括 Wi-Fi），写入闪存并重启：约 3 分钟内无法访问。请勿拔掉电源。",
     "Install to flash": "安装到闪存",
     "Install to flash (run without the SD card)": "安装到闪存（无需 SD 卡运行）",

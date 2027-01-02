@@ -920,3 +920,23 @@ is covered by the same trial.
   SYSCTRL `4200031c 00000000 00000000 00000000`, banks 0/1/2 `dir 0008e800/00028000/00030000`, and all TC100 pins
   (`10 in=1`, `14 out=1`, `15 out=0`, `19 out=0`, `47 out=0`, `49 out=1`, `80 out=0`, `81 out=0`), LEDs `blue`/`ir`/`red`,
   `IR-cut state file: 1`. Host tests: `tests/test_gpio_check.py` (11 tests OK).
+
+### USB-OVF-01 — `ak39_otg_hs` `USB_PID_IN(OverFlow)` FIFO flush + ratelimit (`3.6.3`)
+- **Status:** `to test`
+- **What:** `patches/kernel-6.18/series/0003-usb-host-anyka-add-the-USB-OTG-host-controller-drive.patch` rate-limits
+  the `USB_PID_IN(OverFlow)` warning (`printk_ratelimited(KERN_WARNING ...)`), drops the truncated packet
+  (`urbstat = -EOVERFLOW` without advancing `urb->actual_length`), and flushes the hardware FIFO
+  (`USB_RXCSR1_FLUSHFIFO` / `USB_CSR02_FLUSHFIFO`).
+- **Switch off:** revert patch `0003` overflow hunk.
+- **Test:** boot `IPCAM1` on the SD card, then flash after approval; watch `dmesg` for 1 h+ under normal video traffic.
+- **Pass:** no `WARNING: ... at net/mac80211/rx.c:5438` and no `dmesg` flood from `USB_PID_IN(OverFlow)`.
+
+### F7-ROLLBACK-UI — 1-click F7 A/B slot rollback in Web UI (`3.6.3`)
+- **Status:** `to test`
+- **What:** `www/cgi-bin/update.cgi` (`POST:rollback`), `src/webui/settings/{70-tab-backup,84-script-update}.html`
+  (rebuilt `www/settings.html`). On F7 A/B cameras, verifies SquashFS magic (`hsqs`) on the inactive slot, calls
+  `ab-slot set-pending <other> 2`, and schedules a reboot. F6 cameras still return `unsupported`.
+- **Switch off:** do not click the button; CLI `ab-slot.sh` remains available.
+- **Test:** open *Settings → Update* on an F7 A/B camera (`IPCAM1`); confirm the button shows the inactive slot
+  (`Rollback to slot A/B`). Optionally trigger a rollback once both slots hold a valid firmware.
+- **Pass:** button visible on F7 only, hidden on F6; `POST:rollback` switches slot state to pending with 2 tries.
