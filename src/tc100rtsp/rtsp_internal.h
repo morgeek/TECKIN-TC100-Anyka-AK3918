@@ -160,6 +160,17 @@ extern const uint32_t SSRC;
 
 static inline void want_idr(int si) { if (si == 0 || si == 1) S[si].idr_want = 1; }
 
+static inline void rtsp_sleep_us(int us)
+{
+	struct timespec req = { 0, (long)us * 1000L };
+
+#ifdef __linux__
+	clock_nanosleep(CLOCK_MONOTONIC, 0, &req, NULL);
+#else
+	nanosleep(&req, NULL);
+#endif
+}
+
 double now_s(void);
 time_t mono_t(void);
 void wfile(const char *name, const void *d, size_t n);
@@ -219,7 +230,7 @@ extern unsigned long snd_seq;
 extern volatile long snd_thr_us;
 extern long snd_wait_us;
 extern uint16_t srv_rtp;
-extern int q_cap, qburst_on, qtrim_on, sg_on;
+extern int q_cap, qburst_on, qtrim_on, sg_on, pace_us;
 extern int idle_s, idle_udp_s;
 int next_nal(const unsigned char *d, int n, int from, int *len);
 void learn_params(struct strm *st, const unsigned char *d, int n);

@@ -10,13 +10,14 @@
 | IPCAM1 | `3.6.1` en flash native **F7 A/B** (slot `a`, `a 0 1`, WireGuard `wg0` actif, `MemAvailable 12 124 kB`, incident `wifi-recover` 01/01 récupéré par `net-guard`) |
 | IPCAM2 | `3.6.1` en flash native **F7 A/B** (slot `b`, `b 0 1`, sans SD, **62 h** d'uptime continu, `MemAvailable 12 796 kB`) |
 
-## À faire maintenant (`3.6.3`)
+## À faire maintenant (`3.6.3`, prêt sur `DEV`)
 
 Détail complet et télémétrie : [plan-3.6.3.md](plan-3.6.3.md).
 
-1. **Lot 1 (P1) — OTA & signature F7 A/B :** publier `tc100-$V-f7-update-unsigned.tar` en CI, signer F6 + F7 dans `sign_update.py`, sélection auto F6/F7 dans `update-check.sh` et `update.cgi`, affichage layout/slot dans l'UI Web.
-2. **Lot 2 (P1) — Veille LTS :** corriger `--out /tmp/lts-watch/sbom` dans `lts-watch.yml` (+ `lts-watch.py`), puis bump LTS (`Linux v6.18.71`, `Buildroot 2025.02.21`, `Mbed TLS 3.6.8` hôte).
-3. **Lot 3 (P2–P3) — Résilience & qualité :** re-énumération root-hub USB dans `wifi-recover.sh`, élimination des 10 TOCTOU CodeQL, suppression du dernier warning WEXT `dmesg` (`defconfig` ensuite en essai SD).
+- [x] **Lot 1 (P1) — OTA & signature F7 A/B :** `tc100-$V-f7-update-unsigned.tar` en CI, signature F6 + F7 dans `sign_update.py`, sélection auto F6/F7 dans `update-check.sh` / `update.cgi`, layout/slot dans `devinfo.cgi` et *Settings → Update*.
+- [x] **Lot 2 (P1) — Veille LTS :** `--out /tmp/lts-watch/sbom` dans `lts-watch.yml`, pins `Linux v6.18.71`, `Buildroot 2025.02.21`, `Mbed TLS 3.6.8` (hôte).
+- [x] **Lot 3 (P2–P3) — Résilience, gigue RTP & WEXT :** `wr_hub_reprobe()` USB, 10/10 TOCTOU CodeQL corrigés, `RTSP_HW_TS` + `RTSP_DSCP=0x88` + `rtp_jit_us` + `RTSP_PACE_US`, lecteurs Wi-Fi `avg`/`nl80211`, retrait `WEXT`/`COREDUMP` dans `defconfig`, noyau SD `test_hrtimers=true`.
+- [ ] **Essai caméra & release `v3.6.3` :** essai carte SD (`v6.18.71`, `WEXT-TRIM-01`, `RTP-JITTER-01`, optionnel `HRTIMER-SD-01`), accord propriétaire pour flasher, puis fusion `DEV → main`, tag `v3.6.3` et `sh scripts/sign-release.sh v3.6.3`.
 
 Ce qui attend une caméra ou le propriétaire : [test-queue.md](test-queue.md).
 

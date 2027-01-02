@@ -34,7 +34,7 @@ while :; do
   now=$(cut -d. -f1 /proc/uptime 2>/dev/null)
   [ $((now - start)) -ge "$SECONDS_MAX" ] && break
   WIFI_DBM=
-  command -v wifi_signal_read >/dev/null 2>&1 && wifi_signal_read any
+  command -v wifi_signal_read >/dev/null 2>&1 && wifi_signal_read nl80211
   p=$(wa_period "$WIFI_DBM")
   if [ "$p" = 0 ]; then
     echo 0 > "$LED" 2>/dev/null; sleep 1

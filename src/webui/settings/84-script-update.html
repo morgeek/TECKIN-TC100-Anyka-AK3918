@@ -43,6 +43,12 @@
                     .then(function(r) { return r.json(); })
                     .then(function(d) {
                         cur.textContent = (d.current || '?') + buildInfo(d.current_built, d.current_commit);
+                        var fl = document.getElementById('fwuLayout');
+                        if (fl) {
+                            fl.textContent = d.flash_layout === 'f7'
+                                ? ' · F7 A/B (slot ' + String(d.ab_slot || 'a').toUpperCase() + ', ' + (d.ab_confirmed === false ? 'trial' : 'confirmed') + ') · tc100-<version>-f7-update.tar'
+                                : d.flash_layout === 'f6' ? ' · F6' : '';
+                        }
                         show(inst, d.state === 'staged');
                         stagedKind = d.kind || '';
                         showSig(d.state === 'staged' ? d : null);

@@ -166,6 +166,11 @@ class NightFindings(unittest.TestCase):
             self.assertEqual(sh(code).stdout.strip(), '[-14]')              # no average yet: the /proc level
             (d / 'avg').write_text('900 -25\n')
             self.assertEqual(sh(code).stdout.strip(), '[-25]')              # 100 s old: the average
+            (d / 'wireless').unlink()                                       # fresh avg needs no /proc/net/wireless
+            code_q = ('. %s; WIFI_PROC_FILE=%s; WIFI_UPTIME_FILE=%s; WIFI_AVG_FILE=%s; wifi_signal_read; echo "[$WIFI_DBM] [$WIFI_QUAL] [$WIFI_IF]"'
+                      % (ROOT / 'scripts/wifi-signal.sh', d / 'wireless', d / 'up', d / 'avg'))
+            self.assertEqual(sh(code_q).stdout.strip(), '[-25] [100] [wlan0]')
+            (d / 'wireless').write_text(HDR + ' wlan0: 0000   70.  -14.  -256        0      0\n')
             (d / 'avg').write_text('700 -25\n')
             self.assertEqual(sh(code).stdout.strip(), '[-14]')              # 300 s old: stale
 

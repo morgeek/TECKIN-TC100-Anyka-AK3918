@@ -1072,7 +1072,7 @@
                 <header class='card-header'><p class='card-header-title'>Firmware update</p></header>
                 <div class='card-content'>
                     <p class="is-size-7 mb-2">This firmware, running from the flash memory: upload <code>tc100-&lt;version&gt;-update.tar</code> from the release page; the system, kernel and boot image are written to the flash, read back, and the camera restarts. Settings, Wi-Fi and the camera's own libraries are kept.</p>
-                    <p class="is-size-7 mb-3" id="fwuStatus">Installed version: <span id="fwuCurrent">…</span></p>
+                    <p class="is-size-7 mb-3" id="fwuStatus">Installed version: <span id="fwuCurrent">…</span><span id="fwuLayout" class="has-text-grey"></span></p>
                     <p class="is-size-7 mb-3" id="fwuSig" style="display:none"></p>
                     <p class="is-size-7 mb-2">Or let the camera download the latest signed release from GitHub: it is checked the same way, and installed only when you confirm.</p>
                     <p class="is-size-7 mb-2" id="fwuLatest" style="display:none"></p>
@@ -1986,6 +1986,12 @@
                     .then(function(r) { return r.json(); })
                     .then(function(d) {
                         cur.textContent = (d.current || '?') + buildInfo(d.current_built, d.current_commit);
+                        var fl = document.getElementById('fwuLayout');
+                        if (fl) {
+                            fl.textContent = d.flash_layout === 'f7'
+                                ? ' · F7 A/B (slot ' + String(d.ab_slot || 'a').toUpperCase() + ', ' + (d.ab_confirmed === false ? 'trial' : 'confirmed') + ') · tc100-<version>-f7-update.tar'
+                                : d.flash_layout === 'f6' ? ' · F6' : '';
+                        }
                         show(inst, d.state === 'staged');
                         stagedKind = d.kind || '';
                         showSig(d.state === 'staged' ? d : null);

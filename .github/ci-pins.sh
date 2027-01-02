@@ -11,12 +11,12 @@
 # distribution) and the Docker base images (tags).
 
 # Linux 6.18 LTS (patches/kernel-6.18/): LINUX618_COMMIT = the peeled commit of the tag (git ls-remote ... refs/tags/v6.18.N^{})
-LINUX618_TAG=v6.18.67
-LINUX618_COMMIT=18432203ad73e7a43af5a25973d8c8f0746a8121
-BUILDROOT_TAG=2025.02.20
-BUILDROOT_COMMIT=2f9129e7909bff6d78ae8cfda3d0e73503dfcac6
-MBEDTLS_VERSION=3.6.7
-MBEDTLS_SHA256=a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6
+LINUX618_TAG=v6.18.71
+LINUX618_COMMIT=68322516d3972657bbf338e17fd1dcad276aa2ad
+BUILDROOT_TAG=2025.02.21
+BUILDROOT_COMMIT=6b6878cd7492cbe4aa0850b649a07599569022c0
+MBEDTLS_VERSION=3.6.8
+MBEDTLS_SHA256=bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b
 # Mbed TLS 4.1 LTS (to March 2029, TF-PSA-Crypto inside the tarball): roadmap 3.5.0 R2, host tests only until the base
 # image moves (docs/linux-port/upgrade-3.5/mbedtls4.md); SHA-256 = the one of the GitHub release page
 MBEDTLS4_VERSION=4.1.2

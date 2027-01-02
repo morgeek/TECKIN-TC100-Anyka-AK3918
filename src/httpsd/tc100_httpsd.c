@@ -265,11 +265,74 @@ static void write_state(const char *state, const char *reason)
 	(void)write_atomic(path, b, 0644);
 }
 
-static int custom_try(const char *kp, const char *cp)
+static unsigned char g_pem_c[65536], g_pem_k[16384];
+
+static void zero_buf(unsigned char *p, size_t n)
 {
+	volatile unsigned char *v = p;
+
+	while (n--) *v++ = 0;
+}
+
+static int read_pem_nofollow(const char *path, unsigned char *buf, size_t cap, size_t *out_len, int *enoent)
+{
+	struct stat sb;
+	size_t sz, got = 0;
+	int fd;
+
+	*out_len = 0;
+	if (enoent) *enoent = 0;
+	fd = open(path, O_RDONLY | O_NOFOLLOW);
+	if (fd < 0) {
+		if (enoent && errno == ENOENT) *enoent = 1;
+		return -1;
+	}
+	if (fstat(fd, &sb) != 0 || !S_ISREG(sb.st_mode) || sb.st_size <= 0 || (size_t)sb.st_size >= cap) {
+		close(fd);
+		return -1;
+	}
+	sz = (size_t)sb.st_size;
+	while (got < sz) {
+		ssize_t r = read(fd, buf + got, sz - got);
+
+		if (r < 0 && errno == EINTR) continue;
+		if (r <= 0) { zero_buf(buf, got); close(fd); return -1; }
+		got += (size_t)r;
+	}
+	close(fd);
+	buf[got] = 0;
+	*out_len = got + 1;
+	return 0;
+}
+
+static int custom_try(const char *kp, const char *cp, int *cert_missing)
+{
+	size_t clen = 0, klen = 0;
+	int c_enoent = 0, pk_r, crt_r;
+
+	if (cert_missing) *cert_missing = 0;
+	if (read_pem_nofollow(cp, g_pem_c, sizeof g_pem_c, &clen, &c_enoent) != 0) {
+		if (c_enoent) {
+			if (cert_missing) *cert_missing = 1;
+			return 0;
+		}
+		g_reason = "UNREADABLE";
+		LOG("imported certificate in %s cannot be read: using the camera's own certificate", G.cdir);
+		return 0;
+	}
+	if (read_pem_nofollow(kp, g_pem_k, sizeof g_pem_k, &klen, NULL) != 0) {
+		zero_buf(g_pem_c, clen);
+		g_reason = "UNREADABLE";
+		LOG("imported certificate in %s cannot be read: using the camera's own certificate", G.cdir);
+		return 0;
+	}
 	mbedtls_pk_init(&G.key);
 	mbedtls_x509_crt_init(&G.crt);
-	if (mbedtls_pk_parse_keyfile(&G.key, kp, NULL TC_RNG) || mbedtls_x509_crt_parse_file(&G.crt, cp)) {
+	pk_r = mbedtls_pk_parse_key(&G.key, g_pem_k, klen, NULL, 0 TC_RNG);
+	zero_buf(g_pem_k, klen);
+	crt_r = pk_r ? -1 : mbedtls_x509_crt_parse(&G.crt, g_pem_c, clen);
+	zero_buf(g_pem_c, clen);
+	if (pk_r || crt_r) {
 		g_reason = "UNREADABLE";
 		LOG("imported certificate in %s cannot be read: using the camera's own certificate", G.cdir);
 	} else if (mbedtls_pk_check_pair(&G.crt.pk, &G.key TC_RNG)) {
@@ -290,17 +353,22 @@ static int custom_try(const char *kp, const char *cp)
 static int custom_load(void)
 {
 	char kp[160], cp[160], np[170];
+	int c_missing = 0, np_missing = 0, kfd;
 
 	snprintf(kp, sizeof kp, "%s/" CUSTOM_KEY, G.cdir);
 	snprintf(cp, sizeof cp, "%s/" CUSTOM_CERT, G.cdir);
 	snprintf(np, sizeof np, "%s.new", cp);
-	if (access(cp, F_OK) != 0) {
-		if (access(kp, F_OK) == 0) LOG("ignoring " CUSTOM_KEY " in %s: no " CUSTOM_CERT, G.cdir);
+	if (custom_try(kp, cp, &c_missing)) return 1;
+	if (c_missing) {
+		kfd = open(kp, O_RDONLY | O_NOFOLLOW);
+		if (kfd >= 0) {
+			close(kfd);
+			LOG("ignoring " CUSTOM_KEY " in %s: no " CUSTOM_CERT, G.cdir);
+		}
 		return 0;
 	}
-	if (custom_try(kp, cp)) return 1;
 	/* an install cut between its two renames (new key, old certificate, new certificate still as .new): finish it */
-	if (strcmp(g_reason, "MISMATCH") == 0 && access(np, F_OK) == 0 && custom_try(kp, np)) {
+	if (strcmp(g_reason, "MISMATCH") == 0 && custom_try(kp, np, &np_missing)) {
 		LOG("completing an interrupted certificate import in %s", G.cdir);
 		if (rename(np, cp) != 0) LOG("could not rename " CUSTOM_CERT ".new (using it as it is)");
 		return 1;

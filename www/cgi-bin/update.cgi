@@ -230,6 +230,10 @@ stage_tail() {
 	printf '{"ok":true,"kind":"linux66","version":"%s","current":"%s"%s%s,"backup":"%s"}\n' "$(js "$(cat "$WORK/VERSION")")" "$cur" "$(sig_json)" "$ij" "$bk"
 }
 
+# f7_layout: 0 when the kernel MTD table exposes symmetric stack_a and stack_b slots
+f7_has() { for _d in "${MTD_SYS:-/sys/class/mtd}"/mtd[0-9]*; do case "$_d" in *ro) continue ;; esac; [ -r "$_d/name" ] && [ "$(cat "$_d/name" 2>/dev/null)" = "$1" ] && return 0; done; return 1; }
+f7_layout() { f7_has stack_a && f7_has stack_b; }
+
 # upst KEY: a member of the one-line /tmp/update_status.json of update-check.sh (string or number), or nothing
 upst() {
 	[ -r /tmp/update_status.json ] || return 0
@@ -256,9 +260,8 @@ ota_check() {
 	# normally unreachable; kept as a guard: a status file of another format or a planted one must not fall through.
 	[ -n "$_u" ] || { OTA_ERR=noasset; OTA_MSG="The latest release has no web update package (tc100-<version>-update.tar): update by hand."; return 1; }
 	# the exact asset of the fixed repository, matching F7 A/B vs F6 flash layout (a stale or planted status file cannot redirect)
-	_f7_has() { for _d in "${MTD_SYS:-/sys/class/mtd}"/mtd[0-9]*; do case "$_d" in *ro) continue ;; esac; [ -r "$_d/name" ] && [ "$(cat "$_d/name" 2>/dev/null)" = "$1" ] && return 0; done; return 1; }
 	_pkg_sfx="-update.tar"
-	_f7_has stack_a && _f7_has stack_b && _pkg_sfx="-f7-update.tar"
+	f7_layout && _pkg_sfx="-f7-update.tar"
 	[ "$_u" = "$OTA_PREFIX$_t/tc100-${_t#v}$_pkg_sfx" ] || { OTA_ERR=url; OTA_MSG="The download address is not the one of the firmware's own GitHub releases: refused."; return 1; }
 	case "$_z" in ''|*[!0-9]*) _z=0 ;; esac
 	[ "$_z" -gt 0 ] && [ "$_z" -le $MAX_BYTES ] || { OTA_ERR=size; OTA_MSG="Not a valid firmware update package (size)."; return 1; }
@@ -309,7 +312,22 @@ status_json() {
 		case "$_r" in https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/*) oj="$oj,\"release_url\":\"$_r\"" ;; esac
 		fetch_alive && oj="$oj,\"fetching\":true"
 	fi
-	printf '{"ok":true,"current":"%s","state":"%s","staged":"%s","kind":"linux66","message":"%s"%s%s%s}\n' "$cur" "$st" "$staged" "$msg" "$sj" "$oj" "$1"
+	lj=
+	if f7_layout; then
+		_ab_s=; [ -r "${AB_ACTIVE_FILE:-/tmp/ab-slot}" ] && read -r _ab_s < "${AB_ACTIVE_FILE:-/tmp/ab-slot}"
+		case "$_ab_s" in a|b) ;; *) _ab_s=a ;; esac
+		_ab_ok=true
+		_ab_cmd="${AB_SLOT_CMD:-/usr/sbin/ab-slot}"
+		[ -x "$_ab_cmd" ] || _ab_cmd=/mnt/v3/linux66-sd/ab-slot.sh
+		if [ -r "$_ab_cmd" ]; then
+			_ab_st=$(sh "$_ab_cmd" read-state 2>/dev/null)
+			case "$_ab_st" in *" 0") _ab_ok=false ;; *" 0 "*) _ab_ok=false ;; esac
+		fi
+		lj=",\"flash_layout\":\"f7\",\"ab_slot\":\"$_ab_s\",\"ab_confirmed\":$_ab_ok,\"cfg_cap_kb\":64"
+	else
+		lj=",\"flash_layout\":\"f6\",\"cfg_cap_kb\":32"
+	fi
+	printf '{"ok":true,"current":"%s","state":"%s","staged":"%s","kind":"linux66","message":"%s"%s%s%s%s}\n' "$cur" "$st" "$staged" "$msg" "$sj" "$oj" "$lj" "$1"
 }
 
 # take_flock: the package folder belongs to one request at a time. upload, discard and fetch take the lock FLOCK (atomic

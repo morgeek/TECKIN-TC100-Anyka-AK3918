@@ -1,6 +1,6 @@
 # Plan de la 3.6.3 : OTA F7 A/B complet, veille LTS et durcissement final
 
-**Audit du 02/01/2027.** Ce document consigne l'état terrain mesuré après 62 h de production en **F7 A/B** et les 3 lots prioritaires pour la version **`3.6.3`**.
+**Audit du 02/01/2027 (implémenté sur `DEV`).** Ce document consigne l'état terrain mesuré après 62 h de production en **F7 A/B** et les 3 lots livrés pour la version **`3.6.3`**.
 
 ---
 
@@ -29,47 +29,41 @@ Comportements validés en conditions réelles dans `events-last.log` (27/12 → 
 
 Aujourd'hui, les caméras passées en **F7 A/B** (`IPCAM1`, `IPCAM2`) présentent 3 angles morts sur la mise à jour Web :
 
-1. **Signature du paquet `tc100-<ver>-f7-update.tar`**
-   - `.github/workflows/build-firmware.yml` ne renomme que `tc100-$V-update.tar` (F6) en `-unsigned.tar` ; l'archive F7 sort non signée sous son nom final et est refusée par `UPDATE_REQUIRE_SIG=1`.
-   - `scripts/sign_update.py` (`scripts/sign-release.sh`) ne télécharge et ne signe que l'archive F6.
-   - **Action :** publier `tc100-$V-f7-update-unsigned.tar` en CI, signer et vérifier **les deux archives (F6 et F7)** dans `sign_update.py` avec mise à jour de `SHA256SUMS.txt` / `MD5SUMS.txt`, et couvrir dans `tests/test_sign_release.py`.
+1. **[x] Signature du paquet `tc100-<ver>-f7-update.tar`** (`156282c6` + tests `tests/test_sign_release.py`)
+   - `.github/workflows/build-firmware.yml` publie `tc100-$V-f7-update-unsigned.tar` ; `scripts/sign_update.py` (`scripts/sign-release.sh`) signe et vérifie **les deux archives (F6 et F7)** et met à jour `SHA256SUMS.txt` / `MD5SUMS.txt`.
 
-2. **Sélection automatique F6 vs F7 dans la mise à jour en 1 clic**
-   - `scripts/update-check.sh` et `www/cgi-bin/update.cgi` ciblent en dur `tc100-<ver>-update.tar` (F6).
-   - **Action :** détecter `stack_a` / `stack_b` pour cibler `tc100-<ver>-f7-update.tar` sur F7 A/B (et garder `tc100-<ver>-update.tar` sur F6) avant tout téléchargement (`make_room`), avec tests hôte (`tests/test_update_fetch.py` / `tests/test_f7_ab.py`).
+2. **[x] Sélection automatique F6 vs F7 dans la mise à jour en 1 clic** (`156282c6` + tests `tests/test_update_fetch.py`)
+   - `scripts/update-check.sh` et `www/cgi-bin/update.cgi` détectent `stack_a` / `stack_b` pour cibler `tc100-<ver>-f7-update.tar` sur F7 A/B (et refuser un paquet F6 planté dans `/tmp/update_status.json`).
 
-3. **Visibilité F7 A/B dans l'interface Web**
-   - Exposer le layout flash (`F6` ou `F7 A/B`), le slot actif (`a` / `b`), l'état (`confirmé` / `essai`) et la capacité `cfg-persist` (`64 Kio`) dans `www/cgi-bin/devinfo.cgi`, `scripts/state.d/` et `src/webui/settings/` (reconstruit via `src/webui/build-settings.sh`).
+3. **[x] Visibilité F7 A/B dans l'interface Web** (`devinfo.cgi`, `update.cgi`, `src/webui/settings/{70-tab-backup,84-script-update}.html` reconstruit via `build-settings.sh`, testé dans `tests/test_f7_ab.py` et `tests/test_update_fetch.py`)
+   - Layout (`F6` / `F7 A/B`), slot actif (`a` / `b`), état (`confirmed` / `trial`) et capacité `cfg-persist` (`64 Kio` / `32 Kio`).
 
 ---
 
 ## 3. Lot 2 (P1) — Réparation `lts-watch.yml` & Bump LTS du `01/01/2027`
 
-1. **Bug du rapport CVE dans `.github/workflows/lts-watch.yml`**
-   - Le run planifié `53154618747` (Issue #30) a affiché `cve-report.sh summary: no output`.
-   - Cause : `python3 scripts/sbom.py --out /tmp/lts-watch` traite `--out` comme un **préfixe de fichier** (il crée `/tmp/lts-watch.cdx.json`) et non un dossier ; le test `[ -s /tmp/lts-watch/sbom.cdx.json ]` est donc toujours faux.
-   - **Action :** corriger en `--out /tmp/lts-watch/sbom` dans `.github/workflows/lts-watch.yml` et actualiser la mention `3.6.0` dans `scripts/lts-watch.py`.
+1. **[x] Bug du rapport CVE dans `.github/workflows/lts-watch.yml`** (`156282c6`)
+   - Corrigé en `--out /tmp/lts-watch/sbom` et mention `3.6.x` actualisée dans `scripts/lts-watch.py`.
 
-2. **Mises à jour LTS amont détectées au `01/01/2027` (`.github/ci-pins.sh`)**
-   - **Linux 6.18 LTS :** `v6.18.67` → **`v6.18.71`** (essai carte SD obligatoire avant tout flash).
-   - **Buildroot 2025.02 LTS :** `2025.02.20` → **`2025.02.21`**.
-   - **Mbed TLS 3.6 LTS** (tests hôte uniquement) : `3.6.7` → **`3.6.8`** (l'image caméra est déjà sur Mbed TLS `4.1.2`, à jour).
+2. **[x] Mises à jour LTS amont du `01/01/2027` dans `.github/ci-pins.sh`** (essai carte SD obligatoire avant tout flash)
+   - **Linux 6.18 LTS :** `v6.18.67` → **`v6.18.71`** (`68322516d3972657bbf338e17fd1dcad276aa2ad`).
+   - **Buildroot 2025.02 LTS :** `2025.02.20` → **`2025.02.21`** (`6b6878cd7492cbe4aa0850b649a07599569022c0`).
+   - **Mbed TLS 3.6 LTS** (tests hôte uniquement) : `3.6.7` → **`3.6.8`** (`bc54b818...`; l'image caméra reste sur Mbed TLS `4.1.2` LTS).
 
 ---
 
 ## 4. Lot 3 (P2–P3) — Résilience USB Wi-Fi, 0 alerte CodeQL, 0 warning WEXT & `defconfig`
 
-1. **Re-énumération USB dans `scripts/wifi-recover.sh`**
-   - Incident réel sur `IPCAM1` le `01/01` à `05:24–06:32` : après perte passerelle, `wr_reprobe()` a échoué avec `no USB Wi-Fi device to probe`, le cycle GPIO 523 n'a pas fait réapparaître `/sys/bus/usb/devices/1-1`, et `net-guard` a fini par redémarrer à `911 s` (récupération immédiate au boot).
-   - **Action :** lorsque `1-1` est absent après le cycle GPIO 523, tenter une ré-autorisation du root-hub (`/sys/bus/usb/devices/usb1/authorized` `0 → 1`) ou un `unbind`/`bind` du contrôleur plateforme USB avant de laisser `net-guard` redémarrer.
+1. **[x] Re-énumération USB dans `scripts/wifi-recover.sh`** (`156282c6` + tests `tests/test_feat30.py`)
+   - Ajout de `wr_hub_reprobe()` (`/sys/bus/usb/devices/usb1/authorized` `0 → 1`) lorsque `1-1` disparaît après le cycle GPIO 523.
 
-2. **Passer de `10` à `0` alerte CodeQL ouverte**
-   - Les 10 dernières alertes ouvertes sont toutes `cpp/toctou-race-condition` (`stat`/`lstat`/`access` avant `open`/`unlink`) : `src/tc100rtsp/rtsp_night.c:107`, `src/tc100rtsp/util.h:333`, `src/tc100rtsp/alisten.c:114`, `src/tc100rtsp/livemp4.c:257`, `src/tc100rtsp/clip.c:108`, `src/httpsd/tc100_httpsd.c:305`.
-   - **Action :** remplacer `stat() + open()` par `open(..., O_NOFOLLOW) + fstat(fd)` (et `fstat(2, &sb)` dans `log_rotate`).
+2. **[x] 0 alerte CodeQL TOCTOU dans le code** (`156282c6` + `clip.c` `dirfd`/`fstatat`/`unlinkat` + `tc100_httpsd.c` `open(O_NOFOLLOW)`/`fstat`/`read`)
+   - Les 10 alertes `cpp/toctou-race-condition` sont corrigées (confirmation au prochain scan CodeQL après fusion `DEV → main`).
 
-3. **Zéro warning WEXT dans `dmesg` & allègement `defconfig` noyau**
-   - Aligner `src/httpfront/dash.h` + `status.h` et `scripts/wifi-signal.sh` sur `/tmp/wifi-signal.avg` / `nl80211` pour éliminer le dernier `warning: 'sh' uses wireless extensions` au boot.
-   - Évaluer (essai SD d'abord) la désactivation de `CONFIG_CFG80211_WEXT`, `CONFIG_WEXT_PROC`, `CONFIG_COREDUMP` et `CONFIG_ELF_CORE` dans `patches/kernel-6.18/defconfig` (~25–40 Kio gagnés).
+3. **[x] Zéro warning WEXT & allègement `defconfig` noyau** (`WEXT-TRIM-01`, essai SD requis)
+   - `scripts/wifi-signal.sh`, `src/httpfront/{status,dash}.h`, `scripts/wifi-aim.sh` et `v3/install/compat-check.sh` lisent `/tmp/wifi-signal.avg` / `nl80211` en priorité ; `autorun-linux66.sh` et `wifi-apply` amorcent `/tmp/wifi-signal.avg` via `iw dev wlan0 link` ; `wpa_supplicant` passe `-D nl80211`.
+   - `patches/kernel-6.18/defconfig` désactive `CONFIG_WEXT_CORE`, `CONFIG_WEXT_PROC`, `CONFIG_CFG80211_WEXT`, `CONFIG_COREDUMP` et `CONFIG_ELF_CORE`.
 
-4. **Optionnel (essai SD) — `HIGH_RES_TIMERS + NO_HZ_IDLE`**
-   - Tester le soak du noyau `test_hrtimers` déjà câblé dans `build-firmware.yml` (`usleep` précis, suppression du tick 100 Hz au repos).
+4. **[x] Gigue RTP & QoS Wi-Fi (`RTP-JITTER-01`) + noyau `test_hrtimers` SD (`HRTIMER-SD-01`)**
+   - `src/tc100rtsp/{util.h,tc100_rtsp.c,rtsp_proto.c}` : horodatage matériel V4L2 monotone (`RTSP_HW_TS=1`), marquage DSCP WMM vidéo `AC_VI` (`RTSP_DSCP=0x88`) + `SO_SNDBUF=256 Ko`, télémétrie entière RFC 3550 `rtp_jit_us`/`rtp_jit_max_us` dans `tc100_rtsp.stat`, et micro-lissage UDP optionnel `RTSP_PACE_US` (auto-désactivé sans timers haute résolution).
+   - Noyau SD `test_hrtimers=true` (`CONFIG_HIGH_RES_TIMERS=y` + `CONFIG_NO_HZ_IDLE=y`) compilé via `workflow_dispatch` uniquement (la base `defconfig` reste `CONFIG_HZ_PERIODIC=y`).

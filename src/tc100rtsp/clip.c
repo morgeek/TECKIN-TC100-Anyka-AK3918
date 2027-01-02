@@ -95,17 +95,17 @@ static int dir_safe(void)
 static void sweep(void)
 {
 	DIR *dp = opendir(dir);
+	int dfd = dp ? dirfd(dp) : -1;
 	struct dirent *de;
 	time_t now = time(NULL);
 
-	while (dp && (de = readdir(dp))) {
+	while (dp && dfd >= 0 && (de = readdir(dp))) {
 		size_t n = strlen(de->d_name);
-		char p[160];
 		struct stat sb;
 
 		if (n < 10 || n > 40 || strncmp(de->d_name, "send-", 5) || strcmp(de->d_name + n - 4, ".mp4")) continue;
-		path(p, sizeof p, de->d_name);
-		if (lstat(p, &sb) == 0 && S_ISREG(sb.st_mode) && now - sb.st_mtime > CLIP_SEND_MAX_S) unlink(p);
+		if (fstatat(dfd, de->d_name, &sb, AT_SYMLINK_NOFOLLOW) == 0 && S_ISREG(sb.st_mode) && now - sb.st_mtime > CLIP_SEND_MAX_S)
+			unlinkat(dfd, de->d_name, 0);
 	}
 	if (dp) closedir(dp);
 }

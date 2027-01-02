@@ -112,7 +112,15 @@ else
 fi
 
 # --- Wi-Fi: the chip, and whether the link is up (no name, no address in the report)
-wu=$(kv wifi_usb "$INV"); wl=$(awk '$1 == "wlan0:" { gsub(/\./, "", $4); print $4 }' "$WIRELESS" 2>/dev/null)
+wu=$(kv wifi_usb "$INV")
+wl=
+if [ -r "${COMPAT_WIFI_AVG:-/tmp/wifi-signal.avg}" ]; then
+	read -r _wt _wa < "${COMPAT_WIFI_AVG:-/tmp/wifi-signal.avg}" 2>/dev/null
+	case "$_wa" in -[0-9]|-[0-9][0-9]|-10[0-9]|-110) wl="$_wa" ;; esac
+fi
+if [ -z "$wl" ] && [ -r "$WIRELESS" ]; then
+	wl=$(awk '$1 == "wlan0:" { gsub(/\./, "", $4); print $4 }' "$WIRELESS" 2>/dev/null)
+fi
 op=$(cat "$NETSYS/wlan0/operstate" 2>/dev/null)
 if [ "$op" = up ]; then line OK wifi "chip ${wu:-?}, connected${wl:+, signal $wl dBm}"
 elif [ -d "$NETSYS/wlan0" ]; then line CHECK wifi "chip ${wu:-?}, interface present but not connected (wifi.txt?)"

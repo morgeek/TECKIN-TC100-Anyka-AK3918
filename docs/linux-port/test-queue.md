@@ -23,6 +23,9 @@ The work planned for 3.5.1: [archive/plan-3.5.1.md](archive/plan-3.5.1.md). Curr
 | Entry | What is left |
 |---|---|
 | `LAN-IP` | IPCAM1, with WireGuard on |
+| `RTP-JITTER-01` | 3.6.3 `RTSP_HW_TS=1`, `RTSP_DSCP=0x88`, `rtp_jit_us` telemetry (and opt-in `RTSP_PACE_US` with `test_hrtimers`) |
+| `WEXT-TRIM-01` | 3.6.3 WEXT-free signal readers + `defconfig` WEXT/coredump trim + Linux `v6.18.71` / Buildroot `2025.02.21` (SD trial first) |
+| `HRTIMER-SD-01` | `test_hrtimers=true` (`HIGH_RES_TIMERS` + `NO_HZ_IDLE`) SD RAM 2 h H.265 soak |
 | `ONE-RESTART` | a real outage of 45 min |
 | `EVENTS` | number of saves over a quiet night (IPCAM1 slot 669, IPCAM2 slot 506 on 24/12 at 21:20) |
 | `HEALTH` | the page on a phone and the three Home Assistant sensors, by the owner |
@@ -86,6 +89,27 @@ Rules that apply to every entry:
   and C library pages shared by every shell once per process (the C MQTT bridge looked 5 MB lighter in RSS, 0.9 MB in PSS).
 
 ## Entries
+
+### RTP-JITTER-01 Hardware V4L2 timestamps, WMM Video DSCP, jitter telemetry & opt-in micro-pacing (`[3.6.3]`, branch `DEV`) — `to test`
+
+- **What:** `src/tc100rtsp/{util.h,tc100_rtsp.c,rtsp_proto.c}`: monotonic V4L2 IRQ timestamp right after `VIDIOC_DQBUF` (`RTSP_HW_TS=1`), `IP_TOS` DSCP `0x88` (AF41 / WMM `AC_VI`) + UDP `SO_SNDBUF=256 KiB` (`RTSP_DSCP=0x88`), integer RFC 3550 jitter estimator `rtp_jit_us` / `rtp_jit_max_us` in `/var/run/tc100_rtsp.stat` and `STAT` log, and optional UDP FU-A micro-pacing (`RTSP_PACE_US`, default `0`, requires `RTSP_SENDER_THREAD=1`, auto-disabled at startup if the kernel lacks high-resolution timers > 2000 us probe).
+- **Switches:** `RTSP_HW_TS=0`, `RTSP_DSCP=0`, `RTSP_PACE_US=0` in `/mnt/config/rtsp.env`. **Host:** `test_util` + `tests/test_tc100rtsp*.py`.
+- **Camera test (SD first, silent):** stream 1080p H.265 over UDP & TCP, read `jit_us`/`jit_max` in `STAT` and `/var/run/tc100_rtsp.stat`; confirm `RTSP_PACE_US=200` on periodic kernel logs self-disable cleanly, and on `test_hrtimers` enables pacing cleanly.
+- **Pass:** smooth video, lower `jit_us`/`jit_max` vs `RTSP_HW_TS=0`, `pic_fail=0`, `dropped=0`.
+
+### WEXT-TRIM-01 WEXT-free Wi-Fi readers, kernel `defconfig` trim & LTS `v6.18.71` / Buildroot `2025.02.21` (`[3.6.3]`, branch `DEV`) — `to test`
+
+- **What:** `scripts/wifi-signal.sh`, `src/httpfront/{status,dash}.h`, `scripts/wifi-aim.sh`, `v3/install/compat-check.sh` prefer `/tmp/wifi-signal.avg` / `nl80211` before `/proc/net/wireless`; `v3/autorun-linux66.sh` and `v3/linux66-sd/wifi-apply` seed `/tmp/wifi-signal.avg` from `iw dev wlan0 link`; `wpa_supplicant` passes `-D nl80211`; `patches/kernel-6.18/defconfig` turns off `CONFIG_WEXT_CORE`, `CONFIG_WEXT_PROC`, `CONFIG_CFG80211_WEXT`, `CONFIG_COREDUMP`, `CONFIG_ELF_CORE`; `.github/ci-pins.sh` bumps Linux `v6.18.71`, Buildroot `2025.02.21`, Mbed TLS host `3.6.8`.
+- **Way back:** previous signed `v3.6.2` image / SD `c66.img`. **Host:** `tests/test_one_value.py`, `tests/test_httpfront_dash.py`, `tests/test_httpfront_native.py`, `tests/test_kernel618_series.py`, `tests/test_recovery_initrd.py`.
+- **Camera test (SD RAM first, silent):** boot `c66.img` + `c66rd.gz` from SD, check `dmesg` has zero `wireless extensions` warnings, `wpa_supplicant` associates via `nl80211`, dashboard/statusline/MQTT show signal dBm & quality, run `v3/dev/smoke-check.sh --full`.
+- **Pass:** `RESULT: OK`, zero WEXT warnings, `MemAvailable` equal or higher than `v3.6.2`.
+
+### HRTIMER-SD-01 High-resolution timers & tickless idle SD soak (`[3.6.3]`, branch `DEV`) — `to test`
+
+- **What:** manual GitHub Actions artifact `build-firmware.yml -f test_hrtimers=true` (`CONFIG_HIGH_RES_TIMERS=y` + `CONFIG_NO_HZ_IDLE=y`; base `defconfig` stays `CONFIG_HZ_PERIODIC=y`). Packages carry `-testkernel`.
+- **Switch / way back:** SD card only (`boot66b.sh`); never flashed before passing soak.
+- **Camera test (SD RAM only):** verify `/proc/timer_list` reports `resolution: 1 nsecs`, test `RTSP_SENDER_THREAD=1` + `RTSP_PACE_US=200` in `/mnt/config/rtsp.env`, run 2 h H.265 soak and inspect exposure stability, `jit_us`, and idle IRQ count.
+- **Pass:** 2 h clean, `resolution: 1 nsecs`, pacing probe <= 2000 us, no exposure flicker or watchdog reset.
 
 ### LAN-IP The LAN address with WireGuard on (`[lan-ip]`, branch `DEV`, after 3.6.1) — `to test`
 

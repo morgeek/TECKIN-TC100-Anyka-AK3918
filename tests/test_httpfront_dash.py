@@ -44,6 +44,7 @@ SCEN = {
     'rtsp_clients': {},
     'wifi_dbm_from_proc': {},
     'wifi_avg_fresh': {'tmp/wifi-signal.avg': '86400 -45\n'},
+    'wifi_avg_no_wireless': {'proc/net/wireless': None, 'tmp/wifi-signal.avg': '86400 -62\n'},
     'wifi_avg_180s': {'tmp/wifi-signal.avg': '86220 -45\n'},
     'wifi_avg_181s': {'tmp/wifi-signal.avg': '86219 -45\n'},
     'wifi_avg_future': {'tmp/wifi-signal.avg': '86500 -45\n'},
@@ -200,7 +201,7 @@ class Dash(unittest.TestCase):
             self.assertEqual(d['cpu'], [4000, 10, 1500, 90000, 300, 20, 70])
             self.assertEqual(d['mem'], [45000, 12000])
             self.assertEqual((d['iface'], d['net']), ('wlan0', [123456789, 987654321]))
-            self.assertEqual(d['wifi'], [86, -45])
+            self.assertEqual(d['wifi'], [100, -45])
             self.assertEqual(d['rtsp_clients'], 2)
             self.assertEqual(d['sd_health'], 'ok')
             self.assertIsNone(d['vfps'])                    # no video server in this fixture

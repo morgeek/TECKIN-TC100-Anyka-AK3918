@@ -97,6 +97,25 @@ class AbWiring(unittest.TestCase):
         br = (ROOT / 'v3' / 'build-rootfs66.sh').read_text(encoding='utf-8')
         self.assertIn('install -m 755 "$HERE/linux66-sd/ab-slot.sh" usr/sbin/ab-slot', br)
 
+    def test_devinfo_shows_f7_slot_and_state(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = Path(d)
+            (t / 'tmp').mkdir()
+            (t / 'mnt/config').mkdir(parents=True)
+            (t / 'tmp/flashmode').write_text('')
+            (t / 'mnt/VERSION').write_text('3.6.3\n')
+            (t / 'tmp/ab-slot').write_text('b\n')
+            (t / 'mnt/config/ab-slot.state').write_text('b 1 0\n')
+            src = (ROOT / 'www/cgi-bin/devinfo.cgi').read_text(encoding='utf-8')
+            block = src[src.index('firmware_text="n/a"'):src.index('system_text=')]
+            block = block.replace('/mnt/', str(t / 'mnt') + '/').replace('/tmp/', str(t / 'tmp') + '/')
+            r = subprocess.run(SH + ['-c', block + '\nprintf "%s\\n" "$firmware_text"'], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('F7 A/B slot b, trial (1 tries left)', r.stdout)
+            (t / 'mnt/config/ab-slot.state').write_text('b 0 1\n')
+            r = subprocess.run(SH + ['-c', block + '\nprintf "%s\\n" "$firmware_text"'], capture_output=True, text=True)
+            self.assertIn('F7 A/B slot b, confirmed', r.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()

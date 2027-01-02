@@ -10,7 +10,15 @@ volatile long snd_thr_us;	/* busy time of the sender (written by it, read by the
 long snd_wait_us;		/* main thread only */
 uint16_t srv_rtp = 5004;
 const uint32_t SSRC = 0x54433130;	/* "TC10" */
-int q_cap = QMAX_DEF, qburst_on = 1, qtrim_on = 1, sg_on;
+int q_cap = QMAX_DEF, qburst_on = 1, qtrim_on = 1, sg_on, pace_us;
+static int pace_frame_us;
+
+static void rtp_pace_wait(struct cli *c, int end)
+{
+	if (c->tcp || pace_us <= 0 || end || pace_frame_us >= 15000) return;
+	rtsp_sleep_us(pace_us);
+	pace_frame_us += pace_us;
+}
 int idle_s = CLI_IDLE_S, idle_udp_s = CLI_UDP_S;
 
 /* next NAL unit in an Annex B buffer: returns its start (after the start code), sets *len; -1 at the end */
@@ -300,6 +308,7 @@ static int send_nal_sg(struct cli *c, uint32_t ts, const unsigned char *nal, int
 				fu[1] = (first ? 0x80 : 0) | (end ? 0x40 : 0) | (nal[0] & 31);
 			}
 			if (sg_pkt(c, ts, last && end, fu, ph, nal + off, n)) return -1;
+			rtp_pace_wait(c, end);
 			off += n; first = 0;
 		}
 	}
@@ -331,6 +340,7 @@ static int send_nal(struct cli *c, uint32_t ts, const unsigned char *nal, int le
 			}
 			memcpy(fu + ph, nal + off, n);
 			if (send_pkt(c, ts, last && end, fu, n + ph)) return -1;
+			rtp_pace_wait(c, end);
 			off += n; first = 0;
 		}
 	}
@@ -404,6 +414,7 @@ static void bcast_x(int si, const unsigned char *d, int n, uint32_t ts, int idr,
 			}
 			c->wait_idr = 0;
 			errno = 0;
+			pace_frame_us = 0;
 			if (send_frame(c, d, n, ts, tab, idr) || (c->tcp && qflush(c))) {
 				if (in_snd) { c->kerr = errno; c->kill = 1; } else cli_end(c, "send failed (queue limit if errno=0, errno=%d)", errno);
 			}

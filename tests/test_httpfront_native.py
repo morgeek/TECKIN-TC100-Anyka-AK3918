@@ -87,6 +87,7 @@ def sc_fixture(name):
                                    'var/run/sound_level': '%d -3\n' % (NOW - 30), 'tmp/update_status.json':
                                    '{"update_available":1,"latest_version":"v\\"x"}\n'.replace('\\"', "'")}),
         'wifi_override': ('full', {'proc/net/wireless': ' wlan1: 0000   55.   0.    0.   0\n wlan0: 0000   0.   0.    0.   0\n'}),
+        'wifi_avg_no_wireless': ('full', {'proc/net/wireless': None, 'tmp/wifi-signal.avg': '86400 -62\n'}),
         'frigate_bad': ('full', {'mnt/config/frigate_live.conf': 'FRIGATE_URL=http://a b\nFRIGATE_CAMERA=x\n',
                                  'tmp/sd-card': 'kind=SD\nprompt=1\nid=a b\n', 'tmp/sd-health': 'state=\n'}),
         'frigate_cam': ('full', {'mnt/config/frigate_live.conf': 'FRIGATE_URL=https://f.lan\nFRIGATE_CAMERA=porch_1\n'
@@ -113,7 +114,7 @@ def sc_fixture(name):
 
 
 NAMES = ['full', 'minimal', 'flash', 'sd_is_mnt', 'flash_with_card', 'storage_flash', 'storage_sd', 'quirks',
-         'wifi_fallback', 'wifi_override', 'frigate_bad', 'frigate_cam', 'fresh_caches', 'stale_caches', 'cpu_delta', 'cpu_close',
+         'wifi_fallback', 'wifi_override', 'wifi_avg_no_wireless', 'frigate_bad', 'frigate_cam', 'fresh_caches', 'stale_caches', 'cpu_delta', 'cpu_close',
          'cpu_back', 'no_mem_available', 'mem_over', 'mqtt5_refused', 'mqtt_bad_code', 'mqtt_code_06']
 
 DF_STUB = '''#!/bin/sh

@@ -900,6 +900,32 @@ int main(int argc, char **argv)
 	}
 	{ const char *qt = getenv("RTSP_QTRIM"), *qb = getenv("RTSP_QBURST"), *sgv = getenv("RTSP_UDPSG");
 	  qtrim_on = !(qt && qt[0] == '0'); qburst_on = !(qb && qb[0] == '0'); sg_on = sgv && sgv[0] == '1'; }
+	int hw_ts_on = 1, dscp_tos = 0x88, pace_want = 0;
+	{
+		const char *ht = getenv("RTSP_HW_TS"), *ds = getenv("RTSP_DSCP"), *pu = getenv("RTSP_PACE_US");
+
+		if (ht && ht[0] == '0') hw_ts_on = 0;
+		if (ds && *ds) {
+			unsigned v = 0;
+			int base = 10, ok = 1;
+			const char *p = ds;
+
+			if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) { base = 16; p += 2; }
+			if (!*p) ok = 0;
+			for (; *p && ok; p++) {
+				unsigned d;
+
+				if (*p >= '0' && *p <= '9') d = (unsigned)(*p - '0');
+				else if (base == 16 && *p >= 'a' && *p <= 'f') d = (unsigned)(*p - 'a' + 10);
+				else if (base == 16 && *p >= 'A' && *p <= 'F') d = (unsigned)(*p - 'A' + 10);
+				else { ok = 0; break; }
+				if (v > 0xffu) { v = 0xfcu; break; }
+				v = v * (unsigned)base + d;
+			}
+			if (ok) dscp_tos = (int)((v > 0xfcu ? 0xfcu : v) & 0xfcu);
+		}
+		if (pu && *pu) pace_want = num(pu);
+	}
 
 	for (o = 1; o + 1 < argc; o += 2) {
 		const char *a = argv[o], *v = argv[o + 1];
@@ -1166,6 +1192,12 @@ int main(int argc, char **argv)
 	sa.sin_family = AF_INET; sa.sin_addr.s_addr = htonl(INADDR_ANY); sa.sin_port = htons(port);
 	if (bind(ls, (struct sockaddr *)&sa, sizeof sa) || listen(ls, 4)) { LOG("port %d: %s\n", port, strerror(errno)); return 1; }
 	udpfd = socket(AF_INET, SOCK_DGRAM, 0);
+	{
+		int sndb = 262144;
+
+		(void)setsockopt(udpfd, SOL_SOCKET, SO_SNDBUF, &sndb, sizeof sndb);
+		if (dscp_tos > 0) (void)setsockopt(udpfd, IPPROTO_IP, IP_TOS, &dscp_tos, sizeof dscp_tos);
+	}
 	sa.sin_port = htons(srv_rtp);
 	if (bind(udpfd, (struct sockaddr *)&sa, sizeof sa)) LOG("udp %d: %s\n", srv_rtp, strerror(errno));
 	for (int i = 0; i < MAXCLI; i++) cl[i].fd = -1;
@@ -1194,8 +1226,8 @@ int main(int argc, char **argv)
 	    SESS_TO_S, idle_s, idle_udp_s);
 	LOG("tc100_rtsp: rtsp://<ip>:%d/  %dx%d %d fps %d kbit/s %s; sub-stream (/video1, /ch1, /sub) %s %dx%d %d kbit/s %s\n",
 	    port, W, H, fps, kbps, hevc ? "H.265" : "H.264", sub_on ? "on" : "off", SW, SH, sub_kbps, sub_hevc ? "H.265" : "H.264");
-	LOG("tc100_rtsp: vbr main %u sub %u; client queue %d KB; rtp scatter-gather %d\n",
-	    S[0].pa.rc_vbr, S[1].pa.rc_vbr, q_cap / 1024, sg_on);
+	LOG("tc100_rtsp: vbr main %u sub %u; client queue %d KB; rtp scatter-gather %d; hw_ts %d; dscp 0x%02x\n",
+	    S[0].pa.rc_vbr, S[1].pa.rc_vbr, q_cap / 1024, sg_on, hw_ts_on, dscp_tos);
 	cfg_reload(now_s());
 	qp_skip_cfg_init();
 
@@ -1208,16 +1240,38 @@ int main(int argc, char **argv)
 			else { sndr_on = 1; LOG("tc100_rtsp: sender thread on (queue %d frames, %d KB)\n", SNDQ_FRAMES, SNDQ_BYTES / 1024); }
 		}
 	}
+	if (pace_want > 0) {
+		if (!sndr_on) {
+			LOG("rtsp: RTSP_PACE_US requires RTSP_SENDER_THREAD=1; ignored\n");
+		} else {
+			struct timespec pa, pb;
+			long dt_us;
+
+			clock_gettime(CLOCK_MONOTONIC, &pa);
+			rtsp_sleep_us(100);
+			clock_gettime(CLOCK_MONOTONIC, &pb);
+			dt_us = (long)((pb.tv_sec - pa.tv_sec) * 1000000L + (pb.tv_nsec - pa.tv_nsec) / 1000L);
+			if (dt_us > 2000)
+				LOG("rtsp: RTSP_PACE_US ignored (kernel lacks high-resolution timers, probe=%ld us)\n", dt_us);
+			else {
+				pace_us = pace_want > 2000 ? 2000 : pace_want;
+				LOG("rtsp: UDP packet pacing %d us (hrtimer probe=%ld us)\n", pace_us, dt_us);
+			}
+		}
+	}
 
 	struct timespec t0;
 	clock_gettime(CLOCK_MONOTONIC, &t0);
 	unsigned long ncap = 0, ntot = 0;
 	struct timespec tl = t0;
 	double t_frame = 0;
+	struct rtp_jit rtp_jit;
+	memset(&rtp_jit, 0, sizeof rtp_jit);
 #ifndef TC100_HOST_TEST
 	double t_cap = now_s();
 	double t_iter = t_cap;
 	int dq_fail = 0;
+	uint64_t ts_base_us = 0, ts_last_us = 0;
 #endif
 	long enc_us = 0, snd_us = 0, pp_us = 0, sub_us = 0;
 	int np[2] = { 0, 0 }, na = 0, lossy[2] = { 0, 0 };
@@ -1309,23 +1363,24 @@ int main(int argc, char **argv)
 
 				  if (sndr_on) sndq_stats(&snd_q, &sq_max, &sq_drop, &sq_now);
 				  ct_cur[CT_QBUF_ERR] = qb_s.err;
-				  LOG("STAT cap %lu enc %lu bytes %lu enc_ms %ld snd_ms %ld clients %d dropped %lu sub_enc %lu sub_bytes %lu rec %d pp_ms %ld sub_ms %ld snd_q %d snd_qdrop %lu snd_thr_ms %ld snd_wait %ld starts %lu pic_fail %lu enc_reopen %lu cap_stall %lu dq_err %lu sub_off %lu exit3 %lu jpeg %lu qbuf_err %lu\n",
+				  LOG("STAT cap %lu enc %lu bytes %lu enc_ms %ld snd_ms %ld clients %d dropped %lu sub_enc %lu sub_bytes %lu rec %d pp_ms %ld sub_ms %ld snd_q %d snd_qdrop %lu snd_thr_ms %ld snd_wait %ld starts %lu pic_fail %lu enc_reopen %lu cap_stall %lu dq_err %lu sub_off %lu exit3 %lu jpeg %lu qbuf_err %lu jit_us %u jit_max %u\n",
 				      ncap, S[0].nfr, S[0].nbytes, enc_us / 1000, snd_us / 1000, np[0] + np[1], dr, S[1].nfr, S[1].nbytes,
 				      rec_active(), pp_us / 1000, sub_us / 1000, sq_max, sq_drop, thr_us / 1000, snd_wait_us / 1000,
 				      ct_tot(CT_STARTS), ct_tot(CT_PIC_FAIL), ct_tot(CT_ENC_REOPEN), ct_tot(CT_CAP_STALL), ct_tot(CT_DQ_ERR),
-				      ct_tot(CT_SUB_OFF), ct_tot(CT_EXIT3), n_jpeg, ct_tot(CT_QBUF_ERR));
+				      ct_tot(CT_SUB_OFF), ct_tot(CT_EXIT3), n_jpeg, ct_tot(CT_QBUF_ERR), rtp_jit.ewma_us, rtp_jit.max_us);
 				  n_jpeg = 0;
 				  ct_save();
 				  thr_last += thr_us; snd_wait_us = 0;
 				  abr_tick(drm);
 				  nc_tick((long)(tn.tv_sec - tl.tv_sec), S[0].nfr, S[0].nbytes);
 				  {
-					char sb[192];
-					int sn = snprintf(sb, sizeof sb, "interval_s %ld\ncaptured %lu\nmain_bytes %lu\nsub_bytes %lu\nclients %d\ndropped %lu\n",
-					                  (long)(tn.tv_sec - tl.tv_sec), ncap, S[0].nbytes, S[1].nbytes, np[0] + np[1], dr);
+					char sb[256];
+					int sn = snprintf(sb, sizeof sb, "interval_s %ld\ncaptured %lu\nmain_bytes %lu\nsub_bytes %lu\nclients %d\ndropped %lu\nrtp_jit_us %u\nrtp_jit_max_us %u\n",
+					                  (long)(tn.tv_sec - tl.tv_sec), ncap, S[0].nbytes, S[1].nbytes, np[0] + np[1], dr, rtp_jit.ewma_us, rtp_jit.max_us);
 
 					if (sn > 0 && sn < (int)sizeof sb) wfile("/var/run/tc100_rtsp.stat", sb, (size_t)sn);
 				  }
+				  rtp_jit_reset_window(&rtp_jit);
 				  if (prof_on > 0) {
 					static long last_tot;
 					long tot = prof_now(), all = tot - last_tot, o = all;
@@ -1369,6 +1424,7 @@ int main(int argc, char **argv)
 					cl[i].peer = pa.sin_addr.s_addr;
 					fcntl(s, F_SETFL, fcntl(s, F_GETFL) | O_NONBLOCK);
 					setsockopt(s, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+					if (dscp_tos > 0) (void)setsockopt(s, IPPROTO_IP, IP_TOS, &dscp_tos, sizeof dscp_tos);
 				}
 			}
 		}
@@ -1452,6 +1508,16 @@ int main(int argc, char **argv)
 			  }
 			  dq_fail = 0; }
 			t_frame = t_cap = now_s();
+			uint64_t cap_us = 0;
+			if (hw_ts_on) {
+				if ((b.flags & V4L2_BUF_FLAG_TIMESTAMP_MASK) == V4L2_BUF_FLAG_TIMESTAMP_MONOTONIC &&
+				    (b.timestamp.tv_sec > 0 || b.timestamp.tv_usec > 0)) {
+					cap_us = (uint64_t)b.timestamp.tv_sec * 1000000ULL + (uint64_t)b.timestamp.tv_usec;
+				} else {
+					clock_gettime(CLOCK_MONOTONIC, &t1);
+					cap_us = (uint64_t)t1.tv_sec * 1000000ULL + (uint64_t)t1.tv_nsec / 1000ULL;
+				}
+			}
 			unsigned char *cur = dm ? (unsigned char *)vb[b.index] : pf;
 			unsigned char *sp = dm && hwsub ? (unsigned char *)vb[b.index] + flen : psub;
 			if (!prime) {
@@ -1617,9 +1683,12 @@ int main(int argc, char **argv)
 			}
 			sub_us += (long)((t_pp1 - t_pp0) * 1e6); pp_us += (long)((now_s() - t_pp1) * 1e6);
 			if (!dm) qbuf_ret(&qb_s, fd, &b, "copy");
-			clock_gettime(CLOCK_MONOTONIC, &t1);
-			ts = (uint32_t)(((t1.tv_sec - t0.tv_sec) * 1000000ULL + (t1.tv_nsec - t0.tv_nsec) / 1000) * 9 / 100);
-			ts_us = (uint64_t)t1.tv_sec * 1000000ULL + (uint64_t)t1.tv_nsec / 1000;
+			if (!hw_ts_on) {
+				clock_gettime(CLOCK_MONOTONIC, &t1);
+				cap_us = (uint64_t)t1.tv_sec * 1000000ULL + (uint64_t)t1.tv_nsec / 1000ULL;
+			}
+			ts = rtp_ts_from_us(cap_us, &ts_base_us, &ts_last_us);
+			ts_us = ts_last_us;
 			for (k = 0; k < 2; k++) {
 				struct strm *s = &S[k];
 				struct video_stream st;
@@ -1682,6 +1751,7 @@ int main(int argc, char **argv)
 						kept = cache_add(s, d, len, ts, idr, own);
 						{ struct timespec ta, tb; clock_gettime(CLOCK_MONOTONIC, &ta);
 						PROF(4, emit_frame(k, d, len, ts, idr, tp));
+						if (!k) rtp_jit_sample(&rtp_jit, ts_us, now_us64());
 						clock_gettime(CLOCK_MONOTONIC, &tb); snd_us += (tb.tv_sec - ta.tv_sec) * 1000000L + (tb.tv_nsec - ta.tv_nsec) / 1000; }
 						s->nbytes += len;
 						if (!k) md_enc_frame(len, idr, t_frame);
