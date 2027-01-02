@@ -163,6 +163,20 @@ class AbWiring(unittest.TestCase):
             self.assertIn('"ok":true,"slot":"a","rebooting":true', r.stdout)
             self.assertEqual(state.read_text(encoding='utf-8').strip(), 'a 2 0')
 
+            # GET status must read the trailing good flag (0/1), not tries_left (0 in "a 0 1")
+            get_env = dict(base_env, REQUEST_METHOD='GET', QUERY_STRING='cmd=status')
+            cgi.write_text(
+                cgi_src.replace('/tmp/csrf_token', str(t / 'tmp' / 'csrf_token'))
+                       .replace('/mnt/config/ab-slot.state', str(state)),
+                encoding='utf-8',
+            )
+            state.write_text('a 0 1\n', encoding='utf-8')
+            r = subprocess.run(SH + [str(cgi)], capture_output=True, text=True, env=get_env)
+            self.assertIn('"ab_confirmed":true', r.stdout)
+            state.write_text('a 1 0\n', encoding='utf-8')
+            r = subprocess.run(SH + [str(cgi)], capture_output=True, text=True, env=get_env)
+            self.assertIn('"ab_confirmed":false', r.stdout)
+
 
 
 if __name__ == '__main__':
