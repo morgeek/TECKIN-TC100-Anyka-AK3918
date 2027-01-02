@@ -140,6 +140,7 @@ start()
     HTTPSD_HOST_CHECK="$_hchk" HTTPSD_ALLOWED_HOSTS="$_hallow" HTTPSD_TLS13=1 \
     "$BIN" "$@" </dev/null >>"$LOG" 2>&1 &
   _dpid=$!
+  echo -900 > "/proc/$_dpid/oom_score_adj" 2>/dev/null || true
 
   _tries=0
   while [ "$_tries" -lt 10 ]; do

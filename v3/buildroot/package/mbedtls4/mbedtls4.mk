@@ -23,7 +23,8 @@ MBEDTLS4_CONF_OPTS = \
 	-DGEN_FILES=OFF \
 	-DMBEDTLS_FATAL_WARNINGS=OFF \
 	-DUSE_SHARED_MBEDTLS_LIBRARY=ON \
-	-DUSE_STATIC_MBEDTLS_LIBRARY=OFF
+	-DUSE_STATIC_MBEDTLS_LIBRARY=OFF \
+	-DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG"
 
 # The slim configuration (audit 2026-12-03 AU-23, translated to the 4.x names: PSA_WANT_* in
 # tf-psa-crypto/include/psa/crypto_config.h, TLS options in include/mbedtls/mbedtls_config.h; scripts/config.py picks the

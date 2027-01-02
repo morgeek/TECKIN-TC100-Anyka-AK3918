@@ -139,4 +139,8 @@ Aujourd'hui, les caméras passées en **F7 A/B** (`IPCAM1`, `IPCAM2`) présenten
 - Endurance > 24–72 h et bascule nuit/IR/`AWB-SHORTDAY` sur `6.18.71+`.
 - WebRTC (`tc100-whep`) dans un navigateur réel avec Mbed TLS `4.1.2` allégé + `WHEP_DSCP=0x88`.
 - Déclenchement réel de `wr_hub_reprobe()` (panne USB Wi-Fi) et mise à jour OTA F7 signée `v3.6.3`.
-- Détail mineur : `tc100-httpsd` démarre après `step_13` (`oom_score_adj=0`) ; à protéger dans `controlscripts/https-server`.
+
+### Finitions finales (`DEV`, prêtes pour `v3.6.3`)
+- [x] `controlscripts/https-server` : `oom_score_adj=-900` appliqué au démarrage de `tc100-httpsd`.
+- [x] `src/fetch/tc100_fetch.c` : initialisation `sv = NULL` (`-Wsometimes-uninitialized` propre sous Clang `-Werror`).
+- [x] `v3/buildroot/package/mbedtls4/mbedtls4.mk` : `-DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG"` (ChaCha20-Poly1305, AES-GCM, X25519, SHA-256 et P-256 en `-O2`, garde CI F7 A/B active).
