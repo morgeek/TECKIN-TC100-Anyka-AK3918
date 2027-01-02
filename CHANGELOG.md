@@ -9,6 +9,35 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [3.6.3] - 2027-01-02
+
+Validated live in native **F7 A/B** flash on both test cameras (`IPCAM1` slot `a 0 1` and `IPCAM2` slot `b 0 1`, Linux `6.18.71+`, both passing `smoke-check.sh --full` `RESULT: OK`, `dmesg` clean, `oom_score_adj=-900` on `tc100_rtsp` and `tc100-httpsd`).
+
+### Added
+- **Full F7 A/B OTA signing & 1-click Web UI rollback:**
+  - `.github/workflows/build-firmware.yml` publishes `tc100-$V-f7-update-unsigned.tar`; `scripts/sign_update.py` (`scripts/sign-release.sh`) signs and verifies both F6 and F7 packages and updates `SHA256SUMS.txt` / `MD5SUMS.txt`.
+  - `scripts/update-check.sh` and `www/cgi-bin/update.cgi` auto-select `-f7-update.tar` on F7 A/B layouts and display layout/slot state (`devinfo.cgi`, *Settings → Update*).
+  - `POST:rollback` in `www/cgi-bin/update.cgi` + **Rollback to slot A/B** button (`www/settings.html`, i18n in `fr`/`de`/`es`/`pt`/`zh`): verifies SquashFS magic (`hsqs`) on the inactive slot, switches via `ab-slot set-pending <other> 2`, and reboots with automatic fallback safety. F6 keeps returning `unsupported`.
+- **RTP jitter telemetry & Wi-Fi QoS:** `RTSP_HW_TS=1`, `RTSP_DSCP=0x88` (`AC_VI`), `SO_SNDBUF=256 KiB`, integer RFC 3550 `rtp_jit_us`/`rtp_jit_max_us` in `tc100_rtsp.stat`, optional `RTSP_PACE_US`, and `WHEP_DSCP=0x88` + `TCP_NODELAY` in `tc100-whep` and `httpfront`.
+- **Build & CI tooling:** `v3/build-stack.sh --layout f6|f7` (`FLASH_LAYOUT`), mandatory F7 `flash_budget.py` CI gate, and `tests/docker/Dockerfile.ci` + `.github/workflows/ci-image.yml` (GHCR weekly/manual).
+
+### Changed
+- **Upstream LTS bumps (`.github/ci-pins.sh`):** Linux `v6.18.67` → **`v6.18.71`**, Buildroot `2025.02.20` → **`2025.02.21`**, host Mbed TLS 3.6 `3.6.7` → **`3.6.8`** (camera image stays on Mbed TLS `4.1.2` LTS).
+- **Deep flash, RAM & ARM926 optimization:**
+  - `patches/kernel-6.18/defconfig`: disabled `WEXT`/`COREDUMP`/`KEYS`/X.509/6 unused XZ BCJ filters/`BLK_DEV_RAM`/`SCSI_MOD`/`SYSVIPC`/`RSEQ`/`AIO`/`ETHERNET`/`GPIO_CDEV`/`I2C_CHARDEV`/`FUTEX_PI`, `CONFIG_LOG_BUF_SHIFT=15`, `CONFIG_BASE_SMALL=y` (**−168 KiB static kernel RAM**, `oipc.img` **`1,683,884 B`** with **`409,600 B` free**).
+  - `src/tc100rtsp/Makefile`: `-O2` + per-pixel `__aeabi_idiv` elimination across the 5 hot modules (`tc100_rtsp.c`, `rtsp_isp.c`, `rtsp_proto.c`, `rtsp_motion.c`, `adsp.c`).
+  - `v3/buildroot/package/mbedtls4/mbedtls4.mk`: 29 unused Mbed TLS `4.1.2` / TF-PSA-Crypto macros removed (**−30%** `.so` size) + explicit `-DCMAKE_BUILD_TYPE=Release`.
+  - `BR2_PACKAGE_DROPBEAR_DISABLE_REVERSEDNS=y`, 4 KiB ELF page alignment (`musl.mk`/`netacl`), removed dead `modprobe vfat` in `v3/S39tc100-linux66`. `stack.sqfs`: **`1,765,376 B`** (**`131,072 B` / 128 KiB free** in F7 A/B slot).
+- **Docs:** streamlined `README.md` (256 → 158 lines) and updated `docs/linux-port/plan-3.6.3.md`.
+
+### Fixed
+- **`ak39_otg_hs` `USB_PID_IN(OverFlow)` (`patches/kernel-6.18/series/0003`):** rate-limits overflow `printk` (`printk_ratelimited`), drops the truncated RX packet (`-EOVERFLOW` without advancing `urb->actual_length`), and flushes the hardware FIFO (`USB_RXCSR1_FLUSHFIFO` / `USB_CSR02_FLUSHFIFO`) to prevent `mac80211/rx.c:5438` warnings.
+- **10/10 CodeQL TOCTOU fixes** (`src/tc100rtsp/clip.c` `dirfd`/`fstatat`/`unlinkat`, `src/httpsd/tc100_httpsd.c` `open(O_NOFOLLOW)`/`fstat`/`read`).
+- **`www/cgi-bin/update.cgi` `ab_confirmed` parsing:** matches only trailing `*" 0"` (`good=0`) instead of `tries_left=0` in `a 0 1`.
+- **OOM protection & resilience:** `oom_score_adj=-900` on `tc100-httpsd`, `tc100-supervisord`, and `dropbear` (`controlscripts/https-server`, `v3/autorun-linux66.sh`); `wr_hub_reprobe()` USB recovery in `scripts/wifi-recover.sh`; `lts-watch.yml` `--out /tmp/lts-watch/sbom`; `*sv = NULL` in `src/fetch/tc100_fetch.c`.
+
+---
+
 ## [3.6.2] - 2026-12-30
 
 Verified live on both test cameras (`IPCAM1` slot `a` with WireGuard active, `IPCAM2` slot `b`, both `smoke-check.sh --full` `RESULT: OK`).
