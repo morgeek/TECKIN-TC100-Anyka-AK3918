@@ -253,7 +253,8 @@ class OneClickUpdate(unittest.TestCase):
         # A planted F6 URL in status file must be rejected on F7
         (self.t / "tmp/update_status.json").write_text(
             json.dumps({"update_available": 1, "latest_version": "v3.5.0", "current_version": "3.4.0",
-                        "last_check": 1, "asset_url": PREFIX + "v3.5.0/tc100-3.5.0-update.tar", "asset_size": 5000}) + "\n")
+                        "last_check": 1, "asset_url": PREFIX + "v3.5.0/tc100-3.5.0-update.tar", "asset_size": 5000},
+                       separators=(",", ":")) + "\n")
         self.assertEqual(self.cgi("POST", "fetch")["error"], "url")
         # F6 status reports f6 / 32 KiB
         shutil.rmtree(mtd)

@@ -160,8 +160,8 @@ class SourceChecks(unittest.TestCase):
     def test_stat_line_counts_jpeg_last(self):
         i = self.src.index('LOG("STAT cap %lu')
         line = self.src[i:self.src.index(';', i)]
-        self.assertIn('exit3 %lu jpeg %lu qbuf_err %lu\\n"', line)
-        self.assertIn('ct_tot(CT_EXIT3), n_jpeg, ct_tot(CT_QBUF_ERR))', line)
+        self.assertIn('exit3 %lu jpeg %lu qbuf_err %lu jit_us %u jit_max %u\\n"', line)
+        self.assertIn('ct_tot(CT_EXIT3), n_jpeg, ct_tot(CT_QBUF_ERR), rtp_jit.ewma_us, rtp_jit.max_us)', line)
         self.assertIn('n_jpeg = 0;', self.src[i:i + 2000])
         jr = func(self.src, 'jpeg_run')
         self.assertIn('n_jpeg++;', jr)
@@ -171,7 +171,7 @@ class SourceChecks(unittest.TestCase):
         worst = ('STAT cap 4294967295 enc 4294967295 bytes 4294967295 enc_ms 99999 snd_ms 99999 clients 16 dropped '
                  '4294967295 sub_enc 4294967295 sub_bytes 4294967295 rec 1 pp_ms 99999 sub_ms 99999 snd_q 999 snd_qdrop '
                  '4294967295 snd_thr_ms 99999 snd_wait 99999 starts 4000000 pic_fail 4000000 enc_reopen 4000000 cap_stall '
-                 '4000000 dq_err 4000000 sub_off 4000000 exit3 4000000 jpeg 4294967295 qbuf_err 4000000\n')
+                 '4000000 dq_err 4000000 sub_off 4000000 exit3 4000000 jpeg 4294967295 qbuf_err 4000000 jit_us 2000000 jit_max 2000000\n')
         self.assertLess(len(worst), 512 - 32)
 
 

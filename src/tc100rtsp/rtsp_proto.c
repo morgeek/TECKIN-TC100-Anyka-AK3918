@@ -11,13 +11,12 @@ long snd_wait_us;		/* main thread only */
 uint16_t srv_rtp = 5004;
 const uint32_t SSRC = 0x54433130;	/* "TC10" */
 int q_cap = QMAX_DEF, qburst_on = 1, qtrim_on = 1, sg_on, pace_us;
-static int pace_frame_us;
 
-static void rtp_pace_wait(struct cli *c, int end)
+static void rtp_pace_wait(struct cli *c, int end, int *pace_acc)
 {
-	if (c->tcp || pace_us <= 0 || end || pace_frame_us >= 15000) return;
+	if (!pace_acc || c->tcp || pace_us <= 0 || end || *pace_acc >= 15000) return;
 	rtsp_sleep_us(pace_us);
-	pace_frame_us += pace_us;
+	*pace_acc += pace_us;
 }
 int idle_s = CLI_IDLE_S, idle_udp_s = CLI_UDP_S;
 
@@ -285,7 +284,7 @@ static int sg_pkt(struct cli *c, uint32_t ts, int marker, const unsigned char *f
 	return 0;
 }
 
-static int send_nal_sg(struct cli *c, uint32_t ts, const unsigned char *nal, int len, int last)
+static int send_nal_sg(struct cli *c, uint32_t ts, const unsigned char *nal, int len, int last, int *pace_acc)
 {
 	int hevc = S[c->si].hevc;
 
@@ -308,16 +307,16 @@ static int send_nal_sg(struct cli *c, uint32_t ts, const unsigned char *nal, int
 				fu[1] = (first ? 0x80 : 0) | (end ? 0x40 : 0) | (nal[0] & 31);
 			}
 			if (sg_pkt(c, ts, last && end, fu, ph, nal + off, n)) return -1;
-			rtp_pace_wait(c, end);
+			rtp_pace_wait(c, end, pace_acc);
 			off += n; first = 0;
 		}
 	}
 	return 0;
 }
 
-static int send_nal(struct cli *c, uint32_t ts, const unsigned char *nal, int len, int last)
+static int send_nal(struct cli *c, uint32_t ts, const unsigned char *nal, int len, int last, int *pace_acc)
 {
-	if (sg_on) return send_nal_sg(c, ts, nal, len, last);
+	if (sg_on) return send_nal_sg(c, ts, nal, len, last, pace_acc);
 	int hevc = S[c->si].hevc;
 
 	if (len <= RTP_PAYLOAD)
@@ -340,7 +339,7 @@ static int send_nal(struct cli *c, uint32_t ts, const unsigned char *nal, int le
 			}
 			memcpy(fu + ph, nal + off, n);
 			if (send_pkt(c, ts, last && end, fu, n + ph)) return -1;
-			rtp_pace_wait(c, end);
+			rtp_pace_wait(c, end, pace_acc);
 			off += n; first = 0;
 		}
 	}
@@ -348,15 +347,15 @@ static int send_nal(struct cli *c, uint32_t ts, const unsigned char *nal, int le
 }
 
 /* VPS (H.265), SPS and PPS in band */
-static int send_ps(struct cli *c, uint32_t ts)
+static int send_ps(struct cli *c, uint32_t ts, int *pace_acc)
 {
 	struct strm *s = &S[c->si];
 
-	if (s->hevc && send_nal(c, ts, s->vps, s->vps_len, 0)) return -1;
-	return send_nal(c, ts, s->sps, s->sps_len, 0) || send_nal(c, ts, s->pps, s->pps_len, 0) ? -1 : 0;
+	if (s->hevc && send_nal(c, ts, s->vps, s->vps_len, 0, pace_acc)) return -1;
+	return send_nal(c, ts, s->sps, s->sps_len, 0, pace_acc) || send_nal(c, ts, s->pps, s->pps_len, 0, pace_acc) ? -1 : 0;
 }
 
-static int send_frame(struct cli *c, const unsigned char *d, int n, uint32_t ts, const struct nal_tab *tab, int ps)
+static int send_frame(struct cli *c, const unsigned char *d, int n, uint32_t ts, const struct nal_tab *tab, int ps, int *pace_acc)
 {
 	const struct strm *st = &S[c->si];
 	int pos = 0, l, s;
@@ -380,10 +379,10 @@ static int send_frame(struct cli *c, const unsigned char *d, int n, uint32_t ts,
 		unsigned char h[16];
 
 		for (i = 0; i < k; i++) h[i] = d[nl[i].s];
-		if (!nal_hdrs_have_ps(h, k, st->hevc) && send_ps(c, ts)) return -1;
+		if (!nal_hdrs_have_ps(h, k, st->hevc) && send_ps(c, ts, pace_acc)) return -1;
 	}
 	for (i = 0; i < k; i++)
-		if (send_nal(c, ts, d + nl[i].s, nl[i].l, i == k - 1)) return -1;
+		if (send_nal(c, ts, d + nl[i].s, nl[i].l, i == k - 1, pace_acc)) return -1;
 	c->nfr++; c->nby += n;
 	return 0;
 }
@@ -414,9 +413,12 @@ static void bcast_x(int si, const unsigned char *d, int n, uint32_t ts, int idr,
 			}
 			c->wait_idr = 0;
 			errno = 0;
-			pace_frame_us = 0;
-			if (send_frame(c, d, n, ts, tab, idr) || (c->tcp && qflush(c))) {
-				if (in_snd) { c->kerr = errno; c->kill = 1; } else cli_end(c, "send failed (queue limit if errno=0, errno=%d)", errno);
+			{
+				int pace_acc = 0;
+
+				if (send_frame(c, d, n, ts, tab, idr, in_snd ? &pace_acc : NULL) || (c->tcp && qflush(c))) {
+					if (in_snd) { c->kerr = errno; c->kill = 1; } else cli_end(c, "send failed (queue limit if errno=0, errno=%d)", errno);
+				}
 			}
 		} while (0);
 		if (in_snd) pthread_mutex_unlock(&cl_mu);
@@ -508,14 +510,14 @@ static void play_burst(struct cli *c)
 	if (cok && s->ncache && (!c->tcp || qfree(c) > need)) {
 		c->wait_idr = 0;
 		for (int i = 0; i < s->ncache; i++)
-			if (send_frame(c, s->cache[i].d, s->cache[i].len, s->cache[i].ts, NULL, i == 0)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
+			if (send_frame(c, s->cache[i].d, s->cache[i].len, s->cache[i].ts, NULL, i == 0, NULL)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
 		if (c->tcp && qflush(c)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
 	} else if (qburst_on && c->tcp && cok && s->ncache && qfree(c) > 400 + frame_need(s->cache[0].len)) {
 		int k = 0, sum = 400;
 
 		while (k < s->ncache && sum + frame_need(s->cache[k].len) < qfree(c)) sum += frame_need(s->cache[k++].len);
 		for (int i = 0; i < k; i++)
-			if (send_frame(c, s->cache[i].d, s->cache[i].len, s->cache[i].ts, NULL, i == 0)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
+			if (send_frame(c, s->cache[i].d, s->cache[i].len, s->cache[i].ts, NULL, i == 0, NULL)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
 		if (qflush(c)) { cli_end(c, "send failed in the GOP burst of PLAY (errno=%d)", errno); return; }
 		c->wait_idr = 1; want_idr(c->si);
 	} else {

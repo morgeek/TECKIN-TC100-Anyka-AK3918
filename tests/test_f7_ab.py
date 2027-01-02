@@ -108,7 +108,8 @@ class AbWiring(unittest.TestCase):
             (t / 'mnt/config/ab-slot.state').write_text('b 1 0\n')
             src = (ROOT / 'www/cgi-bin/devinfo.cgi').read_text(encoding='utf-8')
             block = src[src.index('firmware_text="n/a"'):src.index('system_text=')]
-            block = block.replace('/mnt/', str(t / 'mnt') + '/').replace('/tmp/', str(t / 'tmp') + '/')
+            import re
+            block = re.sub(r'/(mnt|tmp)/', lambda m: str(t / m.group(1)) + '/', block)
             r = subprocess.run(SH + ['-c', block + '\nprintf "%s\\n" "$firmware_text"'], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn('F7 A/B slot b, trial (1 tries left)', r.stdout)
