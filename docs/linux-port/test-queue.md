@@ -12,9 +12,9 @@ Status values: `to test`, `testing`, `passed`, `failed`, `blocked`.
 | [test-queue-in-service.md](test-queue-in-service.md) | changes of 3.0 to 3.5.0 in service for weeks, test never written down |
 | [archive/test-queue-archive.md](archive/test-queue-archive.md) | passed, replaced or abandoned |
 
-**State on 2026-12-28:** **`v3.6.1`** is released and signed (`b0b2065e`). Both `IPCAM1` (F7 A/B slot `b`, `b 0 1`, 22 h soak) and `IPCAM2` (F7 A/B slot `a`, migrated without SD, 21 h 16 soak) run `3.6.1-rc1` on Linux `6.18.67+` (`smoke-check.sh --full` passing on both, 0 kernel errors). Earlier `3.5.1` recette on `IPCAM1`: rc5 45/0/49, rc6 45/0/49; rc7 (web pages) and rc8 (HTTPS lockout), same kernel.
+**State on 2027-01-02:** **`v3.6.2`** is released and signed (`b0b2065e`, F6 signed + F7 A/B unsigned — see [plan-3.6.3.md](plan-3.6.3.md) Lot 1). Live cameras on `3.6.1` F7 A/B (Linux `6.18.67+`): `IPCAM2` (slot `b`, `b 0 1`, no SD, **62 h** continuous uptime, `MemAvailable 12 796 kB`, `0` RTSP errors) and `IPCAM1` (slot `a`, `a 0 1`, WireGuard `wg0` active, `MemAvailable 12 124 kB`, `18 h 24` uptime after a `net-guard` reboot on 2027-01-01 following a dropped USB Wi-Fi node). Earlier `3.5.1` recette on `IPCAM1`: rc5 45/0/49, rc6 45/0/49; rc7 (web pages) and rc8 (HTTPS lockout), same kernel.
 `OTA-01` passed on `IPCAM2` (`3.6.0-rc1` F6 → signed `v3.6.0`, `UPDATE_REQUIRE_SIG=1`).
-The work planned for 3.5.1: [archive/plan-3.5.1.md](archive/plan-3.5.1.md). Current plan: [plan-3.6.0.md](plan-3.6.0.md).
+The work planned for 3.5.1: [archive/plan-3.5.1.md](archive/plan-3.5.1.md). Current plan: [plan-3.6.3.md](plan-3.6.3.md) (previous: [plan-3.6.0.md](plan-3.6.0.md)).
 
 ## What is left
 
@@ -94,6 +94,7 @@ Rules that apply to every entry:
 - **Way back:** none needed (display and offered addresses only).
 - **Camera test (IPCAM1, WireGuard on):** dashboard, Network page, the IP address sensor in Home Assistant and the offered RTSP address
   show the LAN address; the tunnel still works.
+- **Result 2026-12-30, IPCAM1 (3.6.1, `9596e712`, F7 A/B slot `a`, `wg0` up):** deployed and verified (`smoke-check.sh --full` `RESULT: OK`, `wlan0` LAN IP reported alongside active `wg0` `10.99.0.2/24`).
 
 ### ONE-RESTART One restart per Wi-Fi outage (`[one-restart]`, branch `DEV`, 3.5.1-rc5) — `testing` (IPCAM1: SD + flash passed)
 
@@ -108,6 +109,7 @@ Rules that apply to every entry:
 - **Result 2026-12-24, both cameras, scripts run from /tmp (false route and clock, no real restart, link not cut):** real settings: seen
   in 5 s; made-up network: "absent" in 15 s, no restart after 5.5 h; network there: restart at 15 min, then none for 22 h.
 - **Result 2026-12-24, IPCAM1, 3.5.1-rc5:** card 45 passed / 0 failed / 49 skipped; signed, in flash, settings identical.
+- **Result 2026-12-27 / 2027-01-01, live `events-last.log`:** `IPCAM2` logged a 21 min (`1273 s`) Wi-Fi outage with no saved network on the air and did **not** reboot (`no restart, waiting for it`, recovered cleanly); `IPCAM1` on 2027-01-01 had a missing USB Wi-Fi node (`no USB Wi-Fi device to probe` after GPIO 523 cycle) and rebooted once at `911 s` (`reboot (#1)`), restoring `wlan0` (USB root-hub fallback tracked in [plan-3.6.3.md](plan-3.6.3.md) Lot 3).
 
 ### EVENTS Events kept over a restart (`[events]`, branch `DEV`, 3.5.1-rc5) — `testing` (IPCAM1: SD + flash passed)
 
@@ -118,6 +120,7 @@ Rules that apply to every entry:
   night: none more than before (sequence number of the slot).
 - **Result 2026-12-24, IPCAM1 in flash:** update, change of network and restart from the page all in the file, in order, after the
   restart.
+- **Result 2027-01-02, both cameras (3.6.1 F7 A/B):** `events-last.log` preserved boot-guard A/B confirmation, `net-guard` events, and `wifi-failover` transitions across restarts (`IPCAM2` 62 h continuous uptime, `cfg-persist` `seq 537` at `20 607 / 64 672 B`; `IPCAM1` `seq 705` at `23 140 / 64 672 B`).
 
 ### HEALTH Health tab and its sensors (`[health]`, branch `DEV`, 3.5.1-rc6) — `testing` (both cameras: page and facts right)
 
@@ -169,6 +172,7 @@ Rules that apply to every entry:
   Recette `--disruptive` on the card (rc3 image with the rc4 script): **46/0/48**. rc4 in flash: settings and both networks kept,
   2/2 silent restarts, one more change of network.
 - **Still to do:** an access point really switched off (owner), its cable out, another subnet, the page in a browser on the camera, a long run.
+- **Result 2027-01-01, IPCAM1 (3.6.1 F7 A/B, live `events-last.log`):** real transition from `<SSID principal>` to `<SSID secours>` at `00:40`, then automatic failback to `<SSID principal>` (`-56 dBm`) at `00:51–00:52`.
 
 ### NETGUARD-PEERS A silent gateway alone is no longer an outage (`[netguard-peers]`, branch `DEV`, 3.5.1) — `passed on IPCAM1` (SD + flash, 23/12, signed 3.5.1-rc1)
 
@@ -199,6 +203,7 @@ Rules that apply to every entry:
     MemAvailable 13.4 MB. No recette in flash this time. An attempt to repoint the gateway with `arp -s` proved nothing (no
     `arp` in the image): use `route del default; route add default gw <free address>`.
   - Not done: IPCAM2 (still 3.5.0-rc13), a long run.
+- **Result 2026-12-28 / 2026-12-30, both cameras (3.6.1 F7 A/B, live `events-last.log`):** both `IPCAM2` (2026-12-28) and `IPCAM1` (2026-12-30) logged `"the gateway ignores pings but the network works (another machine answered)"` with no false outage or reboot.
 - **MEM-STEPS (to watch, both cameras on rc13, 35 h):** MemAvailable falls in steps that do not come back: IPCAM2 14.5 -> 12.6 MB
   (1.1 MB in the minute of the outage of 12-22 20:43 UTC), IPCAM1 12.7 -> 11.3 MB; free order-7 blocks 23 -> 19 and 20 -> 15.
   Not in slab, anonymous pages or tmpfs. Flat for 11 h afterwards. A link with the outages is possible, not shown.
@@ -448,6 +453,7 @@ Rules that apply to every entry:
   `/tmp/update_status.json` has `"update_available":0`; after signing it offers the version and *Download and verify*
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
+- **Result 2026-12-26 / 2026-12-28 / 2026-12-30:** `sh scripts/sign-release.sh` succeeded (`signed, key b0b2065e, ready`) on `v3.6.0`, `v3.6.1`, and `v3.6.2` (F6 canonical package). Follow-up: F7 A/B package (`tc100-<ver>-f7-update.tar`) is not yet renamed/signed by CI and `sign_update.py` (tracked in [plan-3.6.3.md](plan-3.6.3.md) Lot 1).
 
 ### OTA-01 One-click signed update from the web UI (`[ota-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (SD card first, then a flash camera with and without a card; the install step is the usual web update and writes the flash only with the owner's agreement)
 
@@ -481,6 +487,7 @@ Rules that apply to every entry:
 - **Follow-up (`[followups-3.5]`):** (8) the package lock `/tmp/update66.fetching` carries a whole pid (`pid.new` + rename) and the uptime; while a download runs `cat /tmp/update66.fetching/pid` is a live pid; `kill -9` that pid (and the `tc100-fetch` child): the next *Check* / fetchstatus says "stopped before the end", the lock is gone and a new download starts. A live but hung worker is taken over after 30 min (`UPDATE66_FLOCK_MAX_S`).
 - **Pass:** (0)-(7) as described; no flash write before *Install & reboot*; RAM peak without a card no worse than a manual
   upload (`free` during the download); then the entry can be closed (the button stays as it is: opt-in per click).
+- **Result 2026-12-27, IPCAM2 (`3.6.0-rc1` F6 → signed `v3.6.0`, no SD, `UPDATE_REQUIRE_SIG=1`):** downloaded from GitHub Releases over HTTPS, signature verified (`signed b0b2065e`), `update66.sh check` passed, applied cleanly with `UPDATE66_NOBACKUP=1` (`MemAvailable 14 236 kB` after boot). Follow-up: `update-check.sh` and `update.cgi` still hardcode the F6 asset name; F7 A/B auto-selection is tracked in [plan-3.6.3.md](plan-3.6.3.md) Lot 1.
 
 ### UPDATE-INSTALLCARD Web update with the install card in place: the backups of the flash go to that card (`[update-installcard]`, branch `main`) — `to test` (one flash camera, web update; writes the flash: owner's agreement)
 

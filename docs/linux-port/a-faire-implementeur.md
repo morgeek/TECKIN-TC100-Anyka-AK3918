@@ -1,19 +1,22 @@
 # Liste de l'implémenteur
 
-**État au 2026-12-28.** Ce fichier dit où en est le projet et quoi faire ensuite, rien d'autre. Le détail des cycles passés est dans
+**État au 2027-01-02.** Ce fichier dit où en est le projet et quoi faire ensuite, rien d'autre. Le détail des cycles passés est dans
 [archive/](archive/README.md).
 
 | | |
 |---|---|
-| `main` | **`v3.6.1`** (tagué et signé, clé `b0b2065e`, paquets F6 et F7 A/B publiés) |
-| `DEV` | aligné sur `v3.6.1` (cycle F7 A/B complet, migration sans SD, builds dual F6/F7, showcase README & étude de cas) |
-| IPCAM1 | `3.6.1-rc1` en flash native **F7 A/B** (slot `b`, `b 0 1`, `cfga`/`cfgb` **64 Ko**, soak 22 h, `MemAvailable 12 612 kB`) |
-| IPCAM2 | `3.6.1-rc1` en flash native **F7 A/B** (slot `a`, migré **sans carte SD**, soak 21 h 16, `MemAvailable 13 652 kB`) |
+| `main` | **`v3.6.2`** (taguée et signée `b0b2065e`, correctif `[lan-ip]`, attestation SLSA, `.github/release.yml`, Discussion #29) |
+| `DEV` | aligné sur `main` + PR #28 (`actions/cache` v6.1.0) + plan **`3.6.3`** ([plan-3.6.3.md](plan-3.6.3.md)) |
+| IPCAM1 | `3.6.1` en flash native **F7 A/B** (slot `a`, `a 0 1`, WireGuard `wg0` actif, `MemAvailable 12 124 kB`, incident `wifi-recover` 01/01 récupéré par `net-guard`) |
+| IPCAM2 | `3.6.1` en flash native **F7 A/B** (slot `b`, `b 0 1`, sans SD, **62 h** d'uptime continu, `MemAvailable 12 796 kB`) |
 
-## Suite possible (maintenance `3.6.x`)
+## À faire maintenant (`3.6.3`)
 
-1. **Famille `AK3918EV300` / clones :** profils `v3/board/*.conf` + `known-stock.txt` selon les inventaires reçus (ex. TS100 issue #18).
-2. **Qualité & CI :** image conteneur GHCR optionnelle pour accélérer les shards CI ; triage des alertes CodeQL de test / `monocypher.c`.
+Détail complet et télémétrie : [plan-3.6.3.md](plan-3.6.3.md).
+
+1. **Lot 1 (P1) — OTA & signature F7 A/B :** publier `tc100-$V-f7-update-unsigned.tar` en CI, signer F6 + F7 dans `sign_update.py`, sélection auto F6/F7 dans `update-check.sh` et `update.cgi`, affichage layout/slot dans l'UI Web.
+2. **Lot 2 (P1) — Veille LTS :** corriger `--out /tmp/lts-watch/sbom` dans `lts-watch.yml` (+ `lts-watch.py`), puis bump LTS (`Linux v6.18.71`, `Buildroot 2025.02.21`, `Mbed TLS 3.6.8` hôte).
+3. **Lot 3 (P2–P3) — Résilience & qualité :** re-énumération root-hub USB dans `wifi-recover.sh`, élimination des 10 TOCTOU CodeQL, suppression du dernier warning WEXT `dmesg` (`defconfig` ensuite en essai SD).
 
 Ce qui attend une caméra ou le propriétaire : [test-queue.md](test-queue.md).
 
