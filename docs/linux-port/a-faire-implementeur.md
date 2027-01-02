@@ -5,10 +5,10 @@
 
 | | |
 |---|---|
-| `main` | **`v3.6.2`** (taguée et signée `b0b2065e`, correctif `[lan-ip]`, attestation SLSA, `.github/release.yml`, Discussion #29) |
-| `DEV` | `755eb18d` — **`3.6.3` Vagues 1–3** ([plan-3.6.3.md](plan-3.6.3.md)), 4/4 workflows CI verts |
-| IPCAM1 | `3.6.2`/V3 (`755eb18d`) en flash native **F7 A/B** (`b 0 1`, `6.18.71+`, `MemTotal 60 384 kB`, `MemAvailable 14 540 kB`, `tc100_rtsp 597 kB PSS`, `wext_warnings=0`, `RESULT: OK`) |
-| IPCAM2 | `3.6.2`/V3 (`755eb18d`) en flash native **F7 A/B** (`a 0 1`, `6.18.71+`, sans SD, sauvegarde Mac vérifiée, `MemTotal 60 384 kB`, `MemAvailable 15 280 kB`, `tc100_rtsp 715 kB PSS`, `wext_warnings=0`, `RESULT: OK`) |
+| `main` | **`v3.6.3`** (taguée et signée, Linux `6.18.71` LTS, Buildroot `2025.02.21`, F7 A/B + rollback Web UI) |
+| `DEV` | aligné sur `v3.6.3` ([plan-3.6.3.md](plan-3.6.3.md)), 4/4 workflows CI verts |
+| IPCAM1 | `3.6.3`/V3 (`6.18.71+`) en flash native **F7 A/B** (`a 0 1`, `MemTotal 60 388 kB`, `MemAvailable 14 616 kB`, `dmesg` vierge, `RESULT: OK`) |
+| IPCAM2 | `3.6.3`/V3 (`6.18.71+`) en flash native **F7 A/B** (`b 0 1`, sans SD, sauvegarde Mac vérifiée, `MemTotal 60 388 kB`, `MemAvailable 15 468 kB`, `dmesg` vierge, `RESULT: OK`) |
 
 ## À faire maintenant (`3.6.3`, prêt sur `DEV`)
 

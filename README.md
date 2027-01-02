@@ -23,11 +23,11 @@ Install it by **copying files to a microSD card and powering on**. No cable, no 
 
 ## At a glance
 
-**Latest stable release:** [`v3.6.2`](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.6.2) (2026-12-30) — validated on both test cameras (`IPCAM1` slot `a` + WireGuard, `IPCAM2` slot `b`, **F7 A/B** flash). See [release notes](v3/install/RELEASE-NOTES.md).
+**Latest stable release:** [`v3.6.3`](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.6.3) (2027-01-02) — validated in native **F7 A/B** flash on both test cameras (`IPCAM1` slot `a 0 1`, `IPCAM2` slot `b 0 1`). See [release notes](v3/install/RELEASE-NOTES.md).
 
 | Area | Details |
 |---|---|
-| **OS & libc** | Linux **6.18 LTS** (`musl` 1.2.6, BusyBox, Dropbear SSH, Mbed TLS 4.1 LTS, WireGuard) — zero vendor blobs |
+| **OS & libc** | Linux **6.18.71 LTS** (`musl` 1.2.6, BusyBox, Dropbear SSH, Mbed TLS 4.1 LTS, WireGuard) — zero vendor blobs |
 | **Video & streaming** | Free hardware **H.265 / H.264 / JPEG** encoder (`src/h265enc/`), RTSP (`554`), WebRTC WHEP, ONVIF Profile T (`8081`) |
 | **Flash & safety** | **F7 A/B** dual-slot layout (`stack_a` / `stack_b` + `64 KiB` settings) with automatic rollback, **zero U-Boot edits** |
 | **Security & CI** | Ed25519-signed OTA (`UPDATE_REQUIRE_SIG=1`), TLS 1.3 HTTPS by default, non-root daemons, `libFuzzer` (13 parsers), reproducible builds |
@@ -66,7 +66,7 @@ Full feature list and more screenshots: [docs/linux-port/internals.md](docs/linu
 
 ### Stock firmware vs. this firmware
 
-| | Stock firmware (V1.1.41) | This firmware (`3.6.2`) |
+| | Stock firmware (V1.1.41) | This firmware (`3.6.3`) |
 |---|---|---|
 | **OS & stack** | Linux 3.4.35 (2012, EOL since 2016), uClibc | Linux 6.18 LTS, `musl`, BusyBox, Mbed TLS 4.1 LTS, WireGuard |
 | **Video** | Closed vendor libraries, cloud app only | Free H.265/H.264/JPEG encoder, RTSP, WebRTC, ONVIF Profile T |
