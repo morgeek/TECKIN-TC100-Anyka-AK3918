@@ -103,3 +103,40 @@ Aujourd'hui, les caméras passées en **F7 A/B** (`IPCAM1`, `IPCAM2`) présenten
 4. **[x] RAM noyau statique & nettoyage initramfs (`patches/kernel-6.18/defconfig`, `v3/S39tc100-linux66`)**
    - `CONFIG_LOG_BUF_SHIFT=15` (32 Kio de tampon `dmesg`, ~135 Kio de RAM statique libérés), `CONFIG_BASE_SMALL=y`, désactivation de `FUTEX_PI`, `ETHERNET`, `USB_NET_DRIVERS`, `INPUT_LEDS`, `I2C_MUX`, `I2C_CHARDEV`, `GPIO_CDEV`/`GPIO_CDEV_V1`, `GPIO_GENERIC_PLATFORM`, `USB_ANNOUNCE_NEW_DEVICES`, `USB_DEFAULT_PERSIST` (`HZ_PERIODIC`, `BLK_DEV_LOOP`, `XZ_DEC_ARM`, `VM_EVENT_COUNTERS`, `SND_PROC_FS`, `GPIO_SYSFS`, `FUTEX` conservés).
    - Retrait de l'appel mort `modprobe vfat` dans `v3/S39tc100-linux66` (`CONFIG_VFAT_FS=y`, sans modules).
+
+---
+
+## 7. Résultats CI & terrain mesurés (`02/01/2027`, commit `755eb18d`)
+
+### Tailles CI (build `53266892799` & `test_hrtimers` `53268741638`)
+
+| Élément | Base `v6.18.67` | Final `v6.18.71` (`755eb18d`) | Gain / Marge |
+|---|---:|---:|---|
+| `oipc.img` (noyau F6) | `1 761 460 B` | **`1 683 652 B`** | **−77 808 B (−76,0 KiB)** · **`409 600 B` libres** |
+| `oipc-f7.img` (noyau F7 A/B) | `1 761 524 B` | **`1 683 720 B`** | **`409 600 B` libres** |
+| `oipc.img` (`test_hrtimers=true`) | — | **`1 688 844 B`** | **`405 504 B` libres** (SD uniquement) |
+| `stack.sqfs` (slot F7 `1 896 448 B`) | `1 843 200 B` | **`1 765 376 B`** | **−90 112 B (−88,0 KiB)** · **`131 072 B` libres** |
+| `oipcrd66.gz` (initramfs) | `1 086 340 B` xz | **`1 085 532 B` xz** | paddé `2 012 654 B` · **`81 920 B` libres** |
+| RAM noyau statique (`System.map`) | `4 876 036 B` (V2) | **`4 707 588 B`** | **−168 448 B (−164,5 KiB)** |
+| Mbed TLS `4.1.2` (`.so` partagés) | `695 800 B` | **`486 724 B`** | **−209 076 B (−30,0 %)** (`libmbedtls` −50,6 %) |
+
+### Terrain flash native F7 A/B (`IPCAM1` & `IPCAM2`)
+
+| Métrique | `IPCAM1` (`a → b 0 1`) | `IPCAM2` (`b → a 0 1`) |
+|---|---|---|
+| `smoke-check.sh --full` | **`RESULT: OK`** | **`RESULT: OK`** |
+| `MemTotal` | `60 052` → **`60 384 kB`** (+332 kB) | `60 052` → **`60 384 kB`** (+332 kB) |
+| `MemAvailable` | `12 076` → **`14 540 kB`** (+2 464 kB) | `12 760` → **`15 280 kB`** (+2 520 kB) |
+| `tc100_rtsp` PSS | `894` → **`597 kB`** (−33 %) | `989` → **`715 kB`** (−28 %) |
+| `tc100-httpsd` PSS | `762–787` → **`643 kB`** | `762–787` → **`635 kB`** |
+| `wext_warnings` | **`0`** (`nl80211`) | **`0`** (`nl80211`) |
+| `tc100_rtsp` erreurs | `pic_fail=0 dq_err=0 qbuf_err=0 dropped=0` | `pic_fail=0 dq_err=0 qbuf_err=0 dropped=0` (main + sub) |
+| Gigue RTP (`jit_us`) | `4 353 – 10 408 µs` (`jit_max 95 937 µs`) | `21 183 µs` (`jit_max 107 474 µs`) |
+| HTTP / HTTPS | `302` / `302` | `302` / `302` |
+
+### Reste à observer / tester sur le terrain
+- `HRTIMER-SD-01` (`test_hrtimers=true` + `RTSP_PACE_US`) : essai SD optionnel (non flashé).
+- Endurance > 24–72 h et bascule nuit/IR/`AWB-SHORTDAY` sur `6.18.71+`.
+- WebRTC (`tc100-whep`) dans un navigateur réel avec Mbed TLS `4.1.2` allégé + `WHEP_DSCP=0x88`.
+- Déclenchement réel de `wr_hub_reprobe()` (panne USB Wi-Fi) et mise à jour OTA F7 signée `v3.6.3`.
+- Détail mineur : `tc100-httpsd` démarre après `step_13` (`oom_score_adj=0`) ; à protéger dans `controlscripts/https-server`.

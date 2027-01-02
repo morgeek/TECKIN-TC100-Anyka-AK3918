@@ -6,9 +6,9 @@
 | | |
 |---|---|
 | `main` | **`v3.6.2`** (taguée et signée `b0b2065e`, correctif `[lan-ip]`, attestation SLSA, `.github/release.yml`, Discussion #29) |
-| `DEV` | aligné sur `main` + PR #28 (`actions/cache` v6.1.0) + plan **`3.6.3`** ([plan-3.6.3.md](plan-3.6.3.md)) |
-| IPCAM1 | `3.6.1` en flash native **F7 A/B** (slot `a`, `a 0 1`, WireGuard `wg0` actif, `MemAvailable 12 124 kB`, incident `wifi-recover` 01/01 récupéré par `net-guard`) |
-| IPCAM2 | `3.6.1` en flash native **F7 A/B** (slot `b`, `b 0 1`, sans SD, **62 h** d'uptime continu, `MemAvailable 12 796 kB`) |
+| `DEV` | `755eb18d` — **`3.6.3` Vagues 1–3** ([plan-3.6.3.md](plan-3.6.3.md)), 4/4 workflows CI verts |
+| IPCAM1 | `3.6.2`/V3 (`755eb18d`) en flash native **F7 A/B** (`b 0 1`, `6.18.71+`, `MemTotal 60 384 kB`, `MemAvailable 14 540 kB`, `tc100_rtsp 597 kB PSS`, `wext_warnings=0`, `RESULT: OK`) |
+| IPCAM2 | `3.6.2`/V3 (`755eb18d`) en flash native **F7 A/B** (`a 0 1`, `6.18.71+`, sans SD, sauvegarde Mac vérifiée, `MemTotal 60 384 kB`, `MemAvailable 15 280 kB`, `tc100_rtsp 715 kB PSS`, `wext_warnings=0`, `RESULT: OK`) |
 
 ## À faire maintenant (`3.6.3`, prêt sur `DEV`)
 
@@ -19,7 +19,7 @@ Détail complet et télémétrie : [plan-3.6.3.md](plan-3.6.3.md).
 - [x] **Lot 3 (P2–P3) — Résilience, gigue RTP & WEXT :** `wr_hub_reprobe()` USB, 10/10 TOCTOU CodeQL corrigés, `RTSP_HW_TS` + `RTSP_DSCP=0x88` + `rtp_jit_us` + `RTSP_PACE_US`, lecteurs Wi-Fi `avg`/`nl80211`, retrait `WEXT`/`COREDUMP` dans `defconfig`, noyau SD `test_hrtimers=true`.
 - [x] **Lot 4 (Vague 2) — Optimisation finale :** allègement profond `defconfig` (`KEYS`/X.509/6 BCJ/`BLK_DEV_RAM`/`SCSI_MOD`/`SYSVIPC`/`RSEQ`/`AIO`…), `-O2` + zéro division pixel sur les 5 modules chauds `tc100_rtsp`, `WHEP_DSCP=0x88` + `TCP_NODELAY` (`whep` + `httpfront`), OOM `-900` étendu (`httpsd`/`supervisord`/`dropbear`), garde CI F7 A/B.
 - [x] **Lot 5 (Vague 3) — RAM, flash & ELF :** 29 macros Mbed TLS `4.1.2` retirées, `BR2_PACKAGE_DROPBEAR_DISABLE_REVERSEDNS=y`, alignement ELF `4096` (`musl.mk`/`netacl`), noyau `LOG_BUF_SHIFT=15` + `BASE_SMALL=y` + pilotes morts retirés (`ETHERNET`/`GPIO_CDEV`/`I2C_CHARDEV`/`FUTEX_PI`…), retrait `modprobe vfat`.
-- [ ] **Essai caméra & release `v3.6.3` :** essai carte SD (`v6.18.71`, `WEXT-TRIM-01`, `RTP-JITTER-01`, optionnel `HRTIMER-SD-01`), accord propriétaire pour flasher, puis fusion `DEV → main`, tag `v3.6.3` et `sh scripts/sign-release.sh v3.6.3`.
+- [ ] **Endurance & release `v3.6.3` :** observer 24–72 h sur `IPCAM1` + `IPCAM2` (nuit/IR, WebRTC navigateur), optionnel `HRTIMER-SD-01` sur SD, protéger `tc100-httpsd` (`oom_score_adj=-900` dans `controlscripts/https-server`), puis fusion `DEV → main`, tag `v3.6.3` et `sh scripts/sign-release.sh v3.6.3`.
 
 Ce qui attend une caméra ou le propriétaire : [test-queue.md](test-queue.md).
 
