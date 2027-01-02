@@ -219,6 +219,7 @@ class VendorBudget(unittest.TestCase):
         k = text('.github/workflows/build-firmware.yml')
         self.assertIn('sh tests/ci-vendor-budget.sh', k)
         self.assertIn('scripts/flash_budget.py --kernel output/oipc.img --initrd', k)
+        self.assertIn('scripts/flash_budget.py --layout f7 --kernel output/oipc-f7.img --initrd', k)
         s = text('tests/ci-vendor-budget.sh')
         self.assertIn('flash_budget.py', s)
         self.assertIn('--vendor', s)

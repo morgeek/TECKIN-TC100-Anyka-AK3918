@@ -22,11 +22,13 @@
 #include <poll.h>
 #include <signal.h>
 #include <stdarg.h>
+#include <stdlib.h>
 #include <time.h>
 #include <unistd.h>
 #include <arpa/inet.h>
 #include <net/if.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -336,10 +338,12 @@ static int rtsp_open(struct sess *s, int want_audio, char *src_plid, size_t plid
 	static char r[2300];
 	char url[200], tr[120], v[64];
 	const char *p;
-	int code = 0;
+	int code = 0, one = 1, rbuf = 262144;
 
 	s->rfd = socket(AF_INET, SOCK_STREAM, 0);
 	if (s->rfd < 0) return 503;
+	(void)setsockopt(s->rfd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+	(void)setsockopt(s->rfd, SOL_SOCKET, SO_RCVBUF, &rbuf, sizeof rbuf);
 	setsockopt(s->rfd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
 	setsockopt(s->rfd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
 	memset(&a, 0, sizeof a);
@@ -772,6 +776,7 @@ static int listen_on(int type, unsigned port, uint32_t addr)
 
 	if (fd < 0) return -1;
 	setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+	if (type == SOCK_STREAM) (void)setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
 	memset(&a, 0, sizeof a);
 	a.sin_family = AF_INET; a.sin_port = htons((uint16_t)port); a.sin_addr.s_addr = htonl(addr);
 	if (bind(fd, (struct sockaddr *)&a, sizeof a) || (type == SOCK_STREAM && listen(fd, 4))) { close(fd); return -1; }
@@ -855,6 +860,14 @@ int main(int argc, char **argv)
 	G.http = listen_on(SOCK_STREAM, G.http_port, INADDR_LOOPBACK);
 	G.udp = listen_on(SOCK_DGRAM, G.udp_port, INADDR_ANY);
 	if (G.http < 0 || G.udp < 0) { LOG("cannot listen (http %u on loopback, udp %u): %s", G.http_port, G.udp_port, strerror(errno)); return 1; }
+	{
+		const char *de = getenv("WHEP_DSCP");
+		long dv = de && *de ? strtol(de, NULL, 0) : 0x88;
+		int tos = (dv > 0 && dv <= 255) ? (int)dv : 0, sbuf = 262144;
+
+		if (tos > 0) (void)setsockopt(G.udp, IPPROTO_IP, IP_TOS, &tos, sizeof tos);
+		(void)setsockopt(G.udp, SOL_SOCKET, SO_SNDBUF, &sbuf, sizeof sbuf);
+	}
 	read_pw();
 	wh_nets_parse(&nets, getenv("TC100_NET_ALLOW"));
 	/* [up-privdrop] the certificate is made or read and both sockets are bound: no root needed from here on (user.pwd is

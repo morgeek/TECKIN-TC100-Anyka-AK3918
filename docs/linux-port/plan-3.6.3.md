@@ -67,3 +67,22 @@ Aujourd'hui, les caméras passées en **F7 A/B** (`IPCAM1`, `IPCAM2`) présenten
 4. **[x] Gigue RTP & QoS Wi-Fi (`RTP-JITTER-01`) + noyau `test_hrtimers` SD (`HRTIMER-SD-01`)**
    - `src/tc100rtsp/{util.h,tc100_rtsp.c,rtsp_proto.c}` : horodatage matériel V4L2 monotone (`RTSP_HW_TS=1`), marquage DSCP WMM vidéo `AC_VI` (`RTSP_DSCP=0x88`) + `SO_SNDBUF=256 Ko`, télémétrie entière RFC 3550 `rtp_jit_us`/`rtp_jit_max_us` dans `tc100_rtsp.stat`, et micro-lissage UDP optionnel `RTSP_PACE_US` (auto-désactivé sans timers haute résolution).
    - Noyau SD `test_hrtimers=true` (`CONFIG_HIGH_RES_TIMERS=y` + `CONFIG_NO_HZ_IDLE=y`) compilé via `workflow_dispatch` uniquement (la base `defconfig` reste `CONFIG_HZ_PERIODIC=y`).
+
+---
+
+## 5. Lot 4 (Vague 2) — Allègement noyau profond, ARM926 `-O2`, QoS WebRTC, `TCP_NODELAY` & garde CI F7 A/B
+
+1. **[x] Allègement profond `patches/kernel-6.18/defconfig`** (essai SD requis ; `CONFIG_HZ_PERIODIC=y`, `CONFIG_BLK_DEV_LOOP=y`, `CONFIG_XZ_DEC_ARM=y` et `CONFIG_XZ_DEC_BCJ=y` conservés)
+   - Désactivation des sous-systèmes inutilisés : pile `KEYS` / `SYSTEM_TRUSTED_KEYRING` / `ASYMMETRIC_*` / `X509` / `PKCS7` / `RSA` / `AKCIPHER` / `CRYPTO_SIG` / `ASN1` / `MPILIB` / `OID_REGISTRY`, 6 filtres XZ BCJ non-ARM32 (`X86`, `POWERPC`, `ARMTHUMB`, `ARM64`, `SPARC`, `RISCV`), `BLK_DEV_RAM`, `SCSI_MOD`, `SYSVIPC`, `RSEQ`, `MEMBARRIER`, `AIO`, `SYSFS_SYSCALL`, `CACHESTAT_SYSCALL`, `ALLOW_DEV_COREDUMP`, `EXPORTFS`, `FHANDLE`, `NET_RX_BUSY_POLL`, `CFG80211_CRDA_SUPPORT`, `CRYPTO_CRC32C`, `NETWORK_FILESYSTEMS`.
+
+2. **[x] Optimisations ARM926 des boucles chaudes `tc100_rtsp`**
+   - `src/tc100rtsp/Makefile` : les 5 modules chauds (`tc100_rtsp.c`, `rtsp_isp.c`, `rtsp_proto.c`, `rtsp_motion.c`, `adsp.c`) compilent en **`-O2`** (avec tous les drapeaux `$(MUSL_CFLAGS)` / durcissement conservés) et les modules froids restent en **`-Os`**.
+   - Suppression des divisions logicielles (`__aeabi_idiv`) dans les boucles pixel : `md_frame` (`rtsp_motion.c`), `d_luma` et pointeurs incrémentaux `sub_scale` (`tc100_rtsp.c`), précalcul `hue_c`/`hue_s` dans `hue_cpu_sync()` (`rtsp_isp.c`).
+
+3. **[x] Latence réseau, QoS WebRTC & protection OOM**
+   - `src/whep/tc100_whep.c` : marquage DSCP WMM `AC_VI` (`WHEP_DSCP=0x88`, `0` = off) + `SO_SNDBUF=262144` sur la socket UDP, `TCP_NODELAY` sur HTTP et RTSP loopback (`SO_RCVBUF=262144`).
+   - `src/httpfront/httpfront.c` : `TCP_NODELAY` sur la socket d'écoute (hérité sur chaque client accepté, supprime les pauses Nagle + delayed-ACK de 40 ms sur les JSON `dash.cgi`/`statusline.cgi`).
+   - `v3/autorun-linux66.sh` : protection `oom_score_adj=-900` étendue à `tc100-httpsd`, `tc100-supervisord` et `dropbear`.
+
+4. **[x] Garde CI F7 A/B stricte (`.github/workflows/build-firmware.yml`)**
+   - Vérification obligatoire `scripts/flash_budget.py --layout f7` sur `oipc-f7.img` et `stack.sqfs` en plus de la garde F6 et `ci-vendor-budget.sh`.

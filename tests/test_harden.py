@@ -82,6 +82,8 @@ class Wiring(unittest.TestCase):
         rule = rt[rt.index('tc100_rtsp-musl.dbg:'):rt.index('tc100_rtsp-musl:', rt.index('tc100_rtsp-musl.dbg:') + 1)]
         self.assertIn('$(MUSL_CC) $(MUSL_CFLAGS)', rule)
         self.assertIn('$(MUSL_LDFLAGS)', rule)
+        hot = rt[rt.index('$(RTSP_HOT_MUSL_OBJS):'):rt.index('$(RTSP_COLD_MUSL_OBJS):')]
+        self.assertIn('$(MUSL_CC) $(MUSL_CFLAGS) -O2', hot)
         na = text('src/netacl/Makefile')
         rule = na[na.index('libnetacl-musl.dbg.so:'):na.index('libnetacl-musl.so:', na.index('libnetacl-musl.dbg.so:') + 1)]
         self.assertIn('$(MUSL_CFLAGS)', rule)

@@ -114,9 +114,12 @@ class Config(unittest.TestCase):
         self.assertRegex(c, r'(?m)^CONFIG_LD_DEAD_CODE_DATA_ELIMINATION=y$')
         for k in ('CONFIG_CMA=y', 'CONFIG_CMA_SIZE_MBYTES=16', 'CONFIG_ARM_APPENDED_DTB=y',
                   'CONFIG_ARM_ATAG_DTB_COMPAT=y', 'CONFIG_RTL8XXXU=y', 'CONFIG_EXTRA_FIRMWARE=',
-                  'CONFIG_HZ_PERIODIC=y', 'CONFIG_PREEMPT_NONE=y'):
+                  'CONFIG_HZ_PERIODIC=y', 'CONFIG_PREEMPT_NONE=y', 'CONFIG_BLK_DEV_LOOP=y',
+                  'CONFIG_XZ_DEC_ARM=y'):
             self.assertIn(k, c, k)
-        self.assertNotRegex(c, r'(?m)^CONFIG_HIGH_RES_TIMERS=y$')
+        for off in ('CONFIG_HIGH_RES_TIMERS', 'CONFIG_KEYS', 'CONFIG_BLK_DEV_RAM', 'CONFIG_XZ_DEC_X86',
+                    'CONFIG_RSEQ', 'CONFIG_WEXT_CORE', 'CONFIG_COREDUMP'):
+            self.assertNotRegex(c, r'(?m)^%s=y$' % off, off)
 
 
 class Wiring(unittest.TestCase):

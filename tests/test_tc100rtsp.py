@@ -632,8 +632,9 @@ class MainSize(unittest.TestCase):
 
     def test_samplers_follow_the_picture_size(self):
         src = '\n'.join((SRC / f).read_text(encoding="utf-8") for f in ('tc100_rtsp.c', 'rtsp_motion.c'))
-        self.assertIn('const int k = W / SW, c = k / 2;', src)                  # CPU sub picture: 1 pixel in 3 or 2
-        self.assertIn('sy[(y * (H / MD_GH) + H / MD_GH / 2) * W + x * (W / MD_GW) + W / MD_GW / 2]', src)
+        self.assertIn('const int k = W / SW, c = k / 2, k2 = k * 2;', src)      # CPU sub picture: 1 pixel in 3 or 2
+        self.assertIn('int dx = W / MD_GW, dy = H / MD_GH, ox = dx / 2, oy = dy / 2, row_step = dy * W;', src)
+        self.assertIn('int sc = W / SW, xstep = 16 * sc;', src)
         self.assertNotIn('#define W 1920', src)
 
 

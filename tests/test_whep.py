@@ -75,6 +75,11 @@ class Wiring(unittest.TestCase):
         self.assertIn('usr/bin/tc100-whep', read('v3/build-stack.sh'))
         self.assertIn("'src/whep/**'", read('.github/workflows/build-base-rootfs.yml'))
 
+    def test_udp_qos_and_tcp_nodelay(self):
+        src = read('src/whep/tc100_whep.c')
+        for tok in ('WHEP_DSCP', 'IP_TOS', 'SO_SNDBUF', 'SO_RCVBUF', 'TCP_NODELAY'):
+            self.assertIn(tok, src, tok)
+
 
 @unittest.skipIf(os.name == 'nt', 'needs a POSIX shell')
 class Cgi(unittest.TestCase):

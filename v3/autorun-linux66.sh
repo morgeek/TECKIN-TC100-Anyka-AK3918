@@ -746,7 +746,7 @@ fi
 bt step_13
 # 13. Low memory (45 MB, no swap): when the web pages start many CGI processes at once the kernel OOM killer may
 #     run. The streaming server, the web server and ONVIF must never be its victims (shells and CGIs may be).
-for p in tc100_rtsp httpfront tc100-onvifd; do
+for p in tc100_rtsp httpfront tc100-httpsd tc100-onvifd tc100-supervisord dropbear; do
   for pid in $(pidof $p 2>/dev/null); do echo -900 > /proc/$pid/oom_score_adj 2>/dev/null; done
 done
 

@@ -282,22 +282,22 @@ static void sub_scale(const unsigned char *src, unsigned char *dst)
 {
 	const unsigned char *uv = src + W * H;
 	unsigned char *duv = dst + SW * SH;
-	const int k = W / SW, c = k / 2;
+	const int k = W / SW, c = k / 2, k2 = k * 2;
 
 	for (int y = 0; y < SH; y++) {
-		const unsigned char *r = src + (k * y + c) * W;
+		const unsigned char *r = src + (k * y + c) * W + c;
 		unsigned char *o = dst + y * SW;
 
-		for (int x = 0; x < SW; x++)
-			o[x] = r[k * x + c];
+		for (int x = 0; x < SW; x++, r += k)
+			o[x] = *r;
 	}
 	for (int y = 0; y < SH / 2; y++) {
-		const unsigned char *r = uv + (k * y + c) * W;
+		const unsigned char *r = uv + (k * y + c) * W + c * 2;
 		unsigned char *o = duv + y * SW;
 
-		for (int x = 0; x < SW / 2; x++) {
-			o[2 * x] = r[(k * x + c) * 2];
-			o[2 * x + 1] = r[(k * x + c) * 2 + 1];
+		for (int x = 0; x < SW / 2; x++, r += k2) {
+			o[2 * x] = r[0];
+			o[2 * x + 1] = r[1];
 		}
 	}
 }
@@ -1648,8 +1648,15 @@ int main(int argc, char **argv)
 				char lb[16];
 				int ln;
 
-				for (int y = 10; y < SH - 10; y += 16)
-					for (int x = 10; x < SW - 10; x += 16) { sum += sy[(y * (W / SW)) * W + x * (W / SW)]; ns++; }
+				{
+					int sc = W / SW, xstep = 16 * sc;
+
+					for (int y = 10; y < SH - 10; y += 16) {
+						const unsigned char *row = sy + (y * sc) * W + 10 * sc;
+
+						for (int x = 10; x < SW - 10; x += 16, row += xstep) { sum += *row; ns++; }
+					}
+				}
 				ln = snprintf(lb, sizeof lb, "%u\n", ns ? sum / ns : 50);
 				wfile("/tmp/cam_luma", lb, ln);
 				t_luma = tn;

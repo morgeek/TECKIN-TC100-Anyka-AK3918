@@ -108,8 +108,16 @@ void md_frame(const unsigned char *sy, double tn)
 		if (priv_on && md_motion) { md_motion = 0; wfile("/tmp/rec_control", "0\n", 2); }
 		return;
 	}
-	for (y = 0; y < MD_GH; y++)
-		for (x = 0; x < MD_GW; x++) cur[n++] = sy[(y * (H / MD_GH) + H / MD_GH / 2) * W + x * (W / MD_GW) + W / MD_GW / 2];
+	{
+		int dx = W / MD_GW, dy = H / MD_GH, ox = dx / 2, oy = dy / 2, row_step = dy * W;
+		const unsigned char *row = sy + oy * W + ox;
+
+		for (y = 0; y < MD_GH; y++, row += row_step) {
+			const unsigned char *p = row;
+
+			for (x = 0; x < MD_GW; x++, p += dx) cur[n++] = *p;
+		}
+	}
 	if (md_have) {
 		unsigned char chg_grid[MD_GW * MD_GH];
 		int need_grid = md_named_n > 0 || md_trip.on;

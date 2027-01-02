@@ -42,7 +42,19 @@ int tune_dirty = 1, bw_want, bw_isp;	/* bw: black and white asked (night), done 
  * tune_hw_apply (every black-and-white switch) gave the ISP hue 0. */
 int hue_cfg;
 static int hue_hw = -1, hue_want;
-static void hue_cpu_sync(void) { p_hue = hue_hw == 1 ? 0 : hue_cfg; }	/* the table only when the ISP does not take the hue */
+static int hue_c = 256, hue_s;	/* cos/sin of |p_hue|*0.6 deg (x256), precomputed on change to avoid per-pixel divide */
+static void hue_cpu_sync(void)
+{
+	static const int cs[] = { 256, 255, 253, 249, 244, 237, 230, 221 };	/* cos/sin of 0..~21 degrees (x256), index = |hue|*7/50 */
+	static const int sn[] = { 0, 24, 48, 71, 94, 115, 135, 154 };
+	int k;
+
+	p_hue = hue_hw == 1 ? 0 : hue_cfg;	/* the table only when the ISP does not take the hue */
+	k = (p_hue < 0 ? -p_hue : p_hue) * 7 / 50;
+	if (k > 7) k = 7;
+	hue_c = cs[k];
+	hue_s = p_hue < 0 ? -sn[k] : sn[k];
+}
 
 static int lut_id(const unsigned char *t) { for (int i = 0; i < 256; i++) if (t[i] != i) return 0; return 1; }
 static int lut_y_id, lut_uv_id;	/* the tables are identity (nothing to apply): worked out when they change, not per picture */
@@ -124,9 +136,7 @@ void post_apply(void)
 /* hue: rotate (U,V) by p_hue * 0.6 degrees, fixed point */
 static void hue_pair(unsigned char *u, unsigned char *v)
 {
-	static const int cs[] = { 256, 255, 253, 249, 244, 237, 230, 221 };	/* cos/sin of 0..~21 degrees (x256), index = |hue|*7/50 */
-	static const int sn[] = { 0, 24, 48, 71, 94, 115, 135, 154 };
-	int k = (p_hue < 0 ? -p_hue : p_hue) * 7 / 50, c = cs[k], s = p_hue < 0 ? -sn[k] : sn[k];
+	int c = hue_c, s = hue_s;
 	int a = *u - 128, b = *v - 128;
 
 	*u = (unsigned char)clampi(128 + (a * c - b * s) / 256);

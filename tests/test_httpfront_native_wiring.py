@@ -43,6 +43,11 @@ class Wiring(unittest.TestCase):
         self.assertIn('printf', text('www/cgi-bin/dash.cgi'))
         self.assertIn('cgi-bin/dash.cgi', text('src/webui/index/47-dashboard.js'))
 
+    def test_listener_sets_tcp_nodelay(self):
+        src = text('src/httpfront/httpfront.c')
+        self.assertIn('#define TCP_NODELAY 1', src)
+        self.assertIn('sc(SYS_setsockopt, ls, IPPROTO_TCP, TCP_NODELAY, (long)&on, sizeof on);', src)
+
 
 if __name__ == '__main__':
     unittest.main()
