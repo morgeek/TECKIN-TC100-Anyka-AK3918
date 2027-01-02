@@ -1,7 +1,8 @@
 #!/bin/sh
 # build-stack.sh: the free user space of the 3.0 firmware, from git and the CI build products only.
 #
-#   v3/build-stack.sh PACK BASE.cpio.gz OUT
+#   v3/build-stack.sh [--layout f6|f7] PACK BASE.cpio.gz OUT
+#     --layout  optional flash layout ceiling (f6 = 2830336, f7 = 1896448; or FLASH_LAYOUT=f7 / STACK_MAX=...)
 #     PACK  folder with the binaries CI compiles: tc100_rtsp (musl, libakuio linked in), httpfront, tc100-mdnsd, tc100-mqttd, tc100-onvifd, tc100-supervisord (optional)
 #     BASE  our Buildroot base root filesystem (artifact tc100-base-rootfs)
 #     OUT   gets tree/ (the user space as plain files, also what goes on the SD card) and stack.sqfs (+ .md5),
@@ -12,16 +13,24 @@
 # so the same tree can be copied to a FAT card. Needs: cpio, gzip, xz, mksquashfs, and readelf (READELF, default
 # arm-linux-gnueabi-readelf).
 set -eu
-PACK=${1:?usage: build-stack.sh PACK BASE.cpio.gz OUT}
+FLASH_LAYOUT=${FLASH_LAYOUT:-f6}
+if [ "${1:-}" = "--layout" ]; then
+	FLASH_LAYOUT=${2:?usage: build-stack.sh [--layout f6|f7] PACK BASE.cpio.gz OUT}
+	shift 2
+fi
+PACK=${1:?usage: build-stack.sh [--layout f6|f7] PACK BASE.cpio.gz OUT}
 BASE=${2:?base rootfs}
 OUT=${3:?output folder}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 READELF=${READELF:-arm-linux-gnueabi-readelf}
-# The stack partition is 0x393000 bytes since the flash layout F6, but this release is the migration one: the cameras
-# still on the old layout (stack 0x2b3000) install it with their own update66.sh, which refuses an image larger than
-# their partition, and the old vendor image stays readable only while the stack image ends before 0x2b3000
-# (docs/linux-port/a-faire-implementeur.md, F6). The next release raises it to 3747840.
-STACK_MAX=${STACK_MAX:-2830336}		# F6 migration release: the old partition size (0x2b3000)
+# F6 migration release default: 0x2b3000 (2830336). F7 A/B slot ceiling: 0x1cf000 (1896448).
+# CI also validates --layout f7 explicitly via scripts/flash_budget.py.
+case "$FLASH_LAYOUT" in
+	f6) _layout_max=2830336 ;;
+	f7) _layout_max=1896448 ;;
+	*) echo "build-stack: unknown layout '$FLASH_LAYOUT' (expected f6 or f7)" >&2; exit 2 ;;
+esac
+STACK_MAX=${STACK_MAX:-$_layout_max}
 case "$BASE" in /*) ;; *) BASE=$PWD/$BASE ;; esac
 mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT

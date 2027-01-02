@@ -1,0 +1,28 @@
+# Prebuilt CI image for TC100 host tests (ghcr.io/<owner>/tc100-ci:latest).
+# Mirrors the apt packages installed across .github/workflows/ci.yml jobs so shards
+# can skip repeated apt-get calls once published via .github/workflows/ci-image.yml.
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update -o Acquire::Retries=3 \
+ && apt-get install -y --no-install-recommends -o Acquire::Retries=3 \
+    busybox-static \
+    ca-certificates \
+    curl \
+    ffmpeg \
+    gawk \
+    gcc \
+    gcc-arm-linux-gnueabi \
+    git \
+    jq \
+    libc6-dev \
+    make \
+    mawk \
+    nodejs \
+    original-awk \
+    python3 \
+    python3-pip \
+    qemu-user \
+    squashfs-tools \
+    xz-utils \
+ && rm -rf /var/lib/apt/lists/*

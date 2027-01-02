@@ -71,6 +71,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('-U_FORTIFY_SOURCE', cf)          # musl has no fortified headers: _FORTIFY_SOURCE would do nothing
         self.assertIn('-fno-pie', cf)                   # no PIE (measured +8 KB xz, slower code on the ARM926)
         self.assertIn('$(HARDEN_LDFLAGS)', ld)
+        self.assertIn('-z,max-page-size=4096', ld)
 
     def test_every_musl_program_takes_the_flags(self):
         for d in MUSL_MAKEFILES:
@@ -82,6 +83,8 @@ class Wiring(unittest.TestCase):
         rule = rt[rt.index('tc100_rtsp-musl.dbg:'):rt.index('tc100_rtsp-musl:', rt.index('tc100_rtsp-musl.dbg:') + 1)]
         self.assertIn('$(MUSL_CC) $(MUSL_CFLAGS)', rule)
         self.assertIn('$(MUSL_LDFLAGS)', rule)
+        hot = rt[rt.index('$(RTSP_HOT_MUSL_OBJS):'):rt.index('$(RTSP_COLD_MUSL_OBJS):')]
+        self.assertIn('$(MUSL_CC) $(MUSL_CFLAGS) -O2', hot)
         na = text('src/netacl/Makefile')
         rule = na[na.index('libnetacl-musl.dbg.so:'):na.index('libnetacl-musl.so:', na.index('libnetacl-musl.dbg.so:') + 1)]
         self.assertIn('$(MUSL_CFLAGS)', rule)

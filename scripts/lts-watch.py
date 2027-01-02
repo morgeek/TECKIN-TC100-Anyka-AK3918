@@ -137,7 +137,7 @@ def body(rows, reasons, ser, cve_text):
     t += ['', '### Action items']
     t += ['- ' + r for r in reasons] or ['None - all pins are within policy thresholds.']
     t += ['', '### `cve-report.sh` summary', '```', cve_text.strip() or 'no output', '```', '',
-          '_Maintenance cadence: quarterly pin bump (or within 48 h for critical TLS/network CVEs). The 3.6.0 '
+          '_Maintenance cadence: quarterly pin bump (or within 48 h for critical TLS/network CVEs). The 3.6.x '
           'stack is Linux 6.18 LTS, Mbed TLS 4.1 LTS and Buildroot 2025.02 LTS._', '']
     return '\n'.join(t)
 

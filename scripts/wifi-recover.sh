@@ -40,6 +40,11 @@ wr_reprobe() {
   [ -w "$WR_DEV/authorized" ] || return 1
   echo 0 > "$WR_DEV/authorized" 2>/dev/null; sleep 1; echo 1 > "$WR_DEV/authorized" 2>/dev/null
 }
+wr_hub_reprobe() {
+  _hub="$WR_SYS/bus/usb/devices/usb1/authorized"
+  [ -w "$_hub" ] || return 1
+  echo 0 > "$_hub" 2>/dev/null; sleep 1; echo 1 > "$_hub" 2>/dev/null
+}
 
 case "${1:-run}" in
   check) wr_have; exit $? ;;
@@ -70,7 +75,11 @@ else
     wr_log "still no wlan0: power cycle of the Wi-Fi chip (GPIO $G)"
     wr_set "$G" 0; sleep 1; wr_set "$G" 1; sleep 2
     wr_reprobe
-    wr_wait && ok="power cycle (GPIO $G)"
+    if wr_wait; then
+      ok="power cycle (GPIO $G)"
+    elif wr_hub_reprobe && wr_wait; then
+      ok="power cycle (GPIO $G) + USB root-hub reprobe"
+    fi
   fi
 fi
 if [ -z "$ok" ]; then wr_log "Wi-Fi chip not recovered (a power cut is needed)"; exit 1; fi

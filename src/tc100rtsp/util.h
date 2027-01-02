@@ -328,7 +328,7 @@ static inline int log_rotate(const char *path, long max)
 	size_t n;
 	int f;
 
-	if (!path || !*path || max < 1 || (n = strlen(path)) > sizeof old - 3 || stat(path, &sb) || sb.st_size <= max) return 0;
+	if (!path || !*path || max < 1 || (n = strlen(path)) > sizeof old - 3 || fstat(2, &sb) || sb.st_size <= max) return 0;
 	memcpy(old, path, n); memcpy(old + n, ".1", 3);
 	if (rename(path, old)) return 0;
 	f = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0644);
@@ -416,5 +416,51 @@ static inline int nal_scan(struct nal_tab *t, const unsigned char *d, unsigned l
 	}
 	return t->n;
 }
+
+/* ---- RTP 90 kHz timestamp from monotonic capture time (us) -----------------------------------------------------
+ * Anchors *base_us on first call and guarantees monotonic non-decreasing timestamps even if the first V4L2 buffer
+ * carried an earlier IRQ timestamp than t0. */
+static inline uint32_t rtp_ts_from_us(uint64_t cap_us, uint64_t *base_us, uint64_t *last_us)
+{
+	if (!*base_us) {
+		*base_us = cap_us;
+		*last_us = cap_us;
+		return 0;
+	}
+	if (cap_us < *base_us) cap_us = *base_us;
+	if (cap_us < *last_us) cap_us = *last_us;
+	*last_us = cap_us;
+	return (uint32_t)(((cap_us - *base_us) * 9ULL) / 100ULL);
+}
+
+/* ---- Integer RFC 3550-style capture-to-send jitter estimator (us) ----------------------------------------------
+ * Tracks EWMA (ewma_us += (D - ewma_us) / 16) and per-window max of transit-time variance D in microseconds.
+ * Ignores first sample and pauses > 2 s so idle transitions or restarts do not poison the estimate. */
+struct rtp_jit {
+	uint64_t prev_cap_us, prev_tx_us;
+	uint32_t ewma_us, max_us;
+	int have_prev;
+};
+
+static inline void rtp_jit_sample(struct rtp_jit *j, uint64_t cap_us, uint64_t tx_us)
+{
+	if (j->have_prev && cap_us >= j->prev_cap_us && tx_us >= j->prev_tx_us &&
+	    cap_us - j->prev_cap_us <= 2000000ULL && tx_us - j->prev_tx_us <= 2000000ULL) {
+		int64_t cur = (int64_t)(tx_us - cap_us);
+		int64_t prev = (int64_t)(j->prev_tx_us - j->prev_cap_us);
+		int64_t d = cur - prev;
+		uint32_t du;
+
+		if (d < 0) d = -d;
+		du = d > 2000000LL ? 2000000u : (uint32_t)d;
+		if (du > j->max_us) j->max_us = du;
+		j->ewma_us = (uint32_t)((int32_t)j->ewma_us + (((int32_t)du - (int32_t)j->ewma_us) / 16));
+	}
+	j->prev_cap_us = cap_us;
+	j->prev_tx_us = tx_us;
+	j->have_prev = 1;
+}
+
+static inline void rtp_jit_reset_window(struct rtp_jit *j) { j->max_us = 0; }
 
 #endif

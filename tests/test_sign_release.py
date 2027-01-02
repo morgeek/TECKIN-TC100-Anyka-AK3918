@@ -147,6 +147,39 @@ class SignRelease(unittest.TestCase):
         self.assertEqual(self.sums('SHA256SUMS.txt')['tc100-3.5.0-update.tar'], hashlib.sha256(data).hexdigest())
         self.assertEqual(self.sums('MD5SUMS.txt')['tc100-3.5.0-update.tar'], hashlib.md5(data).hexdigest())
 
+    def publish_f7(self, version='3.5.0'):
+        """CI publishes both F6 and F7 A/B unsigned packages with SHA256SUMS.txt and MD5SUMS.txt"""
+        self.publish(version=version)
+        f7_name = 'tc100-%s-f7-update-unsigned.tar' % version
+        f7_tar = ci_package(version)
+        (self.assets / f7_name).write_bytes(f7_tar)
+        with (self.assets / 'SHA256SUMS.txt').open('a') as f:
+            f.write('%s  %s\n' % (hashlib.sha256(f7_tar).hexdigest(), f7_name))
+        with (self.assets / 'MD5SUMS.txt').open('a') as f:
+            f.write('%s  %s\n' % (hashlib.md5(f7_tar).hexdigest(), f7_name))
+
+    def test_f6_and_f7_both_signed_then_nothing_to_do(self):
+        for f in self.assets.iterdir():
+            f.unlink()
+        self.publish_f7()
+        rc, out, log = self.run_sign('v3.5.0', wrapper=True)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out.splitlines()[-1], 'signed, key %s, ready' % self.kid)
+        self.assert_signed_release()
+        f7_canon = self.assets / 'tc100-3.5.0-f7-update.tar'
+        self.assertTrue(f7_canon.exists())
+        v = subprocess.run([sys.executable, str(TOOL), 'verify', str(f7_canon), str(self.t / 'pub')], capture_output=True, text=True)
+        self.assertEqual(v.returncode, 0, v.stdout + v.stderr)
+        self.assertIn('signed ' + self.kid, v.stdout)
+        f7_data = f7_canon.read_bytes()
+        self.assertEqual(self.sums('SHA256SUMS.txt')['tc100-3.5.0-f7-update.tar'], hashlib.sha256(f7_data).hexdigest())
+        self.assertEqual(self.sums('MD5SUMS.txt')['tc100-3.5.0-f7-update.tar'], hashlib.md5(f7_data).hexdigest())
+        self.assertIn('tc100-3.5.0-f7-update.tar', log)
+        (self.t / 'gh/log').unlink()
+        rc, out, log = self.run_sign('v3.5.0')
+        self.assertEqual((rc, out), (0, 'already signed, key %s, ready' % self.kid))
+        self.assertNotIn('upload', log)
+
     def test_happy_path_then_nothing_to_do(self):
         unsigned = (self.assets / 'tc100-3.5.0-update-unsigned.tar').read_bytes()
         rc, out, log = self.run_sign('v3.5.0', wrapper=True)
@@ -305,7 +338,7 @@ class PublishStep(unittest.TestCase):
         (t / 'bin/gh').write_text('#!/bin/sh\ncase "$1 $2" in "api "*) echo "completed success" ;; "release view") exit 1 ;;'
                                   ' release*) echo "$*" >> "%s/gh.log" ;; esac\n' % t)
         os.chmod(t / 'bin/gh', 0o755)
-        for n in ('tc100-3.5.0-sd.zip', 'tc100-3.5.0-update.tar', 'SHA256SUMS.txt', 'sbom.md'):
+        for n in ('tc100-3.5.0-sd.zip', 'tc100-3.5.0-update.tar', 'tc100-3.5.0-f7-update.tar', 'SHA256SUMS.txt', 'sbom.md'):
             (t / 'output/release' / n).write_text(n + '\n')
 
     def tearDown(self):
@@ -322,12 +355,13 @@ class PublishStep(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         args = (self.t / 'gh.log').read_text().split()
         self.assertEqual(args[:3], ['release', 'create', 'v3.5.0'])
-        for f in ('tc100-3.5.0-update-unsigned.tar', 'tc100-3.5.0-sd.zip', 'MD5SUMS.txt', 'SHA256SUMS.txt', 'sbom.md'):
+        for f in ('tc100-3.5.0-update-unsigned.tar', 'tc100-3.5.0-f7-update-unsigned.tar', 'tc100-3.5.0-sd.zip', 'MD5SUMS.txt', 'SHA256SUMS.txt', 'sbom.md'):
             self.assertIn(f, args)
         self.assertNotIn('tc100-3.5.0-update.tar', args)
+        self.assertNotIn('tc100-3.5.0-f7-update.tar', args)
         for lst in ('SHA256SUMS.txt', 'MD5SUMS.txt'):
             names = [l.split()[-1] for l in (self.t / 'output/release' / lst).read_text().splitlines()]
-            self.assertEqual(sorted(names), ['tc100-3.5.0-sd.zip', 'tc100-3.5.0-update-unsigned.tar'], lst)
+            self.assertEqual(sorted(names), ['tc100-3.5.0-f7-update-unsigned.tar', 'tc100-3.5.0-sd.zip', 'tc100-3.5.0-update-unsigned.tar'], lst)
 
     def test_no_package_no_release(self):
         (self.t / 'output/release/tc100-3.5.0-update.tar').unlink()

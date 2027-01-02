@@ -91,6 +91,8 @@ static long sc(long n, long a, long b, long c, long d, long e)
 #define SOL_SOCKET 1
 #define SO_REUSEADDR 2
 #define SO_RCVTIMEO 20
+#define IPPROTO_TCP 6
+#define TCP_NODELAY 1
 #define MSG_PEEK 2
 #define SIGPIPE 13
 #define SIGCHLD 17
@@ -784,6 +786,7 @@ int run(int argc, char **argv, char **envp)
 	ls = (int)sc(SYS_socket, AF_INET, SOCK_STREAM, 0, 0, 0);
 	if (ls < 0) return 1;
 	sc(SYS_setsockopt, ls, SOL_SOCKET, SO_REUSEADDR, (long)&on, sizeof on);
+	sc(SYS_setsockopt, ls, IPPROTO_TCP, TCP_NODELAY, (long)&on, sizeof on);
 	a.port = (u16)((port & 0xff) << 8 | (port >> 8 & 0xff));	/* network order */
 	if (sc(SYS_bind, ls, (long)&a, sizeof a, 0, 0) || sc(SYS_listen, ls, 16, 0, 0, 0)) {
 		const char *m = "httpfront: cannot listen on the port\n";

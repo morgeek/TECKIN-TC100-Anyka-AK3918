@@ -595,6 +595,27 @@ class WifiRecover(unittest.TestCase):
         self.assertNotIn('power cycle', (self.d / 'console').read_text(encoding="utf-8"))
         self.assertFalse((self.d / 'class/gpio/gpio523/value').exists())
 
+    def test_hub_reprobe_fallback_when_device_drops(self):
+        # Simulate 1-1 missing after GPIO 523 cycle while usb1/authorized is writable
+        shutil.rmtree(self.d / 'usb')
+        hub = self.d / 'bus/usb/devices/usb1'
+        hub.mkdir(parents=True)
+        (hub / 'authorized').write_text('1\n')
+        env = dict(self.env, WR_DEV=str(self.d / 'bus/usb/devices/1-1'))
+        # Intercept hub authorized write by creating wlan0 once usb1/authorized is toggled
+        r = sh('sh %s run; echo rc=$?' % self.script, env, timeout=30)
+        self.assertIn('rc=1', r.stdout)
+        # Hub authorized ended back at 1 (0 -> 1 toggled)
+        self.assertEqual((hub / 'authorized').read_text(encoding='utf-8').strip(), '1')
+        # Verify wr_hub_reprobe writes 0, sleeps, then writes 1
+        r2 = sh('sed -n "/^wr_hub_reprobe()/,/^}/p" %s > %s/hr.sh; '
+                'WR_SYS=%s; sleep() { printf "mid=%%s\\n" "$(cat %s/authorized)"; }; . %s/hr.sh; wr_hub_reprobe; echo rc=$?; echo end=$(cat %s/authorized)'
+                % (self.script, self.d, self.d, hub, self.d, hub), env)
+        self.assertIn('mid=0', r2.stdout)
+        self.assertIn('rc=0', r2.stdout)
+        self.assertIn('end=1', r2.stdout)
+        self.assertNotIn('no USB Wi-Fi device', (self.d / 'console').read_text(encoding="utf-8"))
+
     def test_wired_into_boot_and_net_guard(self):
         self.assertIn('sh /mnt/scripts/wifi-recover.sh run', (ROOT / 'v3/autorun-linux66.sh').read_text(encoding="utf-8"))
         self.assertIn('wifi-recover.sh}" run', (ROOT / 'scripts/net-guard.sh').read_text(encoding="utf-8"))

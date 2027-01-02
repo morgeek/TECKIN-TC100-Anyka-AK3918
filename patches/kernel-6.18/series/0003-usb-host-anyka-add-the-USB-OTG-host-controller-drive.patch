@@ -451,7 +451,7 @@ new file mode 100644
 index 000000000..f5bb207a6
 --- /dev/null
 +++ b/drivers/usb/host/anyka/usb-hc.c
-@@ -0,0 +1,1812 @@
+@@ -0,0 +1,1821 @@
 +
 +#include <linux/delay.h>
 +#include <linux/module.h>
@@ -1180,24 +1180,33 @@ index 000000000..f5bb207a6
 +			prefetchw(buf);
 +			len = hc_index_readw(epfifo, USB_REG_COUNT0);
 +			if (len > ep->length) {
-+				printk("   USB_PID_IN(OverFlow): len=%d, ep->length=%d\n",
++				printk_ratelimited(KERN_WARNING
++					"   USB_PID_IN(OverFlow): len=%d, ep->length=%d\n",
 +					len, ep->length);
-+				len = ep->length;
 +				urbstat = -EOVERFLOW;
-+			}
-+			// read data from fifo
-+			urb->actual_length += len;
-+			for (i = 0; i < len; i++)
-+				*buf++ = hc_readb(ep_fifos[epfifo]);
-+
-+			if (ep->epnum == 0) {
-+				u8 regval = hc_index_readb(epfifo, USB_REG_TXCSR1);
-+				regval &= ~USB_TXCSR1_TXPKTRDY;
-+				hc_index_writeb(epfifo, regval, USB_REG_TXCSR1);
++				if (ep->epnum == 0) {
++					hc_index_writeb(epfifo, USB_CSR02_FLUSHFIFO, USB_REG_TXCSR2);
++				} else {
++					u8 regval = hc_index_readb(epfifo, USB_REG_RXCSR1);
++					regval |= USB_RXCSR1_FLUSHFIFO;
++					regval &= ~USB_RXCSR1_RXPKTRDY;
++					hc_index_writeb(epfifo, regval, USB_REG_RXCSR1);
++				}
 +			} else {
-+				u8 regval = hc_index_readb(epfifo, USB_REG_RXCSR1);
-+				regval &= ~USB_RXCSR1_RXPKTRDY;
-+				hc_index_writeb(epfifo, regval, USB_REG_RXCSR1);
++				// read data from fifo
++				urb->actual_length += len;
++				for (i = 0; i < len; i++)
++					*buf++ = hc_readb(ep_fifos[epfifo]);
++
++				if (ep->epnum == 0) {
++					u8 regval = hc_index_readb(epfifo, USB_REG_TXCSR1);
++					regval &= ~USB_TXCSR1_TXPKTRDY;
++					hc_index_writeb(epfifo, regval, USB_REG_TXCSR1);
++				} else {
++					u8 regval = hc_index_readb(epfifo, USB_REG_RXCSR1);
++					regval &= ~USB_RXCSR1_RXPKTRDY;
++					hc_index_writeb(epfifo, regval, USB_REG_RXCSR1);
++				}
 +			}
 +				
 +			usb_dotoggle(udev, ep->epnum, 0);

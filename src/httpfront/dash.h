@@ -15,33 +15,23 @@
 
 #define DW 24	/* room of a counter word */
 
-static int dh_digs(const char *s) { return isdig(s, slen(s)); }
-
-/* -[0-9] | -[0-9][0-9] | -10[0-9] | -110 (the dBm patterns of wifi-signal.sh) */
-static int dh_dbm(const char *s)
-{
-	int n = slen(s);
-
-	if (s[0] != '-') return 0;
-	if (n == 2 || n == 3) return isdig(s + 1, n - 1);
-	return n == 4 && (!slen_eq(s, "-110") || (pfx(s, "-10") && isdig(s + 3, 1)));
-}
-
 /* a counter word copied as it is: digits only, short; else the CGI's answer is not reproduced */
 static void dh_cp(char *d, const char *w)
 {
 	if (!dh_digs(w) || slen(w) >= DW) st_bail = __LINE__; else scpy(d, w);
 }
 
-/* wifi_signal_read (no "any"): wlan0 only. 1 = found; q, d = quality and dBm words ("" when unknown) */
+/* wifi_signal_read (no "any"): fresh /tmp/wifi-signal.avg first (WEXT-free), else wlan0 of /proc/net/wireless.
+ * 1 = found; q, d = quality and dBm words ("" when unknown) */
 static int dh_wifi(char *q, char *d)
 {
 	struct lr r;
-	char *l, *p, *ifn, *lk, *lv, *c, a[40], up[40];
+	char *l, *p, *ifn, *lk, *lv, *c;
 	int t, n, found = 0;
 
 	q[0] = d[0] = 0;
-	if (!lr_open(&r, "/proc/net/wireless")) return 0;
+	if (st_wifi_avg(q, d)) return 1;
+	if (st_bail || !lr_open(&r, "/proc/net/wireless")) return 0;
 	while ((l = lr_get(&r, &t)) && t) {
 		p = l;
 		ifn = tok(&p); tok(&p); lk = tok(&p); lv = tok(&p);
@@ -62,30 +52,7 @@ static int dh_wifi(char *q, char *d)
 		break;
 	}
 	lr_close(&r);
-	if (!found) return 0;
-	if (st_first("/tmp/wifi-signal.avg", a, sizeof a, 0)) {	/* the access point's average, when less than 3 min old */
-		char *ts, *av;
-		u64 u = 0;
-
-		p = a; ts = tok(&p); av = rest(&p);
-		if (dh_digs(ts) && dh_dbm(av)) {
-			if (slen(ts) > 9 || (ts[0] == '0' && ts[1])) { st_bail = __LINE__; return 1; }	/* octal in $(( )) */
-			if (st_first("/proc/uptime", up, sizeof up, 0) == 1) {
-				p = up;
-				c = tok(&p);
-				for (n = 0; c[n] && c[n] != '.'; n++) ;
-				c[n] = 0;
-				if (!dh_digs(c) || n > 9 || (c[0] == '0' && c[1])) { st_bail = __LINE__; return 1; }
-				u = pnum(c);
-			}
-			{
-				s64 df = (s64)u - (s64)pnum(ts);
-
-				if (df >= 0 && df <= 180) scpy(d, av);
-			}
-		}
-	}
-	return 1;
+	return found;
 }
 
 static int dh_json(const char *root)

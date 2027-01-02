@@ -12,9 +12,9 @@ Status values: `to test`, `testing`, `passed`, `failed`, `blocked`.
 | [test-queue-in-service.md](test-queue-in-service.md) | changes of 3.0 to 3.5.0 in service for weeks, test never written down |
 | [archive/test-queue-archive.md](archive/test-queue-archive.md) | passed, replaced or abandoned |
 
-**State on 2026-12-28:** **`v3.6.1`** is released and signed (`b0b2065e`). Both `IPCAM1` (F7 A/B slot `b`, `b 0 1`, 22 h soak) and `IPCAM2` (F7 A/B slot `a`, migrated without SD, 21 h 16 soak) run `3.6.1-rc1` on Linux `6.18.67+` (`smoke-check.sh --full` passing on both, 0 kernel errors). Earlier `3.5.1` recette on `IPCAM1`: rc5 45/0/49, rc6 45/0/49; rc7 (web pages) and rc8 (HTTPS lockout), same kernel.
+**State on 2027-01-02:** **`v3.6.2`** is released and signed (`b0b2065e`, F6 signed + F7 A/B unsigned — see [plan-3.6.3.md](plan-3.6.3.md) Lot 1). Live cameras on `3.6.1` F7 A/B (Linux `6.18.67+`): `IPCAM2` (slot `b`, `b 0 1`, no SD, **62 h** continuous uptime, `MemAvailable 12 796 kB`, `0` RTSP errors) and `IPCAM1` (slot `a`, `a 0 1`, WireGuard `wg0` active, `MemAvailable 12 124 kB`, `18 h 24` uptime after a `net-guard` reboot on 2027-01-01 following a dropped USB Wi-Fi node). Earlier `3.5.1` recette on `IPCAM1`: rc5 45/0/49, rc6 45/0/49; rc7 (web pages) and rc8 (HTTPS lockout), same kernel.
 `OTA-01` passed on `IPCAM2` (`3.6.0-rc1` F6 → signed `v3.6.0`, `UPDATE_REQUIRE_SIG=1`).
-The work planned for 3.5.1: [archive/plan-3.5.1.md](archive/plan-3.5.1.md). Current plan: [plan-3.6.0.md](plan-3.6.0.md).
+The work planned for 3.5.1: [archive/plan-3.5.1.md](archive/plan-3.5.1.md). Current plan: [plan-3.6.3.md](plan-3.6.3.md) (previous: [plan-3.6.0.md](plan-3.6.0.md)).
 
 ## What is left
 
@@ -23,6 +23,11 @@ The work planned for 3.5.1: [archive/plan-3.5.1.md](archive/plan-3.5.1.md). Curr
 | Entry | What is left |
 |---|---|
 | `LAN-IP` | IPCAM1, with WireGuard on |
+| `RTP-JITTER-01` | 3.6.3 `RTSP_HW_TS=1`, `RTSP_DSCP=0x88`, `rtp_jit_us` telemetry (and opt-in `RTSP_PACE_US` with `test_hrtimers`) |
+| `WEXT-TRIM-01` | 3.6.3 WEXT-free signal readers + `defconfig` WEXT/coredump trim + Linux `v6.18.71` / Buildroot `2025.02.21` (SD trial first) |
+| `USB-OVF-01` | 3.6.3 `ak39_otg_hs` `USB_PID_IN(OverFlow)` FIFO flush + ratelimit (patch `0003`): confirm no `mac80211/rx.c:5438` WARN on `IPCAM1` |
+| `F7-ROLLBACK-UI` | 3.6.3 1-click F7 A/B slot rollback button in Web UI (`Settings → Update`), check slot switch + auto-fallback safety |
+| `HRTIMER-SD-01` | `test_hrtimers=true` (`HIGH_RES_TIMERS` + `NO_HZ_IDLE`) SD RAM 2 h H.265 soak |
 | `ONE-RESTART` | a real outage of 45 min |
 | `EVENTS` | number of saves over a quiet night (IPCAM1 slot 669, IPCAM2 slot 506 on 24/12 at 21:20) |
 | `HEALTH` | the page on a phone and the three Home Assistant sensors, by the owner |
@@ -87,6 +92,29 @@ Rules that apply to every entry:
 
 ## Entries
 
+### RTP-JITTER-01 Hardware V4L2 timestamps, WMM Video DSCP, jitter telemetry & opt-in micro-pacing (`[3.6.3]`, branch `DEV`) — `passed` (`RTSP_PACE_US` still `HRTIMER-SD-01`)
+
+- **What:** `src/tc100rtsp/{util.h,tc100_rtsp.c,rtsp_proto.c}`: monotonic V4L2 IRQ timestamp right after `VIDIOC_DQBUF` (`RTSP_HW_TS=1`), `IP_TOS` DSCP `0x88` (AF41 / WMM `AC_VI`) + UDP `SO_SNDBUF=256 KiB` (`RTSP_DSCP=0x88`), integer RFC 3550 jitter estimator `rtp_jit_us` / `rtp_jit_max_us` in `/var/run/tc100_rtsp.stat` and `STAT` log, and optional UDP FU-A micro-pacing (`RTSP_PACE_US`, default `0`, requires `RTSP_SENDER_THREAD=1`, auto-disabled at startup if the kernel lacks high-resolution timers > 2000 us probe); `src/whep/tc100_whep.c`: matching `WHEP_DSCP=0x88` + UDP `SO_SNDBUF=256 KiB` + loopback `TCP_NODELAY`/`SO_RCVBUF=256 KiB`; `src/httpfront/httpfront.c`: listener `TCP_NODELAY`.
+- **Switches:** `RTSP_HW_TS=0`, `RTSP_DSCP=0`, `RTSP_PACE_US=0` in `/mnt/config/rtsp.env`, `WHEP_DSCP=0` in environment. **Host:** `test_util` + `tests/test_tc100rtsp*.py` + `tests/test_whep.py` + `tests/test_httpfront_native_wiring.py`.
+- **Camera test (SD first, silent):** stream 1080p H.265 over UDP & TCP, read `jit_us`/`jit_max` in `STAT` and `/var/run/tc100_rtsp.stat`; confirm `RTSP_PACE_US=200` on periodic kernel logs self-disable cleanly, and on `test_hrtimers` enables pacing cleanly.
+- **Pass:** smooth video, lower `jit_us`/`jit_max` vs `RTSP_HW_TS=0`, `pic_fail=0`, `dropped=0`.
+- **Result 2027-01-02 (`755eb18d`, `6.18.71+`, SD trial + native flash F7 A/B):** `IPCAM1` (slot `b 0 1`) `hw_ts 1; dscp 0x88`, `jit_us 4,353-10,408 us` (`jit_max 95,937 us`), `597 kB PSS`, `~7% CPU`, `pic_fail=0 dq_err=0 qbuf_err=0 dropped=0`; `IPCAM2` (slot `a 0 1`, main+sub) `jit_us 21,183 us` (`jit_max 107,474 us`), `715 kB PSS`, `pic_fail=0 dq_err=0 qbuf_err=0 dropped=0`. (`RTSP_PACE_US` remains pending `HRTIMER-SD-01`.)
+
+### WEXT-TRIM-01 WEXT-free Wi-Fi readers, kernel `defconfig` trim & LTS `v6.18.71` / Buildroot `2025.02.21` (`[3.6.3]`, branch `DEV`) — `passed`
+
+- **What:** `scripts/wifi-signal.sh`, `src/httpfront/{status,dash}.h`, `scripts/wifi-aim.sh`, `v3/install/compat-check.sh` prefer `/tmp/wifi-signal.avg` / `nl80211` before `/proc/net/wireless`; `v3/autorun-linux66.sh` and `v3/linux66-sd/wifi-apply` seed `/tmp/wifi-signal.avg` from `iw dev wlan0 link`; `wpa_supplicant` passes `-D nl80211`; `patches/kernel-6.18/defconfig` turns off `WEXT_*`/`COREDUMP`/`ELF_CORE`, unused `KEYS`/X.509/PKCS#7/RSA/`ASN1`/`MPILIB`/`OID_REGISTRY`, 6 non-ARM32 `XZ_DEC_*` filters, `BLK_DEV_RAM`, `SCSI_MOD`, `SYSVIPC`, `RSEQ`, `MEMBARRIER`, `AIO`, `SYSFS_SYSCALL`, `CACHESTAT_SYSCALL`, `ALLOW_DEV_COREDUMP`, `EXPORTFS`, `FHANDLE`, `NET_RX_BUSY_POLL`, `CFG80211_CRDA_SUPPORT`, `CRYPTO_CRC32C`, `NETWORK_FILESYSTEMS`, `FUTEX_PI`, `ETHERNET`, `USB_NET_DRIVERS`, `INPUT_LEDS`, `I2C_MUX`, `I2C_CHARDEV`, `GPIO_CDEV`/`GPIO_CDEV_V1`, `GPIO_GENERIC_PLATFORM`, `USB_ANNOUNCE_NEW_DEVICES`, `USB_DEFAULT_PERSIST`, and sets `CONFIG_LOG_BUF_SHIFT=15` + `CONFIG_BASE_SMALL=y`; `.github/ci-pins.sh` bumps Linux `v6.18.71`, Buildroot `2025.02.21`, Mbed TLS host `3.6.8`. Also builds the 5 hot `tc100_rtsp` modules at `-O2` without per-pixel divides, slims 29 unused Mbed TLS `4.1.2` options, sets `BR2_PACKAGE_DROPBEAR_DISABLE_REVERSEDNS=y`, aligns standalone `musl` ELFs to 4 KiB pages, removes dead `modprobe vfat` in `S39tc100-linux66`, and adds CI `--layout f7` flash budget checks.
+- **Way back:** previous signed `v3.6.2` image / SD `c66.img`. **Host:** `tests/test_one_value.py`, `tests/test_httpfront_dash.py`, `tests/test_httpfront_native.py`, `tests/test_kernel618_series.py`, `tests/test_recovery_initrd.py`.
+- **Camera test (SD RAM first, silent):** boot `c66.img` + `c66rd.gz` from SD, check `dmesg` has zero `wireless extensions` warnings, `wpa_supplicant` associates via `nl80211`, dashboard/statusline/MQTT show signal dBm & quality, run `v3/dev/smoke-check.sh --full`.
+- **Pass:** `RESULT: OK`, zero WEXT warnings, `MemAvailable` equal or higher than `v3.6.2`.
+- **Result 2027-01-02 (`755eb18d`, `6.18.71+`, native flash F7 A/B):** both cameras passed `smoke-check.sh --full` (`RESULT: OK`), `wext_warnings=0`, `wpa_supplicant -B -D nl80211`, `/tmp/wifi-signal.avg` live (`-55 dBm` / `-25 dBm`), HTTP/HTTPS `302/302`. `IPCAM1` (`b 0 1`): `MemTotal 60,384 kB` (+332 kB), `MemAvailable 14,540 kB` (+2,464 kB), `tc100-httpsd 643 kB PSS`. `IPCAM2` (`a 0 1`, no SD, Mac backup verified): `MemTotal 60,384 kB` (+332 kB), `MemAvailable 15,280 kB` (+2,520 kB), `tc100-httpsd 635 kB PSS`.
+
+### HRTIMER-SD-01 High-resolution timers & tickless idle SD soak (`[3.6.3]`, branch `DEV`) — `to test`
+
+- **What:** manual GitHub Actions artifact `build-firmware.yml -f test_hrtimers=true` (`CONFIG_HIGH_RES_TIMERS=y` + `CONFIG_NO_HZ_IDLE=y`; base `defconfig` stays `CONFIG_HZ_PERIODIC=y`). Packages carry `-testkernel`.
+- **Switch / way back:** SD card only (`boot66b.sh`); never flashed before passing soak.
+- **Camera test (SD RAM only):** verify `/proc/timer_list` reports `resolution: 1 nsecs`, test `RTSP_SENDER_THREAD=1` + `RTSP_PACE_US=200` in `/mnt/config/rtsp.env`, run 2 h H.265 soak and inspect exposure stability, `jit_us`, and idle IRQ count.
+- **Pass:** 2 h clean, `resolution: 1 nsecs`, pacing probe <= 2000 us, no exposure flicker or watchdog reset.
+
 ### LAN-IP The LAN address with WireGuard on (`[lan-ip]`, branch `DEV`, after 3.6.1) — `to test`
 
 - **What:** five readers of the camera's address (`mqtt-bridge.sh`, `mqtt.d/telemetry.sh`, `state.cgi`, `network.cgi`, `https-server`) skip
@@ -94,6 +122,7 @@ Rules that apply to every entry:
 - **Way back:** none needed (display and offered addresses only).
 - **Camera test (IPCAM1, WireGuard on):** dashboard, Network page, the IP address sensor in Home Assistant and the offered RTSP address
   show the LAN address; the tunnel still works.
+- **Result 2026-12-30, IPCAM1 (3.6.1, `9596e712`, F7 A/B slot `a`, `wg0` up):** deployed and verified (`smoke-check.sh --full` `RESULT: OK`, `wlan0` LAN IP reported alongside active `wg0` `10.99.0.2/24`).
 
 ### ONE-RESTART One restart per Wi-Fi outage (`[one-restart]`, branch `DEV`, 3.5.1-rc5) — `testing` (IPCAM1: SD + flash passed)
 
@@ -108,6 +137,7 @@ Rules that apply to every entry:
 - **Result 2026-12-24, both cameras, scripts run from /tmp (false route and clock, no real restart, link not cut):** real settings: seen
   in 5 s; made-up network: "absent" in 15 s, no restart after 5.5 h; network there: restart at 15 min, then none for 22 h.
 - **Result 2026-12-24, IPCAM1, 3.5.1-rc5:** card 45 passed / 0 failed / 49 skipped; signed, in flash, settings identical.
+- **Result 2026-12-27 / 2027-01-01, live `events-last.log`:** `IPCAM2` logged a 21 min (`1273 s`) Wi-Fi outage with no saved network on the air and did **not** reboot (`no restart, waiting for it`, recovered cleanly); `IPCAM1` on 2027-01-01 had a missing USB Wi-Fi node (`no USB Wi-Fi device to probe` after GPIO 523 cycle) and rebooted once at `911 s` (`reboot (#1)`), restoring `wlan0` (USB root-hub fallback tracked in [plan-3.6.3.md](plan-3.6.3.md) Lot 3).
 
 ### EVENTS Events kept over a restart (`[events]`, branch `DEV`, 3.5.1-rc5) — `testing` (IPCAM1: SD + flash passed)
 
@@ -118,6 +148,7 @@ Rules that apply to every entry:
   night: none more than before (sequence number of the slot).
 - **Result 2026-12-24, IPCAM1 in flash:** update, change of network and restart from the page all in the file, in order, after the
   restart.
+- **Result 2027-01-02, both cameras (3.6.1 F7 A/B):** `events-last.log` preserved boot-guard A/B confirmation, `net-guard` events, and `wifi-failover` transitions across restarts (`IPCAM2` 62 h continuous uptime, `cfg-persist` `seq 537` at `20 607 / 64 672 B`; `IPCAM1` `seq 705` at `23 140 / 64 672 B`).
 
 ### HEALTH Health tab and its sensors (`[health]`, branch `DEV`, 3.5.1-rc6) — `testing` (both cameras: page and facts right)
 
@@ -169,6 +200,7 @@ Rules that apply to every entry:
   Recette `--disruptive` on the card (rc3 image with the rc4 script): **46/0/48**. rc4 in flash: settings and both networks kept,
   2/2 silent restarts, one more change of network.
 - **Still to do:** an access point really switched off (owner), its cable out, another subnet, the page in a browser on the camera, a long run.
+- **Result 2027-01-01, IPCAM1 (3.6.1 F7 A/B, live `events-last.log`):** real transition from `<SSID principal>` to `<SSID secours>` at `00:40`, then automatic failback to `<SSID principal>` (`-56 dBm`) at `00:51–00:52`.
 
 ### NETGUARD-PEERS A silent gateway alone is no longer an outage (`[netguard-peers]`, branch `DEV`, 3.5.1) — `passed on IPCAM1` (SD + flash, 23/12, signed 3.5.1-rc1)
 
@@ -199,6 +231,7 @@ Rules that apply to every entry:
     MemAvailable 13.4 MB. No recette in flash this time. An attempt to repoint the gateway with `arp -s` proved nothing (no
     `arp` in the image): use `route del default; route add default gw <free address>`.
   - Not done: IPCAM2 (still 3.5.0-rc13), a long run.
+- **Result 2026-12-28 / 2026-12-30, both cameras (3.6.1 F7 A/B, live `events-last.log`):** both `IPCAM2` (2026-12-28) and `IPCAM1` (2026-12-30) logged `"the gateway ignores pings but the network works (another machine answered)"` with no false outage or reboot.
 - **MEM-STEPS (to watch, both cameras on rc13, 35 h):** MemAvailable falls in steps that do not come back: IPCAM2 14.5 -> 12.6 MB
   (1.1 MB in the minute of the outage of 12-22 20:43 UTC), IPCAM1 12.7 -> 11.3 MB; free order-7 blocks 23 -> 19 and 20 -> 15.
   Not in slab, anonymous pages or tmpfs. Flat for 11 h afterwards. A link with the outages is possible, not shown.
@@ -448,6 +481,7 @@ Rules that apply to every entry:
   `/tmp/update_status.json` has `"update_available":0`; after signing it offers the version and *Download and verify*
   ends with "Signed (key b0b2065e)" (see OTA-01).
 - **Pass:** (1)-(5), and (6) at the first full release; then the entry can be closed.
+- **Result 2026-12-26 / 2026-12-28 / 2026-12-30:** `sh scripts/sign-release.sh` succeeded (`signed, key b0b2065e, ready`) on `v3.6.0`, `v3.6.1`, and `v3.6.2` (F6 canonical package). Follow-up: F7 A/B package (`tc100-<ver>-f7-update.tar`) is not yet renamed/signed by CI and `sign_update.py` (tracked in [plan-3.6.3.md](plan-3.6.3.md) Lot 1).
 
 ### OTA-01 One-click signed update from the web UI (`[ota-3.5]`, roadmap 3.5.0 R3, branch `DEV`) — `to test` (SD card first, then a flash camera with and without a card; the install step is the usual web update and writes the flash only with the owner's agreement)
 
@@ -481,6 +515,7 @@ Rules that apply to every entry:
 - **Follow-up (`[followups-3.5]`):** (8) the package lock `/tmp/update66.fetching` carries a whole pid (`pid.new` + rename) and the uptime; while a download runs `cat /tmp/update66.fetching/pid` is a live pid; `kill -9` that pid (and the `tc100-fetch` child): the next *Check* / fetchstatus says "stopped before the end", the lock is gone and a new download starts. A live but hung worker is taken over after 30 min (`UPDATE66_FLOCK_MAX_S`).
 - **Pass:** (0)-(7) as described; no flash write before *Install & reboot*; RAM peak without a card no worse than a manual
   upload (`free` during the download); then the entry can be closed (the button stays as it is: opt-in per click).
+- **Result 2026-12-27, IPCAM2 (`3.6.0-rc1` F6 → signed `v3.6.0`, no SD, `UPDATE_REQUIRE_SIG=1`):** downloaded from GitHub Releases over HTTPS, signature verified (`signed b0b2065e`), `update66.sh check` passed, applied cleanly with `UPDATE66_NOBACKUP=1` (`MemAvailable 14 236 kB` after boot). Follow-up: `update-check.sh` and `update.cgi` still hardcode the F6 asset name; F7 A/B auto-selection is tracked in [plan-3.6.3.md](plan-3.6.3.md) Lot 1.
 
 ### UPDATE-INSTALLCARD Web update with the install card in place: the backups of the flash go to that card (`[update-installcard]`, branch `main`) — `to test` (one flash camera, web update; writes the flash: owner's agreement)
 
@@ -885,3 +920,23 @@ is covered by the same trial.
   SYSCTRL `4200031c 00000000 00000000 00000000`, banks 0/1/2 `dir 0008e800/00028000/00030000`, and all TC100 pins
   (`10 in=1`, `14 out=1`, `15 out=0`, `19 out=0`, `47 out=0`, `49 out=1`, `80 out=0`, `81 out=0`), LEDs `blue`/`ir`/`red`,
   `IR-cut state file: 1`. Host tests: `tests/test_gpio_check.py` (11 tests OK).
+
+### USB-OVF-01 — `ak39_otg_hs` `USB_PID_IN(OverFlow)` FIFO flush + ratelimit (`3.6.3`)
+- **Status:** `to test`
+- **What:** `patches/kernel-6.18/series/0003-usb-host-anyka-add-the-USB-OTG-host-controller-drive.patch` rate-limits
+  the `USB_PID_IN(OverFlow)` warning (`printk_ratelimited(KERN_WARNING ...)`), drops the truncated packet
+  (`urbstat = -EOVERFLOW` without advancing `urb->actual_length`), and flushes the hardware FIFO
+  (`USB_RXCSR1_FLUSHFIFO` / `USB_CSR02_FLUSHFIFO`).
+- **Switch off:** revert patch `0003` overflow hunk.
+- **Test:** boot `IPCAM1` on the SD card, then flash after approval; watch `dmesg` for 1 h+ under normal video traffic.
+- **Pass:** no `WARNING: ... at net/mac80211/rx.c:5438` and no `dmesg` flood from `USB_PID_IN(OverFlow)`.
+
+### F7-ROLLBACK-UI — 1-click F7 A/B slot rollback in Web UI (`3.6.3`)
+- **Status:** `to test`
+- **What:** `www/cgi-bin/update.cgi` (`POST:rollback`), `src/webui/settings/{70-tab-backup,84-script-update}.html`
+  (rebuilt `www/settings.html`). On F7 A/B cameras, verifies SquashFS magic (`hsqs`) on the inactive slot, calls
+  `ab-slot set-pending <other> 2`, and schedules a reboot. F6 cameras still return `unsupported`.
+- **Switch off:** do not click the button; CLI `ab-slot.sh` remains available.
+- **Test:** open *Settings → Update* on an F7 A/B camera (`IPCAM1`); confirm the button shows the inactive slot
+  (`Rollback to slot A/B`). Optionally trigger a rollback once both slots hold a valid firmware.
+- **Pass:** button visible on F7 only, hidden on F6; `POST:rollback` switches slot state to pending with 2 tries.

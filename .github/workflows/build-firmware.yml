@@ -295,6 +295,7 @@ jobs:
       - name: Flash budget gate (kernel must fit the 2 MiB KERNEL region)
         run: |
           python3 scripts/flash_budget.py --kernel output/oipc.img
+          [ -f output/oipc-f7.img ] && python3 scripts/flash_budget.py --layout f7 --kernel output/oipc-f7.img
           # cameras installed by hand on 2026-10-24 load 0x1ce000 bytes of the kernel partition (U-Boot flashload)
           # [audit 3.2] an error, not a warning: such a kernel written to those cameras would not boot (camera-side guard: imgcheck.sh)
           n=$(wc -c < output/oipc.img); [ "$n" -le 1892352 ] || { echo "::error::kernel is $n bytes: more than the 0x1ce000 that the first hand-made flashload reads"; exit 1; }
@@ -395,6 +396,7 @@ jobs:
       - name: Flash budget gate (stack, initramfs, vendor partition)
         run: |
           python3 scripts/flash_budget.py --kernel output/oipc.img --initrd output/tc100test/oipcrd66.gz --stack output/stack/stack.sqfs
+          python3 scripts/flash_budget.py --layout f7 --kernel output/oipc-f7.img --initrd output/tc100test/oipcrd66.gz --stack output/stack/stack.sqfs
           # the vendor image is made on each camera: a worst-case stand-in must fit its partition (tests/ci-vendor-budget.sh)
           sh tests/ci-vendor-budget.sh
 
@@ -489,6 +491,7 @@ jobs:
           # name tc100-<version>-update.tar, the only one the cameras offer and download, is added by the owner's
           # signing step on his own machine (scripts/sign-release.sh <tag>): the CI never holds the private key
           mv "tc100-$V-update.tar" "tc100-$V-update-unsigned.tar"
+          [ -f "tc100-$V-f7-update.tar" ] && mv "tc100-$V-f7-update.tar" "tc100-$V-f7-update-unsigned.tar"
           md5sum *.zip *.tar > MD5SUMS.txt
           sha256sum *.zip *.tar > SHA256SUMS.txt
           # [up-sbom] the SBOM and the CVE report go with the release (the CVE ones may be missing: the step is non-blocking)

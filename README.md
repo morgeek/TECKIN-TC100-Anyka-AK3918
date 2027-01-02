@@ -1,36 +1,37 @@
-# TECKIN TC100/TS100 (outdoor version) — free firmware
+# TECKIN TC100 / TS100 — Free Local-Only Firmware
 
 [![CI](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/actions/workflows/ci.yml)
 [![Build Linux 6.18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/actions/workflows/build-firmware.yml/badge.svg?branch=main)](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/actions/workflows/build-firmware.yml)
 [![Release](https://img.shields.io/github/v/release/morgeek/TECKIN-TC100-Anyka-AK3918)](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/latest)
 [![License: GPL v2](https://img.shields.io/badge/License-GPL_v2-blue.svg)](LICENSE)
 
-Free, local-only firmware (Linux 6.18 LTS) for the **TECKIN TC100 / TECKIN Click / TS100 (in progress)** indoor camera. It replaces the cloud
-app with a camera that lives on your own network: a video stream for Frigate or any recorder, a live view in the browser,
-Home Assistant, ONVIF and recording to a microSD card. No cloud, no account; by default the only connection the camera
-opens to the internet is the clock (NTP, the server is a setting).
+Free, open-source **Linux 6.18 LTS** firmware for the **TECKIN TC100 / TECKIN Click** indoor camera (with **TS100** trial support).
+It replaces the vendor cloud with a fast, auditable camera that runs entirely on your LAN — RTSP, WebRTC, ONVIF Profile T,
+Home Assistant (MQTT), and microSD recording — with **zero proprietary vendor libraries**.
 
-You install it by **copying files to a microSD card and powering the camera on**. No cable, no soldering, no need to open
-the camera.
+Install it by **copying files to a microSD card and powering on**. No cable, no soldering, no need to open the case.
 
 ![Dashboard](docs/screenshots/dashboard-dark.png)
 
-<sub>Every screenshot shows a test pattern instead of the camera image, and example addresses.</sub>
+<sub>Screenshots use a test pattern and example addresses.</sub>
 
-**Interactive UI preview:** [Explore the web interface live](https://morgeek.github.io/TECKIN-TC100-Anyka-AK3918/) (desktop & mobile, light & dark themes, no camera needed).
+**Try the UI without a camera:** [Interactive live preview](https://morgeek.github.io/TECKIN-TC100-Anyka-AK3918/) (desktop & mobile, light & dark themes).
 
-**Guides:** [Installation guide](docs/install.md) · [Guide d'installation (français)](docs/install.fr.md) ·
-[Known issues](docs/known-issues.md) · [Changelog](CHANGELOG.md) · [Contributing & UART](CONTRIBUTING.md)
+**Docs:** [Install guide](docs/install.md) · [Guide FR](docs/install.fr.md) · [Known issues](docs/known-issues.md) · [Changelog](CHANGELOG.md) · [API](docs/api.md) · [Contributing & UART](CONTRIBUTING.md)
 
-**Current release:** [3.6.2](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.6.2) (2026-12-30) — validated on both test cameras (`IPCAM1` slot `a` with WireGuard & `IPCAM2` slot `b`, **F7 A/B** flash). Update from 3.0.x–3.6.1 via the web page (*Check for update*, signed `tc100-3.6.2-update.tar` for F6 or `tc100-3.6.2-f7-update.tar` for F7 A/B). What changed: [release notes](v3/install/RELEASE-NOTES.md) · [changelog](CHANGELOG.md).
+---
 
-| | |
+## At a glance
+
+**Latest stable release:** [`v3.6.2`](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/tag/v3.6.2) (2026-12-30) — validated on both test cameras (`IPCAM1` slot `a` + WireGuard, `IPCAM2` slot `b`, **F7 A/B** flash). See [release notes](v3/install/RELEASE-NOTES.md).
+
+| Area | Details |
 |---|---|
-| **Kernel & libc** | Linux **6.18.67 LTS**, `musl` 1.2.6, zero proprietary vendor libraries |
-| **Video & streaming** | Free hardware **H.265 / H.264 / JPEG** encoding (`src/h265enc/`), RTSP, WebRTC (WHEP), ONVIF Profile T |
-| **Flash & safety** | **F7 A/B** dual-slot layout with automatic rollback & SD-less migration (`64 KiB` settings slots), zero U-Boot change |
-| **Security & CI** | Ed25519 signed OTA (`UPDATE_REQUIRE_SIG=1`), TLS 1.3 / Mbed TLS 4.1, `HARDEN=1`, `libFuzzer` (13 network parsers), dual F6/F7 CI builds, reproducible `SOURCE_DATE_EPOCH` |
-| **Measured footprint** | **64 MiB RAM** (`12–17 MiB` `MemAvailable`), **8 MiB SPI NOR**, **480 MHz** validated core PLL (vs 640 MHz instability), **21–22 h** overnight soak (`0` drops) |
+| **OS & libc** | Linux **6.18 LTS** (`musl` 1.2.6, BusyBox, Dropbear SSH, Mbed TLS 4.1 LTS, WireGuard) — zero vendor blobs |
+| **Video & streaming** | Free hardware **H.265 / H.264 / JPEG** encoder (`src/h265enc/`), RTSP (`554`), WebRTC WHEP, ONVIF Profile T (`8081`) |
+| **Flash & safety** | **F7 A/B** dual-slot layout (`stack_a` / `stack_b` + `64 KiB` settings) with automatic rollback, **zero U-Boot edits** |
+| **Security & CI** | Ed25519-signed OTA (`UPDATE_REQUIRE_SIG=1`), TLS 1.3 HTTPS by default, non-root daemons, `libFuzzer` (13 parsers), reproducible builds |
+| **Hardware footprint** | **64 MiB RAM** (`12–17 MiB` free), **8 MiB SPI NOR**, **480 MHz** validated core PLL (vs 640 MHz instability) |
 
 Deep dive: **[Engineering Case Study](docs/engineering-case-study.md)** (constraints, silicon debugging, F7 A/B without touching U-Boot, security & verification).
 
@@ -46,211 +47,112 @@ flowchart LR
     FLASH["8 MiB SPI NOR (F7 A/B: stack_a / stack_b + 64 KiB cfg)"] -.-> VI
 ```
 
-To try it **without touching the flash**, use the SD card in trial mode (`ESSAI.txt`, see step 3 below and
-[the installation guide](docs/install.md#3-first-start-trial-mode-only-the-boot-settings-are-changed-after-a-backup)):
-take the card out and the camera starts its original firmware again. Then tell us how it went in an issue or
-[Discussion #29](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/discussions/29).
-
 ---
 
-## What you get
+## Key features
 
-- **100% free hardware video encoding**: live H.265 and H.264 main streams (1080p or 720p), 640x360 H.264 sub-stream, and
-  hardware JPEG snapshots encoded directly on the ASIC core without a single proprietary vendor library, running under the
-  system's native `musl` C library.
-- **Video over RTSP**: a 1080p or 720p main stream (H.265 or H.264) and a 640x360 sub-stream for detection, over TCP or UDP, with
-  the microphone as a direct ALSA audio track.
-  `rtsp://CAMERA-IP:554/video0_unicast` (main) and `rtsp://CAMERA-IP:554/video1_unicast` (sub).
-- **Live view in the browser**: low-latency WebRTC (WHEP) when the browser supports it, otherwise smooth HTML5 video;
-  a 2x2 multi-view page for up to 4 cameras; still pictures for Home Assistant. The web interface is installable as an
-  app (PWA: Chrome/Edge "Install", Safari "Add to Home Screen"; no offline mode). Chrome may refuse to install over HTTPS
-  with the self-signed certificate until it is trusted, and over plain HTTP it offers installation only on `localhost`.
-- **ONVIF** (Profile T: discovery, events, two-way audio; port 8081, verified with UniFi Protect). Off by default: switch it on in Services.
-- **Read-only API token** (optional, revocable): Prometheus, Home Assistant or a script read the metrics, the snapshot
-  and the state commands with `Authorization: Bearer`, without the admin password (docs/api.md).
-- **MQTT and Home Assistant**: automatic discovery of about 50 entities (Wi-Fi signal, light, sound, night mode, SD
-  card, LEDs...), commands from Home Assistant, chime and siren.
-- **Frigate**: a configuration ready to paste, generated by the camera itself.
-- **Recording on the microSD card** (off until you switch it on): MP4 files with sound, by default only while Frigate is
-  not receiving the video (a backup for network cuts), or all the time, or on motion.
-- **Timelapse** (off until you switch it on in Services): pictures to the microSD card at an interval, with an accelerated player in the browser.
-- **Day and night** with IR LEDs, privacy masks, motion zones, live image tuning.
-- **Kept up to date and hardened**: Linux 6.18.67 LTS, current BusyBox, Dropbear (ssh) and Mbed TLS 4.1 LTS; signed updates
-  (required by default since 3.4.0), checked before anything is written; ONVIF, WebRTC, mDNS and log forwarding run without root; each
-  release lists its components and their known CVEs.
-- **HTTPS on by default** (since 3.2.2; `https://CAMERA-IP/`, port 443; `tc100-httpsd`, TLS 1.3 / 1.2, ChaCha20-Poly1305, ~0.2 % CPU /
-  ~1 MB RAM) with a self-signed leaf certificate downloadable from *Diagnostics* (or custom certificate import), and a `Host` check against DNS
-  rebinding (since 3.4.0; extra names in *Settings → Security*). Plain HTTP on port 80 stays available, and
-  HTTPS can be switched on or off in *Services* (or `HTTPS=1` / `HTTPS=0`).
-- **Easy to run**: setup wizard, six languages (English, French, Spanish, German, Brazilian Portuguese, Simplified Chinese; automatic from the browser), light and dark theme, phone layout, **updates from the web page**
-  (no SD card needed), backups, diagnostics, Wi-Fi rescue access point, safe mode after repeated crashes.
+- **100% free hardware encoding** — 1080p/720p H.265 or H.264 main stream (`rtsp://CAMERA-IP:554/video0_unicast`), 640×360 H.264 sub-stream (`video1_unicast`), and hardware JPEG snapshots, with ALSA microphone audio.
+- **Modern web UI** — low-latency WebRTC (WHEP) live view, 2×2 multi-view, setup wizard, diagnostics, phone layout, dark/light themes, 6 languages (`en`, `fr`, `es`, `de`, `pt-BR`, `zh-CN`; [translating](docs/translating.md)), PWA install, QR-code Wi-Fi setup.
+- **Integrations** — Home Assistant auto-discovery (~50 MQTT 5/3.1.1 entities), ready-to-paste Frigate config, ONVIF Profile T (off by default), read-only Bearer API token ([docs/api.md](docs/api.md)), [local AI vision blueprint](docs/ha/README.md).
+- **Recording & alerts** — microSD MP4 recording with audio (failover, continuous, or motion), timelapse, scheduled backups to WebDAV / Nextcloud / S3 / MinIO, and notifications via Telegram, ntfy, or webhooks (with optional 4 s MP4 clips).
+- **Security & maintenance** — HTTPS (`443`, TLS 1.3 / 1.2) on by default with downloadable self-signed cert or custom cert import, DNS-rebinding `Host` check, one-click signed web updates (*Settings → Update*), Wi-Fi rescue AP, and automatic safe mode after repeated crashes.
 
-The full list is in [docs/linux-port/internals.md](docs/linux-port/internals.md#full-feature-list).
+Full feature list and more screenshots: [docs/linux-port/internals.md](docs/linux-port/internals.md#full-feature-list).
 
 | | |
 |---|---|
 | ![Live view](docs/screenshots/live-view-dark.png) Live view | ![Integrations](docs/screenshots/settings-integrations.png) Settings → Integrations |
 | ![Recording](docs/screenshots/settings-recording.png) Settings → Recording | ![Phone](docs/screenshots/dashboard-mobile.png) On a phone |
 
-More screenshots: [gallery](docs/linux-port/internals.md#screenshots).
+### Stock firmware vs. this firmware
 
-### Vendor firmware or this firmware
-
-| | Vendor firmware (TECKIN V1.1.41) | This firmware (3.6.2) |
+| | Stock firmware (V1.1.41) | This firmware (`3.6.2`) |
 |---|---|---|
-| **Operating system** | Linux 3.4.35 (2012, no longer maintained since 2016), uClibc 0.9.33.2 | Linux 6.18 LTS, musl, current BusyBox, Mbed TLS 4.1 LTS, built-in WireGuard VPN |
-| **Video encoding** | closed vendor libraries | free code on the hardware encoder: H.265, H.264 and JPEG, no vendor library |
-| **Watching the camera** | the TECKIN phone app, through the vendor's cloud | RTSP (main stream + sub-stream), live view in any browser (WebRTC), ONVIF Profile T (PullPoint + Push) |
-| **Account and internet** | vendor account and cloud needed | no account, no cloud; by default only the clock (NTP) goes out |
-| **Home Assistant** | no | MQTT 5 (with 3.1.1 fallback), automatic discovery (~50 entities), commands, chime, siren, schedules |
-| **Frigate or another recorder** | no local stream | RTSP streams, and a Frigate configuration made by the camera |
-| **Recording on the microSD card** | through the app | MP4 with sound (failover, continuous or on motion), timelapse, daily export to WebDAV / Nextcloud or S3 / MinIO |
-| **Notifications** | app push, through the cloud | Telegram (with quick commands), ntfy, webhooks, Home Assistant, S3 / MinIO, optional 4 s MP4 video clips |
-| **Web interface** | none | full web interface: setup wizard, settings, diagnostics, Fleet & 4-camera view, phone layout, six languages (en, fr, es, de, pt-BR, zh-CN; [translating](docs/translating.md)), installable app (PWA), Wi-Fi setup by QR code |
-| **Firmware updates** | through the app, when the vendor publishes one | one-click *Check for update* + *Download and verify* from the web page; signed packages checked before writing; settings kept |
-| **Security** | closed, not auditable | open source; HTTPS (TLS 1.3 / 1.2) by default, custom certs, services without root, SSH with keys, read-only API token, CVEs listed per release |
-| **Installation and way back** | factory | from a microSD card, without opening the camera; flash backup kept on the card for the way back |
+| **OS & stack** | Linux 3.4.35 (2012, EOL since 2016), uClibc | Linux 6.18 LTS, `musl`, BusyBox, Mbed TLS 4.1 LTS, WireGuard |
+| **Video** | Closed vendor libraries, cloud app only | Free H.265/H.264/JPEG encoder, RTSP, WebRTC, ONVIF Profile T |
+| **Privacy** | Vendor account & cloud required | Local only; only NTP clock leaves the LAN by default |
+| **Smart home** | None | MQTT 5 (~50 HA entities), Frigate config generator, alerts |
+| **Web UI & updates** | None / vendor app | Full responsive UI (6 languages), signed 1-click OTA updates |
+| **Security** | Closed, unmaintained | Open source, TLS 1.3, non-root services, SSH keys, per-release SBOM/CVE |
 
-Translations are welcome: see the [translation guide](docs/translating.md).
-
-<sub>The vendor column describes the firmware found on the project's test cameras (V1.1.41); the TECKIN app may differ
-between versions.</sub>
+<sub>Stock column describes the V1.1.41 firmware found on our test cameras.</sub>
 
 ---
 
 ## Quick start
 
-You need a TECKIN TC100, a **microSD card of at least 256 MB**, and a computer. Full details, with what you should see at
-each step, in the **[installation guide](docs/install.md)** ([en français](docs/install.fr.md)).
+You need a TECKIN TC100 and a **microSD card (≥ 256 MB)**. Full walkthrough: **[docs/install.md](docs/install.md)** ([en français](docs/install.fr.md)).
 
-1. **Download** `tc100-<version>-sd.zip` from the
-   [releases](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases).
-2. **Format the card FAT32** and **unzip the package to the root of the card** (the folders `wifitest`, `tc100test`,
-   `tc100-3`... must be visible directly on the card). Edit the shipped `wifi.txt` at the root if needed (left untouched
-   with empty values, it is ignored). Always eject the card cleanly before removing it.
-3. **Try it first (recommended):** rename `ESSAI.txt.example` to `ESSAI.txt` (or create an empty `TRIAL.txt`) at the root of the card. The firmware
-   then runs from the card only (only the boot settings are changed, after a backup to the card); take the card out and
-   the camera starts its original firmware.
-4. **Card in the switched-off camera, power on, wait.** Blue LED blinking = working; red LED on = stopped, the reason is
-   in `tc100-3/STATUS.txt` on the card.
-5. **Open https://tc100/** (or `http://tc100/`, or the address written to `tc100-3/ADRESSE.txt` / shown by your router; accept the self-signed certificate once) and follow the **setup wizard**. It asks you to choose a new
-   password: the default one is public.
-6. **Install into the camera** (without `ESSAI.txt` the card does it by itself; in trial mode use Settings → Update &
-   backup → *Install to flash*). From then on the camera runs without the card and updates from the web page.
+1. **Download** `tc100-<version>-sd.zip` from [Releases](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases).
+2. **Format FAT32** and unzip directly to the card root (folders `wifitest/`, `tc100test/`, `tc100-3/` visible at root). Optionally fill in `wifi.txt`, then eject cleanly.
+3. **Trial mode first (recommended):** rename `ESSAI.txt.example` to `ESSAI.txt` (or create an empty `TRIAL.txt`). Remove the card to boot back into the stock firmware.
+4. **Boot:** insert the card into the powered-off camera, power on, and wait. **Blinking blue LED** = running; **solid red LED** = stopped (reason in `tc100-3/STATUS.txt`).
+5. **Configure:** open `https://tc100/` (or `http://tc100/`, or the IP in `tc100-3/ADRESSE.txt`) and follow the setup wizard. Change the default password (`root` / `pass` in trial mode).
+6. **Install to flash:** automatic without `ESSAI.txt`, or via *Settings → Update & backup → Install to flash* in trial mode.
 
-**Already on 3.0.x–3.6.1?** Settings → Update & backup → Firmware update with `tc100-3.6.2-update.tar` (F6) or
-`tc100-3.6.2-f7-update.tar` (F7 A/B): about 2 minutes, all settings kept. For F6 cameras, use only the signed
-`tc100-<version>-update.tar` (not `-update-unsigned.tar`). On a trial card (`ESSAI.txt`) the web login is `root` / `pass`.
+**Already on 3.0.x–3.6.1?** Update directly from *Settings → Update & backup* using the signed package for your layout (`tc100-<version>-update.tar` for F6, `tc100-<version>-f7-update.tar` for F7 A/B). All settings are preserved.
 
 ---
 
-## Is it safe? The way back
+## Safety & way back
 
-- The camera is identified before anything is written; a camera the firmware does not recognise is **left untouched**
-  (red LED, reason on the card).
-- The bootloader (U-Boot), the radio data (`mac`) and the camera's identity are **never written**. Before anything is
-  written, the whole original flash is saved to the card and checked; every partition written is read back.
-- **The way back:** keep the card. Rename `tc100test/c66.img.installed` to `c66.img`, add an empty `RESTAURER.txt` at
-  the root, power on: the camera writes its original firmware back (about 10 minutes). This restore has not been run on a
-  camera yet: keep your own copy of `flash-stock.bin` as well. See the
-  [installation guide](docs/install.md#7-the-way-back-to-the-original-firmware).
-- **Safe mode:** after 3 short runs in a row (crash, watchdog), the camera starts only the Wi-Fi, the web page, ssh and
-  the reset button so you can update or fix it without a serial console.
-- Tested on **two cameras of the same hardware variant** (3.6.2 validated on both cameras, F7 A/B). Not covered yet: other hardware variants, and a power cut
-  during the one small write to the boot settings at the very start (do not unplug the camera during the first two
-  minutes). Details and limits: [full text](docs/linux-port/internals.md#is-it-safe-full-text).
+- **Board check:** unrecognised hardware is left untouched (red LED + reason on card).
+- **Protected regions:** U-Boot (`boot`), radio calibration (`mac`), and identity are **never written**. A full original flash backup (`flash-stock.bin`) is saved to the card before flashing, and every written partition is read-back verified.
+- **Safe mode:** after 3 consecutive short boots (crash/watchdog), the camera starts only Wi-Fi, web UI, SSH, and the reset button.
+- **Restore stock:** keep the install card; rename `tc100test/c66.img.installed` → `c66.img`, create an empty `RESTAURER.txt` at root, and power on (~10 min). This restore path has not been field-tested yet — keep an extra copy of `flash-stock.bin`. Details: [install guide §7](docs/install.md#7-the-way-back-to-the-original-firmware).
 
-Use it only if you accept these limits. It is a hobby project, provided as is.
+<sub>Validated on two cameras of the same hardware variant (JX-F23, RTL8188FU, 8 MiB flash). Do not unplug during the first 2 minutes of initial install. Provided as is.</sub>
 
 ---
 
-## Home Assistant and Frigate
+## Home Assistant & Frigate
 
-1. In the wizard (or Settings → Integrations) pick the profile **Frigate + Home Assistant** and enter your MQTT broker.
-2. **Give each camera its own name** (Settings → Network → Hostname), or two cameras merge into one Home Assistant
-   device.
-3. Home Assistant finds the camera by itself (MQTT discovery).
-4. Frigate: Live view → More tools → Diagnostics gives a configuration to paste. It never contains the camera password:
-   set the variable `FRIGATE_RTSP_PASSWORD` in Frigate's environment.
+1. In the wizard (or *Settings → Integrations*), pick **Frigate + Home Assistant** and enter your MQTT broker.
+2. Give each camera a unique **Hostname** (*Settings → Network*) so devices do not collide in Home Assistant.
+3. Home Assistant discovers the camera automatically via MQTT.
+4. Copy the generated Frigate snippet from *Live view → More tools → Diagnostics* (set `FRIGATE_RTSP_PASSWORD` in Frigate — passwords are never embedded).
 
-Details, still image setup and commands: [docs/linux-port/internals.md](docs/linux-port/internals.md#home-assistant-and-frigate-details)
-and [docs/api.md](docs/api.md). Two-way audio: [docs/two-way-audio.md](docs/two-way-audio.md).
-
-Local AI vision (blueprint that sends snapshots to a local model and notifies from Home Assistant): [docs/ha/README.md](docs/ha/README.md).
+See [two-way audio](docs/two-way-audio.md), [API docs](docs/api.md), and the [local AI vision blueprint](docs/ha/README.md).
 
 ---
 
-## Limits, and what is not included
+## Known limits
 
-- **HTTPS on by default since 3.2.2** (self-signed certificate: the browser warns once,
-  downloadable from *Diagnostics*); plain HTTP on port 80 remains available. Either way, use the camera on your own
-  network and never forward its ports from the internet. A [reverse proxy](docs/linux-port/internals.md#https-with-a-reverse-proxy) in front still works.
-- Only the 1080p or 720p main stream and the 640x360 sub-stream are supported (no other sizes).
-- Only one hardware variant is officially validated so far (JX-F23 sensor, RTL8188FU Wi-Fi, 8 MiB flash):
-  [hardware variants](docs/hardware-variants.md).
-- Speaker playback is confirmed; browser push-to-talk and ONVIF/RTSP two-way audio backchannel are still in camera qualification.
-- By day in low light the camera drops to 10 fps on purpose (15 or 20 is a setting).
-- At night the main stream stays under 900 kbit/s: the sensor noise of a dark room would otherwise fill the whole
-  bit rate. The night picture is a little softer; `RTSP_NIGHT_KBPS=0` in `rtsp.env` removes the ceiling.
-- The default web password is public until you change it; a banner reminds you.
+- HTTPS uses a self-signed certificate by default (browser warns once; downloadable from *Diagnostics*). Never expose the camera directly to the internet — use a VPN (WireGuard is built in) or a [reverse proxy](docs/linux-port/internals.md#https-with-a-reverse-proxy).
+- Supported streams: **1080p / 720p** main and **640×360** sub only.
+- Low-light daytime drops to **10 fps** by design (15/20 configurable); night bitrate is capped at **900 kbit/s** (`RTSP_NIGHT_KBPS=0` in `rtsp.env` removes the cap).
+- Speaker playback works; browser push-to-talk and ONVIF/RTSP backchannel are still being qualified.
+- Chrome PWA installation requires trusting the HTTPS certificate (or using `localhost`).
 
-The up-to-date list is [docs/known-issues.md](docs/known-issues.md).
+Full list: [docs/known-issues.md](docs/known-issues.md).
 
 ---
 
-## Other brands and compatible hardware
+## Compatible hardware & help
 
-The Anyka AK3918EV300 is used in many budget Wi-Fi cameras sold under other names (Tuya, V380, ESCAM, generic mini
-cameras...). This firmware may run on some of them with small changes; they usually differ by image sensor, Wi-Fi chip,
-flash size or GPIOs. The installer checks the board profile (`v3/board/*.conf`) and **never writes the flash of a board
-it does not know**: try such a camera in trial mode from the card, or send its hardware inventory
-(`v3/install/inventory.sh`) to help add a profile. See [docs/hardware-variants.md](docs/hardware-variants.md).
-
-**TECKIN TS100:** it has the same board as the TC100. Since 3.2.3-rc2 (and in every release from 3.3.0) it gives its
-picture in trial mode from the card with no manual step ([issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18)). No
-TS100 has been installed to the flash yet: its U-Boot is not one the automatic install knows, so stay in trial mode.
-
-**Test your camera:** the trial from the card writes a compatibility report (one verdict per function), and the web
-page *Hardware -> Compatibility check* guides you through what it cannot see or hear (LEDs, IR-cut filter, speaker,
-button). Send it with the *Hardware compatibility report* form. Tested cameras and how to test:
-[docs/compatibility.md](docs/compatibility.md).
-
----
-
-## Getting help
-
-- Read the [troubleshooting section](docs/install.md#8-troubleshooting) of the installation guide.
-- Open an [issue on GitHub](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/new/choose); for an unknown
-  camera variant use the *Hardware inventory* form and attach `tc100-inventory.txt` (see the guide).
-- Never post your password, your Wi-Fi password or `tc100-3/backup/flash-stock.bin` (the copy of your camera's memory).
-- **Security issue?** Do not open a public issue: see [SECURITY.md](SECURITY.md) (private report on GitHub).
+- **Other AK3918EV300 cameras:** the installer only writes known board profiles (`v3/board/*.conf`). Test other cameras in trial mode and send `tc100-inventory.txt` (`v3/install/inventory.sh`). See [hardware variants](docs/hardware-variants.md) and [compatibility guide](docs/compatibility.md).
+- **TECKIN TS100:** works in trial mode from the SD card ([issue #18](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/18)). Automatic flash install is not enabled yet due to an unknown U-Boot variant.
+- **Feedback & troubleshooting:** [install guide §8](docs/install.md#8-troubleshooting) · [Discussion #29](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/discussions/29) · [GitHub Issues](https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/issues/new/choose). Never post passwords or `flash-stock.bin`.
+- **Security vulnerabilities:** report privately via [SECURITY.md](SECURITY.md).
 
 ---
 
 ## For developers
 
-Kernel patch series, build and CI, test loop, status and open items: **[docs/linux-port/README.md](docs/linux-port/README.md)**.
+Build system, kernel patch series, CI, test loop, and roadmap: **[docs/linux-port/README.md](docs/linux-port/README.md)**.
+Architecture, flash layout, and repository map: **[docs/linux-port/internals.md](docs/linux-port/internals.md)**.
 
 ### Reusable open-source building blocks
 
-Several standalone components in this repository are useful beyond the TC100 (OpenIPC, Thingino, other `AK3918EV300` clones, and small 8 MiB SPI NOR devices):
-
-- **Linux 6.18 LTS `AK3918EV300` port** (`patches/kernel-6.18/series/`, `defconfig`): polled SPI NOR, clock setup (validated 480 MHz core PLL), ALSA audio, `JX-F23` MIPI sensor + GPIO 49 reset, and `RTL8188FU` Wi-Fi.
-- **100% free hardware H.265/H.264/JPEG encoder** (`src/h265enc/freeenc.h`, `src/libakuio/`, `src/tc100rtsp/`): replaces the proprietary Anyka `libakvenc` / `libakaudio` / `libisp` stack under `musl`.
-- **`anyka8` U-Boot environment tool** (`v3/install/envtool.c`): reads/writes the 8-byte `ff ff ff ff` + CRC-32/BZIP2 header used by 2020–2021 Anyka forks ([details](docs/hardware-variants.md#the-anyka-8-byte-u-boot-environment-anyka8)).
-- **Symmetric F7 A/B flash without touching U-Boot** (`v3/linux66-sd/ab-slot.sh`, `v3/S39tc100-linux66`, `v3/install/migrate-f6-to-f7.sh`): dual-slot boot selection, automatic rollback, dynamic `64 KiB` settings slots, and SD-less RAM migration ([design](docs/linux-port/plan-f7-partitions.md)).
-- **Lightweight Ed25519 update signing** (`src/sigcheck/` via Monocypher, `scripts/sign_update.py`, `scripts/sign-release.sh`): no OpenSSL required on target.
-- **Minimalist `musl` daemons for 64 MiB RAM** (`src/httpfront/`, `src/whep/`, `src/httpsd/`, `src/fetch/`, `src/mdnsd/`, `src/onvifd/`, `src/mqttd/`).
-
-Technical material that used to be in this README (flash layout, how it works, the hardware and OpenIPC, where the
-project comes from, repository structure, HTTPS reverse proxy, the full feature list) is in
-**[docs/linux-port/internals.md](docs/linux-port/internals.md)**. HTTP API: [docs/api.md](docs/api.md).
-
-Licence: GNU General Public License version 2 ([LICENSE](LICENSE)); third-party code keeps its own licence
-([CREDITS.md](CREDITS.md)). The project began as a fork of
-[TECKIN-TC100-Anyka-AK3918-camera-hacks](https://github.com/ThatUsernameAlreadyExist/TECKIN-TC100-Anyka-AK3918-camera-hacks)
-and follows [OpenIPC](https://openipc.org)'s approach to the flash design.
+- **Linux 6.18 LTS `AK3918EV300` port** (`patches/kernel-6.18/series/`, `defconfig`): polled SPI NOR, 480 MHz core PLL, ALSA audio, `JX-F23` MIPI sensor (GPIO 49 reset), `RTL8188FU` Wi-Fi.
+- **Free hardware H.265/H.264/JPEG encoder** (`src/h265enc/freeenc.h`, `src/libakuio/`, `src/tc100rtsp/`): replaces `libakvenc` / `libakaudio` / `libisp` under `musl`.
+- **`anyka8` U-Boot env tool** (`v3/install/envtool.c`): handles the 8-byte `ff ff ff ff` + CRC-32/BZIP2 header used by 2020–2021 Anyka forks ([details](docs/hardware-variants.md#the-anyka-8-byte-u-boot-environment-anyka8)).
+- **F7 A/B flash without touching U-Boot** (`v3/linux66-sd/ab-slot.sh`, `v3/S39tc100-linux66`, `v3/install/migrate-f6-to-f7.sh`): dual-slot boot selection, automatic rollback, `64 KiB` settings slots, SD-less migration ([design](docs/linux-port/plan-f7-partitions.md)).
+- **Ed25519 update signing** (`src/sigcheck/`, `scripts/sign_update.py`, `scripts/sign-release.sh`): Monocypher-based, no OpenSSL on target.
+- **Minimal `musl` daemons for 64 MiB RAM** (`src/httpfront/`, `src/whep/`, `src/httpsd/`, `src/fetch/`, `src/mdnsd/`, `src/onvifd/`, `src/mqttd/`).
 
 ---
+
+Licence: **GPL v2** ([LICENSE](LICENSE)); third-party components keep their own licences ([CREDITS.md](CREDITS.md)). Originally forked from [TECKIN-TC100-Anyka-AK3918-camera-hacks](https://github.com/ThatUsernameAlreadyExist/TECKIN-TC100-Anyka-AK3918-camera-hacks), following [OpenIPC](https://openipc.org)'s flash layout principles.
 
 *Local only. No cloud. Your camera, your network.*

@@ -58,6 +58,10 @@ class Package(unittest.TestCase):
         # names of 3.6 that no longer exist must not come back (the hook would stop the build)
         for gone in ('MBEDTLS_DES_C', 'MBEDTLS_PKCS12_C', 'MBEDTLS_ECP_DP_SECP192R1_ENABLED', 'MBEDTLS_DHM_C'):
             self.assertNotIn(gone, unset)
+        for off in ('PSA_WANT_ALG_SHA3_256', 'PSA_WANT_ALG_MD5', 'PSA_WANT_ALG_CCM',
+                    'MBEDTLS_ERROR_C', 'MBEDTLS_DEBUG_C', 'MBEDTLS_X509_CRL_PARSE_C',
+                    'MBEDTLS_SSL_RENEGOTIATION'):
+            self.assertIn(off, unset)
 
     def test_hook_refuses_unknown_names_and_checks_the_result(self):
         hook = re.search(r'define MBEDTLS4_CONFIGURE_SLIM\n(.*?)\nendef', self.mk, re.S).group(1)

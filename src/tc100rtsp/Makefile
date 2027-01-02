@@ -20,9 +20,24 @@ musl: tc100_rtsp-musl
 
 include ../musl.mk
 
-tc100_rtsp-musl.dbg: $(RTSP_CORE_SRCS) $(RTSP_MOD_SRCS) $(RTSP_CORE_HDRS) ../libakuio/libakuio.c Makefile ../musl.mk | $(MUSL)/bin/musl-gcc
-	$(MUSL_CC) $(MUSL_CFLAGS) -Wno-unused -I../jpegenc -I../h265enc -I../libakuio $(MUSL_LDFLAGS) -Wl,--export-dynamic \
-		$(RTSP_CORE_SRCS) $(RTSP_MOD_SRCS) ../libakuio/libakuio.c -o $@
+RTSP_HOT_SRCS = tc100_rtsp.c rtsp_isp.c rtsp_proto.c rtsp_motion.c adsp.c
+RTSP_COLD_SRCS = rtsp_auth.c rtsp_audio.c rtsp_night.c rec.c mp4box.c aacenc.c livemp4.c clip.c talk.c alisten.c acap.c aec.c apb.c
+RTSP_HOT_MUSL_OBJS = $(RTSP_HOT_SRCS:.c=.musl.o)
+RTSP_COLD_MUSL_OBJS = $(RTSP_COLD_SRCS:.c=.musl.o)
+MUSL_INC = -Wno-unused -I../jpegenc -I../h265enc -I../libakuio
+
+$(RTSP_HOT_MUSL_OBJS): %.musl.o: %.c $(RTSP_CORE_HDRS) mp4box.h aacenc_tab.h ../h265enc/freeenc.h Makefile ../musl.mk | $(MUSL)/bin/musl-gcc
+	$(MUSL_CC) $(MUSL_CFLAGS) -O2 $(MUSL_INC) -c $< -o $@
+
+$(RTSP_COLD_MUSL_OBJS): %.musl.o: %.c $(RTSP_CORE_HDRS) mp4box.h aacenc_tab.h Makefile ../musl.mk | $(MUSL)/bin/musl-gcc
+	$(MUSL_CC) $(MUSL_CFLAGS) $(MUSL_INC) -c $< -o $@
+
+libakuio.musl.o: ../libakuio/libakuio.c Makefile ../musl.mk | $(MUSL)/bin/musl-gcc
+	$(MUSL_CC) $(MUSL_CFLAGS) $(MUSL_INC) -c $< -o $@
+
+tc100_rtsp-musl.dbg: $(RTSP_HOT_MUSL_OBJS) $(RTSP_COLD_MUSL_OBJS) libakuio.musl.o Makefile ../musl.mk | $(MUSL)/bin/musl-gcc
+	$(MUSL_CC) $(MUSL_CFLAGS) $(MUSL_LDFLAGS) -Wl,--export-dynamic \
+		$(RTSP_HOT_MUSL_OBJS) $(RTSP_COLD_MUSL_OBJS) libakuio.musl.o -o $@
 
 tc100_rtsp-musl: tc100_rtsp-musl.dbg
 	$(CROSS)strip --strip-unneeded -R .comment -o $@ $<
@@ -144,4 +159,4 @@ test_clip: test_clip.c clip.c clip.h mp4box.c mp4box.h
 	gcc -O2 -Wall -Wextra -o $@ test_clip.c clip.c mp4box.c
 
 clean:
-	rm -f tc100_rtsp tc100_rtsp.dbg *.o stubs.c stub_pthread.c defined.txt imports.txt libc.so.0 libpthread.so.0 libdl.so.0 test_util test_qbuf test_rec test_livemp4 test_clip test_rtsp test_adsp test_aec test_aacenc test_sndq
+	rm -f tc100_rtsp tc100_rtsp.dbg tc100_rtsp-musl tc100_rtsp-musl.dbg *.o stubs.c stub_pthread.c defined.txt imports.txt libc.so.0 libpthread.so.0 libdl.so.0 test_util test_qbuf test_rec test_livemp4 test_clip test_rtsp test_adsp test_aec test_aacenc test_sndq

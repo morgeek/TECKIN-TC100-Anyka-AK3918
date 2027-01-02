@@ -230,6 +230,11 @@ stage_tail() {
 	printf '{"ok":true,"kind":"linux66","version":"%s","current":"%s"%s%s,"backup":"%s"}\n' "$(js "$(cat "$WORK/VERSION")")" "$cur" "$(sig_json)" "$ij" "$bk"
 }
 
+# f7_layout: 0 when the kernel MTD table exposes symmetric stack_a and stack_b slots
+f7_mtd() { for _d in "${MTD_SYS:-/sys/class/mtd}"/mtd[0-9]*; do case "$_d" in *ro) continue ;; esac; [ -r "$_d/name" ] && [ "$(cat "$_d/name" 2>/dev/null)" = "$1" ] && { echo "${_d##*/}"; return 0; }; done; return 1; }
+f7_has() { f7_mtd "$1" >/dev/null 2>&1; }
+f7_layout() { f7_has stack_a && f7_has stack_b; }
+
 # upst KEY: a member of the one-line /tmp/update_status.json of update-check.sh (string or number), or nothing
 upst() {
 	[ -r /tmp/update_status.json ] || return 0
@@ -255,8 +260,10 @@ ota_check() {
 	# Since R4c update-check.sh writes no asset_url (and latest = current) when the signed asset is missing, so this is
 	# normally unreachable; kept as a guard: a status file of another format or a planted one must not fall through.
 	[ -n "$_u" ] || { OTA_ERR=noasset; OTA_MSG="The latest release has no web update package (tc100-<version>-update.tar): update by hand."; return 1; }
-	# the exact asset of the fixed repository, nothing else (a stale or planted status file cannot redirect the download)
-	[ "$_u" = "$OTA_PREFIX$_t/tc100-${_t#v}-update.tar" ] || { OTA_ERR=url; OTA_MSG="The download address is not the one of the firmware's own GitHub releases: refused."; return 1; }
+	# the exact asset of the fixed repository, matching F7 A/B vs F6 flash layout (a stale or planted status file cannot redirect)
+	_pkg_sfx="-update.tar"
+	f7_layout && _pkg_sfx="-f7-update.tar"
+	[ "$_u" = "$OTA_PREFIX$_t/tc100-${_t#v}$_pkg_sfx" ] || { OTA_ERR=url; OTA_MSG="The download address is not the one of the firmware's own GitHub releases: refused."; return 1; }
 	case "$_z" in ''|*[!0-9]*) _z=0 ;; esac
 	[ "$_z" -gt 0 ] && [ "$_z" -le $MAX_BYTES ] || { OTA_ERR=size; OTA_MSG="Not a valid firmware update package (size)."; return 1; }
 	# certificates are checked against the clock: before the build of this firmware it is surely wrong
@@ -306,7 +313,22 @@ status_json() {
 		case "$_r" in https://github.com/morgeek/TECKIN-TC100-Anyka-AK3918/releases/*) oj="$oj,\"release_url\":\"$_r\"" ;; esac
 		fetch_alive && oj="$oj,\"fetching\":true"
 	fi
-	printf '{"ok":true,"current":"%s","state":"%s","staged":"%s","kind":"linux66","message":"%s"%s%s%s}\n' "$cur" "$st" "$staged" "$msg" "$sj" "$oj" "$1"
+	lj=
+	if f7_layout; then
+		_ab_s=; [ -r "${AB_ACTIVE_FILE:-/tmp/ab-slot}" ] && read -r _ab_s < "${AB_ACTIVE_FILE:-/tmp/ab-slot}"
+		case "$_ab_s" in a|b) ;; *) _ab_s=a ;; esac
+		_ab_ok=true
+		_ab_cmd="${AB_SLOT_CMD:-/usr/sbin/ab-slot}"
+		[ -x "$_ab_cmd" ] || _ab_cmd=/mnt/v3/linux66-sd/ab-slot.sh
+		if [ -r "$_ab_cmd" ]; then
+			_ab_st=$(sh "$_ab_cmd" read-state 2>/dev/null)
+			case "$_ab_st" in *" 0") _ab_ok=false ;; *" 0 "*) _ab_ok=false ;; esac
+		fi
+		lj=",\"flash_layout\":\"f7\",\"ab_slot\":\"$_ab_s\",\"ab_confirmed\":$_ab_ok,\"cfg_cap_kb\":64"
+	else
+		lj=",\"flash_layout\":\"f6\",\"cfg_cap_kb\":32"
+	fi
+	printf '{"ok":true,"current":"%s","state":"%s","staged":"%s","kind":"linux66","message":"%s"%s%s%s%s}\n' "$cur" "$st" "$staged" "$msg" "$sj" "$oj" "$lj" "$1"
 }
 
 # take_flock: the package folder belongs to one request at a time. upload, discard and fetch take the lock FLOCK (atomic
@@ -415,7 +437,28 @@ POST:discard)
 	# services stopped to make room for the package: back to normal with a restart
 	if restart_stopped "web UI update discarded, services restarted"; then echo '{"ok":true,"restarting":true}'; else echo '{"ok":true}'; fi ;;
 POST:rollback)
-	echo '{"ok":false,"error":"unsupported","message":"No rollback on 3.0: install the previous package."}' ;;
+	busy_or_failed
+	if ! f7_layout; then
+		echo '{"ok":false,"error":"unsupported","message":"No rollback on 3.0: install the previous package."}'
+		exit 0
+	fi
+	_ab_cmd="${AB_SLOT_CMD:-/usr/sbin/ab-slot}"
+	[ -x "$_ab_cmd" ] || _ab_cmd=/mnt/v3/linux66-sd/ab-slot.sh
+	[ -r "$_ab_cmd" ] || { echo '{"ok":false,"error":"missing_helper","message":"ab-slot helper not found."}'; exit 0; }
+	_cur=; [ -r "${AB_ACTIVE_FILE:-/tmp/ab-slot}" ] && read -r _cur < "${AB_ACTIVE_FILE:-/tmp/ab-slot}"
+	case "$_cur" in a|b) ;; *) _cur=$(AB_SYS="${MTD_SYS:-/sys/class/mtd}" sh "$_ab_cmd" active 2>/dev/null) ;; esac
+	case "$_cur" in a) _oth=b ;; b) _oth=a ;; *) echo '{"ok":false,"error":"bad_slot","message":"Cannot determine active A/B slot."}'; exit 0 ;; esac
+	_omtd=$(f7_mtd "stack_$_oth")
+	_odev="${AB_DEV_DIR:-/dev}/$_omtd"
+	[ -r "$_odev" ] || { echo '{"ok":false,"error":"missing_dev","message":"Inactive slot device is not readable."}'; exit 0; }
+	_magic=$(dd if="$_odev" bs=4 count=1 2>/dev/null)
+	[ "$_magic" = "hsqs" ] || { printf '{"ok":false,"error":"invalid_slot","message":"Inactive slot %s does not contain a valid SquashFS image."}\n' "$_oth"; exit 0; }
+	AB_SYS="${MTD_SYS:-/sys/class/mtd}" sh "$_ab_cmd" set-pending "$_oth" 2 "${AB_STATE:-/mnt/config/ab-slot.state}" \
+		|| { echo '{"ok":false,"error":"state_write","message":"Could not update A/B boot state."}'; exit 0; }
+	if [ "${AB_NO_REBOOT:-0}" != 1 ]; then
+		( trap '' HUP; sleep 2; ${AB_REBOOT_CMD:-reboot} ) </dev/null >/dev/null 2>&1 &
+	fi
+	printf '{"ok":true,"slot":"%s","rebooting":true}\n' "$_oth" ;;
 *)
 	echo '{"ok":false,"error":"unknown_command"}' ;;
 esac

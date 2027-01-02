@@ -41,7 +41,7 @@ CLONE = re.compile(r'\bgit\s+clone\b')
 
 class ActionsPinned(unittest.TestCase):
     def test_workflows_found(self):
-        self.assertEqual(len(WORKFLOWS), 5, WORKFLOWS)   # [ref-06] build-firmware.yml + build-userspace.yml
+        self.assertEqual(len(WORKFLOWS), 6, WORKFLOWS)   # [ref-06] + ci-image.yml
 
     def test_every_uses_is_a_full_sha(self):
         n = 0
@@ -219,6 +219,7 @@ class VendorBudget(unittest.TestCase):
         k = text('.github/workflows/build-firmware.yml')
         self.assertIn('sh tests/ci-vendor-budget.sh', k)
         self.assertIn('scripts/flash_budget.py --kernel output/oipc.img --initrd', k)
+        self.assertIn('scripts/flash_budget.py --layout f7 --kernel output/oipc-f7.img --initrd', k)
         s = text('tests/ci-vendor-budget.sh')
         self.assertIn('flash_budget.py', s)
         self.assertIn('--vendor', s)

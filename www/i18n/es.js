@@ -794,6 +794,7 @@ window.tc100I18nEs = {
     "Infrared-cut filter in front of the sensor (in for daylight colours)": "Filtro de corte IR delante del sensor (activado para colores de día)",
     "Initial setup": "Configuración inicial",
     "Install & reboot": "Instalar y reiniciar",
+    "Rollback slot": "Volver al slot anterior",
     "Install the system package and reboot the camera?\n\nThe camera stops its programs, Wi-Fi included, writes its flash memory and restarts: it is unreachable for about 3 minutes. Do not unplug it.": "¿Instalar el paquete del sistema y reiniciar la cámara?\n\nLa cámara detiene sus programas, Wi-Fi incluido, escribe su memoria flash y se reinicia: no estará accesible durante unos 3 minutos. No la desenchufe.",
     "Install to flash": "Instalar en la flash",
     "Install to flash (run without the SD card)": "Instalar en la flash (funcionar sin la tarjeta SD)",

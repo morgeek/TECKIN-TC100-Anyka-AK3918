@@ -102,7 +102,21 @@ firmware_text="n/a"
 [ -r /mnt/VERSION ] && read -r firmware_text < /mnt/VERSION
 [ -n "$firmware_text" ] || firmware_text="n/a"
 # 3.0 runs from the flash (installed) or from the SD card; the vendor firmware's version file is not there any more
-if [ -f /tmp/flashmode ]; then firmware_text="$firmware_text (runs from the flash)"; else firmware_text="$firmware_text (runs from the SD card)"; fi
+if [ -f /tmp/flashmode ]; then
+  _ab=""
+  if [ -r /tmp/ab-slot ]; then
+    _abs=$(cat /tmp/ab-slot 2>/dev/null)
+    _abg=""
+    if [ -r /mnt/config/ab-slot.state ]; then
+      read -r _s _t _g _ < /mnt/config/ab-slot.state 2>/dev/null
+      [ "$_g" = 1 ] && _abg=", confirmed" || _abg=", trial (${_t:-0} tries left)"
+    fi
+    _ab=" — F7 A/B slot $_abs$_abg"
+  fi
+  firmware_text="$firmware_text (runs from the flash$_ab)"
+else
+  firmware_text="$firmware_text (runs from the SD card)"
+fi
 system_text="$(uname -a 2>/dev/null)"
 [ -n "$system_text" ] || system_text="n/a"
 cpu_text="$(cat /proc/cpuinfo 2>/dev/null)"

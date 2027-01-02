@@ -195,7 +195,7 @@ wifi)
     log "no Wi-Fi link: trying the settings of $f"
     killall wpa_supplicant 2>/dev/null; sleep 1
     ( umask 077; cat "$f" > "$WC" )
-    wpa_supplicant -B -i wlan0 -c "$WC" >/dev/null 2>&1
+    wpa_supplicant -B -D nl80211 -i wlan0 -c "$WC" >/dev/null 2>&1
     pidof udhcpc >/dev/null 2>&1 || udhcpc -i wlan0 -b -t 20 -T 1 -A 5 >/dev/null 2>&1
     done_n=$((done_n + 1)); [ -n "$RS_WIFI_ONCE" ] && [ "$done_n" -ge "$RS_WIFI_ONCE" ] && exit 0
   done ;;

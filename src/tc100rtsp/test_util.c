@@ -346,6 +346,32 @@ int main(void)
 		CHECK(mdtrip_sample(&tw, g, 16, 12, 14.0) == -1);
 	}
 
+	/* RTP 90 kHz timestamp anchoring/monotonicity & integer RFC 3550 jitter estimator */
+	{
+		uint64_t base = 0, last = 0;
+		struct rtp_jit j;
+
+		CHECK(rtp_ts_from_us(1000000ULL, &base, &last) == 0 && base == 1000000ULL && last == 1000000ULL);
+		CHECK(rtp_ts_from_us(1040000ULL, &base, &last) == 3600u);		/* 40 ms at 90 kHz */
+		CHECK(rtp_ts_from_us(900000ULL, &base, &last) == 3600u);		/* clamp < base */
+		CHECK(rtp_ts_from_us(1020000ULL, &base, &last) == 3600u);		/* clamp < last */
+		CHECK(rtp_ts_from_us(2000000ULL, &base, &last) == 90000u);		/* 1 s at 90 kHz */
+
+		memset(&j, 0, sizeof j);
+		rtp_jit_sample(&j, 1000000ULL, 1010000ULL);				/* first sample: transit = 10 ms */
+		CHECK(j.ewma_us == 0 && j.max_us == 0);
+		rtp_jit_sample(&j, 1040000ULL, 1050000ULL);				/* steady 10 ms: D = 0 */
+		CHECK(j.ewma_us == 0 && j.max_us == 0);
+		rtp_jit_sample(&j, 1080000ULL, 1095000ULL);				/* +5 ms spike: D = 5000 us */
+		CHECK(j.max_us == 5000u && j.ewma_us == 5000u / 16u);
+		rtp_jit_sample(&j, 1120000ULL, 1135000ULL);				/* steady 15 ms: D = 0, decays */
+		CHECK(j.max_us == 5000u && j.ewma_us < 5000u / 16u);
+		rtp_jit_reset_window(&j);
+		CHECK(j.max_us == 0 && j.ewma_us > 0);
+		rtp_jit_sample(&j, 5000000ULL, 5050000ULL);				/* > 2 s jump ignored */
+		CHECK(j.max_us == 0);
+	}
+
 	printf(fails ? "%d FAILED\n" : "util: all OK\n", fails);
 	return fails != 0;
 }

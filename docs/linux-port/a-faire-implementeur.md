@@ -1,19 +1,26 @@
 # Liste de l'implémenteur
 
-**État au 2026-12-28.** Ce fichier dit où en est le projet et quoi faire ensuite, rien d'autre. Le détail des cycles passés est dans
+**État au 2027-01-02.** Ce fichier dit où en est le projet et quoi faire ensuite, rien d'autre. Le détail des cycles passés est dans
 [archive/](archive/README.md).
 
 | | |
 |---|---|
-| `main` | **`v3.6.1`** (tagué et signé, clé `b0b2065e`, paquets F6 et F7 A/B publiés) |
-| `DEV` | aligné sur `v3.6.1` (cycle F7 A/B complet, migration sans SD, builds dual F6/F7, showcase README & étude de cas) |
-| IPCAM1 | `3.6.1-rc1` en flash native **F7 A/B** (slot `b`, `b 0 1`, `cfga`/`cfgb` **64 Ko**, soak 22 h, `MemAvailable 12 612 kB`) |
-| IPCAM2 | `3.6.1-rc1` en flash native **F7 A/B** (slot `a`, migré **sans carte SD**, soak 21 h 16, `MemAvailable 13 652 kB`) |
+| `main` | **`v3.6.2`** (taguée et signée `b0b2065e`, correctif `[lan-ip]`, attestation SLSA, `.github/release.yml`, Discussion #29) |
+| `DEV` | `755eb18d` — **`3.6.3` Vagues 1–3** ([plan-3.6.3.md](plan-3.6.3.md)), 4/4 workflows CI verts |
+| IPCAM1 | `3.6.2`/V3 (`755eb18d`) en flash native **F7 A/B** (`b 0 1`, `6.18.71+`, `MemTotal 60 384 kB`, `MemAvailable 14 540 kB`, `tc100_rtsp 597 kB PSS`, `wext_warnings=0`, `RESULT: OK`) |
+| IPCAM2 | `3.6.2`/V3 (`755eb18d`) en flash native **F7 A/B** (`a 0 1`, `6.18.71+`, sans SD, sauvegarde Mac vérifiée, `MemTotal 60 384 kB`, `MemAvailable 15 280 kB`, `tc100_rtsp 715 kB PSS`, `wext_warnings=0`, `RESULT: OK`) |
 
-## Suite possible (maintenance `3.6.x`)
+## À faire maintenant (`3.6.3`, prêt sur `DEV`)
 
-1. **Famille `AK3918EV300` / clones :** profils `v3/board/*.conf` + `known-stock.txt` selon les inventaires reçus (ex. TS100 issue #18).
-2. **Qualité & CI :** image conteneur GHCR optionnelle pour accélérer les shards CI ; triage des alertes CodeQL de test / `monocypher.c`.
+Détail complet et télémétrie : [plan-3.6.3.md](plan-3.6.3.md).
+
+- [x] **Lot 1 (P1) — OTA & signature F7 A/B :** `tc100-$V-f7-update-unsigned.tar` en CI, signature F6 + F7 dans `sign_update.py`, sélection auto F6/F7 dans `update-check.sh` / `update.cgi`, layout/slot dans `devinfo.cgi` et *Settings → Update*.
+- [x] **Lot 2 (P1) — Veille LTS :** `--out /tmp/lts-watch/sbom` dans `lts-watch.yml`, pins `Linux v6.18.71`, `Buildroot 2025.02.21`, `Mbed TLS 3.6.8` (hôte).
+- [x] **Lot 3 (P2–P3) — Résilience, gigue RTP & WEXT :** `wr_hub_reprobe()` USB, 10/10 TOCTOU CodeQL corrigés, `RTSP_HW_TS` + `RTSP_DSCP=0x88` + `rtp_jit_us` + `RTSP_PACE_US`, lecteurs Wi-Fi `avg`/`nl80211`, retrait `WEXT`/`COREDUMP` dans `defconfig`, noyau SD `test_hrtimers=true`.
+- [x] **Lot 4 (Vague 2) — Optimisation finale :** allègement profond `defconfig` (`KEYS`/X.509/6 BCJ/`BLK_DEV_RAM`/`SCSI_MOD`/`SYSVIPC`/`RSEQ`/`AIO`…), `-O2` + zéro division pixel sur les 5 modules chauds `tc100_rtsp`, `WHEP_DSCP=0x88` + `TCP_NODELAY` (`whep` + `httpfront`), OOM `-900` étendu (`httpsd`/`supervisord`/`dropbear`), garde CI F7 A/B.
+- [x] **Lot 5 (Vague 3) — RAM, flash & ELF :** 29 macros Mbed TLS `4.1.2` retirées, `BR2_PACKAGE_DROPBEAR_DISABLE_REVERSEDNS=y`, alignement ELF `4096` (`musl.mk`/`netacl`), noyau `LOG_BUF_SHIFT=15` + `BASE_SMALL=y` + pilotes morts retirés (`ETHERNET`/`GPIO_CDEV`/`I2C_CHARDEV`/`FUTEX_PI`…), retrait `modprobe vfat`.
+- [x] **Lot 6 (Vague 4) — Finalisation terrain & UX :** correctif `USB_PID_IN(OverFlow)` (`printk_ratelimited` + purge FIFO sans paquet tronqué, patch `0003`), `CMAKE_BUILD_TYPE=Release` sur `mbedtls4.mk`, rollback F7 A/B 1-clic dans l'UI Web (`update.cgi` + `settings.html`), `--layout f6|f7` dans `build-stack.sh`, et `Dockerfile.ci` + `ci-image.yml` (GHCR).
+- [ ] **Endurance & release `v3.6.3` :** observer 24–72 h sur `IPCAM1` + `IPCAM2` (nuit/IR, WebRTC navigateur), optionnel `HRTIMER-SD-01` sur SD, puis fusion `DEV → main`, tag `v3.6.3` et `sh scripts/sign-release.sh v3.6.3` quand le propriétaire le dira.
 
 Ce qui attend une caméra ou le propriétaire : [test-queue.md](test-queue.md).
 

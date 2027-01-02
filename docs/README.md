@@ -21,6 +21,7 @@
 | [linux-port/a-faire-implementeur.md](linux-port/a-faire-implementeur.md) | where the project stands and what comes next (French) |
 | [linux-port/archive/plan-3.5.1.md](linux-port/archive/plan-3.5.1.md) | archived plan of 3.5.1 (French) |
 | [linux-port/plan-3.6.0.md](linux-port/plan-3.6.0.md) | plan of the version after: less code, no visible change (French) |
+| [linux-port/plan-3.6.3.md](linux-port/plan-3.6.3.md) | audit 2027-01-02 and 3.6.3 action plan: F7 A/B OTA/signing, LTS watch & hardening (French) |
 | [linux-port/plan-f7-partitions.md](linux-port/plan-f7-partitions.md) | proposed F7 flash layout: A/B `stack_a`/`stack_b` + 64 KiB `cfga`/`cfgb` (French) |
 | [linux-port/test-queue.md](linux-port/test-queue.md) | what waits for a camera |
 | [linux-port/lts-maintenance.md](linux-port/lts-maintenance.md) | kernel, Buildroot and Mbed TLS versions |

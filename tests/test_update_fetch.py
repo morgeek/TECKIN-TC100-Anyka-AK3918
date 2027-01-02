@@ -230,6 +230,40 @@ class OneClickUpdate(unittest.TestCase):
         self.assertEqual(d["error"], "url", d)
         self.assertEqual(self.downloads(), [])
 
+    def test_f7_auto_selects_f7_asset_and_reports_layout(self):
+        """F7 A/B cameras (stack_a + stack_b) offer and accept only tc100-<ver>-f7-update.tar, and report layout/cfg size."""
+        mtd = self.t / "mtd"
+        shutil.rmtree(mtd)
+        mtd.mkdir()
+        for i, (n, size) in enumerate((("stack_a", 1896448), ("stack_b", 1896448), ("kernel", 2097152), ("initrd", 2097152), ("vendor", 28672))):
+            (mtd / ("mtd%d" % i)).mkdir()
+            (mtd / ("mtd%d" % i) / "name").write_text(n + "\n")
+            (mtd / ("mtd%d" % i) / "size").write_text("%d\n" % size)
+        (self.t / "tmp/ab-slot").write_text("b\n")
+        # Release carrying only the F6 asset must NOT be offered to an F7 camera
+        self.release(name="tc100-3.5.0-update.tar")
+        d = self.cgi("POST", "check")
+        self.assertEqual((d["ota"], d["flash_layout"], d["ab_slot"], d["cfg_cap_kb"]), ("noupdate", "f7", "b", 64), d)
+        # Release carrying the F7 asset is accepted and selected automatically
+        self.release(name="tc100-3.5.0-f7-update.tar")
+        d = self.cgi("POST", "check")
+        self.assertEqual((d["ota"], d["flash_layout"], d["ab_slot"], d["ab_confirmed"], d["cfg_cap_kb"]), ("ok", "f7", "b", True, 64), d)
+        st = json.loads((self.t / "tmp/update_status.json").read_text())
+        self.assertEqual(st["asset_url"], PREFIX + "v3.5.0/tc100-3.5.0-f7-update.tar")
+        # A planted F6 URL in status file must be rejected on F7
+        (self.t / "tmp/update_status.json").write_text(
+            json.dumps({"update_available": 1, "latest_version": "v3.5.0", "current_version": "3.4.0",
+                        "last_check": 1, "asset_url": PREFIX + "v3.5.0/tc100-3.5.0-update.tar", "asset_size": 5000},
+                       separators=(",", ":")) + "\n")
+        self.assertEqual(self.cgi("POST", "fetch")["error"], "url")
+        # F6 status reports f6 / 32 KiB
+        shutil.rmtree(mtd)
+        mtd.mkdir()
+        (mtd / "mtd0").mkdir()
+        (mtd / "mtd0/name").write_text("stack\n")
+        d = self.cgi("GET", "status")
+        self.assertEqual((d["flash_layout"], d["cfg_cap_kb"]), ("f6", 32), d)
+
     def test_status_without_asset_url_is_refused_as_noasset(self):
         """the guard stays (a status file of another format or planted): no asset_url = refused, nothing downloaded"""
         (self.t / "tmp/update_status.json").write_text(

@@ -20,23 +20,23 @@ _wifi_dbm_to_qual() {
   [ "$_wdq" -gt 100 ] && _wdq=100
   WIFI_QUAL="$_wdq"
 }
+_wifi_read_avg() {
+  _ws_avg="${WIFI_AVG_FILE:-/tmp/wifi-signal.avg}"
+  [ -r "$_ws_avg" ] || return 1
+  _ws_t=""; _ws_a=""; read -r _ws_t _ws_a < "$_ws_avg"
+  _ws_u=0; read -r _ws_u _ws_r < "${WIFI_UPTIME_FILE:-/proc/uptime}" 2>/dev/null; _ws_u=${_ws_u%.*}
+  case "$_ws_t" in ''|*[!0-9]*) return 1 ;; esac
+  case "$_ws_a" in -[0-9]|-[0-9][0-9]|-10[0-9]|-110) ;; *) return 1 ;; esac
+  [ $((_ws_u - _ws_t)) -ge 0 ] && [ $((_ws_u - _ws_t)) -le 180 ] || return 1
+  WIFI_IF=wlan0; WIFI_DBM="$_ws_a"; _wifi_dbm_to_qual "$_ws_a"
+  return 0
+}
 wifi_signal_read() {
   WIFI_DBM=""; WIFI_QUAL=""; WIFI_IF=""
-  # With "nl80211" (used by mqtt-bridge.sh), prefer fresh /tmp/wifi-signal.avg or `iw dev wlan0 link`
-  # to avoid triggering the kernel's deprecated wireless-extensions (WEXT) warning on /proc/net/wireless.
+  # Always prefer a fresh /tmp/wifi-signal.avg first so no caller opens /proc/net/wireless (WEXT-free).
+  _wifi_read_avg && return 0
+  # With "nl80211", also fall back to `iw dev wlan0 link` before ever touching /proc/net/wireless.
   if [ "${1:-}" = nl80211 ] && [ -z "${WIFI_PROC_FILE:-}" ]; then
-    _ws_avg="${WIFI_AVG_FILE:-/tmp/wifi-signal.avg}"
-    if [ -r "$_ws_avg" ]; then
-      _ws_t=""; _ws_a=""; read -r _ws_t _ws_a < "$_ws_avg"
-      _ws_u=0; read -r _ws_u _ws_r < "${WIFI_UPTIME_FILE:-/proc/uptime}" 2>/dev/null; _ws_u=${_ws_u%.*}
-      case "$_ws_t" in ''|*[!0-9]*) ;; *)
-        case "$_ws_a" in -[0-9]|-[0-9][0-9]|-10[0-9]|-110)
-          if [ $((_ws_u - _ws_t)) -ge 0 ] && [ $((_ws_u - _ws_t)) -le 180 ]; then
-            WIFI_IF=wlan0; WIFI_DBM="$_ws_a"; _wifi_dbm_to_qual "$_ws_a"
-            return 0
-          fi ;; esac ;;
-      esac
-    fi
     _ws_iw=/mnt/ext/bin/iw
     [ -x "$_ws_iw" ] || _ws_iw=$(command -v iw 2>/dev/null || true)
     if [ -n "$_ws_iw" ] && [ -d /sys/class/net/wlan0 ]; then
@@ -60,13 +60,5 @@ wifi_signal_read() {
     case "$_ws_lv" in -[0-9]|-[0-9][0-9]|-10[0-9]|-110) WIFI_DBM="$_ws_lv" ;; esac
     [ "$_ws_if" = wlan0 ] && break
   done < "$_ws_src"
-  if [ "$WIFI_IF" = wlan0 ] && [ -r "${WIFI_AVG_FILE:-/tmp/wifi-signal.avg}" ]; then
-    _ws_t=""; _ws_a=""; read -r _ws_t _ws_a < "${WIFI_AVG_FILE:-/tmp/wifi-signal.avg}"
-    _ws_u=0; read -r _ws_u _ws_r < "${WIFI_UPTIME_FILE:-/proc/uptime}" 2>/dev/null; _ws_u=${_ws_u%.*}
-    case "$_ws_t" in ''|*[!0-9]*) ;; *)
-      case "$_ws_a" in -[0-9]|-[0-9][0-9]|-10[0-9]|-110)
-        [ $((_ws_u - _ws_t)) -ge 0 ] && [ $((_ws_u - _ws_t)) -le 180 ] && WIFI_DBM=$_ws_a ;; esac ;;
-    esac
-  fi
   [ -n "$WIFI_IF" ]
 }

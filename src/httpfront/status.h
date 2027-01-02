@@ -515,7 +515,52 @@ static void st_sd(void)
 	if (den) m_sdp = udiv(mulu(used, 100) + udiv(den, 2), den);
 }
 
-/* ---- Wi-Fi link quality (wifi_signal_read any + get_wifi_quality) */
+/* ---- Wi-Fi link quality (wifi_signal_read any + get_wifi_quality; avg-first avoids WEXT /proc/net/wireless) */
+static int dh_digs(const char *s) { return isdig(s, slen(s)); }
+
+/* -[0-9] | -[0-9][0-9] | -10[0-9] | -110 (the dBm patterns of wifi-signal.sh) */
+static int dh_dbm(const char *s)
+{
+	int n = slen(s);
+
+	if (s[0] != '-') return 0;
+	if (n == 2 || n == 3) return isdig(s + 1, n - 1);
+	return n == 4 && (!slen_eq(s, "-110") || (pfx(s, "-10") && isdig(s + 3, 1)));
+}
+
+/* read fresh /tmp/wifi-signal.avg ("<uptime s> <dBm>", age 0..180 s). 1 = filled q (and d if non-NULL), 0 = absent/stale */
+static int st_wifi_avg(char *q, char *d)
+{
+	char a[40], up[40], *p, *ts, *av, *c;
+	int n, v, ql;
+	u64 u = 0;
+
+	if (!st_first("/tmp/wifi-signal.avg", a, sizeof a, 0)) return 0;
+	p = a; ts = tok(&p); av = rest(&p);
+	if (!dh_digs(ts) || !dh_dbm(av)) return 0;
+	if (slen(ts) > 9 || (ts[0] == '0' && ts[1])) { st_bail = __LINE__; return 0; }	/* octal in $(( )) */
+	if (st_first("/proc/uptime", up, sizeof up, 0) == 1) {
+		p = up;
+		c = tok(&p);
+		for (n = 0; c[n] && c[n] != '.'; n++) ;
+		c[n] = 0;
+		if (!dh_digs(c) || n > 9 || (c[0] == '0' && c[1])) { st_bail = __LINE__; return 0; }
+		u = pnum(c);
+	}
+	{
+		s64 df = (s64)u - (s64)pnum(ts);
+
+		if (df < 0 || df > 180) return 0;
+	}
+	if (d) for (n = 0; (d[n] = av[n]); n++) ;
+	v = -(int)pnum(av + 1);
+	ql = (v + 100) * 2;
+	if (ql < 0) ql = 0;
+	if (ql > 100) ql = 100;
+	q[fmt_u(q, (u64)ql)] = 0;
+	return 1;
+}
+
 static char m_wq[24], m_wif[40];
 
 static void st_wifi(void)
@@ -526,7 +571,14 @@ static void st_wifi(void)
 
 	m_wq[0] = 0; m_wif[0] = 0;
 	cur[0] = 0; q[0] = 0;
-	if (!lr_open(&r, "/proc/net/wireless")) return;
+	if (st_wifi_avg(q, 0)) {
+		if (q[0] && slen_eq(q, "0")) {
+			for (n = 0; (m_wq[n] = q[n]); n++) ;
+			for (n = 0; (m_wif[n] = "wlan0"[n]); n++) ;
+		}
+		return;
+	}
+	if (st_bail || !lr_open(&r, "/proc/net/wireless")) return;
 	while ((l = lr_get(&r, &t)) && t) {
 		int w0;
 

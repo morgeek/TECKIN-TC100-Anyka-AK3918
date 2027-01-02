@@ -138,6 +138,11 @@ export RTSP_AUDIO_AEC="${RTSP_AUDIO_AEC:-0}"
 # RTSP_SENDER_THREAD (R16 / H1, single key: /mnt/config/rtsp.env): 1 = a thread of tc100_rtsp sends encoded frames
 # to the RTSP clients, separating socket sends from capture. It stays opt-in until the four-client and mixed TCP/UDP
 # camera qualification passes; set to 1 in rtsp.env to try it, or 0 to force inline send.
+# RTSP_HW_TS (default 1, 0 = legacy post-processing clock_gettime): use the V4L2 monotonic IRQ timestamp right after
+# VIDIOC_DQBUF for RTP 90 kHz timestamps; also reports rtp_jit_us / rtp_jit_max_us in /var/run/tc100_rtsp.stat.
+# RTSP_DSCP (default 0x88 = AF41 / WMM AC_VI video queue, 0 = off): IP_TOS DSCP marking on RTSP TCP and RTP UDP sockets.
+# RTSP_PACE_US (default 0 = off, 1..2000 us): optional UDP FU-A micro-pacing inside the sender thread; requires
+# RTSP_SENDER_THREAD=1 and self-disables at startup if the kernel lacks high-resolution timers (probe > 2000 us).
 # Read once when tc100_rtsp starts: restart the RTSP server after changing it.
 export RTSP_SENDER_THREAD="${RTSP_SENDER_THREAD:-0}"
 # RTSP_TALK_NAT (single key: /mnt/config/rtsp.env, read by tc100_rtsp itself, default 0): UDP backchannel (two-way audio)

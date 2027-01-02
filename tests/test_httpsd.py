@@ -181,6 +181,7 @@ class HttpsdPackagingAndWiringTests(unittest.TestCase):
         cs = read('controlscripts/https-server')
         self.assertIn('privdrop_opt net', cs)
         self.assertIn('netacl_allow_list', cs)
+        self.assertIn('oom_score_adj', cs)
 
 
 class HttpsdShellBehaviorTests(unittest.TestCase):

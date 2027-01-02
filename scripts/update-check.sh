@@ -87,10 +87,13 @@ if is_newer "$CURRENT_VERSION" "$LATEST_TAG"; then
     UPDATE_AVAILABLE=1
 fi
 
-# 6. The web update package of this release (one-click update): name, URL and size of the asset whose name is
-# tc100-<tag without its v>-update.tar; the URL must be the one GitHub gives for this repository and tag, nothing else
+# 6. The web update package of this release (one-click update): detect F7 A/B vs F6 flash layout so F7 cameras
+# fetch tc100-<ver>-f7-update.tar and F6 cameras fetch tc100-<ver>-update.tar; the URL must match the fixed repo.
+_f7_has() { for _d in "${MTD_SYS:-/sys/class/mtd}"/mtd[0-9]*; do case "$_d" in *ro) continue ;; esac; [ -r "$_d/name" ] && [ "$(cat "$_d/name" 2>/dev/null)" = "$1" ] && return 0; done; return 1; }
+_pkg_sfx="-update.tar"
+_f7_has stack_a && _f7_has stack_b && _pkg_sfx="-f7-update.tar"
 _ver=${LATEST_TAG#v}
-_name="tc100-$_ver-update.tar"
+_name="tc100-$_ver$_pkg_sfx"
 _want="$OTA_PREFIX$LATEST_TAG/$_name"
 _extra=""
 _asset=$(printf '%s' "$_response" | LC_ALL=C awk -f "$JSONFLAT" 2>/dev/null | awk -F '\t' -v name="$_name" '

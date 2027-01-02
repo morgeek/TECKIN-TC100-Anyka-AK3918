@@ -22,7 +22,7 @@ HARDEN_LDFLAGS = -Wl,-z,relro,-z,now
 endif
 MUSL_CFLAGS ?= -Os -Wall -Wextra -std=gnu11 -fno-pie $(HARDEN_CFLAGS) -U_FORTIFY_SOURCE -march=armv5te -mtune=arm926ej-s \
 	-mfloat-abi=soft -ffunction-sections -fdata-sections
-MUSL_LDFLAGS ?= -no-pie -Wl,--gc-sections -Wl,--dynamic-linker=/lib/ld-musl-arm.so.1 -Wl,--hash-style=both $(HARDEN_LDFLAGS)
+MUSL_LDFLAGS ?= -no-pie -Wl,--gc-sections -Wl,-z,max-page-size=4096,-z,common-page-size=4096 -Wl,--dynamic-linker=/lib/ld-musl-arm.so.1 -Wl,--hash-style=both $(HARDEN_LDFLAGS)
 
 $(MUSL)/bin/musl-gcc:
 	@echo "no musl sysroot in $(MUSL): run v3/musl/build-musl.sh first" >&2; exit 1

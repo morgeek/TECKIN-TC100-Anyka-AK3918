@@ -1257,7 +1257,7 @@ static void set_opt(int code, const char *a)
 	case 'u': O.user = a; break;
 	case C_CACERT: O.cacert = a; break;
 	case C_AWSSIGV4: {	/* curl: provider1[:provider2[:region[:service]]]; region and service are needed here */
-		const char *r = strchr(a, ':'), *sv;
+		const char *r = strchr(a, ':'), *sv = NULL;
 		size_t i;
 		if (!r || !(r = strchr(r + 1, ':')) || !(sv = strchr(r + 1, ':')) || sv == r + 1 || !sv[1] ||
 		    (size_t)(sv - r - 1) >= sizeof O.region || strlen(sv + 1) >= sizeof O.service)

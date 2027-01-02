@@ -29,7 +29,6 @@ C=/dev/console
 log() { echo "[tc100] $*" > $C; }
 
 # 1. SD card
-modprobe vfat 2>/dev/null
 mkdir -p /mnt/sd
 for i in 1 2 3 4 5; do
   for d in /dev/mmcblk0p1 /dev/mmcblk0; do
@@ -203,7 +202,7 @@ if ip link show wlan0 >/dev/null 2>&1; then
   ip link set wlan0 allmulticast off 2>/dev/null || true
   ip link set wlan0 up
   if grep -q 'ssid=' /etc/wpa_supplicant.conf 2>/dev/null; then
-    wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1
+    wpa_supplicant -B -D nl80211 -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1
     echo "$H" > /tmp/dhcp-hostname
     # Item 60.3 Quick-DHCP: try cached IP address (-r) if available to speed up lease acquisition
     _rip=$(grep -m 1 -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' $CFGD/network.lease 2>/dev/null || true)

@@ -337,7 +337,7 @@ class WifiTurn(Base):
         self.assertIn('ssid="card"', (self.d / 'wpa.conf').read_text(encoding="utf-8"))
         calls = (self.d / 'calls').read_text(encoding="utf-8")
         self.assertIn('killall wpa_supplicant', calls)
-        self.assertIn('wpa_supplicant -B -i wlan0 -c ' + self.p('wpa.conf'), calls)
+        self.assertIn('wpa_supplicant -B -D nl80211 -i wlan0 -c ' + self.p('wpa.conf'), calls)
 
     def test_lost_link_goes_back_to_the_first_file(self):
         a, b, c = self.d / 'a.conf', self.d / 'b.conf', self.d / 'c.conf'
@@ -348,7 +348,7 @@ class WifiTurn(Base):
         op = self.p('net/operstate')
         (self.d / 'net/operstate').write_text('dormant\n')
         # the link comes up with the second file (wpa_supplicant stand-in), and is lost while the loop rests 60 s
-        self.stub('wpa_supplicant', 'grep ssid= "$5" >> %s\ngrep -q card "$5" && echo up > %s\nexit 0\n' % (self.p('applied'), op))
+        self.stub('wpa_supplicant', 'grep ssid= "$7" >> %s\ngrep -q card "$7" && echo up > %s\nexit 0\n' % (self.p('applied'), op))
         self.stub('sleep', '[ "$1" = 60 ] && echo dormant > %s\nexit 0\n' % op)
         for n in ('killall', 'udhcpc', 'pidof'):
             self.stub(n, 'exit 0\n')

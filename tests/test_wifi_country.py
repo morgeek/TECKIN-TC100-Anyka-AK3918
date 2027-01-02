@@ -159,7 +159,7 @@ class WifiFirstAtBoot(unittest.TestCase):
         """The console and the password take milliseconds: they come first, so that a camera without network does not
         hold them for the 20-30 s of the DHCP attempts (audit 2026-11-04)."""
         s = text('v3/S39tc100-linux66')
-        wpa = s.index('wpa_supplicant -B -i wlan0')
+        wpa = s.index('wpa_supplicant -B -D nl80211 -i wlan0')
         self.assertGreater(wpa, s.index('/sbin/getty'))
         self.assertGreater(wpa, s.index('chpasswd'))
         self.assertGreater(wpa, s.index('flashmode-prep.sh'))                 # needs the settings

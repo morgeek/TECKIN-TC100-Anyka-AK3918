@@ -21,11 +21,18 @@ ip addr show wlan0 2>/dev/null | grep -q 'inet 10\.42\.0\.1/' && ip addr flush d
 ip link set wlan0 up 2>/dev/null
 if ! { command -v wpa_cli >/dev/null 2>&1 && pidof wpa_supplicant >/dev/null && wpa_cli -i wlan0 reconfigure 2>/dev/null | grep -q OK; }; then
 	killall wpa_supplicant 2>/dev/null; sleep 1
-	wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1
+	wpa_supplicant -B -D nl80211 -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null 2>&1
 fi
 # a new network gives a new address: ask for a lease again once the association had time to happen
 sleep 8
 killall udhcpc 2>/dev/null
 sh /mnt/v3/linux66-sd/net-apply		# a new lease, or the static address of the Network settings
+_wiw=/mnt/ext/bin/iw; [ -x "$_wiw" ] || _wiw=$(command -v iw 2>/dev/null || true)
+if [ -n "$_wiw" ] && [ -d /sys/class/net/wlan0 ]; then
+	_ws=$("$_wiw" dev wlan0 link 2>/dev/null | sed -n 's/^[[:space:]]*signal:[[:space:]]*\(-[0-9]*\).*/\1/p' | head -n 1)
+	case "$_ws" in -[0-9]|-[0-9][0-9]|-10[0-9]|-110)
+		read -r _wu _ < /proc/uptime 2>/dev/null
+		echo "${_wu%.*} $_ws" > /tmp/wifi-signal.avg.tmp && mv -f /tmp/wifi-signal.avg.tmp /tmp/wifi-signal.avg ;; esac
+fi
 logger -t tc100-event "Wi-Fi settings applied" 2>/dev/null
 exit 0

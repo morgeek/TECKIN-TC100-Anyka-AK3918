@@ -588,6 +588,16 @@ sh /mnt/scripts/housekeeper.sh job add log-cap bg 600 600 - sh /mnt/scripts/log-
 bt step_12b3
 # 12b3. Wi-Fi quality over time (boot.conf WIFI_QUALITY=1, off by default): one sample a minute in RAM
 #       (scripts/wifi-quality.sh), a housekeeper job, else a loop of its own.
+#       Seed /tmp/wifi-signal.avg immediately via nl80211 (`iw dev wlan0 link`) so WEXT-free readers have a fresh value from boot.
+if [ -d /sys/class/net/wlan0 ]; then
+  _wiw=/mnt/ext/bin/iw; [ -x "$_wiw" ] || _wiw=$(command -v iw 2>/dev/null || true)
+  if [ -n "$_wiw" ]; then
+    _ws=$("$_wiw" dev wlan0 link 2>/dev/null | sed -n 's/^[[:space:]]*signal:[[:space:]]*\(-[0-9]*\).*/\1/p' | head -n 1)
+    case "$_ws" in -[0-9]|-[0-9][0-9]|-10[0-9]|-110)
+      read -r _wu _ < /proc/uptime 2>/dev/null
+      echo "${_wu%.*} $_ws" > /tmp/wifi-signal.avg.tmp && mv -f /tmp/wifi-signal.avg.tmp /tmp/wifi-signal.avg ;; esac
+  fi
+fi
 if [ -f /mnt/scripts/wifi-quality.sh ] && on "$BC_WIFI_QUALITY"; then
   sh /mnt/scripts/housekeeper.sh job add wifi-quality bg 60 30 /var/run/wifi-quality.pid \
     sh /mnt/scripts/wifi-quality.sh hk </dev/null >/dev/null 2>&1 ||
@@ -736,7 +746,7 @@ fi
 bt step_13
 # 13. Low memory (45 MB, no swap): when the web pages start many CGI processes at once the kernel OOM killer may
 #     run. The streaming server, the web server and ONVIF must never be its victims (shells and CGIs may be).
-for p in tc100_rtsp httpfront tc100-onvifd; do
+for p in tc100_rtsp httpfront tc100-httpsd tc100-onvifd tc100-supervisord dropbear; do
   for pid in $(pidof $p 2>/dev/null); do echo -900 > /proc/$pid/oom_score_adj 2>/dev/null; done
 done
 
