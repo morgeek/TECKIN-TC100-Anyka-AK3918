@@ -71,6 +71,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('-U_FORTIFY_SOURCE', cf)          # musl has no fortified headers: _FORTIFY_SOURCE would do nothing
         self.assertIn('-fno-pie', cf)                   # no PIE (measured +8 KB xz, slower code on the ARM926)
         self.assertIn('$(HARDEN_LDFLAGS)', ld)
+        self.assertIn('-z,max-page-size=4096', ld)
 
     def test_every_musl_program_takes_the_flags(self):
         for d in MUSL_MAKEFILES:

@@ -43,6 +43,7 @@ BR2_PACKAGE_TC100_FETCH=y
 BR2_PACKAGE_DROPBEAR=y
 # the camera is only an ssh/scp server (dbclient/ssh are not called by any script)
 # BR2_PACKAGE_DROPBEAR_CLIENT is not set
+BR2_PACKAGE_DROPBEAR_DISABLE_REVERSEDNS=y
 BR2_PACKAGE_IW=y
 # item 41: fsck.fat and mkfs.fat for SD card repair and format (scripts/sd-diag.sh, scripts/sd-format.sh);
 # about 60 KB each, they go to ext/ of the user space (initramfs-prune.txt, build-stack.sh), not into the fixed-size initrd

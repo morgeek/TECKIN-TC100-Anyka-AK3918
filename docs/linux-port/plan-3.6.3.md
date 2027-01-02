@@ -86,3 +86,20 @@ Aujourd'hui, les caméras passées en **F7 A/B** (`IPCAM1`, `IPCAM2`) présenten
 
 4. **[x] Garde CI F7 A/B stricte (`.github/workflows/build-firmware.yml`)**
    - Vérification obligatoire `scripts/flash_budget.py --layout f7` sur `oipc-f7.img` et `stack.sqfs` en plus de la garde F6 et `ci-vendor-budget.sh`.
+
+---
+
+## 6. Lot 5 (Vague 3) — Mbed TLS 4.1.2 allégé, alignement ELF 4 Kio, RAM noyau & SSH hors-ligne
+
+1. **[x] Mbed TLS 4.1.2 / TF-PSA-Crypto (`v3/buildroot/package/mbedtls4/mbedtls4.mk`)**
+   - Désactivation de 29 macros inutilisées vérifiées dans Mbed TLS `4.1.2` (`SHA3_*`, `RIPEMD160`, `MD5`, `CCM*`, `CMAC`, `CFB`, `OFB`, `PBKDF2_*`, `RSA_OAEP`, `RSA_PKCS1V15_CRYPT`, `SECP_R1_521`, `MONTGOMERY_448`, `ERROR_C`, `DEBUG_C`, `VERSION_FEATURES`, `SSL_RENEGOTIATION`, `SSL_ALPN`, `SSL_CONTEXT_SERIALIZATION`, `SSL_MAX_FRAGMENT_LENGTH`, `SSL_DTLS_CLIENT_PORT_REUSE`, `PKCS7_C`, `X509_CRL_PARSE_C`, `X509_CSR_PARSE_C`, `X509_CSR_WRITE_C`). `MBEDTLS4_SET` et `MBEDTLS4_REQUIRED` restent inchangés.
+
+2. **[x] Dropbear instantané hors-ligne (`v3/buildroot/configs/tc100_defconfig`)**
+   - `BR2_PACKAGE_DROPBEAR_DISABLE_REVERSEDNS=y` (supprime les délais DNS inverses à la connexion SSH sur LAN isolé et allège `dropbear`).
+
+3. **[x] Alignement ELF 4 Kio (`src/musl.mk`, `src/netacl/Makefile`)**
+   - Ajout de `-Wl,-z,max-page-size=4096,-z,common-page-size=4096` pour supprimer le bourrage `0x10000` (64 Kio) sur les 11 binaires `musl` autonomes et `libnetacl-musl.so`, aligné sur Bootlin (`0x1000`).
+
+4. **[x] RAM noyau statique & nettoyage initramfs (`patches/kernel-6.18/defconfig`, `v3/S39tc100-linux66`)**
+   - `CONFIG_LOG_BUF_SHIFT=15` (32 Kio de tampon `dmesg`, ~135 Kio de RAM statique libérés), `CONFIG_BASE_SMALL=y`, désactivation de `FUTEX_PI`, `ETHERNET`, `USB_NET_DRIVERS`, `INPUT_LEDS`, `I2C_MUX`, `I2C_CHARDEV`, `GPIO_CDEV`/`GPIO_CDEV_V1`, `GPIO_GENERIC_PLATFORM`, `USB_ANNOUNCE_NEW_DEVICES`, `USB_DEFAULT_PERSIST` (`HZ_PERIODIC`, `BLK_DEV_LOOP`, `XZ_DEC_ARM`, `VM_EVENT_COUNTERS`, `SND_PROC_FS`, `GPIO_SYSFS`, `FUTEX` conservés).
+   - Retrait de l'appel mort `modprobe vfat` dans `v3/S39tc100-linux66` (`CONFIG_VFAT_FS=y`, sans modules).

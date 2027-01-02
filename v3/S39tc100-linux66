@@ -29,7 +29,6 @@ C=/dev/console
 log() { echo "[tc100] $*" > $C; }
 
 # 1. SD card
-modprobe vfat 2>/dev/null
 mkdir -p /mnt/sd
 for i in 1 2 3 4 5; do
   for d in /dev/mmcblk0p1 /dev/mmcblk0; do

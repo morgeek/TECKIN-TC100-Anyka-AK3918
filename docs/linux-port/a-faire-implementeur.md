@@ -18,6 +18,7 @@ Détail complet et télémétrie : [plan-3.6.3.md](plan-3.6.3.md).
 - [x] **Lot 2 (P1) — Veille LTS :** `--out /tmp/lts-watch/sbom` dans `lts-watch.yml`, pins `Linux v6.18.71`, `Buildroot 2025.02.21`, `Mbed TLS 3.6.8` (hôte).
 - [x] **Lot 3 (P2–P3) — Résilience, gigue RTP & WEXT :** `wr_hub_reprobe()` USB, 10/10 TOCTOU CodeQL corrigés, `RTSP_HW_TS` + `RTSP_DSCP=0x88` + `rtp_jit_us` + `RTSP_PACE_US`, lecteurs Wi-Fi `avg`/`nl80211`, retrait `WEXT`/`COREDUMP` dans `defconfig`, noyau SD `test_hrtimers=true`.
 - [x] **Lot 4 (Vague 2) — Optimisation finale :** allègement profond `defconfig` (`KEYS`/X.509/6 BCJ/`BLK_DEV_RAM`/`SCSI_MOD`/`SYSVIPC`/`RSEQ`/`AIO`…), `-O2` + zéro division pixel sur les 5 modules chauds `tc100_rtsp`, `WHEP_DSCP=0x88` + `TCP_NODELAY` (`whep` + `httpfront`), OOM `-900` étendu (`httpsd`/`supervisord`/`dropbear`), garde CI F7 A/B.
+- [x] **Lot 5 (Vague 3) — RAM, flash & ELF :** 29 macros Mbed TLS `4.1.2` retirées, `BR2_PACKAGE_DROPBEAR_DISABLE_REVERSEDNS=y`, alignement ELF `4096` (`musl.mk`/`netacl`), noyau `LOG_BUF_SHIFT=15` + `BASE_SMALL=y` + pilotes morts retirés (`ETHERNET`/`GPIO_CDEV`/`I2C_CHARDEV`/`FUTEX_PI`…), retrait `modprobe vfat`.
 - [ ] **Essai caméra & release `v3.6.3` :** essai carte SD (`v6.18.71`, `WEXT-TRIM-01`, `RTP-JITTER-01`, optionnel `HRTIMER-SD-01`), accord propriétaire pour flasher, puis fusion `DEV → main`, tag `v3.6.3` et `sh scripts/sign-release.sh v3.6.3`.
 
 Ce qui attend une caméra ou le propriétaire : [test-queue.md](test-queue.md).
